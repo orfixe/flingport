@@ -12,6 +12,11 @@ public extension AppState {
     /// The same, until its end.
     func findTVs() async { if !finder.running { addedByFind = [] }; await finder.start().value }
 
+    /// The panel's foot with no TV chosen.
+    var noTVLine: String {
+        !devices.isEmpty ? "Choose TV" : tvSearch == .searching ? TVFindText.searching : "No device found"
+    }
+
     /// The list was closed.
     func cancelFinding() { finder.cancel() }
 
@@ -21,7 +26,7 @@ public extension AppState {
         guard let last = finder.startedAt else { startFinding(); return }
         let away = selectedDevice.map { tvOnline[$0.ip] == false && !$0.isTailnet } ?? true
         let wait: TimeInterval = finder.phase != .done || !devices.contains { !$0.isTailnet } ? 30 : away ? 60 : .infinity
-        if now.timeIntervalSince(last) > wait { startFinding() }
+        if abs(now.timeIntervalSince(last)) > wait { startFinding() }
     }
 
     internal func makeFinder() -> TVFinder {

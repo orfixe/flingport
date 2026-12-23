@@ -1,0 +1,369 @@
+{
+  "locale": {
+    "message": "hy"
+  },
+  "extName": {
+    "message": "FlingPort — հեռարձակում TV-ին"
+  },
+  "extDesc": {
+    "message": "Հեռարձակում է ներդիրը Chromecast / Google TV-ին և կառավարում TV-ն։ Պետք է FlingPort հավելվածը (Windows, macOS, Linux)։"
+  },
+  "cmdCastTab": {
+    "message": "Հեռարձակել այս ներդիրը TV-ին"
+  },
+  "menuCastLink": {
+    "message": "Հեռարձակել այս հղումը"
+  },
+  "menuCastMedia": {
+    "message": "Հեռարձակել այս տեսանյութը"
+  },
+  "menuCastPage": {
+    "message": "Հեռարձակել այս էջը"
+  },
+  "notWebPage": {
+    "message": "Սա վեբ էջ չէ"
+  },
+  "offlineTitle": {
+    "message": "FlingPort հավելվածը գործարկված չէ"
+  },
+  "offlineBody": {
+    "message": "Այս ընդլայնումն աշխատում է FlingPort հավելվածի հետ։ Գործարկեք FlingPort-ն այս համակարգչում, և այն ինքնուրույն կմիանա։"
+  },
+  "offlineGuide": {
+    "message": "Ինչպես տեղադրել FlingPort-ը →"
+  },
+  "retry": {
+    "message": "Նորից փորձել"
+  },
+  "back30": {
+    "message": "30 վ հետ"
+  },
+  "fwd30": {
+    "message": "30 վ առաջ"
+  },
+  "playPause": {
+    "message": "Նվագարկել / Դադար (Բացատ)"
+  },
+  "stop": {
+    "message": "Դադարեցնել հեռարձակումը"
+  },
+  "playing": {
+    "message": "Նվագարկվում է"
+  },
+  "castTab": {
+    "message": "Հեռարձակել այս ներդիրը"
+  },
+  "castTabInstead": {
+    "message": "Փոխարենը հեռարձակել սա"
+  },
+  "casting": {
+    "message": "Հեռարձակվում է…"
+  },
+  "resumeAt": {
+    "message": "Շարունակել TV-ում այստեղից՝ $1"
+  },
+  "openVideoPage": {
+    "message": "Բացեք վեբ էջ այս դիտարկիչում և նորից փորձեք։"
+  },
+  "needCatt": {
+    "message": "FlingPort-ին պետք է catt. բացեք FlingPort-ի վահանակը։"
+  },
+  "pairHint": {
+    "message": "Նախ զուգակցեք TV-ն FlingPort-ում։"
+  },
+  "openPanel": {
+    "message": "Բացել FlingPort-ի վահանակը"
+  },
+  "settings": {
+    "message": "Պարամետրեր"
+  },
+  "searching": {
+    "message": "Սարքերի որոնում…"
+  },
+  "noDevice": {
+    "message": "Սարք չի գտնվել"
+  },
+  "rescan": {
+    "message": "Նորից որոնել"
+  },
+  "optionsTitle": {
+    "message": "FlingPort ընդլայնման պարամետրերը"
+  },
+  "optShareTabs": {
+    "message": "Թույլ տալ FlingPort-ին տեսնել, թե որ ներդիրն է բաց"
+  },
+  "optShareTabsHint": {
+    "message": "Այդ դեպքում վահանակի «Հեռարձակել այս ներդիրը» կոճակը և ընդհանուր դյուրանցումը կաշխատեն այս դիտարկիչի հետ։ Հասցեն փոխանցվում է միայն այս համակարգչի FlingPort հավելվածին (127.0.0.1) և երբեք՝ համացանց։ Գաղտնի պատուհանների ներդիրները երբեք չեն փոխանցվում։"
+  },
+  "optPause": {
+    "message": "Հեռարձակելուց հետո դադարեցնել տեսանյութն այստեղ"
+  },
+  "optPauseHint": {
+    "message": "Որպեսզի ձայնը երկու անգամ չհնչի։"
+  },
+  "optPort": {
+    "message": "FlingPort հավելվածի պորտը"
+  },
+  "optPortHint": {
+    "message": "Թողեք 47613. եթե այդ պորտն զբաղված է այլ ծրագրով, FlingPort-ը կվերցնի հաջորդ ազատը, իսկ ընդլայնումը կգտնի այն։ Այլ թիվ՝ միայն եթե fling.json-ում նշված է bridge_port։"
+  },
+  "optConnected": {
+    "message": "Միացված է FlingPort $1-ին ($2) · TV՝ $3"
+  },
+  "credit": {
+    "message": "FlingPort-ը Fling-ի պորտն է (Damion Rashford, Tatiana)։"
+  },
+  "optNotify": {
+    "message": "Ծանուցել տեսանյութի փոխվելիս"
+  },
+  "optNotifyHint": {
+    "message": "Ծանուցում FlingPort հավելվածից՝ նոր վերնագրով։ Նույն անջատիչն է, ինչ «Ծանուցել տեսանյութի փոխվելիս»-ը FlingPort-ի վահանակում։"
+  },
+  "cmdCastNow": {
+    "message": "Հեռարձակել այս ներդիրը ընթացիկ պահից"
+  },
+  "cmdPlayPause": {
+    "message": "Նվագարկել / դադար TV-ում"
+  },
+  "cmdSeekBack": {
+    "message": "30 վ հետ"
+  },
+  "cmdSeekForward": {
+    "message": "30 վ առաջ"
+  },
+  "cmdVolUp": {
+    "message": "Բարձրացնել TV-ի ձայնը"
+  },
+  "cmdVolDown": {
+    "message": "Իջեցնել TV-ի ձայնը"
+  },
+  "menuCastAudio": {
+    "message": "Հեռարձակել այս ձայնագրությունը"
+  },
+  "menuCastFromHere": {
+    "message": "Հեռարձակել այս պահից"
+  },
+  "menuTypeOnTv": {
+    "message": "Գրել «%s» TV-ում"
+  },
+  "seekHint": {
+    "message": "Սեղմեք՝ այս կետին անցնելու համար"
+  },
+  "prevVideo": {
+    "message": "Նախորդ տեսանյութը (P)"
+  },
+  "nextVideo": {
+    "message": "Հաջորդ տեսանյութը (N)"
+  },
+  "castFromStart": {
+    "message": "Հեռարձակել սկզբից"
+  },
+  "castFrom": {
+    "message": "Հեռարձակել այս ներդիրը $1-ից"
+  },
+  "recent": {
+    "message": "Վերջինները"
+  },
+  "clear": {
+    "message": "Մաքրել"
+  },
+  "optCasting": {
+    "message": "Հեռարձակում"
+  },
+  "optPrivacy": {
+    "message": "Գաղտնիություն"
+  },
+  "optShortcuts": {
+    "message": "Ստեղնաշարի դյուրանցումներ"
+  },
+  "optConnection": {
+    "message": "Միացում"
+  },
+  "optEditShortcuts": {
+    "message": "Փոխել դյուրանցումները…"
+  },
+  "optNoShortcut": {
+    "message": "նշված չէ"
+  },
+  "optShortcutsFirefox": {
+    "message": "Բացեք about:addons էջը, սեղմեք ատամնանիվը և ընտրեք «Ընդլայնման դյուրանցումների կառավարում»։"
+  },
+  "optShortcutsManual": {
+    "message": "Բացեք դիտարկիչի ընդլայնումների էջը և գտեք «Ստեղնաշարի դյուրանցումներ» բաժինը։"
+  },
+  "optCheck": {
+    "message": "Պահել և ստուգել"
+  },
+  "optPortBad": {
+    "message": "Մուտքագրեք թիվ 1024-ից 65535։"
+  },
+  "optRecent": {
+    "message": "Հիշել վերջին հեռարձակումները"
+  },
+  "optRecentHint": {
+    "message": "Դրանք երևում են դիտարկիչի FlingPort կոճակի տակ՝ այս համակարգչից հենց FlingPort-ի հեռարձակածի հետ միասին։ Եթե անջատված է, այս դիտարկիչից հեռարձակումները չեն հիշվում։ Գաղտնի պատուհաններից ոչինչ չի պահվում։ «Մաքրել հիմա»-ը մաքրում է նաև FlingPort-ի ցանկը։"
+  },
+  "clearRecent": {
+    "message": "Մաքրել հիմա"
+  },
+  "clearSure": {
+    "message": "Նորից սեղմեք՝ մաքրելու համար"
+  },
+  "cleared": {
+    "message": "Մաքրված է"
+  },
+  "optExtId": {
+    "message": "Ընդլայնման ID (fling.json-ի bridge_extension_ids-ի համար)՝"
+  },
+  "ytTo": {
+    "message": "Սարք՝"
+  },
+  "ytCast": {
+    "message": "Հեռարձակել TV-ին"
+  },
+  "ytLater": {
+    "message": "Ոչ հիմա"
+  },
+  "ytNever": {
+    "message": "Այլևս չհարցնել"
+  },
+  "ytOffer": {
+    "message": "Առաջարկել հեռարձակել YouTube-ի տեսանյութերը TV-ին"
+  },
+  "ytOfferOn": {
+    "message": "Միացնել"
+  },
+  "optAskYoutube": {
+    "message": "Առաջարկել հեռարձակել YouTube-ի տեսանյութերը TV-ին"
+  },
+  "optAskYoutubeHint": {
+    "message": "YouTube-ի տեսանյութերի էջերում երևում է փոքր քարտ՝ «Հեռարձակե՞լ TV-ին», որտեղ կարելի է ընտրել սարքը։ Պետք է youtube.com-ի հասանելիություն. դիտարկիչը կհարցնի մեկ անգամ։ Էջերի հասցեները փոխանցվում են միայն այս համակարգչի FlingPort-ին։"
+  },
+  "pickTv": {
+    "message": "TV ընտրված չէ. ընտրեք վերևում։"
+  },
+  "embeddedVideo": {
+    "message": "Տեսանյութ $HOST$-ից այս էջում",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "noTvHint": {
+    "message": "TV դեռ չի գտնվել. ստուգեք, որ այն միացված է և նույն ցանցում է, ապա սեղմեք «Նորից որոնել»։"
+  },
+  "volumeAria": {
+    "message": "Ձայն"
+  },
+  "deviceAria": {
+    "message": "TV"
+  },
+  "queueAdd": {
+    "message": "Ավելացնել հերթին"
+  },
+  "queue": {
+    "message": "Հերթ"
+  },
+  "queuePlay": {
+    "message": "Նվագարկել հերթը"
+  },
+  "queueNow": {
+    "message": "Հիմա"
+  },
+  "queueMore": {
+    "message": "…և ևս $1"
+  },
+  "queueUp": {
+    "message": "Վեր"
+  },
+  "queueDown": {
+    "message": "Վար"
+  },
+  "queueRemove": {
+    "message": "Հեռացնել հերթից"
+  },
+  "queueItemPlay": {
+    "message": "Նվագարկել հիմա"
+  },
+  "menuQueuePage": {
+    "message": "Ավելացնել այս էջը հերթին"
+  },
+  "menuQueueLink": {
+    "message": "Ավելացնել այս հղումը հերթին"
+  },
+  "menuQueueMedia": {
+    "message": "Ավելացնել այս տեսանյութը կամ ձայնագրությունը հերթին"
+  },
+  "videosHere": {
+    "message": "Տեսանյութեր այս էջում"
+  },
+  "videoNo": {
+    "message": "Տեսանյութ $1"
+  },
+  "fileOnPc": {
+    "message": "Ֆայլ այս համակարգչում"
+  },
+  "busyTitle": {
+    "message": "FlingPort-ը չի պատասխանում"
+  },
+  "busyBody": {
+    "message": "Այն աշխատում է այս համակարգչում, բայց զբաղված է։ Մի փոքր սպասեք։ Եթե չանցնի, վերագործարկեք FlingPort-ը։"
+  },
+  "tvSilent": {
+    "message": "«$NAME$»-ը չի պատասխանում։",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "tvSilentShort": {
+    "message": "չի պատասխանում"
+  },
+  "why_no_network": {
+    "message": "Այս համակարգիչը տնային ցանցում չէ։ Միացրեք Wi-Fi-ը կամ միացրեք մալուխը։"
+  },
+  "why_other_network": {
+    "message": "Կարծես հեռուստացույցն այլ ցանցում է։ Համակարգիչն ու հեռուստացույցը միացրեք նույն երթուղիչին։"
+  },
+  "why_vpn": {
+    "message": "Տնային ցանցը գրավում է VPN-ը։ Թույլատրեք դրանում տեղական ցանցի հասանելիությունը կամ անջատեք այն։"
+  },
+  "why_vpn_or_off": {
+    "message": "Հեռուստացույցն անջատված է, կամ VPN-ը խանգարում է։ Ստուգեք հեռուստացույցը, ապա VPN-ում թույլատրեք տեղական ցանցի հասանելիությունը։"
+  },
+  "why_off": {
+    "message": "Համակարգչի ցանցը կարգին է։ Հավանաբար հեռուստացույցն անջատված է կամ կորցրել է կապը։"
+  },
+  "needNewApp": {
+    "message": "Այս FlingPort-ը ընդլայնումից հին է։ Թարմացրեք FlingPort-ը՝ հերթի և վերջինների ընդհանուր ցանկի համար։"
+  },
+  "needNewExt": {
+    "message": "Ընդլայնումը FlingPort-ից հին է։ Վերագործարկեք այն. եթե այս տողը մնա, թարմացրեք այն դիտարկիչում։"
+  },
+  "restartExt": {
+    "message": "Վերագործարկել"
+  },
+  "errQueueFull": {
+    "message": "Հերթը լի է։"
+  },
+  "errGone": {
+    "message": "Ցանկը հենց նոր փոխվեց։ Նորից փորձեք։"
+  },
+  "errNoQueue": {
+    "message": "Այս հեռուստացույցը չի կարող հերթ նվագարկել։"
+  },
+  "errNotAllowed": {
+    "message": "FlingPort-ը համակարգչի էկրանին հարցնում է՝ թույլ տալ արդյոք այս ընդլայնումը։ Այնտեղ սեղմեք «Թույլատրել»։"
+  },
+  "notAllowedTitle": {
+    "message": "Թույլատրեք այս ընդլայնումը"
+  },
+  "noTv": {
+    "message": "TV ընտրված չէ"
+  },
+  "ytAsk": {
+    "message": "Հեռարձակե՞լ TV-ին"
+  }
+}

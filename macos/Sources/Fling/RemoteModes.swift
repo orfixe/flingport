@@ -26,14 +26,12 @@ struct RemoteModes<Arrows: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             if only == nil {
-            Picker("", selection: Binding(get: { mode }, set: { modeRaw = $0.rawValue })) {
-                ForEach(pages, id: \.self) { m in Text(tr(m.title)).tag(m) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .controlSize(.small)
-            .padding(.horizontal, 30).padding(.top, 2)
-            .help(tr("Remote: arrows, touchpad, number keys or media keys"))
+                // long words in a narrow panel take the edges: wider than the panel, they cut its left side
+                let least = WordRoom.tabs(pages.map { tr($0.title) })
+                ViewThatFits(in: .horizontal) {
+                    ForEach([30, 6], id: \.self) { tabs.frame(idealWidth: least, maxWidth: .infinity).padding(.horizontal, $0) }
+                }
+                .padding(.top, 2)
             }
 
             ZStack {
@@ -44,6 +42,17 @@ struct RemoteModes<Arrows: View>: View {
             }
             .background(TVScrollArea())
         }
+    }
+
+    private var tabs: some View {
+        Picker("", selection: Binding(get: { mode }, set: { modeRaw = $0.rawValue })) {
+            ForEach(pages, id: \.self) { m in Text(tr(m.title)).tag(m) }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .controlSize(.small)
+        .help(tr("Remote: arrows, touchpad, number keys or media keys"))
+        .accessibilityLabel(tr("The remote"))
     }
 
     @ViewBuilder
@@ -73,11 +82,11 @@ private struct TouchpadPage: View {
     var body: some View {
         HStack(alignment: .bottom, spacing: 8) {
             KeyButton(symbol: "arrow.uturn.backward", size: 30, state: state, code: ATVKeyCode.back)
-                .help(tr("Back"))
+                .named(tr("Back"))
             Touchpad(state: state, active: active)
                 .frame(width: 196, height: 140)
             KeyButton(symbol: "house", size: 30, state: state, code: ATVKeyCode.home)
-                .help(tr("Home"))
+                .named(tr("Home"))
         }
         .padding(.top, 10).padding(.bottom, 8)
     }
@@ -109,6 +118,7 @@ private struct Touchpad: View {
                 }
                 if let flash { edge(flash, in: geo.size) }
             }
+            .environment(\.layoutDirection, .leftToRight)            // the finger counts from the left
             .allowsHitTesting(false)
             TouchpadSurface(active: active, onKey: press, onFinger: { finger = $0 })
         }
@@ -235,19 +245,20 @@ private struct NumbersPage: View {
                 }
                 GridRow {
                     KeyButton(symbol: "arrow.uturn.backward", size: 30, state: state, code: ATVKeyCode.back)
-                        .help(tr("Back"))
+                        .named(tr("Back"))
                     KeyButton(label: "0", size: 30, state: state, code: TVKey.digit(0))
                     KeyButton(label: "OK", size: 30, accented: true, state: state, code: ATVKeyCode.dpadCenter)
                 }
             }
+            .environment(\.layoutDirection, .leftToRight)            // 1 2 3 on a Mac in Arabic too
             VStack(spacing: 5) {
                 KeyButton(symbol: "chevron.up", size: 30, state: state, code: TVKey.channelUp)
-                    .help(tr("Channel +"))
+                    .named(tr("Channel +"))
                 if state.hasAny([TVKey.channelUp, TVKey.channelDown]) {
                     Text(tr("CH")).font(.system(size: 9.5, weight: .bold)).foregroundStyle(.tertiary)
                 }
                 KeyButton(symbol: "chevron.down", size: 30, state: state, code: TVKey.channelDown)
-                    .help(tr("Channel −"))
+                    .named(tr("Channel −"))
             }
             VStack(spacing: 5) {
                 TextKey(title: "Input", help: "Input source (HDMI, antenna…)", state: state, code: TVKey.input)
@@ -255,7 +266,7 @@ private struct NumbersPage: View {
                 TextKey(title: "Info", help: "Programme info", state: state, code: TVKey.info)
                 TextKey(title: "Settings", help: "Settings", state: state, code: TVKey.settings)
             }
-            .frame(width: 84)
+            .frame(width: 92)
         }
         .padding(.top, 10).padding(.bottom, 8)
     }
@@ -271,18 +282,19 @@ private struct MediaPage: View {
         VStack(spacing: 10) {
             HStack(spacing: 10) {
                 KeyButton(symbol: "backward.end.fill", size: 30, state: state, code: TVKey.previous)
-                    .help(tr("Previous track"))
+                    .named(tr("Previous track"))
                 KeyButton(symbol: "backward.fill", size: 34, state: state, code: TVKey.rewind)
-                    .help(tr("Rewind"))
+                    .named(tr("Rewind"))
                 if state.hasKey(ATVKeyCode.mediaPlayPause) || state.panel == .casting { playPause }
                 KeyButton(symbol: "forward.fill", size: 34, state: state, code: TVKey.fastForward)
-                    .help(tr("Fast-forward"))
+                    .named(tr("Fast-forward"))
                 KeyButton(symbol: "forward.end.fill", size: 30, state: state, code: TVKey.next)
-                    .help(tr("Next track"))
+                    .named(tr("Next track"))
             }
+            .environment(\.layoutDirection, .leftToRight)            // back is on the left in Arabic too
             HStack(spacing: 6) {
                 KeyButton(symbol: "stop.fill", size: 28, state: state, code: TVKey.stop)
-                    .help(tr("Stop"))
+                    .named(tr("Stop"))
                 TextKey(title: "Subtitles", state: state, code: TVKey.captions)
                 TextKey(title: "Audio track", state: state, code: TVKey.audioTrack)
             }
@@ -293,6 +305,7 @@ private struct MediaPage: View {
                 ColorKey(color: Color(red: 0.91, green: 0.76, blue: 0.18), help: "Yellow button", state: state, code: TVKey.yellow)
                 ColorKey(color: Color(red: 0.23, green: 0.48, blue: 0.88), help: "Blue button", state: state, code: TVKey.blue)
             }
+            .environment(\.layoutDirection, .leftToRight)            // the order every remote has
             if state.hasAny(RemoteMode.colours) {
                 Text(tr("Colour buttons — for TV channels and teletext"))
                     .font(.system(size: 9.5)).foregroundStyle(.tertiary)
@@ -314,7 +327,7 @@ private struct MediaPage: View {
         }
         .buttonStyle(KeyPressStyle())
         .onHover { playHover = $0 }
-        .help(tr("Play / Pause"))
+        .named(tr("Play / Pause"))
     }
 }
 
@@ -336,9 +349,9 @@ struct TextKey: View {
         } label: {
             Text(tr(title))
                 .font(.system(size: 11))
-                .lineLimit(1)
+                .lineLimit(WordSize.lines(tr(title))).multilineTextAlignment(.center).minimumScaleFactor(0.75)       // "Einstellungen", "Programový průvodce"
                 .frame(maxWidth: .infinity)
-                .padding(.horizontal, 8)
+                .padding(.horizontal, 5)
                 .frame(height: 26)
                 .modifier(PillFace(hovering: hovering))      // the keys' look (PanelLookUI.swift)
         }

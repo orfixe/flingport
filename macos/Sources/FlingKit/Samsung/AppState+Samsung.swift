@@ -75,7 +75,11 @@ public extension AppState {
     var isSamsungSelected: Bool { selectedSamsung != nil }
 
     /// The Samsung status line for the panel, nil for other TVs.
-    var samsungStatus: String? { isSamsungSelected ? samsung?.statusLine : nil }
+    var samsungStatus: String? {
+        guard let tv = selectedSamsung, let hub = samsung else { return nil }
+        if hub.remote.state == .error, tvOnline[tv.ip] == true { return NetTVText.remoteOff("Samsung") }
+        return hub.statusLine
+    }
 
     /// The selected Samsung's own apps, as tiles to add.
     var samsungApps: [FavoriteApp] { isSamsungSelected ? samsung?.tvApps() ?? [] : [] }
@@ -100,7 +104,12 @@ public extension AppState {
 
     /// Chooser label: "Living room — Samsung".
     func chooserLabel(_ device: DeviceInfo, translate: (String) -> String = { $0 }) -> String {
-        "\(device.name) — \(translate(kind(of: device).label))"
+        "\(device.name) — \(translate(kind(of: device).label))" + (hasNamesake(device) ? " · " + device.ip : "")
+    }
+
+    /// Another TV on the list reads the same: the address tells them apart.
+    func hasNamesake(_ device: DeviceInfo) -> Bool {
+        devices.contains { $0.ip != device.ip && $0.name == device.name && kind(of: $0) == kind(of: device) }
     }
 
     // MARK: - routing (called from AppState when a Samsung TV is selected)
@@ -121,17 +130,22 @@ public extension AppState {
         guard isSamsungSelected else { return }
         if var line {
             // the TV answers past the VPN, its remote's own connection (a WebSocket) can't: say which it is
-            if line == SamsungText.noAnswer, let ip = selectedDevice?.ip, tvOnline[ip] == true, vpnTakes(ip) { line = TVFindText.vpnBlocks }
+            // (or, without one, that "Allow?" on its screen wasn't answered)
+            if line == SamsungText.noAnswer, let ip = selectedDevice?.ip, tvOnline[ip] == true {
+                line = vpnTakes(ip) ? TVFindText.vpnBlocks : NetTVText.remoteOffNote
+            }
+            if let ip = selectedDevice?.ip { line = plainer(line, ip: ip) }
             lastError = line
         } else if let e = lastError, Self.samsungLines.contains(e) {
             lastError = nil
         }
     }
 
-    private static let samsungLines: Set<String> = [
-        SamsungText.pressAllow, SamsungText.denied, SamsungText.noAnswer, SamsungText.unknownApp,
+    private static let samsungLines: Set<String> = Set([
+        TVKeyText.again, SamsungText.pressAllow, SamsungText.denied, SamsungText.noAnswer, SamsungText.unknownApp,
         SamsungText.noMAC, SamsungText.powerOnHint, SamsungText.noDLNA, "Turning the TV on…", TVFindText.vpnBlocks,
-    ]
+        NetTVText.remoteOffNote,
+    ]).union(TVSilence.allCases.map(\.text))
 
     internal func samsungKey(_ code: Int32) { samsung?.key(code) }
     internal func samsungText(_ text: String) { samsung?.text(text) }

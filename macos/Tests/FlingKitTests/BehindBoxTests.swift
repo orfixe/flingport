@@ -150,7 +150,7 @@ struct BehindBoxTests {
         var token = false
         var pressed: [String] = []
         var paired: String?
-        func hasToken(_ tokenKey: String) -> Bool { token }
+        func hasToken(_ tokenKey: String, host: String) -> Bool { token }
         func press(_ key: String, host: String, tokenKey: String) async -> Bool {
             guard token else { return false }
             pressed.append(key)
@@ -376,6 +376,49 @@ struct BehindBoxTests {
         // the box passes its keys on after all: the TV over HDMI-CEC, as before
         state.gotCECVolume(host: box, boxCEC(tvVendor: 0x0000F0, forwarding: true))
         #expect(state.audioChain.main?.via == .device)
+    }
+
+    /// A closed panel keeps its views: their loop asked the TV every 8 s for as long as FlingPort ran.
+    @MainActor @Test func aClosedPanelAsksNothing() async throws {
+        let runner = SilentRunner()
+        let state = AppState(catt: CattClient(executable: "/usr/bin/catt", runner: runner), browsers: BrowserReader(runner: runner))
+        let d = try #require(UserDefaults(suiteName: "BehindBoxTests-\(UUID().uuidString)"))
+        d.set(try JSONEncoder().encode([samsung]), forKey: SamsungHub.knownKey)
+        state.enableSamsung(SamsungHub(remote: SamsungRemote(tokens: MemorySamsungTokens()), defaults: d,
+                                       discover: { .init(tvs: [], dlna: [:]) }, probe: { _ in nil }))
+        let wire = Wire()
+        wire.answer = { $0.body?.contains("GetVolume") == true ? "<CurrentVolume>22</CurrentVolume>" : "" }
+        state.behindBox = volume(wire, renderer: samsungRC)
+        await state.select(device: DeviceInfo(ip: box, name: "Demo Box", model: "Chromecast"))
+        state.gotTVVolume(TVVolume(level: 15, max: 15, muted: false))
+        state.gotCECVolume(host: box, boxCEC(tvVendor: 0x0000F0))
+        for _ in 0..<200 where state.audioChain.main?.level != 22 { try await Task.sleep(for: .milliseconds(20)) }     // choosing the box read it
+        let before = wire.sent.count
+        let loop = Task { await state.watchNetworkHops(every: .milliseconds(50)) }
+        defer { loop.cancel() }
+        try await Task.sleep(for: .milliseconds(4500))              // one TV is asked every 4 s at most
+        #expect(wire.sent.count == before)
+        state.remoteIsPinned = { true }                             // the remote's own window shows it
+        for _ in 0..<200 where wire.sent.count == before { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(wire.sent.count > before)
+    }
+
+    @MainActor @Test func openingThePanelReadsTheLevelAtOnce() async throws {
+        let runner = SilentRunner()
+        let state = AppState(catt: CattClient(executable: "/usr/bin/catt", runner: runner), browsers: BrowserReader(runner: runner))
+        let d = try #require(UserDefaults(suiteName: "BehindBoxTests-\(UUID().uuidString)"))
+        d.set(try JSONEncoder().encode([samsung]), forKey: SamsungHub.knownKey)
+        state.enableSamsung(SamsungHub(remote: SamsungRemote(tokens: MemorySamsungTokens()), defaults: d,
+                                       discover: { .init(tvs: [], dlna: [:]) }, probe: { _ in nil }))
+        let wire = Wire()
+        wire.answer = { $0.body?.contains("GetVolume") == true ? "<CurrentVolume>22</CurrentVolume>" : "" }
+        state.behindBox = volume(wire, renderer: samsungRC)
+        await state.select(device: DeviceInfo(ip: box, name: "Demo Box", model: "Chromecast"))
+        state.gotTVVolume(TVVolume(level: 15, max: 15, muted: false))
+        state.gotCECVolume(host: box, boxCEC(tvVendor: 0x0000F0))
+        state.panelIsOpen = true
+        for _ in 0..<200 where state.audioChain.main?.level != 22 { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(state.audioChain.main?.level == 22)
     }
 
     @MainActor @Test func aTizenSamsungBehindTheBoxIsShownUnderItUntilAllowed() async throws {

@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from PyQt6.QtCore import QEasingCurve, QEventLoop, QPointF, QRect, QRectF, QSize, Qt, QTimer, QVariantAnimation
 from PyQt6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPen
-from PyQt6.QtWidgets import (QAbstractButton, QComboBox, QHBoxLayout, QLabel, QPushButton,
+from PyQt6.QtWidgets import (QAbstractButton, QApplication, QComboBox, QHBoxLayout, QLabel, QPushButton,
                              QStyledItemDelegate, QVBoxLayout, QWidget)
 
 import fling_i18n_packs
@@ -72,10 +72,6 @@ PHRASES = [
     ("Выбрать ТВ", "Select TV"), ("Позже", "Later"), ("Далее", "Next"), ("Телевизор", "TV"), ("Пульт", "Remote"),
     ("Готово", "Done"), ("Пропустить", "Skip"), ("Пропустить знакомство", "Skip the tour"),
     ("Пройти знакомство снова", "Take the tour again"),
-    ("Управляйте прямо по картинке", "Control it on the picture"),
-    ("Звук, размер и качество — здесь", "Sound, size and quality are here"),
-    ("Тормозит — снизьте качество. Чёрное видео YouTube и Netflix — защита от записи.",
-     "Lagging? Lower the quality. Black YouTube or Netflix video is copy protection."),
 ]
 
 
@@ -159,7 +155,9 @@ class Art(QWidget):
     def paintEvent(self, _e):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        W, H = self.width(), self.height()
+        k = min(1.0, self.height() / 150)           # lower on a small screen: all of it, smaller
+        p.scale(k, k)
+        W, H = self.width() / k, self.height() / k
         p.translate((1 - self.enter) * 24, 0)
         # the laptop
         lw = min(W * 0.28, 150)
@@ -261,7 +259,9 @@ class Welcome(QWidget):
         pal.setColor(self.backgroundRole(), T.bg)
         self.setPalette(pal)
         self.setAutoFillBackground(True)
-        self.setFixedSize(self.W, self.H)
+        av = self.screen().availableGeometry()       # 512×300 at 200 % on a small screen
+        w, h = min(self.W, av.width() - 16), min(self.H, av.height() - 40)
+        self.setFixedSize(w, h)
 
         v = QVBoxLayout(self)
         v.setContentsMargins(28, 24, 28, 22)
@@ -287,6 +287,10 @@ class Welcome(QWidget):
         v.addSpacing(14)
 
         self.art = Art()
+        left = self.art.height() - (self.H - h)      # the drawing gives way first, the words and the buttons stay
+        self.art.setFixedHeight(max(0, left))
+        if left < 60:
+            self.art.hide()
         v.addWidget(self.art)
         v.addSpacing(16)
         self.title = QLabel()
@@ -489,6 +493,15 @@ def run(app_module, conf: dict) -> dict:
     return res
 
 
+def to_front() -> None:
+    """The shortcut was clicked again while the welcome is open: here it is."""
+    for w in QApplication.topLevelWidgets():
+        if isinstance(w, Welcome) and w.isVisible():
+            w.setWindowState(w.windowState() & ~Qt.WindowState.WindowMinimized)
+            w.raise_()
+            w.activateWindow()
+
+
 def after_welcome(conf: dict, res: dict, version: str) -> dict:
     """What the welcome leaves in fling.json: the language, and whether the guide over the panel follows."""
     conf["lang"] = res.get("pref") or res["lang"]
@@ -600,6 +613,7 @@ class Spot(QWidget):
 class Coach(QWidget):
     """The card beside the panel: one step at a time. Hides with the panel and comes back with it."""
     WIDTH = 304
+    TEXT_W = WIDTH - 16 - 12 - 4               # less the margins of the card and of its text
     GAP = 12
 
     def __init__(self, panel, on_done=None):
@@ -629,6 +643,9 @@ class Coach(QWidget):
         self.skip = self._flat(self.skip_all)
         self.skip.setText("Пропустить")
         self.skip.setToolTip("Пропустить знакомство")
+        keep = self.skip.sizePolicy()              # hidden at the last step: its row stays as tall
+        keep.setRetainSizeWhenHidden(True)
+        self.skip.setSizePolicy(keep)
         head.addWidget(self.skip)
         v.addLayout(head)
         self.content = QWidget()
@@ -715,7 +732,7 @@ class Coach(QWidget):
         if key == "tv":
             return [p.mini.pick if p.mini.pick.isVisibleTo(p) else getattr(p, "switch", None)]
         if key == "pair":
-            return [p.r_pin] if p.r_pin.isVisibleTo(p) else [p.r_setup]
+            return [p.r_pin] if p.r_pin.isVisibleTo(p) else [p.r_fail_box, p.r_setup]
         if key == "remote":
             blocks = [w for w in (p.mini.keys, p.b_tv, p.b_modes, p.b_vol) if w.isVisibleTo(p)]
             return blocks or [p.scroll]
@@ -741,7 +758,7 @@ class Coach(QWidget):
         tour = [k for k in self.plan if k in TOUR]
         if key in TOUR:
             n, m = tour.index(key) + 1, len(tour)
-            self.count.setText(f"Шаг {n} из {m}" if F.LANG == "ru" else f"Step {n} of {m}")
+            self.count.setText(f"{n} / {m}")
         else:
             self.count.setText(HEADS[key])
         self.title.setText(F.typo_ru(title))
@@ -753,8 +770,12 @@ class Coach(QWidget):
             self.back.setVisible(True)
         else:
             self.primary.setText("Готово" if last else "Далее")
-            self.back.setVisible(False)
+            self.back.setText("Назад")
+            self.back.setVisible(self._tour_before())
+        self.skip.setVisible(not last)             # "Done" ends it as well
         self.primary.setEnabled(not (key == "pair" and self.state.tv_pairing in ("starting", "pin", "verifying")))
+        for w in (self.title, self.body):          # as tall as its lines, or the gaps differed from step to step
+            w.setFixedHeight(w.heightForWidth(self.TEXT_W))
         self.adjustSize()
         self.spot.point(self.targets(key), dim=key in TOUR)
         self.follow()
@@ -780,9 +801,16 @@ class Coach(QWidget):
             return
         self.show_step()
 
+    def _tour_before(self) -> bool:
+        return self.i > 0 and self.step in TOUR and self.plan[self.i - 1] in TOUR
+
     def go_back(self):
-        """«Позже»: this step stays undone, on to the next."""
-        self.go_next()
+        """«Назад» in the tour; «Позже» at a TV or pairing step: it stays undone, on to the next."""
+        if self._tour_before():
+            self.i -= 1
+            self.show_step()
+        else:
+            self.go_next()
 
     def skip_all(self):
         self.end("skipped")
@@ -878,91 +906,6 @@ class Coach(QWidget):
         p.end()
 
 
-class LiveTips(QWidget):
-    """LIVE's own guide, once (fling.json "live_tour_done"): two short steps in a strip under the keys.
-    Not a card over the picture: that is scrcpy's window, nothing of ours can be drawn on it."""
-
-    def __init__(self, live):
-        super().__init__()
-        self.live, self.i = live, 0
-        self.spot = Spot(live)
-        T = F.T
-        h = QHBoxLayout(self)
-        h.setContentsMargins(14, 6, 8, 10)
-        h.setSpacing(8)
-        text = QVBoxLayout()
-        text.setSpacing(2)
-        self.title = F.label("", 12.5, T.fg, QFont.Weight.DemiBold)
-        self.body = F.label("", 12, T.fg_a(0.78), wrap=True)
-        self.body.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
-        text.addWidget(self.title)
-        text.addWidget(self.body)
-        h.addLayout(text, 1)
-        self.skip = QPushButton(F.tr("Пропустить"))
-        self.skip.setStyleSheet(f"QPushButton{{border:none;border-radius:{F.BTN_R}px;background:transparent;"
-                                f"color:{_css(T.fg_a(0.7))};padding:0 8px}}"
-                                f"QPushButton:hover{{color:{_css(T.fg)};background:{_css(T.fg_a(0.06))}}}")
-        self.skip.clicked.connect(self.end)
-        keep = self.skip.sizePolicy()
-        keep.setRetainSizeWhenHidden(True)                    # gone on the last step, the text stays where it was
-        self.skip.setSizePolicy(keep)
-        self.next = QPushButton()
-        self.next.setStyleSheet(F.primary_css(F.BTN_R, "padding:0 14px;"))
-        self.next.clicked.connect(self.go_next)
-        for b in (self.skip, self.next):
-            b.setFont(F.font(12))
-            b.setFixedHeight(F.BTN_H)
-            b.setCursor(Qt.CursorShape.PointingHandCursor)
-            b.setFocusPolicy(Qt.FocusPolicy.NoFocus)          # typing goes on to the TV
-            h.addWidget(b, 0, Qt.AlignmentFlag.AlignBottom)
-        self.fit()
-
-    def steps(self) -> list:
-        w = self.live
-        return [("Управляйте прямо по картинке", w.HELP, [w.host]),
-                ("Звук, размер и качество — здесь", "Тормозит — снизьте качество. "
-                 "Чёрное видео YouTube и Netflix — защита от записи.", [w.screen_btn])]
-
-    def fit(self):
-        """As wide as the picture, and one height for every step: the window doesn't jump."""
-        wide = 90
-        for t in ("Далее", "Готово"):
-            self.next.setText(F.tr(t))
-            wide = max(wide, self.next.sizeHint().width())
-        self.next.setFixedWidth(wide)
-        w = 8 + self.live.host.width() + self.live.SIDE_W
-        self.setFixedWidth(w)
-        free = w - 14 - 8 - 2 * 8 - self.skip.sizeHint().width() - wide
-        tall = 0
-        for _, body, _ in self.steps():
-            self.body.setText(F.typo_ru(F.tr(body)))
-            tall = max(tall, self.body.heightForWidth(free))
-        self.body.setFixedSize(free, tall)
-        self.show_step()
-
-    def show_step(self):
-        steps = self.steps()
-        title, body, at = steps[self.i]
-        self.title.setText(f"{self.i + 1}/{len(steps)} · {F.typo_ru(F.tr(title))}")
-        self.body.setText(F.typo_ru(F.tr(body)))
-        last = self.i == len(steps) - 1
-        self.next.setText(F.tr("Готово" if last else "Далее"))
-        self.skip.setVisible(not last)
-        self.spot.point(at)
-
-    def go_next(self):
-        if self.i + 1 >= len(self.steps()):
-            self.end()
-            return
-        self.i += 1
-        self.show_step()
-
-    def end(self):
-        self.spot.hide()
-        self.spot.deleteLater()
-        self.live.tips_done()
-
-
 def start_tour(app_module, panel, on_done=None) -> Coach:
     """The guide over the panel, now: the panel is shown first."""
     global F
@@ -970,6 +913,8 @@ def start_tour(app_module, panel, on_done=None) -> Coach:
     old = getattr(panel, "_coach", None)
     if old is not None and not old.ended:
         old.end("skipped")
+    if panel.state.conf.get("studio") is True:    # it points at the panel's own places
+        F.ST.choose(panel, "standard")
     if not panel.isVisible():
         panel.show_panel()
     c = panel._coach = Coach(panel, on_done)
@@ -987,7 +932,6 @@ def replay(app_module, parent=None):
     panel = F.PANEL[0] if F.PANEL else None
     if panel is None:
         return None
-    panel.state.conf.pop("live_tour_done", None)      # LIVE's own tips too, when it is opened next
     if panel._view is not None:
         panel.close_view(animate=False)
     for name in ("_help", "_settings"):

@@ -42,8 +42,8 @@ private func waitForPort(_ listener: NWListener, on queue: DispatchQueue) async 
     }
 }
 
-private func localParams(_ base: NWParameters) -> NWParameters {
-    base.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
+private func localParams(_ base: NWParameters, port: NWEndpoint.Port = TestPort.next()) -> NWParameters {
+    base.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: port)
     base.allowLocalEndpointReuse = true
     return base
 }
@@ -108,14 +108,65 @@ final class FakeSamsungRemoteServer: @unchecked Sendable {
     }
 
     private func receive(_ conn: NWConnection) {
-        conn.receiveMessage { [weak self] data, _, _, error in
+        conn.receiveMessage { [weak self] data, context, _, error in
             guard let self, error == nil else { return }
-            if let data, !data.isEmpty {
+            // a ping is answered by the system but handed over here too
+            let meta = context?.protocolMetadata(definition: NWProtocolWebSocket.definition) as? NWProtocolWebSocket.Metadata
+            if let data, !data.isEmpty, meta?.opcode != .ping {
                 let text = String(decoding: data, as: UTF8.self)
                 self.received.mutate { $0.append(text) }
                 let apps = self.apps.get()
                 if text.contains("ed.installedApp.get"), !apps.isEmpty {
                     self.send(["event": "ed.installedApp.get", "data": ["data": apps]], on: conn)
+                }
+            }
+            self.receive(conn)
+        }
+    }
+
+    func stop() {
+        listener.cancel()
+        connections.get().forEach { $0.cancel() }
+    }
+}
+
+/// A WebSocket that answers pings only while `answers` is true, and never closes the connection itself.
+final class FakeFadingTV: @unchecked Sendable {
+    let port: UInt16
+    let answers: Locked<Bool>
+    let pings = Locked(0)
+    private let connections = Locked<[NWConnection]>([])
+    private let listener: NWListener
+    private let queue = DispatchQueue(label: "fake-fading-tv")
+
+    init(answers: Bool = true) async throws {
+        self.answers = Locked(answers)
+        let params = localParams(.tcp)
+        let ws = NWProtocolWebSocket.Options()
+        ws.autoReplyPing = false               // pings come to `receive`
+        params.defaultProtocolStack.applicationProtocols.insert(ws, at: 0)
+        listener = try NWListener(using: params)
+        let sim = Locked<FakeFadingTV?>(nil)
+        listener.newConnectionHandler = { conn in sim.get()?.accept(conn) }
+        port = try await waitForPort(listener, on: queue)
+        sim.mutate { $0 = self }
+    }
+
+    private func accept(_ conn: NWConnection) {
+        connections.mutate { $0.append(conn) }
+        conn.start(queue: queue)
+        receive(conn)
+    }
+
+    private func receive(_ conn: NWConnection) {
+        conn.receiveMessage { [weak self] data, context, _, error in
+            guard let self, error == nil else { return }
+            let meta = context?.protocolMetadata(definition: NWProtocolWebSocket.definition) as? NWProtocolWebSocket.Metadata
+            if meta?.opcode == .ping {
+                self.pings.mutate { $0 += 1 }
+                if self.answers.get() {
+                    let pong = NWConnection.ContentContext(identifier: "pong", metadata: [NWProtocolWebSocket.Metadata(opcode: .pong)])
+                    conn.send(content: data, contentContext: pong, isComplete: true, completion: .idempotent)
                 }
             }
             self.receive(conn)
@@ -160,6 +211,7 @@ final class FakeHTTPServer: @unchecked Sendable {
             if let req = Self.parse(buf) {
                 self.requests.mutate { $0.append(req) }
                 let (status, body) = self.handler(req)
+                if status == 0 { conn.cancel(); return }              // hangs up without a word
                 let bytes = Data(body.utf8)
                 let head = "HTTP/1.1 \(status) X\r\nContent-Type: text/xml\r\nContent-Length: \(bytes.count)\r\nConnection: close\r\n\r\n"
                 self.queue.asyncAfter(deadline: .now() + self.delay.get()) {
@@ -201,7 +253,7 @@ final class FakeSSDPResponder: @unchecked Sendable {
 
     init(location: String) async throws {
         let queue = DispatchQueue(label: "fake-ssdp")
-        listener = try NWListener(using: localParams(.udp))
+        listener = try NWListener(using: localParams(.udp, port: .any))
         let count = searches
         listener.newConnectionHandler = { conn in
             conn.start(queue: queue)

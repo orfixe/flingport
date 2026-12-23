@@ -42,6 +42,8 @@ final class Lan {
     @SuppressWarnings("deprecation")
     static synchronized void init(Context c) {
         if (watching) return;
+        // the application's: Android keeps the first manager that registers a callback for good, and its screen with it
+        if (c.getApplicationContext() != null) c = c.getApplicationContext();
         ConnectivityManager cm = (ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
         if (cm == null) return;
         try {
@@ -117,6 +119,26 @@ final class Lan {
     /** The VPN didn't let the last connection go past it to the home network. The TV may still
      *  answer (many VPNs leave the home network alone): say it only when it doesn't. */
     static boolean blocked() { return blocked && !nets(true).isEmpty(); }
+
+    static final String NO_WIFI = "Телефон не подключён к домашней сети. Включите Wi‑Fi.",
+            OTHER_NETWORK = "Похоже, ТВ в другой сети. Подключите телефон и ТВ к одному роутеру.",
+            VPN_OR_OFF = "ТВ выключен или его закрывает VPN. Проверьте ТВ, затем разрешите в VPN доступ к локальной сети.",
+            TV_OFF = "ТВ не отвечает: выключен или спит.";
+
+    /** Why this TV doesn't answer and what to do, in the interface's language; null: the phone can't tell.
+     *  Reads the phone's networks only: nothing is sent, no name is looked up. */
+    static String why(String host) {
+        if (Tailnet.isTailnetHost(host)) return null;
+        List<LanRule.Net> lan = new ArrayList<>();
+        for (Network n : nets(false)) lan.addAll(addresses(n));
+        switch (LanRule.whySilent(LanRule.v4(host), lan, vpnRoutes(), blocked())) {
+            case LanRule.NO_NETWORK: return L.t(NO_WIFI);
+            case LanRule.OTHER_NETWORK: return L.t(OTHER_NETWORK);
+            case LanRule.VPN_OR_OFF: return L.t(VPN_OR_OFF);
+            case LanRule.OFF: return L.t(TV_OFF);
+            default: return null;
+        }
+    }
 
     /** Tailscale is the VPN that is on: only its own network has a 100.64/10 address. */
     static boolean tailscale() {

@@ -114,6 +114,26 @@ final class RemoteLayout {
         return true;
     }
 
+    /** The blocks shown, from top to bottom, with the link card first or last. */
+    List<String> visible() {
+        List<String> v = new ArrayList<>();
+        for (String id : order) if (!hides(id)) v.add(id);
+        if (!hides("link")) v.add(linkAbove ? 0 : v.size(), "link");
+        return v;
+    }
+
+    /** Those blocks in another order. A hidden one keeps its place among them. */
+    void arrange(List<String> shown) {
+        List<String> v = new ArrayList<>(shown);
+        if (v.remove("link")) linkAbove = shown.indexOf("link") == 0 && !v.isEmpty();
+        List<String> now = visible();
+        now.remove("link");
+        if (v.size() != now.size() || !v.containsAll(now)) return;
+        int n = 0;
+        for (int i = 0; i < order.size(); i++) if (!hides(order.get(i))) order.set(i, v.get(n++));
+        settle();
+    }
+
     @Override public String toString() {
         StringBuilder b = new StringBuilder("v1|order=");
         b.append(String.join(",", order)).append("|hide=").append(String.join(",", hidden))

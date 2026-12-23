@@ -10,6 +10,198 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-23
+
+### Added
+- **Windows, Linux: mini apps are ready from the start.** Whoever never set them up finds four in the second window: Now on TV, Quick keys, Sleep timer and the new TV tools. They follow the chosen TV.
+- Windows, Linux: new mini app “TV tools”: screenshot, inputs, settings, optimising and restart, as far as the chosen TV has them.
+- Windows, Linux: Quick keys hides a key that can't work on the chosen TV; Sleep timer hides on a TV it can't turn off.
+- **Android: arranging the remote is a picture now.** Settings → Panel layout shows the remote itself: drag a block by its dots or hold it, take it off with the minus, put it back from "Add". Presets, key sizes, styles and shapes are pictures too. The pencil on the main screen opens the same picture; a tap on the app tiles or your own keys opens them for changes. The page's words no longer run into the clock.
+- **Android: the TV's window is redrawn**: memory and storage with bars, the facts in cards, the actions as buttons with icons, restart apart from them.
+- **Android: a new look for the gamepad**: a real cross, A B X Y in their colours, sticks that light up towards where they are pushed. Every key is where it was.
+- **The first steps show the TV's menus in English** to everyone whose FlingPort isn't in Russian.
+- **Windows, Linux: arranging the panel is a picture now.** Settings → Panel layout shows the panel in small: drag a block to its place, take it off with the minus, put it back with the plus, or use Ctrl + ↑ / ↓. Presets, key sizes, styles, shapes and tiles per row are pictures.
+- **Windows, Linux: mini apps are pictures in Settings.** The page shows the cards as they look: one click adds one, dragging changes the order, the minus takes one off. "Set up…" shows the card and ordinary fields; JSON is one press away.
+- Windows, Linux: “Connect TV” shows the chosen TV: memory and storage with bars, screen, how long it has been on, the number of apps. The commands are buttons with icons, restart apart from them.
+- Android: a film of 10 minutes or more sent from the phone goes on from where you left it. The phone keeps no file names for this.
+- Android: with Fling Agent on the TV, what plays, the open app and the volume show as soon as they change, and apps open quicker.
+- Windows, Linux: Settings → About → "Network diagnostics": whether the chosen TV answers and, if not, the likely reason and what to do (no home network, another network, a VPN in the way, the TV off), and the last 60 checks in numbers. "Copy statistics" copies them without addresses or names.
+- Windows, Linux: Studio: a wide window with TVs, remote, what plays, queue, scenes and mini apps side by side. One switch, Mini / Standard / Studio, is in Settings → Appearance and in the panel's menu.
+- Windows, Linux: Library: add your folders with films, series, music and photos, search them and send them to the TV. “Send files…” → “Library…”. It remembers where you stopped, offers the next episode, and plays a season from here to the end.
+- Windows, Linux: several TVs at once: volume, mute, pause and off, with a result for each TV.
+- Windows, Linux: scenes can start by themselves every day, have a Stop button, and stop at the step that failed and say why.
+- Windows, Linux: move settings: appearance, panel layout, scenes, apps and the TV list in one file, without keys.
+- Browser extension: a queue, the same as in the panel. Add the tab, a link or a video and change the order; pick one of several videos on a page.
+- Windows: what plays on the TV in Windows' own media controls, with pause, previous and next (Settings → Casting, off by default).
+- Linux: what plays on the TV in the system's media controls and on the lock screen; the media keys control it (Settings → Casting, off by default).
+- Windows: “Cast to TV with FlingPort” in the menu of video, music and picture files (Settings → Casting, off by default).
+- Windows, Linux: Tab walks through the panel's buttons, Enter presses, Esc leaves. Buttons, sliders and switches have names for a screen reader.
+- Windows, Linux: yt-dlp is updated between FlingPort releases: only official releases with a checked signature, with a step back when a new version is worse. Switch: Settings → About.
+- Windows, Linux: Favourites and Quick keys have a settings form instead of JSON. The mini app “Break” sends a notification when it ends while the panel is closed.
+- Windows: when Windows Firewall keeps the TV from the files on your computer, FlingPort says so and opens the right Windows page.
+- Windows, Linux: “Connect” downloads ADB from Google by itself when it is missing; without internet it says so.
+- Android: two columns on tablets, on the main screen and in Settings.
+- Android, macOS: when a TV doesn't answer, FlingPort says why: no network, another network, a VPN in the way, no permission (macOS), or the TV is off.
+- A privacy page: what goes to the internet, what is kept where, how to delete everything. Docs: how to install FlingPort on Android from 2027.
+- Releases can be signed with a second, spare key (its place is still empty).
+- macOS: “TV details…” shows the TV's memory and storage with bars and its facts in cards; from there you can also close the app on the screen, open the TV's settings or restart the TV.
+- Android TV: a problem Fling Agent finds (heat, storage, memory, Wi-Fi) also stands in large letters in the corner of the TV's picture; over a film only heat does. Its notification says when the picture is dimmed and can bring back full brightness.
+
+### Changed
+- macOS: the panel's Connection, Theme and Settings icons have their names under them, and the mini view names Back, Home and Power. In languages where the words don't fit, the icons keep their tooltips.
+- Windows, Linux: the panel's buttons keep their words at every key size, and sending files has one name everywhere: File to TV.
+- Windows, Linux: the panel opens about 0.3 s sooner when FlingPort starts, and a second start hands its command to the running FlingPort without loading the interface.
+- Windows, Linux: the helper that casts loads only what casting needs.
+- Windows, Linux: on battery with the panel closed FlingPort wakes up less often while something plays.
+- Windows, Linux: a Samsung, LG, Philips, Panasonic, Kodi or DLNA device chosen directly shows its real volume and mute. TVs that don't tell their volume get −, Mute and + buttons instead of a slider that looked like “muted, 50 %”. The crossed speaker now means muted only.
+- Climate (Windows, Linux): an address without a port works, the test shows what it found, the lists show present values, and while Home Assistant restarts FlingPort says so and comes back by itself.
+- Windows, Linux: mini apps have a short description each, the most used first.
+- Windows, Linux: a wrong pairing code says what to do; a file the TV can't play gives one message with the reason; actions refused from the tray or a hotkey are no longer silent.
+- Windows, Linux: debugging (ADB) is marked as optional in “Connect TV”, and LIVE, screenshots, dimming and the mouse no longer ask for it on TVs that never have it.
+- All text fits in small windows, with 200 % scaling and in long languages: rows wrap, page lists turn into icons (Windows, Linux, Android, macOS; also in the Android widgets).
+- Windows, Linux: the cards of FlingPort's own mini apps are redrawn: larger keys with pictures, a ring for the time left in Break. They speak all 31 languages of FlingPort and run right to left in Arabic.
+- Windows, Linux: in Settings → General the list of languages opens on a press; the guide, the log, the report and the settings folder are buttons with icons.
+- Android: more app tiles than fit in two lines are behind “5 more”, so the keys below stay under the thumb.
+- Android: Settings, the TV list, the TV's apps, “Optimise TV”, installing an APK, infrared and the TV keys are redrawn: pictures of the themes, widgets and icons, facts in cards, actions with icons, removal apart in red. Questions look like the rest of the app.
+- Android: the list of infrared brands has a search, and “Optimise TV” can pick all the safe items at once.
+- Android: LIVE and the gamepad say what they are waiting for (“Allow debugging?” on the TV too) and have a “Retry” button. In the gamepad the phone's volume keys change the TV's volume.
+- Android: a minute after FlingPort leaves the screen its connections to the TV close, which saves the battery. They open again when you come back.
+- Android: a widget shows when a key didn't reach the TV. The splash screen matches the chosen look.
+- Windows, Linux: the sleep timer follows the clock after the computer wakes.
+- Vimeo and Dailymotion are no longer promised: they don't give their videos to other programs. Clear messages when a page gives no video.
+- If FlingPort's page on GitHub disappears, the app says so once; Android no longer asks for a GitHub token then.
+- The README starts with three steps; the details moved to docs.
+- Windows, Linux: less work at the start and less memory: only the language in use is read, not all 29, and the guide gives its memory back after it is closed. With ADB connected and the panel open, adb is no longer started every two seconds when the TV tells its volume itself.
+- Clearing the recent list asks first, in the panel and in the browser extension: it is one list.
+- Windows, Linux: the panel's menu has icons, and pictures of the three views.
+- Climate mini app (Windows, Linux): a new look with large − and + keys, a temperature scale and modes with icons.
+- macOS: arranging the panel is a picture now, and the keyboard shortcuts are tiles.
+- Android: arranging the remote: leaving with Back says that the changes weren't saved and can bring them back.
+- Android: the sleep timer and the menus of your own keys look like the rest of the app.
+- Android: with only debugging connected, the remote is on top and the offer to pair is a small line under it.
+- Android: when a TV doesn't answer, the screens for its apps, “Optimise TV” and installing say why and offer to try again.
+- Android: an older Fling Agent on the TV is updated by itself, once and not while something plays; its permissions and settings stay.
+- Windows, Linux, macOS: “Control from the keyboard” is a row with an icon that says what the keyboard does now, and a click anywhere on it switches it. The compact view has it too.
+- macOS: the mini apps, their names in Settings too, speak all the languages of FlingPort.
+- macOS: names for VoiceOver on the remote's keys, sliders and fields; ⌘C, ⌘V and ⌘A work in text fields.
+- macOS: with the panel closed FlingPort no longer asks the TV for its volume.
+- Windows, Linux, macOS: the compact view offers "File to TV" when no page is open. On Windows and Linux it takes the place of the browser extension's Install button; the full view still offers the extension.
+- Windows, Linux, macOS: Connection, Theme and Settings stand in the panel's last row, beside the TV's name; a click on the name picks another TV. On Windows and Linux their names are under the icons where they fit, in the compact view too (Back, Home and Power as well), and Tab and a screen reader reach the TV's name.
+- Windows, Linux: messages stand at the top of the panel. While it is open, notifications appear there instead of over it.
+- Windows, Linux: the panel says that the browser extension is optional, and "Don't show" puts its offer away.
+- Windows, Linux: the second window's button says what it opens: "Casting", with a casting icon.
+- The browser extension has the look of the panel: the TV and the settings on top, one clear key for the tab, what plays in a card of its own with −30 and +30, and a new settings page and YouTube card.
+- The browser extension speaks all 31 languages of FlingPort, Arabic from right to left.
+- The browser extension says why the TV doesn't answer, when FlingPort is busy or waits for your “Allow”, and which of the two is out of date, and offers “Search again” when there is no TV. Its recent casts are one list with FlingPort's.
+
+### Removed
+- LIVE: the tips at the first start (Windows, Android). They covered keys or could hardly be seen; the guide has the same.
+- Windows, Linux: ezMod is no longer in the Catalog. On a TV that has it, it stays as it is.
+
+### Fixed
+- Android: Retry in TV apps and Optimise TV makes the TV ask for permission; before, nothing happened.
+- Android: long widget messages are shown in full, and words no longer break in two on small phones with large text.
+- Android: the same things have the same names on the phone and the PC.
+- Sending a file to a Samsung, LG or Roku TV without a network says “No network” instead of nothing.
+- Linux: the panel no longer closes itself when it is opened again quickly, and words fit the wider fonts.
+- Linux: “Install the extension” opens the Extensions page in Chrome, Chromium, Brave, Edge or Vivaldi.
+- Pairing: after a wrong code the field is empty for the new one, and a dropped connection no longer promises to come back by itself.
+- A key pressed while the TV stays silent gets an answer, and the panel comes back after choosing a file.
+- Sending a file while another one plays no longer cuts the new one off.
+- Fixed a crash while a cover was loading.
+- Linux: the panel no longer hides behind its second window on sway and on Wayland without XWayland.
+- Linux: no black corners without a compositor, KDE's blur follows the round corners, no extra taskbar buttons, no empty line in the tray menu.
+- Linux: “As the system” follows the desktop's dark setting on Ubuntu 24.04 and Debian 12 too.
+- Linux: when a firewall keeps the TV from a file, FlingPort says so and gives the command.
+- Linux: the update downloads the right file and shows the command that installs it.
+- Linux: FFmpeg from the Catalog installs; the Downloads folder is found in every language.
+- macOS: the panel's left edge was cut off in Italian, and in the narrow panel in Spanish, French, Greek, Turkish, Uzbek and Armenian.
+- macOS: VoiceOver reads the Theme and More menus once.
+- Linux: `fling uninstall` removes FlingPort and everything its installer brought; your settings stay.
+- Linux: an update closes a FlingPort that doesn't answer, instead of leaving two open.
+- Linux: installs on Ubuntu 22.04, on Fedora with the newest Python and on openSUSE; the installer names commands that work there.
+- Linux: after a system upgrade with a newer Python FlingPort says what to do instead of not starting.
+- Linux: sharp icons in every size, one icon in the dock, home folders with spaces.
+- Linux: mini apps can be installed again with the current PyQt6; before, the install could never succeed.
+- Linux: FlingPort quits properly when the session ends, and says so when shortcuts are not available or nothing can open a link.
+- Linux: FlingPort's data and log folders can be read only by their owner.
+- Windows, Linux: a wrong port number or a damaged list in the settings file no longer keeps FlingPort from starting.
+- **Windows: updates that install themselves were stopped by FlingPort's own guard** since 0.13.0: it looked for the setup under its old name in the signed list. The list of this release has both names, so 0.13.x can install it, and the guard knows both from now on.
+- Windows, installed from source: Fling Agent, the names and icons of TV apps and the TV menu pictures are included.
+- Windows, Linux: after the computer slept, the TVs are checked at once, and an answer from before the sleep no longer counts.
+- Windows, Linux, macOS: a Samsung or LG link that died without a word (the TV's Wi-Fi dropped) is noticed within 20 s and opened again (on macOS with the next key); before, the first keys went nowhere. A TV that never answers a ping is left as it was.
+- Windows, Linux: two quick clicks on the shortcut no longer open two FlingPorts.
+- Windows, Linux: LG: binary data between two answers no longer spoils the text.
+- Android: after a change of network, a slow answer from the old one no longer replaces the new state.
+- Windows, Linux: “Send files…” now works on Samsung, LG, Roku, Panasonic, Kodi and DLNA; before, only dropping a file on the panel did.
+- Windows, Linux: an automatic update no longer cuts off a film, a slideshow or a sleep timer.
+- Windows, Linux: a damaged, empty or locked settings file no longer loses your TVs: FlingPort goes back to the settings of its last start. It also starts with a wrong value in the file, saves to a read-only one, and says so when it can't save.
+- Windows, Linux: when someone else casts to the TV, the queue waits and the slideshow pauses. If playback breaks off, the place is remembered instead of copying the film to the TV.
+- Windows, Linux: “Quit” always quits, also with Settings open; the uninstaller closes a running FlingPort on Linux too.
+- Windows, Linux: updates are looked for again after the clock was wrong; the tray menu no longer uses more memory with every opening; the log no longer grows without limit.
+- Windows, Linux: when a Samsung or LG rejects a key or an app, FlingPort says so. A new TV of another make at the old one's address is recognised.
+- Windows, Linux: holding − or + no longer goes on changing the volume after you let go when the TV is slow.
+- Windows, Linux: a second click during the first-run welcome brings it forward instead of opening another one.
+- Wi-Fi for guests: QR codes work with names and passwords in any script. The Mac's card speaks all of FlingPort's languages.
+- Windows: “Start at login” shows when Task Manager has switched it off, and an update no longer switches it on again. A pinned icon and its window are one taskbar button.
+- Linux: FlingPort starts after a clean install on Ubuntu and Arch (a missing Qt package); the installer names a missing graphics library and gets a newer Python when the system's is too old. Notices work without notify-send.
+- Android: the sleep timer survives a restart of the phone; before, the TV stayed on.
+- Android: the gamepad and the phone's sound on the TV connect again by themselves after a break. LIVE and the gamepad notice within seconds that the TV lost its power or Wi-Fi.
+- Android: LIVE goes on with another video format when the TV's H.265 doesn't work.
+- Android: while the TV plays a film from the phone, the locked phone no longer falls asleep and cuts it off.
+- Android: an album starts without reading every photo first. A file the TV can't open gives a message instead of an endless “Contacting the TV…”.
+- Android: Play and Pause on headphones do what they say, not the opposite.
+- Android: a TV that never finishes its answer, or answers with nonsense, no longer blocks the keys or closes the app. With no space left on the phone, the saved TV certificates stay.
+- macOS: mini apps and desktop remotes no longer say a key was sent when a Samsung, LG or Roku didn't get it; an LG remote whose connection died comes back by itself.
+- YouTube links still start on the TV when yt-dlp can't read YouTube.
+- Browser extension: with the keyboard, Space presses the button you are on; before, it paused the TV.
+- macOS: a Samsung token or an LG key goes only to its own TV, as on Windows and Linux.
+- macOS: icons of the TV's apps are asked for again when reading them failed, also for a new favourite and another TV.
+- Windows, Linux: the keyboard's Next and Previous move FlingPort's own queue; before, they went to the TV as a key.
+- Windows, Linux: a DLNA TV that needs a moment to open a file is asked to play it again instead of showing an error.
+- Windows, Linux: one TV whose answer never ends no longer holds up casting to the others.
+- Windows: the script installers keep `%VARIABLES%` in the user's PATH as they are.
+- Climate: a Home Assistant with a public IPv6 address beside its home one is no longer refused; a target set just before changing the mode no longer reaches the new mode; after an answer that got lost the thermostat is read again at once; a refused token is not forgotten by a late reading. Long names and modes fit on the card.
+- Windows, Linux: the sleep timer no longer sends the power key to a Panasonic that is already in standby.
+- Building from a source archive without git works, and the Windows build starts the finished program once before it is packed.
+- Android: files sent to a Samsung, LG and other TVs without Cast no longer stop when the phone's screen goes off, and have the same card in the notifications as on Chromecast.
+- Android: a shared link or file is no longer sent to the TV again when FlingPort is reopened from the recent apps.
+- Android: albums of hundreds of photos can be sent. A second file, or Pause, while a file is still loading no longer stops it.
+- Android: errors of files sent to the TV are shown in full; sharing an unsupported file says so.
+- Android: TVs you saved are in the chooser even when nothing answers, for example away from home.
+- Android: a TV that stops answering or reading no longer hangs an installation.
+- Android: with only a few app tiles the lower half of the remote could disappear.
+- Android: the preview of the player card in Settings turned pale after the screen was rotated.
+- Android: “Retry” is offered again when a TV doesn't answer over Tailscale, ZeroTier or NetBird.
+- Android: over debugging alone, the app shown as open no longer stays the first one seen on TVs that keep no record of it, such as some Xiaomi sticks.
+- Windows, Linux: a broken answer from a Samsung or LG could close FlingPort.
+- Windows, Linux: “Connect TV” shows what a slow TV did tell, instead of nothing.
+- Windows, Linux: “Browser extension” was in Russian in other languages, the home screen was called “Tvlauncher”, and the panel showed a volume slider without a TV.
+- Windows, Linux: a TV that refused Fling Agent isn't asked again each time it wakes.
+- Mini apps: a setting could be lost when the JSON was left half typed and another field was changed. Long words no longer break in two on narrow cards.
+- macOS: ⌫ takes the chosen block off in the panel layout.
+- macOS: an agent on the TV put there by another build of FlingPort is replaced, and a newer one is kept; before, neither ever happened. After a refusal the TV isn't asked again for a day, and nothing is installed while something plays.
+- macOS: a TV that answers with nonsense or without end no longer closes FlingPort or fills the memory, and neither does LIVE when scrcpy prints without end. LIVE says that the TV isn't answering when it drops.
+- macOS: after the Mac woke from sleep, keys could go nowhere for up to 20 seconds. A sleep timer that ran out while the Mac slept no longer turns the TV off the next morning.
+- macOS: “Turn off” and typed text no longer go to another TV chosen in the meantime, and quick key presses while the remote is connecting arrive in their order.
+- macOS: on a Mac set to Arabic the volume sliders worked backwards and keys of the remote were swapped.
+- macOS: mini apps from 0.13.4 get their updates.
+- macOS: the log no longer grows without limit, and TV names and notices are no longer written to it.
+- Subtitles: "Episode 1" no longer takes those of "Episode 10"; one damaged byte doesn't spoil the whole file; a .vtt without its first line and an empty line in .ass work.
+- A photo slideshow goes on when “repeat one” is on. On macOS “Stop casting” now stops the slideshow too.
+
+### Security
+- Windows, Linux: FlingPort asks once before a browser extension it doesn't know may control the TV or see what plays; an older one of its own is asked about too. Its present extension in Chrome and Edge is let in without a question. Settings can ask again.
+- macOS: FlingPort asks once before a browser extension it doesn't know may control the TV; “Don't Allow” is the default, and Settings can ask again. What plays is hidden from such extensions until you allow one; after that another may still be able to read it. Tried with Chrome and Firefox, not with Safari.
+- Windows, Linux: another account signed in on the same computer can't use your FlingPort, and silent connections no longer keep the browser extension out.
+- Windows, Linux: a page on the internet can't send the TV to an address in your home network by naming it as its video.
+- The browser extension sends no cookies to FlingPort, and no name or password from a page's address unless you cast that page.
+- Windows, Linux, macOS: a file cast from the computer is served only through a random link given to the TV, no longer to any device that asks for it.
+- Windows, Linux: another browser extension could make FlingPort send a file of this computer to the TV. Titles and TV names could make it open a file or a network share, and a TV's answer could send it to another address. All fixed.
+- Windows, Linux, Android: a paired Samsung or LG TV at a new address or with another certificate asks “Allow?” once more: its key no longer goes to any device that names itself like it.
+- Windows, Linux: the report for the developer no longer holds recent links, file names, titles, the Bravia key or the user name. Casts from private windows are not written to the recent list.
+- Linux: converted photos and subtitles are kept in your own folder instead of /tmp, and the command socket is no longer shared by all users.
+
 ## [0.13.6] - 2026-12-22
 
 ### Added
@@ -2045,7 +2237,7 @@ scrcpy, and signed releases with a guard on Windows. Android casts files from th
 
 - Windows: **signed releases** and **fling-guard**. Every release carries `SHA256SUMS.txt` with a
   minisign signature made with the Fling release key — see
-  [SECURITY.md → Is my copy the real Fling?](SECURITY.md#is-my-copy-the-real-fling). The guard
+  [SECURITY.md → Is my copy the real Fling?](SECURITY.md#is-my-copy-the-real-flingport). The guard
   starts with Fling, checks the installed files against a signed list, lets only listed or
   trusted programs run as Fling's children, and stops a child that keeps 30% of the CPU for 90 s.
 - Desktop: **Settings** window (gear in the panel's corner, the tray menu, `fling settings`):

@@ -80,7 +80,8 @@ private struct SleepNoProcesses: ProcessRunning {
             state.selectedDevice = tvA
             c.setSleep(minutes: 30)
             let o = object(await bridge([.sleep], p).call("sleep.get", "{}"))
-            #expect((o?["until"] as? Double).map { Int(($0 / 1000).rounded()) } == c.sleepDeadline.map { Int($0.timeIntervalSince1970.rounded()) })
+            let until = try? #require(o?["until"] as? Double), end = try? #require(c.sleepDeadline)
+            #expect(abs((until ?? 0) / 1000 - (end?.timeIntervalSince1970 ?? 9)) < 0.01)        // whole seconds could round apart
         }
     }
 
@@ -238,6 +239,45 @@ private struct SleepNoProcesses: ProcessRunning {
         #expect(!center.upgrade(try package("1.0.0", #""state""#, js: "// other")))
         let file = center.installedFiles("MMM-Demo").appendingPathComponent("MMM-Demo.js")
         #expect(try Data(contentsOf: file) == FakeModule.js)
+    }
+
+    /// Added in 0.13.4 as MMM-Flingport…: today's files under the card's own name, unless somebody changed the copy.
+    @Test func aCardWithTheOldNameGetsTodaysFilesAndKeepsItsName() throws {
+        func files(_ name: String, _ version: String, _ more: String = "") throws -> WidgetPackage {
+            try WidgetPackage(files: [name + ".js": Data("Module.register(\"\(name)\", {});\(more)".utf8), name + ".css": Data(".\(name) {}\r\n".utf8),
+                                      "package.json": Data(#"{"version":"\#(version)"}"#.utf8)])
+        }
+        let root = FakeModule.tempFolder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let center = WidgetCenter(library: WidgetLibrary(root: root))
+        let was = try files("MMM-FlingportDemo", "1.0.0"), now = try files("MMM-FlingPortDemo", "1.1.0").named("MMM-FlingportDemo")
+        #expect(now.digest == (try files("MMM-FlingportDemo", "1.1.0")).digest)
+        #expect(center.install(was, hosts: []))
+        #expect(!center.upgrade(now), "changed by somebody")
+        center.shippedUnderOldName = [was.digest]
+        #expect(center.upgrade(now))
+        #expect(center.widgets.map(\.id) == ["MMM-FlingportDemo"] && center.widgets[0].version == "1.1.0")
+        #expect(center.upgrade(try files("MMM-FlingportDemo", "1.2.0")), "and the next version too")
+    }
+
+    /// The PC's folder_digest of the same two files.
+    @Test func theDigestIsThePCs() throws {
+        let p = try WidgetPackage(files: ["MMM-Demo.js": FakeModule.js, "t/en.json": Data("{\r\n}".utf8)])
+        #expect(p.digest == "c65abb5938a4e0d5c401d91b41d053c99d0c84b675732ad00be76e3cc2204c8d")
+    }
+
+    /// The modules in the repo (when the test runs inside it) can take an old name.
+    @Test func theBundledModulesCanTakeAnOldName() throws {
+        var dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        while dir.path != "/", !FileManager.default.fileExists(atPath: dir.path + "/desktop/mm/modules/own.json") { dir.deleteLastPathComponent() }
+        guard dir.path != "/" else { return }
+        let modules = dir.appendingPathComponent("desktop/mm/modules")
+        for name in try FileManager.default.contentsOfDirectory(atPath: modules.path) where BundledWidget.isOwn(name) {
+            let p = try WidgetPackage.read(folder: modules.appendingPathComponent(name))
+            let old = name.replacingOccurrences(of: "MMM-FlingPort", with: "MMM-Flingport"), q = try p.named(old)
+            #expect(q.module.name == old && q.module.permissions == p.module.permissions)
+            #expect(q.files.count == p.files.count && !q.files.values.contains { String(decoding: $0, as: UTF8.self).contains(name) })
+        }
     }
 
     /// Weather left the set in 0.13.6: the card someone added in 0.13.5 is still "Погода", and it isn't offered again.

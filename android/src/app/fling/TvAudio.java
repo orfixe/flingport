@@ -154,7 +154,7 @@ final class TvAudio {
             List<String> c = new ArrayList<>(), all = new ArrayList<>();
             for (Discovery.Device d : sam.known()) {
                 all.add(d.host);
-                if (sam.hasToken(d.host)) c.add(d.host);
+                if (sam.knows(d.host)) c.add(d.host);
             }
             if (c.isEmpty()) c = all;
             return c.size() == 1 ? c.get(0) : null;
@@ -557,9 +557,9 @@ final class TvAudio {
         c.setRequestMethod("POST");
         c.setRequestProperty("Content-Type", "text/xml; charset=\"utf-8\"");
         c.setRequestProperty("SOAPACTION", "\"" + RC + "#" + action + "\"");
-        try (OutputStream o = c.getOutputStream()) { o.write(body.getBytes(StandardCharsets.UTF_8)); }
-        try (InputStream in = c.getInputStream()) {
-            return new String(Samsung.readAll(in, 8192), StandardCharsets.UTF_8);
+        try (Limit all = new Limit(c::disconnect, 7500)) {
+            try (OutputStream o = c.getOutputStream()) { o.write(body.getBytes(StandardCharsets.UTF_8)); }
+            try (InputStream in = c.getInputStream()) { return new String(Samsung.readAll(in, 8192), StandardCharsets.UTF_8); }
         } finally { c.disconnect(); }
     }
 }

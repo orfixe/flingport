@@ -106,9 +106,9 @@ fn verify(file: &Path, sig: &Path) -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    match check::verify(&data, &sig_text) {
-        Ok(tc) => {
-            println!("OK: signed by the Flingport release key\ntrusted comment: {tc}");
+    match check::verify_by(&data, &sig_text) {
+        Ok((key, tc)) => {
+            println!("OK: signed by the Flingport {key}\ntrusted comment: {tc}");
             ExitCode::SUCCESS
         }
         Err(e) => {

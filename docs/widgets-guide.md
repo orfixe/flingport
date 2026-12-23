@@ -93,8 +93,9 @@ The installed copy is separate from your folder: after a change, add it again.
 
 ## 4. Settings
 
-`defaults` are the settings a mini app has before anyone changes them. In FlingPort, **Settings → Mini apps → Set up…** opens them as
-JSON, and the user's values replace the defaults one by one:
+`defaults` are the settings a mini app has before anyone changes them. In FlingPort, **Settings → Mini apps → Set up…** shows
+a field for each number, text and yes / no (on Windows and Linux); **Mini app settings (JSON)** there opens all of them as JSON. The user's
+values replace the defaults one by one:
 
 ```js
 defaults: { text: "Hello", size: "medium", showClock: false }
@@ -137,7 +138,8 @@ Each call needs a permission, listed in `package.json` and approved by the user 
 | `launch` | open a link on the TV | `flingport.launch("https://…")` |
 | `climate` | see the room temperature from Home Assistant | `flingport.climate.get()`, `flingport.on("climate", fn)`, `flingport.climate.setup()` |
 | `climate.set` | change the thermostat | `flingport.climate.set(id, {target: 21})` |
-| `sleep` | turn the TV off on a timer: FlingPort's own sleep timer, the one in the panel's menu (Windows and Linux) | `flingport.sleep.get()`, `flingport.sleep.set(30)` (minutes, 0 cancels), `flingport.on("sleep", fn)` |
+| `sleep` | turn the TV off on a timer: FlingPort's own sleep timer, the one in the panel's menu | `flingport.sleep.get()`, `flingport.sleep.set(30)` (minutes, 0 cancels), `flingport.on("sleep", fn)` |
+| `tools` | only for "TV tools", the card that comes with FlingPort: a screenshot, the inputs, settings, optimising, a restart. FlingPort compares the module's files with its own, so another module that asks for it doesn't get it, whatever its name | — |
 
 Ask only for what the mini app uses: people read the list before they say yes. Without the permission the call's Promise fails.
 

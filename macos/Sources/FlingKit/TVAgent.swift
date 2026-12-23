@@ -11,14 +11,14 @@ import Darwin
 /// it opens apps by their launcher entry and dims the picture (a black layer, 0–80 %).
 ///
 /// Control link: `adb forward tcp:0 localabstract:fling-agent`, one JSON object per line. The
-/// agent opens with `{"ev":"hello","proto":1,"code":8,"features":[…],"perm":{…}}`; requests
+/// agent opens with `{"ev":"hello","proto":1,"code":9,"features":[…],"perm":{…}}`; requests
 /// `{"id":n,"op":…}` get `{"id":n,"ok":true,…}` or `{"id":n,"ok":false,"err":"…"}`. Ops: ping, now,
 /// launch {pkg | uri}, volume [set | delta | mute], health, sub {events}, dim [level].
 public enum TVAgent {
     public static let package = "app.fling.tv"
     public static let apkName = "tv-agent"
     /// android/tvagent/AndroidManifest.xml versionCode; an older agent on the TV is updated.
-    public static let versionCode = 8
+    public static let versionCode = 9
     public static let service = package + "/.AgentService"
     static let socketName = "fling-agent"
     /// The dimming levels the panel offers (the agent caps at 80).
@@ -120,25 +120,49 @@ public enum TVAgent {
 
     static func object(_ line: String) -> [String: Any]? {
         guard let d = line.trimmingCharacters(in: .whitespacesAndNewlines).data(using: .utf8), !d.isEmpty else { return nil }
-        return (try? JSONSerialization.jsonObject(with: d)) as? [String: Any]
+        return (try? SafeJSON.object(with: d)) as? [String: Any]
     }
 
     // MARK: - on the TV (blocking: call off the main actor)
 
-    /// Installs or updates the agent, grants what it needs, starts it. "ok", or why not.
-    public static func ensure(ip: String, adb: ADBClient, apk: String?) -> String {
+    enum Outcome: Equatable, Sendable {
+        case ok
+        /// It has to be installed, but somebody is watching.
+        case later
+        /// The TV didn't say what it has: nothing was touched.
+        case unknown
+        /// Why not. `decided`: the TV or the person at it said no (or left its question unanswered).
+        case failed(String, decided: Bool)
+    }
+
+    /// Installs or updates the agent, grants what it needs, starts it. `mayInstall` is asked only when an install is due.
+    static func ensure(ip: String, adb: ADBClient, apk: String?, mayInstall: () -> Bool = { true }) -> Outcome {
         func sh(_ cmd: String, _ t: TimeInterval = 12) -> String {
             guard let r = try? adb.shell(ip, cmd, timeout: t) else { return "" }
             return r.stdout + r.stderr
         }
-        if installedCode(sh("dumpsys package \(package) | grep -m1 versionCode=")) < versionCode {
-            guard let apk else { return "tv-agent.apk is missing from this FlingPort" }
-            // port: another build's copy is replaced, a newer one kept (TVHelperInstall)
-            if let why = TVHelperInstall.install(package, apk: apk, ip: ip, adb: adb) { return why }
+        // grep's exit 1 is "not there"; a lost link isn't
+        guard let r = try? adb.shell(ip, "dumpsys package \(package) | grep -m1 versionCode=", timeout: 12), !r.timedOut,
+              r.exitCode == 0 || (r.exitCode == 1 && r.stderr.isEmpty) else { return .unknown }
+        let there = installedCode(r.stdout)
+        func start() {
+            let sdk = Int(sh("getprop ro.build.version.sdk", 8).trimmingCharacters(in: .whitespacesAndNewlines))
+            for c in grantCommands(sdk: sdk) { _ = sh(c) }
         }
-        let sdk = Int(sh("getprop ro.build.version.sdk", 8).trimmingCharacters(in: .whitespacesAndNewlines))
-        for c in grantCommands(sdk: sdk) { _ = sh(c) }
-        return "ok"
+        if there < versionCode {
+            guard let apk else { return .failed("tv-agent.apk is missing from this FlingPort", decided: false) }
+            guard mayInstall() else {
+                if there > 0 { start() }          // the one it has goes on working
+                return .later
+            }
+            // port: another build's copy is replaced, a newer one kept (TVHelperInstall)
+            if let why = TVHelperInstall.install(package, apk: apk, ip: ip, adb: adb) {
+                if there > 0 { start() }
+                return .failed(why.words, decided: why.code != nil || why.noAnswer)
+            }
+        }
+        start()
+        return .ok
     }
 }
 
@@ -152,6 +176,10 @@ public final class TVAgentLink: @unchecked Sendable {
     private var fd: Int32 = -1
     private var port = 0
     private var buffer = Data()
+    /// How much of `buffer` has no line end in it.
+    private var looked = 0
+    /// The agent's longest answers are a few kB; more without a line end isn't the agent.
+    static let maxLine = 1 << 20
     private var nextID = 0
     private let lock = NSLock()
 
@@ -162,7 +190,13 @@ public final class TVAgentLink: @unchecked Sendable {
 
     deinit { close() }
 
-    public var alive: Bool { lock.lock(); defer { lock.unlock() }; return fd >= 0 }
+    public var alive: Bool {
+        lock.lock(); defer { lock.unlock() }
+        // the TV restarted or slept: adb hung up, and nothing was read since
+        var b: UInt8 = 0
+        if fd >= 0, recv(fd, &b, 1, MSG_PEEK | MSG_DONTWAIT) == 0 { closeLocked() }
+        return fd >= 0
+    }
 
     /// Connects and reads the hello; false when the agent is old, not running or ADB is off.
     public func open(timeout: TimeInterval = 2) -> Bool {
@@ -186,8 +220,11 @@ public final class TVAgentLink: @unchecked Sendable {
         var one: Int32 = 1
         setsockopt(s, Int32(IPPROTO_TCP), TCP_NODELAY, &one, socklen_t(MemoryLayout<Int32>.size))
         setsockopt(s, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
+        var patience = timeval(tv_sec: 4, tv_usec: 0)          // a frozen agent whose socket is full
+        setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &patience, socklen_t(MemoryLayout<timeval>.size))
         fd = s
         buffer = Data()
+        looked = 0
         guard let line = readLine(deadline: Date().addingTimeInterval(timeout)), let h = TVAgent.hello(line) else {
             closeLocked()
             return false
@@ -283,14 +320,18 @@ public final class TVAgentLink: @unchecked Sendable {
     /// The next line from the agent, or nil (closed, or nothing before `deadline`).
     private func readLine(deadline: Date) -> String? {
         while true {
-            if let nl = buffer.firstIndex(of: 0x0A) {
+            if let nl = buffer[(buffer.startIndex + looked)...].firstIndex(of: 0x0A) {
                 let line = buffer[buffer.startIndex..<nl]
                 buffer.removeSubrange(buffer.startIndex...nl)
+                looked = 0
                 return String(decoding: line, as: UTF8.self)
             }
+            looked = buffer.count
+            if looked > Self.maxLine { closeLocked(); return nil }
             let left = deadline.timeIntervalSinceNow
             guard left > 0, fd >= 0 else { return nil }
-            var tv = timeval(tv_sec: Int(left), tv_usec: Int32((left - Double(Int(left))) * 1_000_000))
+            // never 0 and 0: that means "wait for ever"
+            var tv = timeval(tv_sec: Int(left), tv_usec: max(1000, Int32((left - Double(Int(left))) * 1_000_000)))
             setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
             var chunk = [UInt8](repeating: 0, count: 4096)
             let n = recv(fd, &chunk, chunk.count, 0)

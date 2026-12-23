@@ -39,6 +39,9 @@ final class PortServices: ObservableObject {
     @Published private(set) var bridgeError: String?
     /// The port the bridge really listens on; nil while it doesn't.
     @Published private(set) var bridgePort: UInt16?
+    /// Somebody was allowed or refused: there is something to ask again.
+    @Published private(set) var extensionsAnswered = !ExtensionQuestion.kept.isEmpty
+    private lazy var extensionDoor = ExtensionQuestion.door()
 
     struct BrowserTab: Equatable {
         let url: String
@@ -79,6 +82,7 @@ final class PortServices: ObservableObject {
                                                       reportedAt: tab.at, castURL: url)
             self.sendYouTubeChoices(track: track, captions: captions, url: url)
         }
+        state.onStopCast = { [weak self] in self?.queue.beforeOtherCast() }
         if settings.bridge { startBridge() }
         DeskRemotes.shared.start(state)
         if settings.hotkey { setHotkey(true) }
@@ -216,7 +220,8 @@ final class PortServices: ObservableObject {
         let d = UserDefaults.standard
         let own = UInt16(exactly: d.integer(forKey: "bridge_port")).flatMap { $0 >= 1024 ? $0 : nil }
         let ids = Set((d.stringArray(forKey: "bridge_extension_ids") ?? []).filter { !$0.isEmpty })
-        let b = BrowserBridge(port: own ?? BridgeHTTP.defaultPort, fixed: own != nil, allowedIDs: ids) { path, body in
+        let b = BrowserBridge(port: own ?? BridgeHTTP.defaultPort, fixed: own != nil, allowedIDs: ids,
+                              door: extensionDoor) { path, body in
             try await PortServices.shared.bridgeRequest(path, body)
         }
         b.onLost = { [weak self] why in
@@ -230,6 +235,10 @@ final class PortServices: ObservableObject {
             self?.bridgePort = why == nil ? b.port : nil
         }
     }
+
+    func extensionsChanged() { extensionsAnswered = !extensionDoor.kept.isEmpty }
+    func answerExtension(_ c: ExtensionGate.Caller, allow: Bool) { extensionDoor.answer(c, allow: allow) }
+    func askExtensionsAgain() { extensionDoor.forget() }
 
     /// The chosen TV has a remote for keys: a paired Android TV, a Samsung, an LG, Roku…
     var remoteTakesKeys: Bool {
@@ -274,7 +283,7 @@ final class PortServices: ObservableObject {
         switch action {
         case "cast":
             let url = (body["url"] as? String ?? "").trimmingCharacters(in: .whitespaces)
-            // web links only: a local path here would be served to the whole LAN by catt
+            // web links only: a page must not cast this Mac's files
             guard MediaFiles.isWeb(url) else { return ["ok": false, "error": tr("Not a web page")] }
             let src = (body["media_src"] as? String).flatMap { MediaFiles.isWeb($0) ? $0 : nil }
             let start = number("start").flatMap { $0 > 3 ? $0 : nil }
@@ -396,7 +405,8 @@ final class PortServices: ObservableObject {
         guard volumeWorker == nil else { return }
         volumeWorker = Task { [weak self] in
             while let self, let state = self.state, let one = self.volumeClicks.take() {
-                await state.stepMainVolume(one)
+                // the TV is away: the clicks still waiting must not all come once it is back
+                if await !state.stepMainVolume(one) { self.volumeClicks.drop() }
                 if !state.mainIsCast { try? await Task.sleep(for: .milliseconds(90)) }
             }
             self?.volumeWorker = nil

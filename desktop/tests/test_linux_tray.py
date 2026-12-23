@@ -12,6 +12,7 @@ from unittest import mock
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, os.path.dirname(__file__))
 import test_motion as M  # noqa: E402
+from PyQt6.QtTest import QTest  # noqa: E402
 from PyQt6.QtWidgets import QApplication  # noqa: E402
 
 F, P = M.F, M.P
@@ -152,16 +153,33 @@ class CloseWithoutTray(LinuxPanel):
         self.assertTrue(self.panel.isVisible())
 
 
+class AnotherProgramIsActive(LinuxPanel):
+    def test_opened_again_at_once_it_stays(self):
+        """Hidden and shown within 150 ms: the look after the first hiding closed the new panel."""
+        p = self.panel
+        with mock.patch.object(P, "IS_LINUX", True), mock.patch.object(QApplication, "activeWindow", return_value=None):
+            p.show_panel()
+            p.activation_changed()
+            p.hide()
+            with mock.patch.object(p, "activation_changed"):       # no focus news of the new one in between
+                p.show_panel()
+                QTest.qWait(250)
+            self.assertTrue(p.isVisible())
+            p.activation_changed()
+            QTest.qWait(250)
+            self.assertFalse(p.isVisible())
+
+
 class InstallSh(unittest.TestCase):
     def text(self):
         return (ROOT / "linux" / "install.sh").read_text(encoding="utf-8")
 
-    def test_every_package_manager_has_all_ten_names_and_an_install_command(self):
+    def test_every_package_manager_has_all_the_names_and_an_install_command(self):
         t = self.text()
         rows = re.findall(r"pm=(\w+);\s+n=\(([^)]*)\)", t)
         self.assertEqual([pm for pm, _ in rows], ["apt", "pacman", "dnf", "zypper", "apk"])
         for pm, names in rows:
-            self.assertEqual(len(names.split()), 10, pm)      # n[0]..n[9] are read below it
+            self.assertEqual(len(names.split()), 11, pm)      # n[0]..n[10] are read below it
             self.assertRegex(t, rf"\n\s+{pm}\)\s+cmd=\(", pm)
             self.assertRegex(t, rf"\n\s+{pm}\)\s+fix=", pm)
 
@@ -170,7 +188,23 @@ class InstallSh(unittest.TestCase):
         name makes `apk add` install nothing at all."""
         names = dict(re.findall(r"pm=(\w+);\s+n=\(([^)]*)\)", self.text()))["apk"].split()
         self.assertEqual(names, ["py3-qt6", "py3-dbus", "py3-gobject3", "py3-lz4", "android-tools", "scrcpy",
-                                 "pulseaudio-utils", "xprop", "qt6-qtimageformats", "libnotify"])
+                                 "pulseaudio-utils", "xprop", "qt6-qtimageformats", "libnotify", "py3-qt6"])
+
+    def test_every_package_brings_the_websockets_the_remotes_need(self):
+        """Ubuntu and Arch keep PyQt6's WebSockets apart: FlingPort was installed and never started."""
+        names = dict(re.findall(r"pm=(\w+);\s+n=\(([^)]*)\)", self.text()))
+        self.assertIn("python3-pyqt6.qtwebsockets", names["apt"].split())
+        self.assertIn("qt6-websockets", names["pacman"].split())
+        self.assertIn("PyQt6.QtWebSockets", re.search(r"qt_parts='(.*)'", self.text())[1])
+        deb = (ROOT / "linux" / "deb" / "build-deb.sh").read_text(encoding="utf-8")
+        self.assertIn("python3-pyqt6.qtwebsockets", re.search(r"^Depends: (.*)$", deb, re.M)[1])
+        aur = (ROOT / "linux" / "aur" / "PKGBUILD").read_text(encoding="utf-8")
+        self.assertIn("'qt6-websockets'", re.search(r"^depends=\((.*)\)", aur, re.M)[1])
+
+    def test_uninstall_quits_before_the_files_go(self):
+        t = self.text()
+        part = t[t.index('== *" --uninstall "* ]]'):]
+        self.assertLess(part.index("end_panel"), part.index('rm -rf "$DATA"'))
 
     def test_unknown_manager_is_told_what_only_the_system_can_give(self):
         t = self.text()

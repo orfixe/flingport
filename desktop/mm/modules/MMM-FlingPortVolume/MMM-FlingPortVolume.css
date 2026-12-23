@@ -1,6 +1,9 @@
 /* SPDX-License-Identifier: MIT */
+/* Any language: a line runs the way its own letters do */
+.MMM-FlingPortVolume .fpv-card, .MMM-FlingPortVolume .fpv-card * { unicode-bidi: plaintext }
+
 .MMM-FlingPortVolume .fpv-card {
-  text-align: left;
+  text-align: start;
   font-size: 13px;
   line-height: 1.3;
   color: var(--color-text);
@@ -9,50 +12,99 @@
 .MMM-FlingPortVolume [hidden] { display: none !important }
 
 .fpv-current {
-  font-size: 22px;
-  font-weight: 300;
   color: var(--color-text-bright);
   font-variant-numeric: tabular-nums;
 }
 
 /* the TV is there and keeps its volume to itself */
-.fpv-current.fpv-dim {
-  font-size: inherit;
-  font-weight: inherit;
-  color: var(--color-text-dimmed);
+.fpv-current.fpv-dim { color: var(--color-text-dimmed) }
+
+/* How loud: the TV now, and each of the levels */
+.fpv-bar {
+  align-self: stretch;
+  height: 6px;
+  margin: 6px 0 10px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: rgba(127, 127, 127, 0.28);
 }
 
-.fpv-row {
+.fpv-fill {
+  height: 100%;
+  border-radius: 3px;
+  background: var(--color-accent, #4a7dd6);
+}
+
+.fpv-current.fpv-dim:not([hidden]) + .fpv-bar[hidden] + .fpv-row { margin-top: 8px }
+
+/* Three alike; one grows when its word is longer, and the row wraps before a word breaks */
+.fpv-row { display: flex; flex-wrap: wrap; gap: 6px }
+
+.fpv-preset {
+  position: relative;
+  z-index: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-}
-
-.fpv-current:not([hidden]) + .fpv-row { margin-top: 8px }
-
-.fpv-preset, .fpv-edit {
+  align-items: center;
+  justify-content: flex-start;
+  gap: 3px;
+  box-sizing: border-box;
   border: 0;
+  flex: 1 1 0;
+  min-width: min-content;
+  max-width: 100%;
   margin: 0;
-  min-height: 36px;
-  padding: 8px 10px;
-  border-radius: 8px;
+  min-height: 84px;
+  padding: 8px 4px;
+  border-radius: 12px;
   font: inherit;
+  text-align: center;
+  overflow-wrap: break-word;
   cursor: pointer;
-  text-align: left;
   color: var(--color-text-bright);
-  background: rgba(127, 127, 127, 0.22);
+  background: transparent;
 }
 
-.fpv-preset:focus-visible, .fpv-edit:focus-visible {
-  outline: 2px solid var(--color-accent, #4a7dd6);
-}
-
-.fpv-preset:hover:not(:disabled), .fpv-step:hover { background: rgba(127, 127, 127, 0.32) }
-
-.fpv-preset.fpv-on, .fpv-preset.fpv-on:hover:not(:disabled) {
+/* The tile's colour: a soft layer of the accent */
+.fpv-preset::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
   background: var(--color-accent, #4a7dd6);
-  color: #fff;
+  opacity: 0.2;
 }
+
+.fpv-preset::before {
+  content: "";
+  flex: none;
+  width: 22px;
+  height: 22px;
+  background: currentColor;
+}
+
+.fpv-preset::before {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9h4l5-4v14l-5-4H4z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9h4l5-4v14l-5-4H4z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.fpv-normal::before {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9h4l5-4v14l-5-4H4zM16.5 9.5a3.5 3.5 0 0 1 0 5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9h4l5-4v14l-5-4H4zM16.5 9.5a3.5 3.5 0 0 1 0 5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.fpv-loud::before {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9h4l5-4v14l-5-4H4zM16.5 9.5a3.5 3.5 0 0 1 0 5M19 7a7 7 0 0 1 0 10'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9h4l5-4v14l-5-4H4zM16.5 9.5a3.5 3.5 0 0 1 0 5M19 7a7 7 0 0 1 0 10'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.fpv-preset b { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums }
+.fpv-preset span { max-width: 100%; font-size: 12px; line-height: 1.2 }
+
+.fpv-preset:hover:not(:disabled)::after { opacity: 0.32 }
+
+/* the level the TV stands at */
+.fpv-preset.fpv-on { box-shadow: inset 0 0 0 2px var(--color-accent, #4a7dd6) }
+.fpv-preset.fpv-on::after { opacity: 0.36 }
 
 .fpv-preset:disabled {
   opacity: 0.45;
@@ -60,48 +112,64 @@
 }
 
 .fpv-edit {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   min-height: 30px;
-  margin-top: 4px;
+  margin: 6px 0 0;
+  padding: 4px 2px;
+  border: 0;
+  border-radius: 8px;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
   background: transparent;
   color: var(--color-text-dimmed);
-  padding: 4px 2px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+}
+
+.fpv-edit::before {
+  content: "";
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background: currentColor;
+}
+
+.fpv-edit::before {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8h9M17 8h3M4 16h3M11 16h9M15 6v4M9 14v4'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8h9M17 8h3M4 16h3M11 16h9M15 6v4M9 14v4'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
 .fpv-edit:hover { color: var(--color-text-bright) }
 
-.fpv-line {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 6px;
+.fpv-preset:focus-visible, .fpv-edit:focus-visible, .fpv-range:focus-visible {
+  outline: 2px solid var(--color-accent, #4a7dd6);
 }
 
-.fpv-name { flex: 1 }
+.fpv-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 8px;
+  margin-top: 8px;
+}
+
+.fpv-name { min-width: 0; overflow-wrap: anywhere }
 
 .fpv-val {
-  min-width: 28px;
-  text-align: center;
   color: var(--color-text-bright);
   font-variant-numeric: tabular-nums;
 }
 
-.fpv-step {
-  border: 0;
+.fpv-range {
+  flex: 0 0 100%;
+  width: 100%;
+  height: 26px;
   margin: 0;
-  min-width: 34px;
-  min-height: 30px;
-  padding: 4px 6px;
   border-radius: 8px;
-  font: inherit;
   cursor: pointer;
-  color: var(--color-text-bright);
-  background: rgba(127, 127, 127, 0.22);
+  accent-color: var(--color-accent, #4a7dd6);
 }
-
-.fpv-step:focus-visible { outline: 2px solid var(--color-accent, #4a7dd6) }
 
 .fpv-note {
   margin-top: 6px;

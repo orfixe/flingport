@@ -163,6 +163,9 @@ public struct VolumeClicks: Equatable, Sendable {
         pending = max(-Self.cap, min(Self.cap, pending + delta))
     }
 
+    /// Forgets the clicks that wait.
+    public mutating func drop() { pending = 0 }
+
     /// The next click to send: +1, −1, or nil when none is left.
     public mutating func take() -> Int? {
         guard pending != 0 else { return nil }

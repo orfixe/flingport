@@ -6,10 +6,17 @@
 #   fling              interactive remote
 #   fling clip         send link from clipboard to TV (for hotkey)
 #   fling cast <URL|file>
-#   fling window       open remote in separate Konsole window
+#   fling window       open remote in a terminal window of its own
 set -uo pipefail
 
 CATT="${CATT:-$HOME/.local/bin/catt}"
+need_catt() {
+    [[ -x $CATT ]] && return
+    CATT="$HOME/.local/share/fling/venv/bin/catt"               # FlingPort's own copy
+    [[ -x $CATT ]] && return
+    CATT="$(command -v catt)" && return
+    echo "catt is not installed, the terminal remote works through it:  uv tool install catt" >&2; exit 1
+}
 DEVICE_NAME="${FLING_DEVICE:-}"
 CACHE="$HOME/.cache/fling"; mkdir -p "$CACHE"
 IPFILE="$CACHE/device-ip"
@@ -28,13 +35,27 @@ c() {   # catt with retry via rescanning if IP changed
     rm -f "$IPFILE"; "$CATT" -d "$(device)" "$@" 2>&1
 }
 
-clipboard() { qdbus6 org.kde.klipper /klipper org.kde.klipper.klipper.getClipboardContents 2>/dev/null; }
+clipboard() {   # KDE's own, any Wayland desktop, X11
+    qdbus6 org.kde.klipper /klipper org.kde.klipper.klipper.getClipboardContents 2>/dev/null && return
+    [[ -n ${WAYLAND_DISPLAY:-} ]] && wl-paste --no-newline 2>/dev/null && return
+    xclip -selection clipboard -o 2>/dev/null || xsel --clipboard --output 2>/dev/null
+}
+pick_file() {
+    if command -v kdialog >/dev/null; then
+        kdialog --getopenfilename "$HOME" "Video and audio (*.mp4 *.mkv *.webm *.avi *.mov *.mp3 *.flac *.m4a *.ogg)" 2>/dev/null
+    elif command -v zenity >/dev/null; then
+        zenity --file-selection --file-filter="Video and audio | *.mp4 *.mkv *.webm *.avi *.mov *.mp3 *.flac *.m4a *.ogg" 2>/dev/null
+    else
+        read -r -p "  Path: " f </dev/tty; echo "$f"
+    fi
+}
 notify()    { command -v notify-send >/dev/null && notify-send -a FlingPort -i video-display "FlingPort" "$1"; }
 
 cast_target() {
     local t="$1"
     t="${t#"${t%%[![:space:]]*}"}"; t="${t%"${t##*[![:space:]]}"}"   # trim
-    [[ $t == file://* ]] && t="${t#file://}"
+    # a copied file comes as file:///My%20film.mp4
+    [[ $t == file://* ]] && { t="${t%%$'\n'*}"; t="${t%$'\r'}"; t="${t#file://}"; t="${t//\\/\\\\}"; printf -v t '%b' "${t//%/\\x}"; }
     if [[ $t =~ ^https?:// || -f $t ]]; then
         echo "→ Sending: $t"
         c cast "$t"
@@ -44,14 +65,23 @@ cast_target() {
 }
 
 # --- non-interactive commands ---
+case "${1:-}" in window|-h|--help) ;; *) need_catt ;; esac
 case "${1:-}" in
     clip)
         u=$(clipboard)
         if out=$(cast_target "$u"); then notify "On TV: ${u:0:100}"; else notify "${out:-Clipboard empty}"; exit 1; fi
         exit ;;
     cast)   shift; cast_target "$*"; exit ;;
-    window) exec konsole --hide-menubar -p tabtitle=FlingPort -e "$0" ;;
-    -h|--help) sed -n 2,6p "$0"; exit ;;
+    window)
+        command -v konsole >/dev/null && exec konsole --hide-menubar -p tabtitle=FlingPort -e "$0"
+        command -v gnome-terminal >/dev/null && exec gnome-terminal -- "$0"
+        for t in xdg-terminal-exec x-terminal-emulator xterm; do
+            command -v "$t" >/dev/null || continue
+            [[ $t == xdg-terminal-exec ]] && exec "$t" "$0"
+            exec "$t" -e "$0"
+        done
+        echo "No terminal program found. Run fling-tui in the one you use." >&2; exit 1 ;;
+    -h|--help) sed -n "6,9s/^#   fling/${0##*/}/p" "$0"; exit ;;     # its own name: fling-tui, in the container fling
     "") ;;
     *) c "$@"; exit ;;   # everything else — directly to catt: fling pause, fling volume 30 ...
 esac
@@ -82,7 +112,7 @@ while true; do
     case "$k" in
         c) msg=$(cast_target "$(clipboard)" | tail -2) ;;
         u) printf '\n  Link or path: '; read -r u; msg=$(cast_target "$u" | tail -2) ;;
-        f) p=$(kdialog --getopenfilename "$HOME" "Video and audio (*.mp4 *.mkv *.webm *.avi *.mov *.mp3 *.flac *.m4a *.ogg)" 2>/dev/null)
+        f) p=$(pick_file)
            [[ -n $p ]] && msg=$(cast_target "$p" | tail -2) ;;
         ' ') msg=$(c play_toggle) ;;
         x) msg=$(c stop) ;;

@@ -70,8 +70,12 @@ Module.register("MMM-FlingPortVolume", {
 		d.row = make("div", "row", { role: "group" });
 		d.row.setAttribute("aria-label", this.translate("PRESETS"));
 		d.btns = {};
+		d.shown = {};                                 // the number on each key
+		d.fill = make("div", "fill");
+		d.bar = make("div", "bar", {}, d.fill);
 		for (const key of FlingPortVolume.PRESET_KEYS) {
-			const b = make("button", "preset", { type: "button" });
+			d.shown[key] = make("b", "");
+			const b = make("button", "preset fpv-" + key, { type: "button" }, d.shown[key], make("span", "", { textContent: this.translate(key.toUpperCase()) }));
 			b.dataset.key = key;
 			b.addEventListener("click", () => this.press(key));
 			// no mousedown/hold repeat — click only
@@ -81,27 +85,25 @@ Module.register("MMM-FlingPortVolume", {
 		d.edit = make("button", "edit", { type: "button", textContent: this.translate("EDIT") });
 		d.edit.setAttribute("aria-label", this.translate("EDIT"));
 		d.edit.addEventListener("click", () => this.edit());
-		// the levels are set with keys on the card (the page has no prompt windows, and typing may belong to the TV)
+		// the levels are set with sliders on the card (the page has no prompt windows, and typing may belong to the TV)
 		d.editor = make("div", "editor");
 		d.vals = {};
+		d.ranges = {};
 		for (const key of FlingPortVolume.PRESET_KEYS) {
 			const name = this.translate(key.toUpperCase());
 			const line = make("div", "line", { role: "group" });
 			line.setAttribute("aria-label", name);
-			const step = (delta) => {
-				const text = (delta > 0 ? "+" : "\u2212") + Math.abs(delta);
-				const b = make("button", "step", { type: "button", textContent: text });
-				b.setAttribute("aria-label", name + " " + text);
-				b.addEventListener("click", () => this.nudge(key, delta));
-				return b;
-			};
+			const range = d.ranges[key] = make("input", "range", { type: "range", min: "0", max: "100", step: "1" });
+			range.setAttribute("aria-label", name);
+			range.addEventListener("input", () => this.level(key, range.value));
+			range.addEventListener("change", () => this.keep());
 			d.vals[key] = make("span", "val");
-			line.append(make("span", "name", { textContent: name }), step(-5), step(-1), d.vals[key], step(1), step(5));
+			line.append(make("span", "name", { textContent: name }), d.vals[key], range);
 			d.editor.append(line);
 		}
 		d.note = make("div", "note");
 		d.note.setAttribute("role", "status");
-		d.root = make("div", "card", {}, d.current, d.row, d.edit, d.editor, d.note);
+		d.root = make("div", "card", {}, d.current, d.bar, d.row, d.edit, d.editor, d.note);
 		this.draw();
 	},
 
@@ -135,21 +137,25 @@ Module.register("MMM-FlingPortVolume", {
 		this.draw();
 	},
 
-	nudge (key, delta) {
-		const v = FlingPortVolume.clamp(this.levels[key] + delta);
+	/** The slider moves: the key above follows. It is written down when the slider is let go. */
+	level (key, value) {
+		const v = FlingPortVolume.clamp(value);
 		if (v === null || v === this.levels[key]) return;
 		this.levels = { ...this.levels, [key]: v };
+		this.draw();
+	},
+
+	keep () {
 		if (window.flingport && flingport.store) {
 			flingport.store.set("levels", this.levels).catch(() => {});
 		}
-		this.draw();
 	},
 
 	draw () {
 		const d = this.dom;
 		if (!window.flingport) {
 			d.row.hidden = d.edit.hidden = d.editor.hidden = true;
-			d.current.hidden = true;
+			d.current.hidden = d.bar.hidden = true;
 			d.note.textContent = this.translate("ONLY");
 			return;
 		}
@@ -158,7 +164,10 @@ Module.register("MMM-FlingPortVolume", {
 		d.edit.textContent = this.translate(this.editing ? "EDIT_DONE" : "EDIT");
 		d.edit.setAttribute("aria-label", d.edit.textContent);
 		d.edit.setAttribute("aria-expanded", String(this.editing));
-		for (const key of FlingPortVolume.PRESET_KEYS) d.vals[key].textContent = String(this.levels[key]);
+		for (const key of FlingPortVolume.PRESET_KEYS) {
+			d.vals[key].textContent = String(this.levels[key]);
+			if (d.ranges[key].value !== String(this.levels[key])) d.ranges[key].value = String(this.levels[key]);
+		}
 		// a TV that is away has no volume "now": the last one heard would be a guess
 		const there = FlingPortVolume.tvId(this.raw) !== "";
 		const cur = there ? FlingPortVolume.current(this.raw) : null;
@@ -167,10 +176,12 @@ Module.register("MMM-FlingPortVolume", {
 		d.current.textContent = cur === null
 			? this.translate("CURRENT_UNKNOWN")
 			: this.translate("CURRENT", { value: String(cur) });
+		d.bar.hidden = cur === null;
+		d.fill.style.width = (cur || 0) + "%";
 		const ok = FlingPortVolume.canPress(this.raw, this.busy);
 		for (const key of FlingPortVolume.PRESET_KEYS) {
 			const b = d.btns[key], level = this.levels[key];
-			b.textContent = this.translate(key.toUpperCase()) + " · " + level;
+			d.shown[key].textContent = String(level);
 			b.setAttribute("aria-label", this.translate("SET_TO", {
 				name: this.translate(key.toUpperCase()),
 				value: String(level)

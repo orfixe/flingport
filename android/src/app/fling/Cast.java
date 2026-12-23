@@ -33,6 +33,8 @@ final class Cast {
         void onError(String message);
         /** A background (re)connect failed: the TV is off or away. Shown as status, not as an error. */
         default void onOffline(String message) {}
+        /** What load() was asked to play won't play. */
+        default void onLoadFailed(String message) { onError(message); }
     }
 
     static final class Status {
@@ -86,6 +88,7 @@ final class Cast {
     static final String DEFAULT_RECEIVER = "CC1AD845";
     /** Nothing at all from the TV for this long, though it answers a ping every 5 s: it is gone. */
     static final int SILENT_MS = 16000;
+    static long authMs = 16_000;             // to prove what it is, all in all; not final: the check's is shorter
     private static final String SENDER = "sender-0", RECEIVER = "receiver-0";
 
     private static final Map<String, String[]> OEMBED = new HashMap<>();
@@ -124,6 +127,13 @@ final class Cast {
     // pending LOAD waiting for the default receiver to come up
     private String pendingUrl;
     private java.util.List<Media> pendingItems;
+    /** The request the last list went out with; -1: it hasn't yet. An answer to an older one is old news. */
+    private volatile int loadId = -1;
+    /** What didn't fit into the first message, until the TV plays `restOf`. */
+    private volatile java.util.List<JSONArray> rest;
+    private volatile String restOf;
+    /** A Cast message is 64 KB at most: a big album goes in parts. */
+    static final int PART = 40_000;
 
     Cast(Context ctx, Listener l) {
         this.ctx = ctx;
@@ -157,7 +167,7 @@ final class Cast {
         quietDown = false;
         dial.stop();
         if (!connected) Dial.close(sock);                   // a connection not up yet; one that is ends after its last command
-        io.execute(() -> { closeNow(); host = null; sessionId = null; pendingUrl = null; pendingItems = null; });
+        io.execute(() -> { closeNow(); host = null; sessionId = null; pendingUrl = null; pendingItems = null; rest = null; });
     }
 
     void disconnect() { io.execute(this::closeNow); }
@@ -171,9 +181,10 @@ final class Cast {
         sock = dial.open(() -> Tls.connect(h, 8009, null, 8000), () -> n == tv);
         if (n != tv) { closeNow(); throw new IOException("another TV is chosen"); }
         out = new DataOutputStream(sock.getOutputStream());
-        try {                                       // a real Cast device, no man in the middle
+        try (Limit all = new Limit(sock, authMs)) {  // a real Cast device, no man in the middle
             sock.setSoTimeout(8000);
-            CastAuth.authenticate(sock, new DataInputStream(sock.getInputStream()), out, SENDER, RECEIVER);
+            try { CastAuth.authenticate(sock, new DataInputStream(sock.getInputStream()), out, SENDER, RECEIVER); }
+            catch (IOException e) { throw all.why(e); }
             sock.setSoTimeout(SILENT_MS);           // unplugged TVs say no goodbye: the next command reconnects
         } catch (Exception e) {
             closeNow();
@@ -207,9 +218,11 @@ final class Cast {
         transportId = null;
     }
 
-    private void fail(int n, Exception e) {
+    private void fail(int n, Exception e) { fail(n, e, false); }
+
+    private void fail(int n, Exception e, boolean load) {
         if (n == tv) markDown();
-        tell(n, () -> l.onError(message(e)));
+        tell(n, () -> { if (load) l.onLoadFailed(message(e)); else l.onError(message(e)); });
     }
 
     static String message(Exception e) {
@@ -245,14 +258,16 @@ final class Cast {
     private interface Body { void run() throws Exception; }
 
     /** Runs on the writer thread, reconnecting first when needed. */
-    private void command(Body b) {
+    private void command(Body b) { command(b, false); }
+
+    private void command(Body b, boolean load) {
         final String h = target;
         final int n = tv;
         io.execute(() -> {
             try {
                 ensure(h, n);
                 b.run();
-            } catch (Exception e) { fail(n, e); }
+            } catch (Exception e) { fail(n, e, load); }
         });
     }
 
@@ -291,7 +306,8 @@ final class Cast {
                 String ns = m.str(4), src = m.str(2), payload = m.str(6);
                 if (ns == null || payload == null) continue;
                 if (s != sock) return;             // a newer connection is up
-                try { handle(tvNo, ns, src, new JSONObject(payload)); } catch (Exception ignored) {}
+                try { handle(tvNo, ns, src, new JSONObject(payload)); }
+                catch (Exception | StackOverflowError ignored) {}      // the second: brackets in brackets without end (org.json)
             }
         } catch (Exception ignored) {
         } finally {
@@ -310,12 +326,15 @@ final class Cast {
             if (src != null && src.equals(transportId)) { transportId = null; mediaSessionId = -1; }
             return;
         }
+        if (NS_MEDIA.equals(ns) && "INVALID_REQUEST".equals(type) && p.optLong("requestId", 0) == loadId) type = "LOAD_FAILED";   // the player didn't take the list at all
         if (NS_RECV.equals(ns) && "RECEIVER_STATUS".equals(type)) onReceiver(n, p.optJSONObject("status"));
         else if (NS_MEDIA.equals(ns) && "MEDIA_STATUS".equals(type)) onMedia(n, p.optJSONArray("status"));
-        else if (NS_MEDIA.equals(ns) && ("LOAD_FAILED".equals(type) || "LOAD_CANCELLED".equals(type)))
-            tell(n, () -> l.onError(L.t("Телевизор не смог открыть это видео.")));
-        else if (NS_RECV.equals(ns) && "LAUNCH_ERROR".equals(type))
-            tell(n, () -> l.onError(L.f("Телевизор не запустил проигрыватель (%s).", p.optString("reason"))));
+        else if (NS_MEDIA.equals(ns) && ("LOAD_FAILED".equals(type) || "LOAD_CANCELLED".equals(type))) {
+            long of = p.optLong("requestId", 0);
+            if (of != 0 && of != loadId) return;           // the one before, which the newer one pushed out
+            tell(n, () -> l.onLoadFailed(L.t("Телевизор не смог открыть это видео.")));
+        } else if (NS_RECV.equals(ns) && "LAUNCH_ERROR".equals(type))
+            tell(n, () -> l.onLoadFailed(L.f("Телевизор не запустил проигрыватель (%s).", p.optString("reason"))));
     }
 
     private void onReceiver(int n, JSONObject s) {
@@ -354,13 +373,13 @@ final class Cast {
                     sendNow(tid, NS_CONN, new JSONObject().put("type", "CONNECT"));
                     sendNow(tid, NS_MEDIA, req("GET_STATUS"));
                     if (isDefault && pendingUrl != null) doLoad();
-                } catch (Exception e) { fail(n, e); }
+                } catch (Exception e) { fail(n, e, isDefault); }
             });
         } else if (newTransport == null) {
             transportId = null;
             mediaSessionId = -1;
         } else if (pendingUrl != null && app != null && DEFAULT_RECEIVER.equals(app.optString("appId"))) {
-            io.execute(() -> { if (n == tv) try { doLoad(); } catch (Exception e) { fail(n, e); } });
+            io.execute(() -> { if (n == tv) try { doLoad(); } catch (Exception e) { fail(n, e, true); } });
         }
         publish(n);
     }
@@ -424,6 +443,7 @@ final class Cast {
                 }
             }
         }
+        if (rest != null && m != null) io.execute(() -> { if (n == tv) try { sendRest(); } catch (Exception e) { fail(n, e); } });
         publish(n);
         if (ytFetch != null) fetchYouTube(n, ytFetch);
     }
@@ -559,6 +579,8 @@ final class Cast {
         command(() -> {
             pendingUrl = url;
             pendingItems = items;
+            loadId = -1;
+            rest = null;
             String appId;
             synchronized (st) { appId = st.appId; }
             if (DEFAULT_RECEIVER.equals(appId) && transportId != null) {
@@ -569,11 +591,11 @@ final class Cast {
                 io.schedule(() -> {
                     if (n == tv && pendingUrl != null && url.equals(pendingUrl)) {
                         pendingUrl = null;
-                        tell(n, () -> l.onError(L.t("Телевизор не запустил проигрыватель вовремя.")));
+                        tell(n, () -> l.onLoadFailed(L.t("Телевизор не запустил проигрыватель вовремя.")));
                     }
                 }, 20, TimeUnit.SECONDS);
             }
-        });
+        }, true);
     }
 
     /** Writer thread only. */
@@ -583,13 +605,34 @@ final class Cast {
         if (url == null || list == null || transportId == null) return;
         pendingUrl = null;
         pendingItems = null;
+        loadId = requestId;                                        // what req() gives next
         if (list.size() == 1) {
             sendNow(transportId, NS_MEDIA, req("LOAD").put("media", mediaJson(list.get(0))).put("autoplay", true).put("currentTime", 0));
             return;
         }
-        JSONArray q = new JSONArray();
-        for (Media m : list) q.put(new JSONObject().put("media", mediaJson(m)).put("autoplay", true).put("preloadTime", 10));
-        sendNow(transportId, NS_MEDIA, req("QUEUE_LOAD").put("items", q).put("startIndex", 0).put("repeatMode", "REPEAT_OFF"));
+        java.util.List<JSONArray> parts = new java.util.ArrayList<>();
+        int size = PART;
+        for (Media m : list) {
+            JSONObject one = new JSONObject().put("media", mediaJson(m)).put("autoplay", true).put("preloadTime", 10);
+            int b = one.toString().getBytes(StandardCharsets.UTF_8).length + 1;
+            if (size + b > PART) { parts.add(new JSONArray()); size = 0; }
+            parts.get(parts.size() - 1).put(one);
+            size += b;
+        }
+        JSONArray first = parts.remove(0);
+        restOf = url;
+        rest = parts.isEmpty() ? null : parts;
+        sendNow(transportId, NS_MEDIA, req("QUEUE_LOAD").put("items", first).put("startIndex", 0).put("repeatMode", "REPEAT_OFF"));
+    }
+
+    /** Writer thread only: the other parts of a long list, once the TV has the first one. */
+    private void sendRest() throws Exception {
+        java.util.List<JSONArray> parts = rest;
+        boolean ours;
+        synchronized (st) { ours = st.hasMedia() && restOf != null && restOf.equals(st.contentId); }
+        if (parts == null || !ours || transportId == null || mediaSessionId < 0) return;
+        rest = null;
+        for (JSONArray p : parts) sendNow(transportId, NS_MEDIA, req("QUEUE_INSERT").put("mediaSessionId", mediaSessionId).put("items", p));
     }
 
     private static JSONObject mediaJson(Media m) throws Exception {

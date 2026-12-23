@@ -1,0 +1,369 @@
+{
+  "locale": {
+    "message": "th"
+  },
+  "extName": {
+    "message": "FlingPort — แคสต์ไปยังทีวี"
+  },
+  "extDesc": {
+    "message": "แคสต์แท็บนี้ไปยัง Chromecast / Google TV และควบคุมทีวี ใช้ร่วมกับแอป FlingPort (Windows, macOS, Linux)"
+  },
+  "cmdCastTab": {
+    "message": "แคสต์แท็บนี้ไปยังทีวี"
+  },
+  "menuCastLink": {
+    "message": "แคสต์ลิงก์นี้"
+  },
+  "menuCastMedia": {
+    "message": "แคสต์วิดีโอนี้"
+  },
+  "menuCastPage": {
+    "message": "แคสต์หน้านี้"
+  },
+  "notWebPage": {
+    "message": "ไม่ใช่หน้าเว็บ"
+  },
+  "offlineTitle": {
+    "message": "แอป FlingPort ไม่ได้เปิดอยู่"
+  },
+  "offlineBody": {
+    "message": "ส่วนขยายนี้ทำงานร่วมกับแอป FlingPort เปิด FlingPort บนคอมพิวเตอร์เครื่องนี้ แล้วจะเชื่อมต่อเอง"
+  },
+  "offlineGuide": {
+    "message": "วิธีติดตั้ง FlingPort →"
+  },
+  "retry": {
+    "message": "ลองอีกครั้ง"
+  },
+  "back30": {
+    "message": "ย้อนกลับ 30 วินาที"
+  },
+  "fwd30": {
+    "message": "ไปข้างหน้า 30 วินาที"
+  },
+  "playPause": {
+    "message": "เล่น / หยุดชั่วคราว (Space)"
+  },
+  "stop": {
+    "message": "หยุดแคสต์"
+  },
+  "playing": {
+    "message": "กำลังเล่น"
+  },
+  "castTab": {
+    "message": "แคสต์แท็บนี้"
+  },
+  "castTabInstead": {
+    "message": "แคสต์แท็บนี้แทน"
+  },
+  "casting": {
+    "message": "กำลังแคสต์…"
+  },
+  "resumeAt": {
+    "message": "เล่นต่อบนทีวีที่ $1"
+  },
+  "openVideoPage": {
+    "message": "เปิดหน้าเว็บในเบราว์เซอร์นี้ แล้วลองอีกครั้ง"
+  },
+  "needCatt": {
+    "message": "FlingPort ต้องใช้ catt — เปิดแผง FlingPort"
+  },
+  "pairHint": {
+    "message": "จับคู่ทีวีใน FlingPort ก่อน"
+  },
+  "openPanel": {
+    "message": "เปิดแผง FlingPort"
+  },
+  "settings": {
+    "message": "การตั้งค่า"
+  },
+  "searching": {
+    "message": "กำลังค้นหาอุปกรณ์…"
+  },
+  "noDevice": {
+    "message": "ไม่พบอุปกรณ์"
+  },
+  "rescan": {
+    "message": "ค้นหาอีกครั้ง"
+  },
+  "optionsTitle": {
+    "message": "การตั้งค่าส่วนขยาย FlingPort"
+  },
+  "optShareTabs": {
+    "message": "ให้ FlingPort เห็นว่าเปิดแท็บใดอยู่"
+  },
+  "optShareTabsHint": {
+    "message": "ทำให้ “แคสต์แท็บนี้” ในแผงและปุ่มลัดของทั้งระบบใช้กับเบราว์เซอร์นี้ได้ ที่อยู่จะส่งไปยังแอป FlingPort บนคอมพิวเตอร์เครื่องนี้ (127.0.0.1) เท่านั้น ไม่ส่งไปอินเทอร์เน็ต และไม่ส่งแท็บจากหน้าต่างส่วนตัว"
+  },
+  "optPause": {
+    "message": "หยุดวิดีโอที่นี่ชั่วคราวหลังแคสต์"
+  },
+  "optPauseHint": {
+    "message": "เพื่อไม่ให้เสียงเล่นซ้อนกัน"
+  },
+  "optPort": {
+    "message": "พอร์ตของแอป FlingPort"
+  },
+  "optPortHint": {
+    "message": "ใช้ 47613 ตามเดิม: ถ้าโปรแกรมอื่นใช้พอร์ตนี้อยู่ FlingPort จะใช้พอร์ตว่างถัดไปและส่วนขยายจะหาเจอเอง ใช้เลขอื่นเฉพาะเมื่อตั้ง bridge_port ไว้ใน fling.json"
+  },
+  "optConnected": {
+    "message": "เชื่อมต่อกับ FlingPort $1 ($2) แล้ว · ทีวี: $3"
+  },
+  "credit": {
+    "message": "FlingPort พอร์ตมาจาก Fling (Damion Rashford, Tatiana)"
+  },
+  "optNotify": {
+    "message": "แจ้งเมื่อวิดีโอเปลี่ยน"
+  },
+  "optNotifyHint": {
+    "message": "การแจ้งเตือนจากแอป FlingPort พร้อมชื่อเรื่องใหม่ เป็นสวิตช์เดียวกับ “แจ้งเมื่อวิดีโอเปลี่ยน” ในแผง FlingPort"
+  },
+  "cmdCastNow": {
+    "message": "แคสต์แท็บนี้จากช่วงปัจจุบัน"
+  },
+  "cmdPlayPause": {
+    "message": "เล่น / หยุดชั่วคราวบนทีวี"
+  },
+  "cmdSeekBack": {
+    "message": "ย้อนกลับ 30 วินาที"
+  },
+  "cmdSeekForward": {
+    "message": "ไปข้างหน้า 30 วินาที"
+  },
+  "cmdVolUp": {
+    "message": "เพิ่มเสียงทีวี"
+  },
+  "cmdVolDown": {
+    "message": "ลดเสียงทีวี"
+  },
+  "menuCastAudio": {
+    "message": "แคสต์เสียงนี้"
+  },
+  "menuCastFromHere": {
+    "message": "แคสต์จากช่วงนี้"
+  },
+  "menuTypeOnTv": {
+    "message": "พิมพ์ “%s” บนทีวี"
+  },
+  "seekHint": {
+    "message": "คลิกเพื่อข้ามไปยังจุดนี้"
+  },
+  "prevVideo": {
+    "message": "วิดีโอก่อนหน้า (P)"
+  },
+  "nextVideo": {
+    "message": "วิดีโอถัดไป (N)"
+  },
+  "castFromStart": {
+    "message": "แคสต์ตั้งแต่ต้น"
+  },
+  "castFrom": {
+    "message": "แคสต์แท็บนี้จาก $1"
+  },
+  "recent": {
+    "message": "ล่าสุด"
+  },
+  "clear": {
+    "message": "ล้าง"
+  },
+  "optCasting": {
+    "message": "แคสต์"
+  },
+  "optPrivacy": {
+    "message": "ความเป็นส่วนตัว"
+  },
+  "optShortcuts": {
+    "message": "แป้นพิมพ์ลัด"
+  },
+  "optConnection": {
+    "message": "การเชื่อมต่อ"
+  },
+  "optEditShortcuts": {
+    "message": "เปลี่ยนปุ่มลัด…"
+  },
+  "optNoShortcut": {
+    "message": "ยังไม่ได้ตั้ง"
+  },
+  "optShortcutsFirefox": {
+    "message": "เปิด about:addons คลิกไอคอนรูปเฟือง แล้วเลือก “จัดการทางลัดส่วนขยาย”"
+  },
+  "optShortcutsManual": {
+    "message": "เปิดหน้าส่วนขยายของเบราว์เซอร์ แล้วมองหา “แป้นพิมพ์ลัด”"
+  },
+  "optCheck": {
+    "message": "บันทึกและตรวจสอบ"
+  },
+  "optPortBad": {
+    "message": "ใส่ตัวเลขตั้งแต่ 1024 ถึง 65535"
+  },
+  "optRecent": {
+    "message": "จำรายการแคสต์ล่าสุด"
+  },
+  "optRecentHint": {
+    "message": "รายการจะแสดงใต้ปุ่ม FlingPort ของเบราว์เซอร์ รวมกับสิ่งที่ FlingPort แคสต์จากคอมพิวเตอร์เครื่องนี้ เมื่อปิด จะไม่จำสิ่งที่แคสต์จากเบราว์เซอร์นี้ ไม่มีการบันทึกจากหน้าต่างส่วนตัว “ล้างตอนนี้” จะล้างรายการของ FlingPort ด้วย"
+  },
+  "clearRecent": {
+    "message": "ล้างตอนนี้"
+  },
+  "clearSure": {
+    "message": "กดอีกครั้งเพื่อล้าง"
+  },
+  "cleared": {
+    "message": "ล้างแล้ว"
+  },
+  "optExtId": {
+    "message": "รหัสส่วนขยาย (สำหรับ bridge_extension_ids ใน fling.json):"
+  },
+  "ytTo": {
+    "message": "ไปยัง:"
+  },
+  "ytCast": {
+    "message": "แคสต์ไปยังทีวี"
+  },
+  "ytLater": {
+    "message": "ไม่ใช่ตอนนี้"
+  },
+  "ytNever": {
+    "message": "ไม่ต้องถามอีก"
+  },
+  "ytOffer": {
+    "message": "เสนอให้แคสต์วิดีโอ YouTube ไปยังทีวี"
+  },
+  "ytOfferOn": {
+    "message": "เปิดใช้"
+  },
+  "optAskYoutube": {
+    "message": "เสนอให้แคสต์วิดีโอ YouTube ไปยังทีวี"
+  },
+  "optAskYoutubeHint": {
+    "message": "การ์ดเล็กๆ “แคสต์ไปยังทีวีไหม” จะแสดงในหน้าวิดีโอของ YouTube พร้อมให้เลือกอุปกรณ์ ต้องเข้าถึง youtube.com — เบราว์เซอร์จะถามครั้งเดียว ที่อยู่หน้าเว็บจะส่งไปยัง FlingPort บนคอมพิวเตอร์เครื่องนี้เท่านั้น"
+  },
+  "pickTv": {
+    "message": "ยังไม่ได้เลือกทีวี — เลือกที่ด้านบน"
+  },
+  "embeddedVideo": {
+    "message": "วิดีโอจาก $HOST$ ในหน้านี้",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "noTvHint": {
+    "message": "ยังไม่พบทีวี — ตรวจสอบว่าเปิดอยู่และอยู่ในเครือข่ายเดียวกัน แล้วกด “ค้นหาอีกครั้ง”"
+  },
+  "volumeAria": {
+    "message": "ระดับเสียง"
+  },
+  "deviceAria": {
+    "message": "ทีวี"
+  },
+  "queueAdd": {
+    "message": "เพิ่มลงในคิว"
+  },
+  "queue": {
+    "message": "คิว"
+  },
+  "queuePlay": {
+    "message": "เล่นคิว"
+  },
+  "queueNow": {
+    "message": "ตอนนี้"
+  },
+  "queueMore": {
+    "message": "…และอีก $1 รายการ"
+  },
+  "queueUp": {
+    "message": "เลื่อนขึ้น"
+  },
+  "queueDown": {
+    "message": "เลื่อนลง"
+  },
+  "queueRemove": {
+    "message": "ลบออกจากคิว"
+  },
+  "queueItemPlay": {
+    "message": "เล่นเลย"
+  },
+  "menuQueuePage": {
+    "message": "เพิ่มหน้านี้ลงในคิว"
+  },
+  "menuQueueLink": {
+    "message": "เพิ่มลิงก์นี้ลงในคิว"
+  },
+  "menuQueueMedia": {
+    "message": "เพิ่มวิดีโอหรือเสียงนี้ลงในคิว"
+  },
+  "videosHere": {
+    "message": "วิดีโอในหน้านี้"
+  },
+  "videoNo": {
+    "message": "วิดีโอ $1"
+  },
+  "fileOnPc": {
+    "message": "ไฟล์ในคอมพิวเตอร์เครื่องนี้"
+  },
+  "busyTitle": {
+    "message": "FlingPort ไม่ตอบ"
+  },
+  "busyBody": {
+    "message": "แอปเปิดอยู่บนคอมพิวเตอร์เครื่องนี้แต่ไม่ว่าง รอสักครู่ ถ้ายังเป็นอยู่ ให้เริ่ม FlingPort ใหม่"
+  },
+  "tvSilent": {
+    "message": "“$NAME$” ไม่ตอบ",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "tvSilentShort": {
+    "message": "ไม่ตอบ"
+  },
+  "why_no_network": {
+    "message": "คอมพิวเตอร์เครื่องนี้ไม่ได้อยู่ในเครือข่ายบ้าน เปิด Wi-Fi หรือเสียบสาย"
+  },
+  "why_other_network": {
+    "message": "ดูเหมือนทีวีอยู่คนละเครือข่าย เชื่อมต่อคอมพิวเตอร์และทีวีกับเราเตอร์เดียวกัน"
+  },
+  "why_vpn": {
+    "message": "VPN เข้ามาควบคุมเครือข่ายบ้าน อนุญาตให้เข้าถึงเครือข่ายภายในใน VPN หรือปิด VPN"
+  },
+  "why_vpn_or_off": {
+    "message": "ทีวีปิดอยู่หรือ VPN ขวางอยู่ ตรวจสอบทีวี แล้วอนุญาตให้เข้าถึงเครือข่ายภายในใน VPN"
+  },
+  "why_off": {
+    "message": "เครือข่ายของคอมพิวเตอร์ปกติดี ทีวีน่าจะปิดอยู่หรือหลุดจากเครือข่าย"
+  },
+  "needNewApp": {
+    "message": "FlingPort นี้เก่ากว่าส่วนขยาย อัปเดต FlingPort เพื่อใช้คิวและรายการล่าสุดร่วมกัน"
+  },
+  "needNewExt": {
+    "message": "ส่วนขยายเก่ากว่า FlingPort เริ่มส่วนขยายใหม่ ถ้าบรรทัดนี้ยังอยู่ ให้อัปเดตในเบราว์เซอร์"
+  },
+  "restartExt": {
+    "message": "เริ่มใหม่"
+  },
+  "errQueueFull": {
+    "message": "คิวเต็มแล้ว"
+  },
+  "errGone": {
+    "message": "รายการเพิ่งเปลี่ยน ลองอีกครั้ง"
+  },
+  "errNoQueue": {
+    "message": "ทีวีเครื่องนี้เล่นคิวไม่ได้"
+  },
+  "errNotAllowed": {
+    "message": "FlingPort กำลังถามบนหน้าจอคอมพิวเตอร์ว่าจะอนุญาตส่วนขยายนี้หรือไม่ กด “อนุญาต” ที่นั่น"
+  },
+  "notAllowedTitle": {
+    "message": "อนุญาตส่วนขยายนี้"
+  },
+  "noTv": {
+    "message": "ยังไม่ได้เลือกทีวี"
+  },
+  "ytAsk": {
+    "message": "แคสต์ไปยังทีวีไหม"
+  }
+}

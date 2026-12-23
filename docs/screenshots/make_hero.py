@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
-"""Compose docs/screenshots/hero.png: the Windows panel, the browser extension, KDE Plasma
-and Android as even cards in one row.
+"""Compose docs/screenshots/hero.png: the PC panel with its second window and the
+browser extension as even cards in one row (the picture on Linux software pages, see the metainfo).
 
     python docs/screenshots/make_hero.py
 
@@ -50,10 +50,8 @@ def card(img, logical_width):
 
 
 # under each card, the marks of where it runs, in the brands' colours (Simple Icons, CC0; see CREDITS)
-MARKS = ([("windows", "#0078D4")],
-         [("chrome", "#4285F4"), ("firefox", "#FF7139")],
-         [("kde", "#1D99F3")],
-         [("android", "#3DDC84")])
+MARKS = ([("windows", "#0078D4"), ("kde", "#1D99F3")],
+         [("chrome", "#4285F4"), ("firefox", "#FF7139")])
 MARK, MARK_GAP, MARK_TOP = 60, 26, 40
 
 
@@ -73,19 +71,12 @@ def mark(name, colour):
 
 def load():
     shots = []
-    # Windows panel and its second window (offscreen render at 2x, 684 logical px)
+    # Windows panel and its second window (offscreen render at 2x)
     w = QImage(os.path.join(HERE, "panel-en.png"))
-    shots.append(card(w, 684))
+    shots.append(card(w, w.width() // 2))
     # browser extension popup (2x, 320 css px)
     e = QImage(os.path.join(HERE, "extension-popup-en.png"))
     shots.append(card(e, 320))
-    # KDE Plasma: the same panel with Breeze and Plasma's Qt theme, light (shoot.py on Linux, 2x:
-    # QT_QPA_PLATFORMTHEME=kde FLING_SHOT_THEME=light FLING_SHOT_STAGE=1 shoot.py en panel)
-    l = QImage(os.path.join(HERE, "linux-panel-en.png"))
-    shots.append(card(l, 342))
-    # Android phone screen (1 dp = 1 px)
-    a = QImage(os.path.join(HERE, "android-en.png"))      # the emulator in demo mode, 1080 px wide
-    shots.append(card(a, 330))
     return shots
 
 

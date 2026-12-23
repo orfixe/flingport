@@ -43,7 +43,7 @@ struct RemoteMoreMenu: View {
             }
             Menu(sleepTitle) {
                 ForEach(SleepTimerMath.choices, id: \.self) { m in
-                    Button(tr("\(m) min")) { extras.setSleep(minutes: m) }
+                    Button(trf("{n} min", ["n": "\(m)"])) { extras.setSleep(minutes: m) }
                 }
                 // port: no "Cancel the timer" here: the strip under the header has "Cancel" (SleepTimerRow)
             }
@@ -53,22 +53,31 @@ struct RemoteMoreMenu: View {
             }
             // port: no "Turn on" / "Turn off" here: the power key is beside this one
         } label: {
-            Image(systemName: "ellipsis").font(.system(size: 11 * keyScale, weight: .semibold))
+            HStack(spacing: 4) {
+                Image(systemName: "ellipsis").font(.system(size: 11 * keyScale, weight: .semibold))
+                if named { Text(tr("More")).font(.system(size: 11 * keyScale, weight: .medium)).lineLimit(1).fixedSize() }
+            }
+            .foregroundStyle(Color.accentColor)
+            .padding(.horizontal, named ? 9 * keyScale : 0)
+            .frame(minWidth: 26 * keyScale).frame(height: 26 * keyScale)
+            .background(Capsule().fill(Color.primary.opacity(0.07)))
+            .contentShape(Capsule())
+            .accessibilityElement(children: .ignore)     // VoiceOver read the dots and the word as two menus
         }
-        .menuStyle(.borderlessButton)
+        // a plain button's look: the borderless menu draws neither the word nor the shape
+        .menuStyle(.button).buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
-        // the borderless menu drops a label's background, so the circle sits behind it
-        .frame(width: 26 * keyScale, height: 26 * keyScale)
-        .background(Circle().fill(Color.primary.opacity(0.07)))
-        .contentShape(Circle())
         .help(tr("More: scenes, sleep timer, dimming"))
         .accessibilityLabel(tr("More: scenes, sleep timer, dimming"))
     }
 
+    /// The word fits and leaves "Now: …" its place.
+    private var named: Bool { WordRoom.width(tr("More"), size: 11 * keyScale, weight: .medium) <= 76 }
+
     private var sleepTitle: String {
         guard let left = extras.sleepMinutesLeft else { return tr("Sleep timer") }
-        return tr("Sleep timer") + " — " + tr("\(left) min")
+        return tr("Sleep timer") + " — " + trf("{n} min", ["n": "\(left)"])
     }
 }
 
@@ -82,17 +91,17 @@ struct SleepTimerRow: View {
         if let deadline = extras.sleepDeadline {
             TimelineView(.periodic(from: .now, by: 15)) { ctx in
                 HStack(spacing: 6) {
-                    Image(systemName: "moon.fill").font(.system(size: 10))
+                    Image(systemName: "moon.fill").font(.system(size: 10)).accessibilityHidden(true)
                     Text(tr("The TV turns off in ")
-                         + tr("\(SleepTimerMath.minutesLeft(until: deadline, now: ctx.date)) min"))
+                         + trf("{n} min", ["n": "\(SleepTimerMath.minutesLeft(until: deadline, now: ctx.date))"]))
                         .font(.system(size: 10.5, weight: .semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
+                        .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 4)
                     Button(tr("Cancel")) { extras.setSleep(minutes: nil) }
                         .help(tr("Cancel the timer"))
                         .buttonStyle(.plain)
                         .font(.system(size: 10.5, weight: .semibold))
+                        .fixedSize()
                         .padding(.horizontal, 7).padding(.vertical, 2)
                         .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 5))
                 }
@@ -145,13 +154,13 @@ enum RemoteStatusMenu {
 
         let timer = NSMenu()
         timer.autoenablesItems = false
-        for m in SleepTimerMath.choices { timer.addItem(item(tr("\(m) min")) { extras.setSleep(minutes: m) }) }
+        for m in SleepTimerMath.choices { timer.addItem(item(trf("{n} min", ["n": "\(m)"])) { extras.setSleep(minutes: m) }) }
         if extras.sleepDeadline != nil {
             timer.addItem(.separator())
             timer.addItem(item(tr("Cancel the timer")) { extras.setSleep(minutes: nil) })
         }
         var title = tr("Sleep timer")
-        if let left = extras.sleepMinutesLeft { title += " — " + tr("\(left) min") }
+        if let left = extras.sleepMinutesLeft { title += " — " + trf("{n} min", ["n": "\(left)"]) }
         let timerItem = NSMenuItem(title: title, action: nil, keyEquivalent: "")
         timerItem.submenu = timer
         return [scenesItem, timerItem]
@@ -215,7 +224,7 @@ enum SceneEditorWindow {
     }
 }
 
-private struct SceneEditorView: View {
+struct SceneEditorView: View {
     let extras: RemoteExtrasController
     @State var scene: TVScene
     let isNew: Bool
@@ -245,7 +254,7 @@ private struct SceneEditorView: View {
             Text(tr("A scene runs its steps in order: for example, it turns on the TV, opens an app and sets the volume. Run it from the “⋯” menu in the panel or from the menu-bar icon's right-click menu."))
                 .font(.system(size: 11.5)).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            TextField(tr("Name"), text: $scene.name)
+            TextField(tr("Name"), text: $scene.name).accessibilityLabel(tr("Name"))
                 .textFieldStyle(.roundedBorder)
             if let tvName, extras.state.devices.count > 1 || scene.tv != nil {
                 Toggle(tr("Switch to this TV first: ") + tvName, isOn: Binding(
@@ -263,7 +272,9 @@ private struct SceneEditorView: View {
             HStack(spacing: 6) {
                 Menu(tr("Add a step")) { addMenu }
                     .fixedSize()
-                Spacer()
+                Spacer(minLength: 0)
+            }
+            FlowRow(spacing: 6) {
                 Button(tr("Up")) { move(-1) }.disabled((selection ?? 0) <= 0)
                 Button(tr("Down")) { move(1) }.disabled(selection == nil || selection! >= scene.steps.count - 1)
                 Button(tr("Delete step")) { removeStep() }.disabled(selection == nil)
@@ -273,6 +284,7 @@ private struct SceneEditorView: View {
                     Text(tr(asking == .link ? "Link (http:// or https://):" : "Text to type:"))
                         .font(.system(size: 11.5))
                     TextField("", text: $input)
+                        .accessibilityLabel(tr(asking == .link ? "Link (http:// or https://):" : "Text to type:"))
                         .textFieldStyle(.roundedBorder)
                         .focused($inputFocused)
                         .onSubmit { addAsked(asking) }
@@ -338,12 +350,12 @@ private struct SceneEditorView: View {
         Divider()
         Menu(tr("Wait")) {
             ForEach([1, 2, 3, 5, 10, 15, 30, 60], id: \.self) { s in
-                Button(tr("\(s) s")) { insert(.wait(seconds: s)) }
+                Button(trf("{n} s", ["n": "\(s)"])) { insert(.wait(seconds: s)) }
             }
         }
         Menu(tr("Sleep timer")) {
             ForEach(SleepTimerMath.choices, id: \.self) { m in
-                Button(tr("\(m) min")) { insert(.sleepTimer(minutes: m)) }
+                Button(trf("{n} min", ["n": "\(m)"])) { insert(.sleepTimer(minutes: m)) }
             }
         }
         Button(tr("Turn off")) { insert(.off) }
@@ -359,6 +371,8 @@ private struct SceneEditorView: View {
         let (head, tail) = st.parts
         switch st {
         case .key: return tr(head) + RemoteRU.keyName(tail ?? "") + st.repeatSuffix
+        case .wait(let s): return tr(head) + trf("{n} s", ["n": "\(s)"])
+        case .sleepTimer(let m): return tr(head) + trf("{n} min", ["n": "\(m)"])
         case .app, .cast, .text: return tr(head) + (tail ?? "")      // names and the person's own words: not translated
         default: return tr(head) + (tail.map { tr($0) } ?? "")
         }

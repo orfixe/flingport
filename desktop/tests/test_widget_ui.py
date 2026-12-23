@@ -15,7 +15,7 @@ for _k in ("APPDATA", "LOCALAPPDATA", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_C
     os.environ[_k] = _HOME                                   # never the user's fling.json / TVs
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from PyQt6.QtWidgets import QApplication, QDialog, QLabel, QWidget  # noqa: E402
+from PyQt6.QtWidgets import QApplication, QDialog, QWidget  # noqa: E402
 
 APP = QApplication.instance() or QApplication([])
 import fling_app as A  # noqa: E402
@@ -282,10 +282,11 @@ class CardsTest(unittest.TestCase):
         self.assertIsNotNone(climate)
         self.assertEqual(set(climate["permissions"]), {"climate", "climate.set"})
         self.assertEqual(self.lib.get("MMM-WiFiPassword")["hosts"], [])
-        self.assertFalse(page.more_box.isVisibleTo(page))
+        self.assertFalse(page.more.isVisibleTo(page))
+        self.assertEqual(page.mine.names(), [os.path.basename(p) for p in bundled])
 
     def test_komplekte_lists_everything_not_installed(self):
-        """Empty library: «В комплекте» shows every bundled module, mini apps first."""
+        """Empty library: «В комплекте» shows every bundled module, in the catalogs' order, each with a line about it."""
         page = self.page()
         offered = [os.path.basename(p) for p in U.offered(self.lib)]
         self.assertEqual(len(offered), len(W.bundled()))
@@ -296,21 +297,43 @@ class CardsTest(unittest.TestCase):
                  "MMM-FlingPortVolume": "Громкость"}[mini],
                 {"MMM-FlingPortNow": "Now on TV", "MMM-FlingPortBreak": "Break",
                  "MMM-FlingPortVolume": "Volume"}[mini]))
-        self.assertEqual(page.more.count(), len(offered))
-        self.assertTrue(page.more_box.isVisibleTo(page))
+        self.assertEqual(len(page.more.tiles), len(offered))
+        self.assertTrue(page.more.isVisibleTo(page))
         self.assertEqual(self.lib.records, [])  # listed ≠ installed
-        self.assertEqual(offered[:12], [
-            "MMM-FlingPortBack", "MMM-FlingPortBreak", "MMM-FlingPortChannels",
-            "MMM-FlingPortHome", "MMM-FlingPortInfo", "MMM-FlingPortMute", "MMM-FlingPortNow", "MMM-FlingPortPlay",
-            "MMM-FlingPortSleep", "MMM-FlingPortSource", "MMM-FlingPortVolStep", "MMM-FlingPortVolume"])   # the mini apps, then the rest
-        self.assertNotIn("miniapp", [U.catalog_kind(os.path.join(W.assets(), "modules", n)) for n in offered[12:]])
+        self.assertEqual(offered, ["MMM-FlingPort" + n for n in (
+            "Now", "Volume", "VolStep", "Mute", "Play", "Keys", "Tools", "Favorites", "Source", "Channels", "Home", "Back",
+            "Info", "Sleep", "Break", "About", "Climate")] + ["MMM-WiFiPassword"])       # the most used first
         with open(os.path.join(W.assets(), "modules", "own.json"), encoding="utf-8") as f:
             for m in json.load(f)["modules"]:
                 self.assertIn(m["module"], offered)
         self.assertNotIn("weather", offered)
-        shown = [w.text() for i in range(page.more.count())
-                 for w in page.more.itemAt(i).widget().findChildren(QLabel)]
-        self.assertEqual(shown, [U.title_of(n) for n in offered])
+        shown = [t for tile in page.more.tiles for t in (tile.title, tile.about)]
+        self.assertEqual(shown, [t for n in offered for t in (U.title_of(n), U.desc_of(n))])
+        self.assertTrue(all(shown))
+
+    def test_names_and_lines_in_every_language(self):
+        """Russian and English come from the catalogs, the rest from the packs; a pack without the line shows
+        the English one, not the Russian."""
+        name, en = "MMM-FlingPortNow", W.catalog_entries()[0]["desc"]["en"]
+        with unittest.mock.patch.object(A, "LANG", "ru"):
+            self.assertEqual((U.title_of(name), U.desc_of(name)), ("Сейчас на ТВ", W.catalog_entries()[0]["desc"]["ru"]))
+        with unittest.mock.patch.object(A, "LANG", "de"), \
+                unittest.mock.patch.object(U.fling_i18n_packs, "translate_en", lambda lang, s: {"Now on TV": "Jetzt im TV"}.get(s)):
+            self.assertEqual(U.title_of(name), "Jetzt im TV")
+            self.assertEqual(U.desc_of(name), en)
+        self.assertEqual(U.desc_of("somebody-elses"), "")
+
+    def test_add_in_the_list_opens_the_wifi_form(self):
+        """Wi-Fi for guests has nothing to show before it is set up; the others are just added."""
+        page, asked = self.page(), []
+        paths = {os.path.basename(p): p for p in W.bundled()}
+        with unittest.mock.patch.object(page, "setup", asked.append), \
+                unittest.mock.patch.object(U.AddDialog, "exec", lambda d: QDialog.DialogCode.Accepted):
+            page.add_included(paths["MMM-FlingPortMute"])
+            self.assertEqual(asked, [])
+            page.add_included(paths[U.WIFI])
+        self.assertEqual(asked, [U.WIFI])
+        self.assertIsNotNone(self.lib.get("MMM-FlingPortMute"))
 
     def test_weather_added_before_0_13_6_stays(self):
         """Weather came with FlingPort up to 0.13.5. The card somebody added then lives in their
@@ -352,7 +375,7 @@ class CardsTest(unittest.TestCase):
         self.assertEqual(W.Library(root).get("weather")["config"]["type"], "forecast")
 
     def test_a_fresh_profile_has_no_mini_app_until_one_is_added(self):
-        """Nothing is switched on by itself: the included ones (Wi-Fi for guests too) wait in the list."""
+        """The first set is added when FlingPort starts (test_miniapp_start), not by the panel or this page."""
         self.assertEqual(self.lib.records, [])
         self.cards.show()
         page = self.page()
@@ -361,7 +384,8 @@ class CardsTest(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.lib.root, "widgets.json")))
         self.assertEqual(W.Library(self.lib.root).records, [])               # nor at the next start
         self.assertIn("MMM-WiFiPassword", [os.path.basename(p) for p in U.offered(self.lib)])
-        self.assertEqual(page.mine.count(), 1)                               # just "No mini apps yet."
+        self.assertEqual(page.mine.names(), [])
+        self.assertTrue(page.none.isVisibleTo(page))                         # just "No mini apps yet."
 
     # --- Wi-Fi for guests: no QR code for a network that is not there
     def wifi(self, config=None):
@@ -396,7 +420,7 @@ class CardsTest(unittest.TestCase):
         self.assertIsNone(c.view)                            # no page, so no QR code of "Demo-WiFi"
         self.assertEqual(c.problem, "setup")
         self.assertTrue(c.say.isVisibleTo(c))
-        self.assertEqual(c.say_text.text(), A.tr("Укажите сеть и пароль — гости подключатся по QR-коду."))
+        self.assertEqual(A.tr(c.say_text.text()), A.tr("Укажите сеть и пароль — гости подключатся по QR-коду."))
         asked = []
         with unittest.mock.patch.object(self.cards, "open_setup", asked.append):
             c.say_btn.click()
@@ -561,6 +585,17 @@ class CardsTest(unittest.TestCase):
         r = self.lib.get("A")
         self.assertEqual((r["config"], r["height"], r["permissions"]), ({"a": 2}, 120, []))
 
+    def test_a_field_after_broken_json_keeps_the_others(self):
+        S.F = A
+        self.add("A")
+        self.lib.update("A", config={"a": 1, "b": True, "c": True})
+        d = U.SetupDialog(self.lib, self.lib.get("A"))
+        self.addCleanup(d.deleteLater)
+        d._put("b", False)
+        d.edit.setPlainText('{"a": ')
+        d._put("c", False)
+        self.assertEqual(json.loads(d.edit.toPlainText()), {"a": 1, "b": False, "c": False})
+
     def test_every_phrase_has_english(self):
         import ast
         with unittest.mock.patch.object(A, "LANG", "en"):
@@ -581,7 +616,13 @@ class RepairTest(unittest.TestCase):
             return lambda n: "/usr/bin/" + n if n in have else None
         sep = os.sep
         own = U.qtwebengine_command(which("uv"), f"{sep}v{sep}lib{sep}PyQt6{sep}__init__.py", f"{sep}v", "6.12.1")
-        self.assertEqual((own[0][1:3], own[0][-1]), (["pip", "install"], "PyQt6-WebEngine==6.12.*"))
+        self.assertEqual((own[0][1:3], own[0][-1]), (["pip", "install"], "PyQt6==6.12.1"))
+        self.assertIn("PyQt6-WebEngine", own[0])                       # 6.140.1 is the one for Qt 6.12
+        old = U.qtwebengine_command(which("uv"), f"{sep}v{sep}lib{sep}PyQt6{sep}__init__.py", f"{sep}v", "6.11.0")
+        self.assertEqual(old[0][-1], "PyQt6-WebEngine==6.11.*")
+        with unittest.mock.patch.object(U.P, "HOME", os.path.join(sep, "nowhere")):   # no uv: the venv's own pip
+            cmd, _ = U.qtwebengine_command(which(), f"{sep}v{sep}lib{sep}PyQt6{sep}__init__.py", f"{sep}v", "6.12.1")
+        self.assertEqual(cmd[:4], [sys.executable, "-m", "pip", "install"])
         for pm, pkg, _ in U.LINUX_PACKAGES:
             cmd, name = U.qtwebengine_command(which(pm, "pkexec"), "/usr/lib/PyQt6/__init__.py", "/v", "6.12.1")
             self.assertEqual((cmd[:2], cmd[-1], name), (["pkexec", pm], pkg, pkg))

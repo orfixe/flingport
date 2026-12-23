@@ -25,4 +25,5 @@ final class KeyVault {
     static synchronized void edit(Context c, Edit e) throws IOException { e.on(open(c)); epoch++; }
     static void keep(Context c, Edit e) { try { edit(c, e); } catch (IOException x) { throw new AssertionError(x); } }
     static void dropOldFiles(Context c, String... names) {}
+    static void dropOld(Context c, String prefs, String prefix, java.util.function.Predicate<String> which) {}
 }

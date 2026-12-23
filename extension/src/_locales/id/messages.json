@@ -1,0 +1,369 @@
+{
+  "locale": {
+    "message": "id"
+  },
+  "extName": {
+    "message": "FlingPort — cast ke TV"
+  },
+  "extDesc": {
+    "message": "Cast tab ini ke Chromecast / Google TV dan kendalikan TV. Memerlukan aplikasi FlingPort (Windows, macOS, Linux)."
+  },
+  "cmdCastTab": {
+    "message": "Cast tab ini ke TV"
+  },
+  "menuCastLink": {
+    "message": "Cast tautan ini"
+  },
+  "menuCastMedia": {
+    "message": "Cast video ini"
+  },
+  "menuCastPage": {
+    "message": "Cast halaman ini"
+  },
+  "notWebPage": {
+    "message": "Bukan halaman web"
+  },
+  "offlineTitle": {
+    "message": "Aplikasi FlingPort tidak berjalan"
+  },
+  "offlineBody": {
+    "message": "Ekstensi ini bekerja dengan aplikasi FlingPort. Jalankan FlingPort di komputer ini dan ekstensi akan terhubung sendiri."
+  },
+  "offlineGuide": {
+    "message": "Cara memasang FlingPort →"
+  },
+  "retry": {
+    "message": "Coba lagi"
+  },
+  "back30": {
+    "message": "Mundur 30 dtk"
+  },
+  "fwd30": {
+    "message": "Maju 30 dtk"
+  },
+  "playPause": {
+    "message": "Putar / Jeda (Spasi)"
+  },
+  "stop": {
+    "message": "Hentikan casting"
+  },
+  "playing": {
+    "message": "Sedang diputar"
+  },
+  "castTab": {
+    "message": "Cast tab ini"
+  },
+  "castTabInstead": {
+    "message": "Cast tab ini sebagai gantinya"
+  },
+  "casting": {
+    "message": "Casting…"
+  },
+  "resumeAt": {
+    "message": "Lanjutkan di TV pada $1"
+  },
+  "openVideoPage": {
+    "message": "Buka halaman web di browser ini, lalu coba lagi."
+  },
+  "needCatt": {
+    "message": "FlingPort memerlukan catt — buka panel FlingPort."
+  },
+  "pairHint": {
+    "message": "Pasangkan TV di FlingPort terlebih dahulu."
+  },
+  "openPanel": {
+    "message": "Buka panel FlingPort"
+  },
+  "settings": {
+    "message": "Pengaturan"
+  },
+  "searching": {
+    "message": "Mencari perangkat…"
+  },
+  "noDevice": {
+    "message": "Perangkat tidak ditemukan"
+  },
+  "rescan": {
+    "message": "Cari lagi"
+  },
+  "optionsTitle": {
+    "message": "Pengaturan ekstensi FlingPort"
+  },
+  "optShareTabs": {
+    "message": "Izinkan FlingPort melihat tab yang terbuka"
+  },
+  "optShareTabsHint": {
+    "message": "Dengan ini “Cast tab ini” di panel dan pintasan seluruh sistem berfungsi dengan browser ini. Alamat hanya dikirim ke aplikasi FlingPort di komputer ini (127.0.0.1), tidak pernah ke internet. Tab dari jendela pribadi tidak pernah dibagikan."
+  },
+  "optPause": {
+    "message": "Jeda video di sini setelah di-cast"
+  },
+  "optPauseHint": {
+    "message": "Agar suara tidak terdengar dua kali."
+  },
+  "optPort": {
+    "message": "Port aplikasi FlingPort"
+  },
+  "optPortHint": {
+    "message": "Biarkan 47613: jika port itu dipakai program lain, FlingPort mengambil port kosong berikutnya dan ekstensi menemukannya. Nomor lain hanya jika bridge_port diatur di fling.json."
+  },
+  "optConnected": {
+    "message": "Terhubung ke FlingPort $1 ($2) · TV: $3"
+  },
+  "credit": {
+    "message": "FlingPort adalah port dari Fling (Damion Rashford, Tatiana)."
+  },
+  "optNotify": {
+    "message": "Beritahu saat video berubah"
+  },
+  "optNotifyHint": {
+    "message": "Pemberitahuan dari aplikasi FlingPort dengan judul baru. Ini sakelar yang sama dengan “Beritahu saat video berubah” di panel FlingPort."
+  },
+  "cmdCastNow": {
+    "message": "Cast tab ini dari posisi saat ini"
+  },
+  "cmdPlayPause": {
+    "message": "Putar / jeda di TV"
+  },
+  "cmdSeekBack": {
+    "message": "Mundur 30 dtk"
+  },
+  "cmdSeekForward": {
+    "message": "Maju 30 dtk"
+  },
+  "cmdVolUp": {
+    "message": "Naikkan volume TV"
+  },
+  "cmdVolDown": {
+    "message": "Turunkan volume TV"
+  },
+  "menuCastAudio": {
+    "message": "Cast audio ini"
+  },
+  "menuCastFromHere": {
+    "message": "Cast dari saat ini"
+  },
+  "menuTypeOnTv": {
+    "message": "Ketik “%s” di TV"
+  },
+  "seekHint": {
+    "message": "Klik untuk melompat ke titik ini"
+  },
+  "prevVideo": {
+    "message": "Video sebelumnya (P)"
+  },
+  "nextVideo": {
+    "message": "Video berikutnya (N)"
+  },
+  "castFromStart": {
+    "message": "Cast dari awal"
+  },
+  "castFrom": {
+    "message": "Cast tab ini dari $1"
+  },
+  "recent": {
+    "message": "Terbaru"
+  },
+  "clear": {
+    "message": "Bersihkan"
+  },
+  "optCasting": {
+    "message": "Casting"
+  },
+  "optPrivacy": {
+    "message": "Privasi"
+  },
+  "optShortcuts": {
+    "message": "Pintasan keyboard"
+  },
+  "optConnection": {
+    "message": "Koneksi"
+  },
+  "optEditShortcuts": {
+    "message": "Ubah pintasan…"
+  },
+  "optNoShortcut": {
+    "message": "belum diatur"
+  },
+  "optShortcutsFirefox": {
+    "message": "Buka about:addons, klik ikon roda gigi, lalu pilih “Kelola Pintasan Ekstensi”."
+  },
+  "optShortcutsManual": {
+    "message": "Buka halaman ekstensi browser Anda dan cari “Pintasan keyboard”."
+  },
+  "optCheck": {
+    "message": "Simpan dan periksa"
+  },
+  "optPortBad": {
+    "message": "Masukkan angka dari 1024 sampai 65535."
+  },
+  "optRecent": {
+    "message": "Ingat cast terbaru"
+  },
+  "optRecentHint": {
+    "message": "Muncul di bawah tombol FlingPort di browser, bersama yang di-cast FlingPort sendiri dari komputer ini. Jika mati, cast dari browser ini tidak diingat. Tidak ada yang disimpan dari jendela pribadi. “Hapus sekarang” juga mengosongkan daftar FlingPort."
+  },
+  "clearRecent": {
+    "message": "Hapus sekarang"
+  },
+  "clearSure": {
+    "message": "Tekan lagi untuk menghapus"
+  },
+  "cleared": {
+    "message": "Dihapus"
+  },
+  "optExtId": {
+    "message": "ID ekstensi (untuk bridge_extension_ids di fling.json):"
+  },
+  "ytTo": {
+    "message": "Ke:"
+  },
+  "ytCast": {
+    "message": "Cast ke TV"
+  },
+  "ytLater": {
+    "message": "Nanti saja"
+  },
+  "ytNever": {
+    "message": "Jangan tanya lagi"
+  },
+  "ytOffer": {
+    "message": "Tawarkan cast video YouTube ke TV"
+  },
+  "ytOfferOn": {
+    "message": "Aktifkan"
+  },
+  "optAskYoutube": {
+    "message": "Tawarkan cast video YouTube ke TV"
+  },
+  "optAskYoutubeHint": {
+    "message": "Kartu kecil “Cast ke TV?” muncul di halaman video YouTube, dengan pilihan perangkat. Memerlukan akses ke youtube.com — browser bertanya sekali; alamat halaman hanya dikirim ke FlingPort di komputer ini."
+  },
+  "pickTv": {
+    "message": "Belum ada TV dipilih — pilih di bagian atas."
+  },
+  "embeddedVideo": {
+    "message": "Video dari $HOST$ di halaman ini",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "noTvHint": {
+    "message": "Belum ada TV ditemukan — pastikan TV menyala dan di jaringan yang sama, lalu tekan “Cari lagi”."
+  },
+  "volumeAria": {
+    "message": "Volume"
+  },
+  "deviceAria": {
+    "message": "TV"
+  },
+  "queueAdd": {
+    "message": "Tambahkan ke antrean"
+  },
+  "queue": {
+    "message": "Antrean"
+  },
+  "queuePlay": {
+    "message": "Putar antrean"
+  },
+  "queueNow": {
+    "message": "Sekarang"
+  },
+  "queueMore": {
+    "message": "…dan $1 lagi"
+  },
+  "queueUp": {
+    "message": "Naikkan"
+  },
+  "queueDown": {
+    "message": "Turunkan"
+  },
+  "queueRemove": {
+    "message": "Hapus dari antrean"
+  },
+  "queueItemPlay": {
+    "message": "Putar sekarang"
+  },
+  "menuQueuePage": {
+    "message": "Tambahkan halaman ini ke antrean"
+  },
+  "menuQueueLink": {
+    "message": "Tambahkan tautan ini ke antrean"
+  },
+  "menuQueueMedia": {
+    "message": "Tambahkan video atau audio ini ke antrean"
+  },
+  "videosHere": {
+    "message": "Video di halaman ini"
+  },
+  "videoNo": {
+    "message": "Video $1"
+  },
+  "fileOnPc": {
+    "message": "File di komputer ini"
+  },
+  "busyTitle": {
+    "message": "FlingPort tidak menjawab"
+  },
+  "busyBody": {
+    "message": "FlingPort berjalan di komputer ini tetapi sedang sibuk. Tunggu sebentar. Jika tetap begini, mulai ulang FlingPort."
+  },
+  "tvSilent": {
+    "message": "“$NAME$” tidak menjawab.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "tvSilentShort": {
+    "message": "tidak menjawab"
+  },
+  "why_no_network": {
+    "message": "Komputer ini tidak berada di jaringan rumah. Nyalakan Wi-Fi atau colokkan kabel."
+  },
+  "why_other_network": {
+    "message": "TV tampaknya berada di jaringan lain. Hubungkan komputer dan TV ke router yang sama."
+  },
+  "why_vpn": {
+    "message": "VPN mengambil alih jaringan rumah. Izinkan akses jaringan lokal di dalamnya atau matikan VPN."
+  },
+  "why_vpn_or_off": {
+    "message": "TV mati atau terhalang VPN. Periksa TV, lalu izinkan akses jaringan lokal di VPN."
+  },
+  "why_off": {
+    "message": "Jaringan komputer baik-baik saja. TV mungkin mati atau kehilangan koneksi."
+  },
+  "needNewApp": {
+    "message": "FlingPort ini lebih lama dari ekstensi. Perbarui FlingPort untuk mendapatkan antrean dan daftar terbaru bersama."
+  },
+  "needNewExt": {
+    "message": "Ekstensi lebih lama dari FlingPort. Mulai ulang ekstensi; jika baris ini tetap ada, perbarui di browser."
+  },
+  "restartExt": {
+    "message": "Mulai ulang"
+  },
+  "errQueueFull": {
+    "message": "Antrean penuh."
+  },
+  "errGone": {
+    "message": "Daftar baru saja berubah. Coba lagi."
+  },
+  "errNoQueue": {
+    "message": "TV ini tidak bisa memutar antrean."
+  },
+  "errNotAllowed": {
+    "message": "FlingPort bertanya di layar komputer apakah ekstensi ini boleh masuk. Tekan “Izinkan” di sana."
+  },
+  "notAllowedTitle": {
+    "message": "Izinkan ekstensi ini"
+  },
+  "noTv": {
+    "message": "Belum ada TV dipilih"
+  },
+  "ytAsk": {
+    "message": "Cast ke TV?"
+  }
+}

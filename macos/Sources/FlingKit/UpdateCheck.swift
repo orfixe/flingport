@@ -38,7 +38,7 @@ public enum UpdateCheck {
     /// The release in GitHub's answer: its version and its page. The tag has to look like a
     /// version, and the page is always built here from it: an address from the answer is never opened.
     public static func release(in data: Data) -> (version: String, page: URL)? {
-        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+        guard let json = try? SafeJSON.object(with: data) as? [String: Any],
               let tag = json["tag_name"] as? String,
               tag.range(of: #"^[vV]?\d+(\.\d+){0,3}$"#, options: .regularExpression) != nil,
               let page = URL(string: "\(web)/releases/tag/\(tag)") else { return nil }

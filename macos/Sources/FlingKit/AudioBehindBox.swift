@@ -131,7 +131,8 @@ public enum BehindBox {
 @MainActor
 public protocol SamsungVolumeKeys: AnyObject {
     var onChange: (() -> Void)? { get set }
-    func hasToken(_ tokenKey: String) -> Bool
+    /// The TV at `host` would take its keys without asking.
+    func hasToken(_ tokenKey: String, host: String) -> Bool
     /// One key (KEY_VOLUP / KEY_VOLDOWN / KEY_MUTE); false: no link to that TV.
     func press(_ key: String, host: String, tokenKey: String) async -> Bool
     func pair(host: String, tokenKey: String, name: String)
@@ -153,12 +154,12 @@ final class SamsungKeyLink: SamsungVolumeKeys {
         remote.onState = { [weak self] _ in self?.onChange?() }
     }
 
-    func hasToken(_ tokenKey: String) -> Bool { !(tokens.token(for: tokenKey) ?? "").isEmpty }
+    func hasToken(_ tokenKey: String, host: String) -> Bool { !(tokens.kept(for: tv(host, tokenKey, "")).key ?? "").isEmpty }
 
     func press(_ key: String, host: String, tokenKey: String) async -> Bool {
-        guard hasToken(tokenKey) else { return false }          // never "Allow?" from a key
+        guard hasToken(tokenKey, host: host) else { return false }          // never "Allow?" from a key
         if remote.tv?.ip != host || [.off, .error, .denied].contains(remote.state) {
-            remote.connect(tv(host, tokenKey, ""))
+            remote.connect(tv(host, tokenKey, ""), asking: .never)
         }
         for _ in 0..<40 where remote.state != .ready {
             if [.error, .denied].contains(remote.state) { return false }
@@ -200,7 +201,7 @@ public final class BehindBoxVolume {
 
     private let send: (Request) async throws -> String
     private let findRenderer: (String) async -> DLNARenderer?
-    private let keys: () -> [String: String]
+    private let keys: (_ id: String, _ host: String) -> KeptTVKey
     private var renderers: [String: DLNARenderer] = [:]
     private var philipsRange: [String: (Int, Int)] = [:]
     private var wanted: [String: Int] = [:]
@@ -234,14 +235,14 @@ public final class BehindBoxVolume {
             try await NetTVNet.text(r.method, r.url, body: r.body, type: r.type, headers: r.headers, timeout: 3)
         }
         self.findRenderer = findRenderer ?? { ip in await MediaTVDriver.findRenderer(ip: ip, ssdp: []) }
-        self.keys = webosKeys ?? { NetTVHub.savedWebOSKeys() }
+        self.keys = webosKeys.map { all in { id, _ in KeptTVKey(key: all()[id]) } } ?? { NetTVHub.savedWebOSKey($0, host: $1) }
         self.samsungKeys.onChange = { [weak self] in self?.onChange?() }
     }
 
     /// Its level can be set from here (else it is only shown). Not known yet counts as yes.
     public func canSet(_ c: BehindBox.Candidate) -> Bool {
         switch c.way {
-        case .samsung: return !upnpSetFails.contains(c.host) || samsungKeys.hasToken(c.keyID)
+        case .samsung: return !upnpSetFails.contains(c.host) || samsungKeys.hasToken(c.keyID, host: c.host)
         case .upnp, .viera: return !upnpSetFails.contains(c.host)
         case .philips, .webos, .roku: return true
         }
@@ -258,7 +259,7 @@ public final class BehindBoxVolume {
     }
 
     /// A Samsung that could be allowed to take its volume keys (no token yet).
-    public func canPair(_ c: BehindBox.Candidate) -> Bool { c.way == .samsung && !samsungKeys.hasToken(c.keyID) }
+    public func canPair(_ c: BehindBox.Candidate) -> Bool { c.way == .samsung && !samsungKeys.hasToken(c.keyID, host: c.host) }
 
     /// Starts the Samsung's own pairing: the TV shows "Allow?"; once allowed, its keys set the level.
     public func pair(_ c: BehindBox.Candidate) {
@@ -278,7 +279,7 @@ public final class BehindBoxVolume {
 
     /// The Samsung goes by its keys: RenderingControl refused and it gave this Mac a token.
     private func byKeys(_ c: BehindBox.Candidate) -> Bool {
-        c.way == .samsung && upnpSetFails.contains(c.host) && samsungKeys.hasToken(c.keyID)
+        c.way == .samsung && upnpSetFails.contains(c.host) && samsungKeys.hasToken(c.keyID, host: c.host)
     }
 
     /// Reads its level (not more often than every 4 s unless `force`).
@@ -503,8 +504,10 @@ public final class BehindBoxVolume {
         if let lg, lg.host == c.host, lg.state != .off, lg.state != .error, lg.state != .denied { return lg }
         lg?.close()
         let keys = self.keys
-        let s = WebOSSession(keys: { id in keys()[id] }, saveKey: { _, _ in })
         let host = c.host
+        let s = WebOSSession(mayAsk: false, keys: { id in keys(id, host) }, accepted: { id, _, pin, sent in
+            if sent { NetTVHub.savedWebOSKeyTaken(id, host: host, pin: pin) }
+        })
         s.onVolume = { [weak self] v, m in
             guard let self else { return }
             let t = TVVolume(level: v, max: 100, muted: m)

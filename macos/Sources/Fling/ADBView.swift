@@ -125,8 +125,8 @@ struct ADBSection: View {
             HStack(spacing: 7) {
                 SectionLabel(text: "ADB")
                 Circle().fill(dotColor).frame(width: 6, height: 6)
-                Text(tr(statusText)).font(.system(size: 11)).foregroundStyle(.secondary)
-                    .lineLimit(1)
+                Text(statusText).font(.system(size: 11)).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 4)
                 if adb.link == .working || adb.busy {
                     BusyMark()
@@ -158,6 +158,7 @@ struct ADBSection: View {
             if adb.link == .needsCode { codeEntry }
 
             if adb.isConnected {
+                MenuRow(title: "TV details…", icon: "info.circle") { TVInfoWindow.show(state: state) }        // port: TVInfoWindow.swift
                 MenuRow(title: "Screenshot", icon: "camera", enabled: !adb.busy) { ADBGlue.screenshot() }
                 MenuRow(title: "Install an APK…", icon: "shippingbox", enabled: !adb.busy) {
                     ADBGlue.chooseAPK()
@@ -274,14 +275,14 @@ struct ADBSection: View {
 
     private var statusText: String {
         switch adb.link {
-        case .unknown: return adb.ip == nil ? "No TV chosen" : "Not connected"
-        case .missing: return "adb isn't installed"
-        case .working: return "Connecting…"
-        case .connected(let port): return "Connected (port \(port))"
-        case .waitingAllow: return "Waiting for “Allow” on the TV…"
-        case .needsCode: return "The TV asks for a code"
-        case .debuggingOff: return "Debugging is off on the TV"
-        case .failed: return "Didn't work"
+        case .unknown: return tr(adb.ip == nil ? "No TV chosen" : "Not connected")
+        case .missing: return tr("adb isn't installed")
+        case .working: return tr("Connecting…")
+        case .connected(let port): return trf("Connected (port {n})", ["n": "\(port)"])
+        case .waitingAllow: return tr("Waiting for “Allow” on the TV…")
+        case .needsCode: return tr("The TV asks for a code")
+        case .debuggingOff: return tr("Debugging is off on the TV")
+        case .failed: return tr("Didn't work")
         }
     }
 

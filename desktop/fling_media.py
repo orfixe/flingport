@@ -29,7 +29,10 @@ from PyQt6.QtCore import QObject, QPointF, QRectF, QSize, Qt, QTimer
 from PyQt6.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPen, QPixmap, QGuiApplication
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QMenu, QPushButton, QSizePolicy, QWidget
 
+import fling_firewall as FW
 import fling_iconfit as FIT
+import fling_library                     # the Library window: folders, search, continue watching
+import fling_platform as P
 
 F = None          # the fling_app module (set by fling_app right after its imports)
 
@@ -53,12 +56,22 @@ FOLDER_DEPTH = 3          # music: Artist / Album / CD1
 FOLDER_LIMIT = 1000
 RESUME_MIN = 600          # remember the position only for things of 10+ minutes (films, episodes)
 RESUME_KEEP = 150
+SEEN_KEEP = 1000          # videos played to the end: what "next episode" goes by
 HISTORY_KEEP = 25
 SLIDE_DEFAULT = 7
 SLIDE_CHOICES = (3, 5, 7, 10, 15, 30, 60)
 SPEEDS = (0.5, 0.75, 1.0, 1.25, 1.5, 2.0)
-TMP = os.path.join(tempfile.gettempdir(), "fling-cast")
+
+
+def tmp_folder(linux: bool = P.IS_LINUX) -> str:
+    """Converted photos and subtitles. Linux has one /tmp for every account, where others could read them or
+    put their own files under these names; Windows and macOS give each account its own."""
+    return os.path.join(P.CACHE, "cast") if linux else os.path.join(tempfile.gettempdir(), "fling-cast")
+
+
+TMP = tmp_folder()
 PLAYING = ("PLAYING", "BUFFERING", "PAUSED")
+FETCH_WAIT = 10_000          # ms: a TV asks for the file 1–3 s after it was told to play it
 UNC_ERROR = "Из сетевых папок (\\\\сервер\\…) отправить нельзя — скопируйте файл на этот компьютер."
 
 
@@ -175,6 +188,11 @@ def decode_text(raw: bytes) -> str:
         return raw.decode("utf-8")
     except UnicodeDecodeError:
         pass
+    # a damaged byte or a file cut in the middle of a letter is still UTF-8: hardly any other text
+    # has this many well-formed letters of several bytes
+    text = raw.decode("utf-8", "replace")
+    if 20 * text.count("\ufffd") <= sum(c > "\x7f" and c != "\ufffd" for c in text):
+        return text
     cyr = raw.decode("cp1251", "replace")
     letters = [c for c in cyr if c.isalpha()]
     if letters and sum("\u0400" <= c <= "\u04ff" for c in letters) / len(letters) > 0.3:
@@ -296,7 +314,9 @@ def find_subtitles(video: str) -> str | None:
         except OSError:
             continue
         for n in names:
-            if ext_of(n) in SUBS and (n.casefold().startswith(stem) or d.endswith(pretty_title(video))):
+            # "Episode 1" is not the start of "Episode 10"
+            mine = n.casefold().startswith(stem) and not n[len(stem):len(stem) + 1].isalnum()
+            if ext_of(n) in SUBS and (mine or d.endswith(pretty_title(video))):
                 found.append(os.path.join(d, n))
     if not found:
         return None
@@ -333,6 +353,7 @@ def _ass_to_vtt(text: str) -> str:
                 sec, _, cs = s.partition(".")
                 return f"{int(h):02d}:{int(m):02d}:{int(sec):02d}.{(cs + '00')[:2]}0"
             body = re.sub(r"\{[^}]*\}", "", d.get("text", "")).replace("\\N", "\n").replace("\\n", "\n").strip()
+            body = re.sub(r"\n\s*\n", "\n", body)          # an empty line would end the cue
             if body:
                 try:
                     cues.append((ts(d["start"]), ts(d["end"]), body))
@@ -346,7 +367,7 @@ def to_vtt(text: str, ext: str) -> str:
     text = text.replace("\r\n", "\n").replace("\r", "\n").lstrip("\ufeff")
     if ext in ("ass", "ssa"):
         return _ass_to_vtt(text)
-    if ext == "vtt" or text.startswith("WEBVTT"):
+    if text.startswith("WEBVTT"):                    # a .vtt without its first line is refused by the TV
         return text
     return _srt_to_vtt(text)
 
@@ -357,7 +378,7 @@ def _tmp_name(src: str, suffix: str) -> str:
         sig = f"{os.path.abspath(src)}|{st.st_size}|{st.st_mtime_ns}"
     except OSError:
         sig = src
-    os.makedirs(TMP, exist_ok=True)
+    os.makedirs(TMP, mode=0o700, exist_ok=True)
     return os.path.join(TMP, hashlib.sha1(sig.encode("utf-8", "replace")).hexdigest()[:16] + suffix)
 
 
@@ -543,9 +564,13 @@ def speed_label(r: float) -> str:
     return s if (F and F.LANG != "ru") else s.replace(".", ",")
 
 
+BROKEN_OFF = 10.0         # s: this far in, an item that ends with an error had been playing
+BROKE_OFF = "Показ прервался. Отправьте ещё раз: продолжится с того же места."
+BROKE = "Показ прервался."                    # private or short: no place is kept
 PHRASES = [
-    ("Отправить файлы…", "Send files…"),
-    ("Отправить файлы", "Send files"),
+    (BROKE_OFF, "Playback broke off. Send it again to go on from the same place."),
+    (BROKE, "Playback broke off."),
+    ("Файл на ТВ", "File to TV"),
     ("Открыть", "Open"),
     ("Видео, музыка или фото…", "Videos, music or photos…"), ("Целая папка…", "A whole folder…"),
     ("Слайд-шоу из папки с фото…", "Slideshow from a photo folder…"),
@@ -603,7 +628,7 @@ PHRASES = [
     ("Перемешивать", "Shuffle"), ("Выключен", "Off"), ("Вся очередь", "All"), ("Один файл", "One"),
     ("Не получилось показать {name} — копирую файл на ТВ",
      "Couldn't play {name} — copying the file to the TV"),
-]
+] + fling_library.PHRASES
 
 
 # ---------------------------------------------------------------- the player
@@ -641,19 +666,23 @@ class Media(QObject):
         self.origin = None
         self.slide_paused = False
         self.slide = QTimer(self, singleShot=True)
-        self.slide.timeout.connect(lambda: self._advance(auto=True))
+        self.slide.timeout.connect(self._slide_due)
         self.speed = 1.0
         # tracking what FlingPort cast, for resume / finished detection
         self.cur_key = None
         self.armed_at = 0.0
         self.stale_cid = None
         self.lock_cid = None
+        self.taken = False                       # another phone or computer plays on this TV now
         self.last: dict = {}
+        self.last_at = 0.0
         self.last_cid = None
         self.last_idle = (None, 0.0)
         self.item_started = 0.0
         self.last_pos = (None, None)
         self._saved_at = 0.0
+        self.private: set = set()     # resume_key()s from private windows (fling_browser): never written down
+        self.last_link: dict | None = None   # the link State.cast sent last
         threading.Thread(target=clean_tmp, daemon=True, name="fling-tmp").start()
 
     # --- settings in fling.json
@@ -736,6 +765,12 @@ class Media(QObject):
         Looking through the folders and playlists (up to 1000 files, three levels deep) happens
         off the UI thread: on a slow or sleeping disk it used to hold the panel."""
         paths = list(paths)
+        s = self.state
+        if F.SV.is_sv(s.device):                       # no Cast there: the queue would wait for one for ever
+            s.sv.send_files(paths)
+            if not F.SV.is_miracast(s.device) and len(paths) == 1 and media_kind(paths[0]) in ("video", "audio", "image"):
+                self._remember({"src": paths[0], "title": pretty_title(paths[0]), "kind": "file"})
+            return
         self._off_ui(lambda: route(paths), lambda r: self._routed(r, slideshow))
 
     def _off_ui(self, work, then):
@@ -767,7 +802,7 @@ class Media(QObject):
     def _routed(self, r: dict, slideshow: bool = False):
         s = self.state
         for f, why in r["skip"]:
-            F.notify_send(f"{F.tr('Не могу отправить ')}{os.path.basename(f.rstrip(chr(92) + '/')) or f}: {F.tr(why)}")
+            F.notify_send(F.NT.failed(f"{F.tr('Не могу отправить ')}{os.path.basename(f.rstrip(chr(92) + '/')) or f}: {F.tr(why)}"))
         if r["subs"] and not r["items"] and self.owns_playback and self._local_video():
             self.set_subtitles(r["subs"][0])           # subtitles dropped onto a playing film
             r["subs"] = []
@@ -788,7 +823,9 @@ class Media(QObject):
         for f in r["push"]:
             s.adb_push(f)
 
-    def play(self, items: list[dict], origin=None, slideshow=False, start_index=0):
+    def play(self, items: list[dict], origin=None, slideshow=False, start_index=0, start_at=None, ordered=False):
+        """start_at: where the first item starts (None: where it was left off, 0: from the beginning).
+        ordered: keep this order even with shuffle on (a season from here to the end)."""
         if not items:
             self.state._set(last_error="Нечего воспроизвести")
             return
@@ -796,7 +833,7 @@ class Media(QObject):
         self.items = [dict(i) for i in items]
         self.order = list(range(len(self.items)))
         self.pos = max(0, min(start_index, len(self.items) - 1))
-        if self.shuffle and len(self.items) > 1 and not slideshow:
+        if self.shuffle and len(self.items) > 1 and not slideshow and not ordered:
             first = self.order.pop(self.pos)
             random.shuffle(self.order)
             self.order.insert(0, first)
@@ -811,7 +848,21 @@ class Media(QObject):
                 F.notify_send(_t("Слайд-шоу «{name}»: смена каждые {s} с", name=origin["title"], s=self.slide_sec))
             else:
                 F.notify_send(_t("В очереди {n}. Начинаю с «{name}»", n=len(self.items), name=first))
-        self._start()
+        self._start(start_at)
+
+    def add(self, items: list[dict]):
+        """More items after the ones already queued; with nothing queued they start playing."""
+        if not items:
+            return
+        if not self.count:
+            self.play(items)
+            return
+        first = len(self.items)
+        self.items += [dict(i) for i in items]
+        self.order += range(first, len(self.items))
+        if self.phase == "showing" and not self.slide_paused and not self.slide.isActive():
+            self.slide.start(self.slide_sec * 1000)      # a lone picture was waiting for nothing
+        self.state.changed.emit()
 
     def play_files_dialog(self, parent=None, folder=False, slideshow=False):
         from PyQt6.QtWidgets import QFileDialog
@@ -878,6 +929,7 @@ class Media(QObject):
         self._track(None)
 
     def url_started(self, url: str, title: str | None):
+        self.last_link = {"src": url, "title": (title or "").strip() or None}
         self._track(resume_key(url))
         self._arm()
         ip = self.state.ip
@@ -1064,8 +1116,8 @@ class Media(QObject):
     # --- files Chromecast can't play: copy and open in the TV's own player (ADB)
     def open_in_tv_player(self, path: str, why: str = ""):
         name = os.path.basename(path)
-        F.notify_send(_t("Chromecast не умеет этот формат. Копирую {name} на ТВ и открою там", name=name))
-        self.state.adb_push(path, why=why, then=lambda: self._open_on_tv(name))
+        self.state.adb_push(path, why=why or _t("ТВ не воспроизводит такой формат"), then=lambda: self._open_on_tv(name),
+                            say=_t("Chromecast не умеет этот формат. Копирую {name} на ТВ и открою там", name=name))
 
     def _open_on_tv(self, name: str):
         ip = self.state.ip
@@ -1089,7 +1141,7 @@ class Media(QObject):
         def done(ok, e):
             print("open on TV:", name, ok, e, flush=True)
             if ok:
-                F.notify_send(_t("Открыто на ТВ: {name}", name=name))
+                F.notify_send(F.NT.done(_t("Открыто на ТВ: {name}", name=name)))
             else:
                 self.state._set(last_error=_t("{name} лежит на ТВ в папке Download, но открыть его не удалось. "
                                               "Откройте файл в плеере на ТВ (например, VLC).", name=name))
@@ -1097,9 +1149,11 @@ class Media(QObject):
 
     # --- history ("Recent")
     def history(self) -> list[dict]:
-        return [h for h in self.conf.get("history", []) if isinstance(h, dict) and h.get("src")]
+        return [h for h in self.conf.get("history", []) if isinstance(h, dict) and h.get("src") and isinstance(h["src"], str)]
 
     def _remember(self, entry: dict):
+        if entry.get("kind") == "web" and resume_key(entry["src"]) in self.private:
+            return
         h = [x for x in self.history() if x["src"] != entry["src"]]
         h.insert(0, {**entry, "at": int(time.time())})
         self.conf["history"] = h[:HISTORY_KEEP]
@@ -1138,7 +1192,24 @@ class Media(QObject):
                 return pos
         return None
 
+    def _mark_seen(self, key):
+        """A video played to the end: the Library offers the episode after it."""
+        if not key or key.startswith("yt:") or is_web(key) or media_kind(key) != "video":
+            return
+        seen = dict(self.conf.get("seen") or {})
+        if time.time() - (seen.get(key) or 0) < 60:      # the last half minute reports every second
+            return
+        seen[key] = int(time.time())
+        for k in sorted(seen, key=seen.get)[:max(0, len(seen) - SEEN_KEEP)]:
+            seen.pop(k)
+        self.conf["seen"] = seen
+        self._save()
+
     def _store_pos(self, key, pos, dur, force=False):
+        if key in self.private:                 # from a private window: neither "seen" nor a position
+            return
+        if dur and pos is not None and pos > max(dur - 30, dur / 2):
+            self._mark_seen(key)
         if not key or not dur or dur < RESUME_MIN or pos is None:
             return
         book = dict(self.conf.get("positions") or {})
@@ -1169,7 +1240,7 @@ class Media(QObject):
 
     def _on_status(self, d: dict):
         now = time.monotonic()
-        self.last = d
+        self.last, self.last_at = d, now
         if d.get("cid"):
             self.last_cid = d["cid"]
         if d["state"] == "IDLE" and d.get("idle"):
@@ -1185,6 +1256,7 @@ class Media(QObject):
         if d.get("cid") and d["cid"] != self.lock_cid:
             self._save_resume()
             self._track(None)                     # the TV plays something else now
+            self.taken = True
             return
         if d["state"] in PLAYING and d.get("t") is not None:
             self.last_pos = (d["t"], d.get("dur") or self.last_pos[1])
@@ -1199,6 +1271,17 @@ class Media(QObject):
         self.stale_cid = self.last_cid
         self.last_pos = (None, None)
         self.speed = 1.0
+        self.taken = False
+
+    def _slide_due(self):
+        """The next photo, unless a film from another phone or computer took the TV since this one was
+        shown: the slideshow pauses then, or it would take the TV back every few seconds."""
+        d = self.last
+        if d.get("state") in PLAYING and d.get("dur") and self.last_at > self.item_started + 2:
+            self.slide_paused = True
+            self.state.changed.emit()
+            return
+        self._advance(auto=True)
 
     def _arm(self):
         self.armed_at = time.monotonic()
@@ -1241,7 +1324,7 @@ class Media(QObject):
     def _advance(self, auto: bool):
         if not self.count:
             return
-        if auto and self.repeat == "one":
+        if auto and self.repeat == "one" and not self.slideshow:     # one photo for ever isn't a slideshow
             self._start(start_at=0)
             return
         if self.pos + 1 < self.count:
@@ -1275,13 +1358,15 @@ class Media(QObject):
         self._halt()
         gen = self.gen
         key = resume_key(it["src"])
+        asked = it.pop("start", None)                # where the browser's player was (fling_browser)
         if start_at is None:
-            start_at = self._resume_pos(key)
+            start_at = asked if asked is not None else self._resume_pos(key)
             if start_at:
                 F.notify_send(_t("Продолжаю с {t}: {name}", t=F.clock(start_at), name=self.item_name(it)))
         self._track(key)
         self.phase = "loading"
         self.item_started = time.monotonic()
+        it.pop("fetched", None)
         self.slide_paused = False
         kind = "web" if it.get("web") else media_kind(it["src"])
         if not self.played_any and self.count == 1:
@@ -1322,7 +1407,7 @@ class Media(QObject):
                                 args += ["-s", prepare_subtitles(sub)]
                             except Exception as e:
                                 print("subtitles:", sub, e, flush=True)
-                                F.notify_send(_t("Не удалось прочитать субтитры: {why}", why=e))
+                                F.notify_send(F.NT.failed(_t("Не удалось прочитать субтитры: {why}", why=e)))
                                 args += ["--no-subs"]
                         else:
                             args += ["--no-subs"]
@@ -1331,7 +1416,7 @@ class Media(QObject):
             if start_at and start_at > 1 and kind != "image":
                 args += ["-t", str(int(start_at))]
             args.append(src)
-            p = F.P.popen(F.P.catt_cmd(F.CATT, args), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            p = F.P.popen(F.P.catt_cmd(F.CATT, args, files=kind != "web"), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                           env=F.P.CATT_ENV)
         except Exception as e:
             print("media start:", e, flush=True)
@@ -1357,6 +1442,8 @@ class Media(QObject):
             if not line:
                 continue
             tail = (tail + [line])[-12:]
+            if '"GET /' in line:                   # catt's file server logs it: the TV reached this computer
+                it["fetched"] = True
             if line.startswith("Serving local file") or (kind == "web" and line.startswith("Playing ")):
                 self._post(lambda: self._loaded(gen, it))
         code = p.wait()
@@ -1371,20 +1458,49 @@ class Media(QObject):
         self.phase = "playing"
         self.failures = 0
         if not self.played_any and self.count == 1:
-            F.notify_send(f"{F.tr('На ТВ: ')}{self.item_name(it)}")
+            F.notify_send(F.NT.done(f"{F.tr('На ТВ: ')}{self.item_name(it)}"))
+        if not it.get("web"):
+            QTimer.singleShot(FETCH_WAIT, lambda: self._walled(gen, it))
         self.played_any = True
         if self.count == 1 and not self.origin:
             self._remember({"src": it["src"], "title": self.item_name(it), "kind": "web" if it.get("web") else "file"})
         self.state._set(last_error=None)
         QTimer.singleShot(1500, lambda: self.state.refresh(with_tab=False))
 
+    def _walled(self, gen, it) -> bool:
+        """The TV never came for the file, and this computer's firewall is why: say so and stop, the next file
+        would fare no better. With ADB up a single film is still copied to the TV, as for any failure."""
+        if gen != self.gen or it.get("web") or it.get("fetched"):
+            return False
+        wall = FW.text(FW.check(failed=True), F.tr, self.state.ip or "")
+        if not wall:
+            return False
+        print("media: the TV can't reach the file server, the firewall", flush=True)
+        self._halt()
+        self._track(None)
+        F.notify_send(F.NT.failed(wall))
+        if self.count > 1:
+            self.phase = "stopped"
+        else:
+            self._clear()
+        self.state._set(last_error=wall)
+        if not self.count and media_kind(it["src"]) in ("video", "audio") and self.state.adb_ok():
+            self.state.adb_push(it["src"], why=wall, then=lambda: self._open_on_tv(os.path.basename(it["src"])))
+        return True
+
     def _exited(self, gen, it, kind, code, text):
-        print(f"media {self.item_name(it)}: exit {code}\n{text[-600:]}", flush=True)
+        print("media: exit" if it.get("private") else f"media {self.item_name(it)}: exit", code, flush=True)
+        if not it.get("private"):
+            print(text[-600:], flush=True)
         if gen != self.gen:
             return                                  # stopped on purpose
         with self.proc_lock:
             self.proc = None
         if code != 0:
+            # Linux knows only that a firewall is on: a TV that is switched off is not its fault
+            reached = "Casting local file" in text or "failed to load media" in text.lower()
+            if (reached or not F.P.IS_LINUX) and self._walled(gen, it):
+                return
             err = next((l[6:].strip() for l in reversed(text.splitlines()) if l.startswith("Error:")), "") \
                 or f"catt {code}"
             self._failed(gen, it, err)
@@ -1398,7 +1514,7 @@ class Media(QObject):
                 if not self.slide_paused:
                     self.slide.start(self.slide_sec * 1000)
             elif self.count == 1:
-                F.notify_send(f"{F.tr('На ТВ: ')}{self.item_name(it)}")
+                F.notify_send(F.NT.done(f"{F.tr('На ТВ: ')}{self.item_name(it)}"))
                 if not self.origin:
                     self._remember({"src": it["src"], "title": self.item_name(it), "kind": "file"})
             self.state.changed.emit()
@@ -1415,6 +1531,9 @@ class Media(QObject):
             finished = reason == "FINISHED"          # the TV says why it stopped
         else:                                        # no pushed status (catt in its own env): guess
             finished = bool(pos and dur and pos >= dur - max(25, dur * 0.03))
+        finished = finished and not self.taken       # it was the other one's film that ended: the queue waits
+        if finished:
+            self._mark_seen(self.cur_key)
         if finished and self.cur_key:
             self._store_pos(self.cur_key, dur, dur, force=True)      # watched: drop the bookmark
         else:
@@ -1434,17 +1553,32 @@ class Media(QObject):
             return
         with self.proc_lock:
             self.proc = None
+        if it.get("web"):
+            err = F.YD.explain(err, it["src"])
         why = _t("ТВ не воспроизводит такой формат") if "failed to load media" in err.lower() \
             or "codec" in err.lower() else F.tr(err)
         name = self.item_name(it)
-        print("media failed:", name, err, flush=True)
+        print("media failed:", "(private)" if it.get("private") else f"{name} {err}", flush=True)
+        if not image and (self.last_pos[0] or 0) >= BROKEN_OFF:
+            # it was playing: the helper was killed or lost the TV. Neither a wrong format (the whole film was
+            # copied to the TV for that) nor a reason to go on to the next one: it can be resumed from here
+            self._save_resume()
+            kept = self.cur_key in (self.conf.get("positions") or {})
+            self._track(None)
+            if self.count > 1:
+                self.phase = "stopped"
+            else:
+                self._clear()
+            self.state._set(last_error=BROKE_OFF if kept else BROKE)
+            return
         if self.count == 1:
             self._clear()
             self._track(None)
             if not it.get("web") and not image and media_kind(it["src"]) in ("video", "audio"):
                 # the TV couldn't fetch or decode it: the TV's own player may manage
-                F.notify_send(_t("Не получилось показать {name} — копирую файл на ТВ", name=os.path.basename(it["src"])))
-                self.state.adb_push(it["src"], why=err, then=lambda: self._open_on_tv(os.path.basename(it["src"])))
+                self.state.adb_push(it["src"], why=why, then=lambda: self._open_on_tv(os.path.basename(it["src"])),
+                                    say=_t("Не получилось показать {name} — копирую файл на ТВ",
+                                           name=os.path.basename(it["src"])))
             else:
                 self.state._set(last_error=_t("Не получилось воспроизвести {name}: {why}", name=name, why=why))
             return
@@ -1454,7 +1588,7 @@ class Media(QObject):
             self.phase = "stopped"
             self.state._set(last_error=_t("Не получилось воспроизвести {name}: {why}", name=name, why=why))
             return
-        F.notify_send(_t("Пропускаю {name}: {why}", name=name, why=why))
+        F.notify_send(F.NT.failed(_t("Пропускаю {name}: {why}", name=name, why=why)))
         if self.pos + 1 >= self.count and self.repeat != "all":
             self._halt()
             self._clear()
@@ -1729,21 +1863,27 @@ def fill_more_menu(menu: QMenu, state, parent=None, tray=False):
         menu.addAction(F.tr("Очистить очередь"), m.clear)
 
 
-def fill_open_menu(menu: QMenu, state, parent=None, before=None):
+def fill_open_menu(menu: QMenu, state, parent=None, before=None, after=None):
     """Files / folder / slideshow, then recent casts. `before` runs first (hide the popup panel:
-    a file dialog over a Qt.Popup would close it anyway)."""
+    a file dialog over a Qt.Popup would close it anyway), `after` once the file dialog is closed."""
     m: Media = state.media
 
-    def go(fn):
+    def go(fn, back=after):
         def run():
             if before:
                 before()
             fn()
+            if back:
+                back()
         return run
     menu.addAction(F.tr("Видео, музыка или фото…"), go(lambda: m.play_files_dialog(parent)))
-    menu.addAction(F.tr("Целая папка…"), go(lambda: m.play_files_dialog(parent, folder=True)))
-    menu.addAction(F.tr("Слайд-шоу из папки с фото…"), go(lambda: m.play_files_dialog(parent, folder=True, slideshow=True)))
     hist = m.history()
+    if F.SV.is_sv(state.device):                       # these take one file at a time: no queue, so no folders
+        hist = [h for h in hist if h.get("kind") not in ("folder", "playlist", "slideshow")]
+    else:
+        menu.addAction(F.tr("Целая папка…"), go(lambda: m.play_files_dialog(parent, folder=True)))
+        menu.addAction(F.tr("Слайд-шоу из папки с фото…"), go(lambda: m.play_files_dialog(parent, folder=True, slideshow=True)))
+    menu.addAction(F.tr("Медиатека…"), go(lambda: fling_library.open_library(F, state), None))
     if hist:
         menu.addSeparator()
         head = menu.addAction(F.tr("Недавнее"))
@@ -1756,7 +1896,7 @@ def fill_open_menu(menu: QMenu, state, parent=None, before=None):
             if len(title) > 56:
                 title = title[:55] + "…"
             menu.addAction(f"{title}  ·  {where}", lambda h=h: m.recast(h))
-        menu.addAction(F.tr("Очистить недавнее"), m.clear_history)
+        menu.addAction(F.tr("Очистить недавнее"), lambda: F.ask(parent, F.tr("Очистить недавнее"), "Очистить") and m.clear_history())
 
 
 def fill_tray_menu(menu: QMenu, state, panel=None):
@@ -1792,14 +1932,14 @@ def fill_tray_menu(menu: QMenu, state, panel=None):
 
 
 class OpenRow(QWidget):
-    """Idle panel: "Send files…" → files, folder, slideshow, recent."""
+    """Idle panel: "File to TV" → files, folder, slideshow, recent."""
 
     def __init__(self, state, panel):
         super().__init__()
         self.state, self.panel = state, panel
         lay = QHBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
-        self.row = F.MenuRow("Отправить файлы…", on=self._menu)
+        self.row = F.MenuRow("Файл на ТВ", on=self._menu)
         self.row.ic.setVisible(True)
         self.row.ic.setPixmap(_icon("folder", 14, F.T.fg_a(0.55)).pixmap(15, 15))
         lay.addWidget(self.row)
@@ -1814,5 +1954,5 @@ class OpenRow(QWidget):
 
     def _menu(self):
         menu = QMenu(self)
-        fill_open_menu(menu, self.state, None, before=self.panel.hide)
+        fill_open_menu(menu, self.state, None, before=self.panel.hide, after=self.panel.show_panel)
         menu.exec(self.row.mapToGlobal(self.row.rect().bottomLeft()))

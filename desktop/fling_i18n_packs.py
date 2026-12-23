@@ -7,12 +7,16 @@ Each file: {"code":"de","by_en":{"Language":"Sprache",...},"welcome":{...}?}.
 `by_en` maps English source strings to the locale. Optional `welcome` holds the
 first-run window strings (title, body, lang, start, skip). Missing or empty
 i18n/ is fine — PACKS stays {}.
+
+A pack is read when its language is first asked for: all 29 at once were 20 MB of memory and
+a sixth of the start, for one language in use or none (Russian, English).
 """
 from __future__ import annotations
 
 import json
 import re
 import sys
+import threading
 from pathlib import Path
 
 _WELCOME_KEYS = ("title", "body", "lang", "start", "skip")
@@ -33,11 +37,57 @@ def _i18n_dir() -> Path:
 
 _I18N_DIR = _i18n_dir()
 
-PACKS: dict[str, dict[str, str]] = {}
+_FILES: dict[str, Path] = {}      # code → its pack, not read yet
+
+
+class _ByCode(dict):
+    """A dict of the packs that reads a pack's file when its code is asked for, and every one that
+    is left when the whole is (a list of the codes, a copy)."""
+
+    def __missing__(self, code):
+        if not _read(code) or code not in self:
+            raise KeyError(code)
+        return self[code]
+
+    def get(self, code, default=None):
+        _read(code)
+        return super().get(code, default)
+
+    def __contains__(self, code):
+        _read(code)
+        return super().__contains__(code)
+
+    def __iter__(self):
+        _read_all()
+        return super().__iter__()
+
+    def __len__(self):
+        _read_all()
+        return super().__len__()
+
+    def keys(self):
+        _read_all()
+        return super().keys()
+
+    def values(self):
+        _read_all()
+        return super().values()
+
+    def items(self):
+        _read_all()
+        return super().items()
+
+    def copy(self):
+        _read_all()
+        return super().copy()
+
+
+PACKS: dict[str, dict[str, str]] = _ByCode()
 # code → welcome strings, or None when the pack has no usable "welcome" object
-WELCOME: dict[str, dict[str, str] | None] = {}
+WELCOME: dict[str, dict[str, str] | None] = _ByCode()
 # code → every translation the pack holds: text that is one of these is translated already
 _VALUES: dict[str, frozenset[str]] = {}
+_reading = threading.RLock()      # tr() is asked from worker threads too
 
 
 def _as_str_map(obj) -> dict[str, str]:
@@ -58,31 +108,45 @@ def _welcome_from(obj) -> dict[str, str] | None:
 
 
 def _load_packs() -> None:
-    PACKS.clear()
-    WELCOME.clear()
-    _VALUES.clear()
-    if not _I18N_DIR.is_dir():
-        return
-    for path in sorted(_I18N_DIR.glob("*.json")):
-        if path.name.startswith("_"):
-            continue
-        try:
-            raw = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, UnicodeError, json.JSONDecodeError):
-            continue
-        if not isinstance(raw, dict):
-            continue
-        code = raw.get("code")
-        if not isinstance(code, str) or not code:
-            # filename stem as fallback (de.json → de)
-            code = path.stem
-        code = code.strip().lower()
-        if not code:
-            continue
-        by_en = _as_str_map(raw.get("by_en"))
-        PACKS[code] = by_en
-        _VALUES[code] = frozenset(by_en.values())
-        WELCOME[code] = _welcome_from(raw.get("welcome"))
+    """Which packs there are, by file name (de.json → de). None is read yet."""
+    with _reading:
+        PACKS.clear()
+        WELCOME.clear()
+        _VALUES.clear()
+        _FILES.clear()
+        if _I18N_DIR.is_dir():
+            _FILES.update((path.stem.strip().lower(), path) for path in sorted(_I18N_DIR.glob("*.json"))
+                          if not path.name.startswith("_"))
+
+
+def _parse(path: Path) -> tuple[dict, dict | None] | None:
+    """(phrases, welcome strings) of a pack's file; None: not a pack."""
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError):
+        return None
+    return (_as_str_map(raw.get("by_en")), _welcome_from(raw.get("welcome"))) if isinstance(raw, dict) else None
+
+
+def _read(code) -> bool:
+    """Read the pack of `code` if that is still to be done. False: there is no such pack to read."""
+    if code not in _FILES:                 # read already, or never there: no lock for every phrase
+        return False
+    with _reading:
+        path = _FILES.get(code)
+        if path is None:                   # another thread has just read it
+            return True
+        got = _parse(path)
+        if got:
+            PACKS[code], WELCOME[code] = got
+            _VALUES[code] = frozenset(got[0].values())
+        del _FILES[code]                   # last: until then others wait for it above
+        return True
+
+
+def _read_all() -> None:
+    for code in list(_FILES):
+        _read(code)
 
 
 _load_packs()
@@ -93,6 +157,15 @@ def get_pack(code: str) -> dict[str, str]:
     if not code:
         return {}
     return PACKS.get(code.strip().lower(), {})
+
+
+def look(code: str) -> dict[str, str]:
+    """get_pack for one look (how much of it is translated): a pack nobody uses is not kept."""
+    path = _FILES.get((code or "").strip().lower())
+    if path is None:
+        return get_pack(code)
+    got = _parse(path)
+    return got[0] if got else {}
 
 
 def translate_en(code: str, english_text: str) -> str | None:
@@ -139,7 +212,9 @@ def is_packed(code: str, text: str) -> bool:
     A window translates a phrase and the label it lands on translates it again; a Ukrainian
     phrase shares its letters with the Russian source ("Автори" has "Авто" in it), so it must
     not go through the Russian phrases a second time."""
-    values = _VALUES.get((code or "").strip().lower())
+    code = (code or "").strip().lower()
+    _read(code)
+    values = _VALUES.get(code)
     if not values or not isinstance(text, str):
         return False
     return text in values or text.strip() in values

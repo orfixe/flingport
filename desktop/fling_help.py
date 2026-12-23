@@ -24,8 +24,8 @@ HELP = {
    "• [apps] Плитки открывают приложения ТВ.\n"
    "• [send] Отправка на ТВ: вкладка браузера, ссылка, файлы.\n"
    "• [setup] «Подключение…» — три шага. В первый раз начните отсюда.\n"
-   "• [tv] Выбранный ТВ и связь с ним. «Выбрать ТВ» — другой ТВ.\n"
-   "• [side] Кнопка с двумя окнами открывает и прячет второе окно: отправка на ТВ, что играет и мини-приложения. Точка на ней — на ТВ что-то играет.\n"
+   "• [tv] Выбранный ТВ и связь с ним. Нажмите на имя, чтобы выбрать другой.\n"
+   "• [side] Кнопка «Трансляция» открывает и прячет второе окно: отправка на ТВ, что играет и мини-приложения. Точка на ней — на ТВ что-то играет.\n"
    "• «Меню» вверху панели — настройки, каталог приложений и эта справка. Внизу справки — «Пройти знакомство снова»."
   ],
   [
@@ -39,7 +39,7 @@ HELP = {
    "Отправить видео на ТВ",
    "• [cast] «Отправить эту вкладку» — то, что открыто в браузере. Из любой программы — Meta+Shift+C.\n"
    "• [clip] «Отправить скопированную ссылку» — YouTube, прямые файлы (mp4, mkv, mp3, m3u8) и большинство видеосайтов.\n"
-   "• [files] Файлы и папки с компьютера: перетащите их на панель или нажмите «Отправить файлы…». Видео, музыка и фото играют по очереди, APK устанавливается.\n"
+   "• [files] Файлы и папки с компьютера: перетащите их на панель или нажмите «Файл на ТВ». Видео, музыка и фото играют по очереди, APK устанавливается.\n"
    "• Netflix, Кинопоиск и похожие так не отправить — их видео защищено. Откройте приложение плиткой и управляйте пультом."
   ],
   [
@@ -126,8 +126,8 @@ HELP = {
    "• [apps] Tiles open the TV's apps.\n"
    "• [send] Casting: the browser tab, a link, files.\n"
    "• [setup] “Connection…” — three steps. Start here the first time.\n"
-   "• [tv] The chosen TV and its link. “Select TV” picks another one.\n"
-   "• [side] The two-windows button shows and hides the second window: casting, what plays and mini apps. A dot on it: something is playing on the TV.\n"
+   "• [tv] The chosen TV and its link. Click its name to pick another one.\n"
+   "• [side] The “Casting” button shows and hides the second window: casting, what plays and mini apps. A dot on it: something is playing on the TV.\n"
    "• “Menu” at the top of the panel holds Settings, the app catalog and this guide. At the bottom of this guide: “Take the tour again”."
   ],
   [
@@ -141,7 +141,7 @@ HELP = {
    "Cast video to TV",
    "• [cast] “Cast this tab” sends what's open in the browser. From any app: Meta+Shift+C.\n"
    "• [clip] “Cast copied link” — YouTube, direct files (mp4, mkv, mp3, m3u8) and most video sites.\n"
-   "• [files] Files and folders from the computer: drag them onto the panel, or press “Send files…”. Videos, music and photos play one after another, an APK installs.\n"
+   "• [files] Files and folders from the computer: drag them onto the panel, or press “File to TV”. Videos, music and photos play one after another, an APK installs.\n"
    "• Netflix and the like can't go this way — their video is protected. Open the app with its tile and use the remote."
   ],
   [
@@ -244,14 +244,14 @@ WINDOWS = {
    "• [apps] Плитки открывают приложения ТВ.\n"
    "• [send] Отправка на ТВ: вкладка браузера, ссылка, файлы.\n"
    "• [setup] «Подключение…» — три шага. В первый раз начните отсюда.\n"
-   "• [tv] Выбранный ТВ и связь с ним. «Выбрать ТВ» — другой ТВ.\n"
-   "• [side] Кнопка с двумя окнами открывает и прячет второе окно: отправка на ТВ, что играет и мини-приложения. Точка на ней — на ТВ что-то играет.\n"
+   "• [tv] Выбранный ТВ и связь с ним. Нажмите на имя, чтобы выбрать другой.\n"
+   "• [side] Кнопка «Трансляция» открывает и прячет второе окно: отправка на ТВ, что играет и мини-приложения. Точка на ней — на ТВ что-то играет.\n"
    "• «Меню» вверху панели — настройки, каталог приложений и эта справка. Внизу справки — «Пройти знакомство снова».",
   "Отправить видео на ТВ":
    "• Поставьте расширение FlingPort в браузер (Chrome, Edge, Firefox). Оно сообщает FlingPort, какая вкладка открыта, и продолжает видео на ТВ с того же места.\n"
    "• [cast] «Отправить эту вкладку» в панели или кнопка FlingPort в браузере. Из любой программы — Win+Shift+C (если занято — Ctrl+Alt+Shift+C; в панели написано, какое работает). Сменить: Настройки → Трансляция.\n"
    "• [clip] «Отправить скопированную ссылку» — YouTube, прямые файлы (mp4, mkv, mp3, m3u8) и большинство видеосайтов.\n"
-   "• [files] Файлы и папки: перетащите на панель, нажмите «Отправить файлы…» или в Проводнике правый щелчок → «Отправить» → «FlingPort — на ТВ». Видео, музыка и фото играют по очереди, APK устанавливается.\n"
+   "• [files] Файлы и папки: перетащите на панель, нажмите «Файл на ТВ» или в Проводнике правый щелчок → «Отправить» → «FlingPort — на ТВ». Видео, музыка и фото играют по очереди, APK устанавливается.\n"
    "• Netflix, Кинопоиск и похожие так не отправить — их видео защищено. Откройте приложение плиткой и управляйте пультом.",
   "Bluetooth-пульт": None,
   "Если что-то не так":
@@ -288,14 +288,14 @@ WINDOWS = {
    "• [apps] Tiles open the TV's apps.\n"
    "• [send] Casting: the browser tab, a link, files.\n"
    "• [setup] “Connection…” — three steps. Start here the first time.\n"
-   "• [tv] The chosen TV and its link. “Select TV” picks another one.\n"
-   "• [side] The two-windows button shows and hides the second window: casting, what plays and mini apps. A dot on it: something is playing on the TV.\n"
+   "• [tv] The chosen TV and its link. Click its name to pick another one.\n"
+   "• [side] The “Casting” button shows and hides the second window: casting, what plays and mini apps. A dot on it: something is playing on the TV.\n"
    "• “Menu” at the top of the panel holds Settings, the app catalog and this guide. At the bottom of this guide: “Take the tour again”.",
   "Cast video to TV":
    "• Add the FlingPort extension to the browser (Chrome, Edge, Firefox). It tells FlingPort which tab is open and continues the video on the TV from the same spot.\n"
    "• [cast] “Cast this tab” in the panel or the FlingPort button in the browser. From any app: Win+Shift+C (if taken, Ctrl+Alt+Shift+C; the panel says which one works). To change it: Settings → Casting.\n"
    "• [clip] “Cast copied link” — YouTube, direct files (mp4, mkv, mp3, m3u8) and most video sites.\n"
-   "• [files] Files and folders: drag them onto the panel, press “Send files…”, or in Explorer right-click → “Send to” → “FlingPort - to the TV”. Videos, music and photos play one after another, an APK installs.\n"
+   "• [files] Files and folders: drag them onto the panel, press “File to TV”, or in Explorer right-click → “Send to” → “FlingPort - to the TV”. Videos, music and photos play one after another, an APK installs.\n"
    "• Netflix and the like can't go this way — their video is protected. Open the app with its tile and use the remote.",
   "Bluetooth remote": None,
   "If something's wrong":

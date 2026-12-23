@@ -22,15 +22,18 @@ from concurrent.futures import ThreadPoolExecutor
 
 from PyQt6.QtCore import QObject, Qt, QTimer, QUrl, pyqtSignal
 from PyQt6.QtGui import QDesktopServices, QFont
-from PyQt6.QtWidgets import (QCheckBox, QDialog, QFileDialog, QFrame, QHBoxLayout, QLineEdit, QMenu, QMessageBox,
+from PyQt6.QtWidgets import (QDialog, QFileDialog, QFrame, QHBoxLayout, QLineEdit, QMenu, QMessageBox,
                              QPlainTextEdit, QSpinBox, QVBoxLayout, QWidget)
 
+import fling_i18n_packs
+import fling_minicards as MC
 import fling_platform as P
 import fling_webview2 as WV2
 import fling_widgetdrag as WD
 import fling_widgetplaces as WP
 import fling_widgetnet as NET
 import fling_widgets as W
+import fling_widgettv as TV
 
 F = None          # the fling_app module (bind)
 
@@ -45,7 +48,8 @@ NAMES = {"MMM-FlingPortKeys": ("Быстрые кнопки", "Quick keys"),
          "MMM-FlingPortHome": ("Главный экран", "TV Home"), "MMM-FlingPortBack": ("Назад", "Back"),
          "MMM-FlingPortPlay": ("Пауза / Играть", "Play / Pause"),
          "MMM-FlingPortVolStep": ("Громкость ±", "Volume ±"), "MMM-FlingPortInfo": ("Инфо", "Info"),
-         "MMM-FlingPortSource": ("Источник", "Input"), "MMM-FlingPortSleep": ("Таймер сна", "Sleep timer")}
+         "MMM-FlingPortSource": ("Источник", "Input"), "MMM-FlingPortSleep": ("Таймер сна", "Sleep timer"),
+         "MMM-FlingPortTools": ("Инструменты ТВ", "TV tools")}
 PERMISSION_TEXT = {
     "state": "Видеть, что играет на ТВ, его название и громкость",
     "keys": "Нажимать кнопки пульта",
@@ -54,6 +58,7 @@ PERMISSION_TEXT = {
     "climate": "Видеть температуру в комнате",
     "climate.set": "Менять температуру на термостате",
     "sleep": "Выключать ТВ по таймеру",
+    "tools": "Делать снимок экрана ТВ, открывать его входы, настройки и оптимизацию, перезагружать его",
 }
 MODULES_URL = "https://modules.magicmirror.builders/"
 GUIDE_URL = "https://github.com/orfixe/flingport/blob/main/docs/widgets-guide{}.md"
@@ -69,6 +74,8 @@ PHRASES = [
     (PERMISSION_TEXT["launch"], "Open links on the TV"), (PERMISSION_TEXT["climate"], "See the room temperature"),
     (PERMISSION_TEXT["climate.set"], "Change the temperature on the thermostat"),
     (PERMISSION_TEXT["sleep"], "Turn the TV off on a timer"),
+    ("Не для выбранного ТВ: {n}", "Not for the chosen TV: {n}"),
+    (PERMISSION_TEXT["tools"], "Take a screenshot of the TV, open its inputs, settings and optimisation, restart it"),
     ("Модули MagicMirror² (zip или папка) во втором окне. FlingPort с проектом не связан.",
      "MagicMirror² modules (zip or folder) in the second window. Not affiliated with the project."),
     ("Мини-приложений пока нет.", "No mini apps yet."),
@@ -81,17 +88,17 @@ PHRASES = [
     ("Добавить мини-приложение", "Add a mini app"), ("Добавить", "Add"),
     ("Обновить мини-приложение", "Update the mini app"),
     ("Мини-приложение не добавлено", "The mini app was not added"),
-    ("Модуль может не работать: ему нужна серверная часть MagicMirror (node_helper.js), а во FlingPort её нет.",
+    ("Мини-приложение может не работать: ему нужна серверная часть MagicMirror (node_helper.js), а во FlingPort её нет.",
      "The module may not work: it needs MagicMirror's server part (node_helper.js), which FlingPort doesn't have."),
     ("Мини-приложение сможет:", "The mini app will be able to:"),
     ("Доступа к ТВ мини-приложение не просит.", "The mini app asks for no access to the TV."),
-    ("Сайты, которые упоминает модуль. Отметьте, куда ему можно подключаться:",
+    ("Сайты, которые упоминает мини-приложение. Отметьте, куда ему можно подключаться:",
      "Sites the module mentions. Tick the ones it may connect to:"),
     ("Сайты, куда мини-приложению можно подключаться:", "Sites the mini app may connect to:"),
     ("Без отмеченных сайтов у мини-приложения нет доступа в интернет.",
      "With no site ticked the mini app has no internet access."),
     ("Настройки мини-приложения (JSON)", "Mini app settings (JSON)"),
-    ("Вставить настройки модуля", "Insert the module's defaults"),
+    ("Вставить исходные настройки", "Insert the module's defaults"),
     ("Высота карточки", "Card height"), ("по содержимому", "fits the content"),
     ("Настроить…", "Set up…"), ("Выключить мини-приложение", "Turn the mini app off"), ("Свернуть мини-приложение", "Collapse the mini app"), ("Развернуть мини-приложение", "Expand the mini app"), ("Загрузить мини-приложение заново", "Reload the mini app"),
     ("Хочет подключиться к {h}: разрешить", "Wants to connect to {h}: Allow"),
@@ -139,6 +146,9 @@ PHRASES = [
     ("Пароль хранится на этом компьютере в настройках мини-приложения и виден на карточке.",
      "The password is kept on this computer, in the mini app's settings, and shows on the card."),
     ("Другие настройки…", "More settings…"),
+    ("Искать самому, как только сменится фильм", "Look up every new title by itself"),
+    ("Градусы", "Degrees"), ("Как у термостата", "As on the thermostat"),
+    ("Показывать влажность", "Show the humidity"), ("Показывать режим", "Show the mode"),
 ]
 
 
@@ -146,8 +156,9 @@ def bind(mod) -> None:
     global F
     if F is not None:
         return
-    F = mod
-    mod.EN_PHRASES.extend(PHRASES)
+    F = MC.F = TV.F = mod
+    import fling_miniforms                            # it stands on this module, so not at the top
+    mod.EN_PHRASES.extend(PHRASES + fling_miniforms.PHRASES)
     mod.EN_PHRASES.sort(key=lambda kv: -len(kv[0]))
 
 
@@ -171,26 +182,31 @@ def plain_title(name: str) -> str:
 def title_of(name: str) -> str:
     found = NAMES.get(name) or NAMES.get(W.name_now(name))    # one added before 0.13.5
     if found:
-        ru, en = found
-        return en if F.LANG != "ru" else ru
+        return in_language(*found)
     return plain_title(name)
 
 
-def catalog_kind(path: str) -> str | None:
-    """Catalog `kind` for a bundled folder, or None when missing / unreadable (v1)."""
-    name = os.path.basename(path)
-    own = name.startswith("MMM-FlingPort")
-    catalog = os.path.join(W.assets(), "modules", "own.json" if own else "catalog.json")
-    m = next((x for x in W.load_catalog(catalog) if x["module"] == name), None)
-    kind = None if m is None else m.get("kind")
-    return kind if kind in ("miniapp", "module") else None
+def in_language(ru: str, en: str) -> str:
+    """The catalogs give Russian and English; the other languages have the English in their pack."""
+    if F.LANG == "ru":
+        return ru
+    return fling_i18n_packs.translate_en(F.LANG, en) or en
+
+
+def catalog_entry(name: str) -> dict:
+    return next((m for m in W.catalog_entries() if m["module"] == name), {})
+
+
+def desc_of(name: str) -> str:
+    """One line about a bundled module, "" for any other."""
+    d = catalog_entry(name).get("desc")
+    return in_language(d["ru"], d["en"]) if isinstance(d, dict) and all(isinstance(d.get(k), str) for k in ("ru", "en")) else ""
 
 
 def offered(library) -> list[str]:
     """Settings → Mini apps «В комплекте»: the folder of every bundled module that is not installed
-    (under any spelling of its name), each once; mini apps first, then the rest."""
-    left = [p for p in W.bundled() if library.get(os.path.basename(p)) is None]
-    return sorted(left, key=lambda p: catalog_kind(p) != "miniapp")
+    (under any spelling of its name), each once, in the catalogs' order."""
+    return [p for p in W.bundled() if library.get(os.path.basename(p)) is None]
 
 
 # ---------------------------------------------------------------- Wi-Fi for guests: what its form reads and writes
@@ -476,7 +492,7 @@ class WebView2Widget(QWidget):
             self.engine.env = None
         if kind in (WV2.FAIL_BROWSER, WV2.FAIL_RENDERER, WV2.FAIL_HUNG):
             # not from inside the browser's own callback
-            QTimer.singleShot(0, lambda: self.gone or self.page.card.failed("hung" if kind == WV2.FAIL_HUNG else "crash"))
+            F.soon(self, 0, lambda: self.gone or self.page.card.failed("hung" if kind == WV2.FAIL_HUNG else "crash"))
 
     def view_key(self, vk):
         if vk == 0x1B:                                # Esc closes the panel, as anywhere on it
@@ -550,8 +566,37 @@ class QtEngine(Engine):
         return fling_widgetqt.make_view(self, page)
 
 
+def first_cards(root: str | None = None, argv=None) -> bool:
+    """The first mini apps (fling_widgets.start_set), when FlingPort itself starts and the system can show
+    them. Without a web view nothing is added and nothing is said: nobody asked for these cards. The next
+    start looks again."""
+    argv = sys.argv[1:] if argv is None else argv
+    if P.IS_MAC or argv and argv[0] not in ("show", "toggle", "tray", "background"):
+        return False                                  # `fling volume +2`, the installer's --make-icon…
+    lib = os.path.join(root or W.ROOT, "widgets.json")
+    try:
+        if os.path.lexists(lib) or not engine_here():
+            return False
+        return W.start_set(root)
+    except Exception as e:                            # a full disk, a missing file: FlingPort starts all the same
+        print("widgets: the first cards:", repr(e), flush=True)
+        return False
+
+
+def engine_here() -> bool:
+    if P.IS_WIN:
+        v = WV2.version() if WV2.loader_path() else None
+        return v is not None and F.fling_tools.parse_version(v) >= F.fling_tools.parse_version(WV2.MIN_VERSION)
+    try:                                              # installed is not enough: a library of it may be missing
+        from PyQt6 import QtWebEngineWidgets  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
 def before_app(root: str | None = None) -> None:
-    """main(), before QApplication: Linux only, and only with a widget switched on."""
+    """main(), before QApplication: the first cards; on Linux, with a widget switched on, the web engine."""
+    first_cards(root)
     if P.IS_WIN or P.IS_MAC or not any(r["enabled"] for r in W.Library(root).records):
         return
     prepare_qt()
@@ -632,9 +677,16 @@ def qtwebengine_command(which, pyqt_file: str, prefix: str, qt_version: str) -> 
     """(command, package). The web engine must match the PyQt6 in use: from PyPI beside a PyPI
     PyQt6 in FlingPort's own venv, from the distribution beside the distribution's."""
     if os.path.realpath(pyqt_file).startswith(os.path.realpath(prefix) + os.sep):
-        pkg = "PyQt6-WebEngine==" + ".".join(qt_version.split(".")[:2]) + ".*"
-        uv = which("uv") or os.path.join(P.HOME, ".local", "bin", "uv")
-        return [uv, "pip", "install", "--python", sys.executable, pkg], pkg
+        major, minor = (int(re.match(r"\d+", x)[0]) for x in qt_version.split(".")[:2])
+        # from Qt 6.12 on the engine is numbered after its Chromium (6.140 …) and names the PyQt6 it needs:
+        # with ours held the installer finds the one that belongs to it
+        pkgs = [f"PyQt6-WebEngine=={major}.{minor}.*"] if (major, minor) < (6, 12) else \
+            ["PyQt6-WebEngine", f"PyQt6=={qt_version}"]
+        uv, own = which("uv"), os.path.join(P.HOME, ".local", "bin", "uv")     # own: linux/install.sh's
+        uv = uv or (own if os.path.isfile(own) else None)
+        if uv:
+            return [uv, "pip", "install", "--python", sys.executable, *pkgs], pkgs[0]
+        return [sys.executable, "-m", "pip", "install", *pkgs], pkgs[0]
     for pm, pkg, args in LINUX_PACKAGES:
         if which(pm):
             return (["pkexec", pm, *args, pkg] if which("pkexec") else None), pkg
@@ -681,14 +733,19 @@ class AppLink:
                 "app": F.app_name(s.tv_app) or st.get("app"), "title": st.get("title") if known else None,
                 "playing": bool(s.is_playing),
                 "volume": 100 * vol["level"] / vol["max"] if vol
-                # a TV driven directly tells no level: s.volume is then the 50 FlingPort starts with, not the TV's
+                # a Samsung & co that told no level: s.volume is then the 50 FlingPort starts with, not the TV's
                 else s.volume if s.device and not F.volume_asked(s) and not F.SV.is_sv(s.device) else None,
+                "can": TV.can(s), "told": self.card.cards.away_told(self.card),
                 **self.look()}
 
     def key(self, name):
-        if not s_ready(self.s):
-            raise W.ApiError("unavailable")
-        self.s.tv_key(F.R.K[name])
+        s = self.s
+        if not s_ready(s):
+            if name != "play_pause" or not s.device or F.SV.is_sv(s.device) or not s.has_media:
+                raise W.ApiError("unavailable")
+            s.toggle_play()                           # a Chromecast has no remote: what is cast is paused
+            return
+        s.tv_key(F.R.K[name])
 
     def volume(self, v):
         s = self.s
@@ -698,7 +755,10 @@ class AppLink:
 
     def launch(self, url):
         s = self.s
-        if F.SV.is_sv(s.device) or (s.ip and s.adb_ok()):
+        app = TV.app_of(url)
+        if app and s.ip and not F.SV.is_sv(s.device) and (s.adb_ok() or s.tv_paired):
+            F.R.controller(s).launch(app)
+        elif F.SV.is_sv(s.device) or (s.ip and s.adb_ok()):
             F.R.controller(s).launch({"link": url, "name": QUrl(url).host()})
         elif s.ip and s.tv_paired:
             s.tv_launch(url)
@@ -716,6 +776,12 @@ class AppLink:
         if minutes and not self.s.ip:
             raise W.ApiError("unavailable")
         F.R.controller(self.s).set_sleep(minutes or None, quiet=True)    # the card says it itself
+
+    def tools(self) -> dict:
+        return {"actions": TV.tools(self.s), "online": tv_online(self.s)}
+
+    def tool(self, action: str, done):
+        TV.run_tool(self.s, action, self.card.cards.panel, done)
 
     def resize(self, h):
         self.card.set_height(h)
@@ -773,6 +839,7 @@ class Card(QFrame):
         self.view = None
         self.api = None
         self.blocked: list[str] = []
+        self.fit = True                               # it has something to do on the chosen TV (refit)
         self.problem = None                           # why there is no page: "open" | "crash" | "hung" | "engine"
         self._pings = 0
         self.setObjectName("wcard")
@@ -803,7 +870,7 @@ class Card(QFrame):
 
     def start(self):
         """Load the page, or say what is missing."""
-        if self.view is not None or self.problem in ("crash", "hung", "open"):
+        if self.view is not None or not self.fit or self.problem in ("crash", "hung", "open"):
             return
         wrong = self.cards.engine_problem()
         if wrong:
@@ -818,14 +885,38 @@ class Card(QFrame):
         self.problem = None
         self.say.hide()
         lib = self.cards.library
-        self.api = W.Api(self.record, W.Store(lib.store_file(self.record["module"])), AppLink(self.cards.state, self))
+        self.api = W.Api(self.record, W.Store(lib.store_file(self.record["module"])), AppLink(self.cards.state, self),
+                         own=self._own(lib))
         self._pings, self._there = 0, False
-        self._look = self._state = self._climate = self._sleep = None
+        self._look = self._state = self._climate = self._sleep = self._tools = None
         self.view = self.cards.engine.make_view(Page(self, self.record, lib.folder(self.record["module"])))
         self.view.setFixedHeight(self.record["height"] or 80)
         self.box.addWidget(self.view)
         self.view.setVisible(not self.folded())
         self.view.start()
+
+    def _own(self, lib) -> bool:
+        """Only looked at for a card that has such a permission: the files are read for it."""
+        if not any(p in W.OWN_ONLY for p in self.record["permissions"]):
+            return False
+        try:
+            return W.genuine(self.record["module"], W.read_package(lib.folder(self.record["module"])))
+        except W.WidgetError:
+            return False
+
+    def refit(self) -> bool:
+        """Is the card there on the chosen TV (fling_widgettv.fits)? True when that has changed."""
+        cards = self.cards
+        fit = TV.fits(cards.state, self.record, [n for n in cards.cards if n != self.record["module"]])
+        if fit == self.fit:
+            return False
+        self.fit = fit
+        self.setVisible(fit)
+        if not fit:
+            self.stop()
+        elif cards.open:
+            self.start()
+        return True
 
     def stop(self):
         view, self.view, self.api = self.view, None, None
@@ -864,7 +955,7 @@ class Card(QFrame):
         """The page has come, or can't. Later failures are navigations we refused: the page is still there."""
         self._there = self._there or ok
         if not self._there:
-            QTimer.singleShot(0, lambda: self.failed("open"))
+            F.soon(self, 0, lambda: self.failed("open"))
 
     def escape(self):
         self.cards.escape()
@@ -913,6 +1004,11 @@ class Card(QFrame):
             if W.sleep_moved(self._sleep, sl):
                 self._sleep = sl
                 self.tell("sleep", sl)
+        if "tools" in self.record["permissions"] and self.api.own:
+            tl = W.tools_data(self.api.app.tools())
+            if tl != self._tools:
+                self._tools = tl
+                self.tell("tools", tl)
 
     def push_climate(self):
         if self.view is not None and "climate" in self.record["permissions"]:
@@ -1012,6 +1108,8 @@ class Cards(QWidget):
         self._job = QTimer(self, interval=500)
         self._job.timeout.connect(self._watch_job)
         self._climate_open = None
+        import fling_miniforms
+        self.break_notice = fling_miniforms.BreakNotice(self)
         state.changed.connect(self.changed)
         self.library.listeners.append(self.sync)
         ALL.append(self)
@@ -1084,7 +1182,9 @@ class Cards(QWidget):
         for name, r in on.items():
             if name not in self.cards:
                 self.cards[name] = Card(self, r)
-            self.cards[name].show()
+        for c in self.cards.values():
+            c.refit()
+            c.setVisible(c.fit)
         if self.places.keep_only(on) and isinstance(getattr(self.state, "conf", None), dict):
             self._store()
         self.place()
@@ -1095,12 +1195,13 @@ class Cards(QWidget):
         self._providers()
         if not on and self.engine is not None:
             self.engine.idle()
+        self.break_notice.arm()                       # FlingPort started again, or the card was added or removed
 
     want = True                                       # the panel has room for widgets (not compact, no setup)
 
     def show_if(self, want: bool):
         self.want = want
-        self.setVisible(bool(want and self.side_names()) or WD.active())
+        self.setVisible(bool(want and self._side_shown()) or WD.active())      # as in place() and refit()
         for h in self._hosts().values():
             h.refresh(want)
         self._eval()
@@ -1114,6 +1215,28 @@ class Cards(QWidget):
 
     def side_names(self) -> list[str]:
         return [r["module"] for r in self.library.records if r["module"] in self.cards and not self.in_panel(r["module"])]
+
+    def _side_shown(self) -> bool:
+        """Something to see in the second window: a card that is off this TV takes no room. FlingPort's own
+        first set stays in that window: under the small remote it would be in the way of who never asked."""
+        if self.library.untouched and getattr(self.panel, "_side", "") == "off":
+            return False
+        return any(self.cards[n].fit for n in self.side_names())
+
+    def refit(self):
+        """Another TV, or the same one with ADB on: the cards that have something to do there."""
+        if WD.active():
+            return
+        if any([c.refit() for c in list(self.cards.values())]):
+            self.setVisible(bool(self.want and self._side_shown()))
+            for h in self._hosts().values():
+                h.refresh(self.want)
+            self._eval()
+
+    def away_told(self, card) -> bool:
+        """"Now on TV" says already that the TV is away: the other cards needn't."""
+        now = self.cards.get("MMM-FlingPortNow")
+        return bool(now is not None and now is not card and not now.folded() and now.problem is None)
 
     def _on_screen(self) -> set:
         return self.panel.slots_on_screen() if self._hosts() else set()
@@ -1135,12 +1258,12 @@ class Cards(QWidget):
                 continue
             was = c.window()
             lay.insertWidget(i, c)
-            c.show()
+            c.setVisible(c.fit)
             if c.window() is not was and c.view is not None:
                 c.stop()
                 if self.open:
                     c.start()
-        self.setVisible(bool(self.want and self.side_names()))
+        self.setVisible(bool(self.want and self._side_shown()))
         for h in hosts.values():
             h.refresh(self.want)
 
@@ -1215,6 +1338,7 @@ class Cards(QWidget):
 
     def _opened(self):
         self.open = True
+        self.break_notice.stop()                      # the card says it
         self._rest.stop()
         self._ping.start()
         for c in self.cards.values():
@@ -1231,6 +1355,7 @@ class Cards(QWidget):
         for c in self.cards.values():
             c.tell("visible", {"visible": False})
         self._providers()
+        self.break_notice.arm()
 
     def stop_views(self):
         """Before the cards move to another window: they load again when shown there."""
@@ -1265,10 +1390,13 @@ class Cards(QWidget):
                     getattr(q, what)()
 
     def changed(self):
-        if self.open and self.cards and not self._push.isActive():
+        if self.cards and not self._push.isActive():      # closed too: another TV may have other cards
             self._push.start()
 
     def push(self):
+        self.refit()
+        if not self.open:
+            return
         for c in list(self.cards.values()):
             c.push()
 
@@ -1297,26 +1425,40 @@ def provider_changed(namespace: str) -> None:
 # ---------------------------------------------------------------- Settings → Mini apps
 
 def _check(text, on):
-    b = QCheckBox(F.tr(text))
-    b.setFont(F.font(12))
+    b = F.SMALL.WrapCheck(F, F.tr(text), 12)
     c, T = F.Theme.css, F.T                    # the dialog's background is the theme's: so is the box
-    b.setStyleSheet(f"QCheckBox{{color:{c(T.fg)};spacing:8px}}"
-                    f"QCheckBox::indicator{{width:13px;height:13px;border-radius:4px;"
+    b.setStyleSheet(f"QCheckBox::indicator{{width:13px;height:13px;border-radius:4px;"
                     f"border:1px solid {c(T.fg_a(0.45))};background:transparent}}"
                     f"QCheckBox::indicator:checked{{background:{c(T.accent)};border:1px solid {c(T.accent)}}}")
     b.setChecked(on)
     return b
 
 
+def quiet_line(text: str):
+    """A quiet line under a name, already in the reader's language."""
+    import fling_settings as S
+    lab = S.note("", 11)
+    F.set_verbatim(F.plain(lab), text)
+    return lab
+
+
 class _Dialog(QDialog):
+    """A window about one mini app. What doesn't fit the screen scrolls down; rows too wide for it stack."""
+    WIDTH = 480
+
     def __init__(self, parent, title, button):
         super().__init__(parent)
         import fling_settings as S
         self.setWindowTitle("FlingPort")
-        self.setMinimumWidth(440)
         pal = self.palette(); pal.setColor(self.backgroundRole(), F.T.bg); self.setPalette(pal)
-        v = QVBoxLayout(self); v.setContentsMargins(*F.PAGE_MARGINS); v.setSpacing(F.PAGE_SPACING)
-        v.addWidget(F.plain(S.heading(title)))
+        area = self.page_area = S.SettingsWindow._scroll(QWidget())
+        inner = area.widget()
+        v = QVBoxLayout(inner); v.setContentsMargins(*F.PAGE_MARGINS); v.setSpacing(F.PAGE_SPACING)
+        out = QVBoxLayout(self); out.setContentsMargins(0, 0, 0, 0)
+        out.addWidget(area)
+        head = S.heading(title)
+        head.setWordWrap(True)
+        v.addWidget(F.plain(head))
         self.body = QVBoxLayout(); self.body.setSpacing(6)
         v.addLayout(self.body, 1)
         row = QHBoxLayout(); row.addStretch(1)
@@ -1325,6 +1467,25 @@ class _Dialog(QDialog):
         F.add_confirm(row, self.ok, S.button("Отмена", self.reject))
         self.row = row
         v.addLayout(row)
+
+    def exec(self):
+        self.fit()
+        return super().exec()
+
+    def fit(self):
+        """As high as its page, within the screen."""
+        F.SMALL.open_at(F, self, self.WIDTH)
+        self.page_area.fit()
+        self.grow()
+
+    def grow(self):
+        """Something more is shown: the window follows while the screen has room."""
+        inner = self.page_area.widget()
+        inner.layout().activate()
+        need = max(inner.layout().totalHeightForWidth(self.width()), inner.layout().totalMinimumSize().height())
+        room = self.screen().availableGeometry().height() * 86 // 100 if self.screen() else need
+        if need > self.height():
+            self.resize(self.width(), min(need, room))
 
     def ticks(self, items, names=None) -> dict:
         """{key: checkbox}; items: [(key, ticked)]"""
@@ -1345,8 +1506,10 @@ class AddDialog(_Dialog):
         known = pkg.name in NAMES or W.name_now(pkg.name) in NAMES
         if pkg.version and not known:                 # built-in cards keep the version off the title
             self.body.addWidget(S.note(pkg.version, 11))
+        if known and desc_of(W.name_now(pkg.name)):
+            self.body.addWidget(quiet_line(desc_of(W.name_now(pkg.name))))
         if pkg.helper:
-            self.body.addWidget(F.label("Модуль может не работать: ему нужна серверная часть MagicMirror "
+            self.body.addWidget(F.label("Мини-приложение может не работать: ему нужна серверная часть MagicMirror "
                                         "(node_helper.js), а во FlingPort её нет.", 12, F.T.orange, wrap=True))
         self.body.addWidget(S.section("Мини-приложение сможет:" if pkg.permissions
                                       else "Доступа к ТВ мини-приложение не просит."))
@@ -1356,64 +1519,239 @@ class AddDialog(_Dialog):
         hosts = [*allowed, *(h for h in pkg.hosts if h not in allowed and h not in start.get("skip", []))]
         self.hosts = {}
         if hosts:
-            self.body.addWidget(S.note("Сайты, которые упоминает модуль. Отметьте, куда ему можно подключаться:", 11.5))
+            self.body.addWidget(S.note("Сайты, которые упоминает мини-приложение. Отметьте, куда ему можно подключаться:", 11.5))
             self.hosts = self.ticks([(h, h in allowed) for h in hosts])
-        self.body.addWidget(S.note("Без отмеченных сайтов у мини-приложения нет доступа в интернет."))
+            self.body.addWidget(S.note("Без отмеченных сайтов у мини-приложения нет доступа в интернет."))
 
     def approved(self) -> tuple[list, list]:
         return ([p for p, b in self.perms.items() if b.isChecked()], [h for h, b in self.hosts.items() if b.isChecked()])
 
 
+def setup_fields(name: str, defaults: dict) -> list[tuple]:
+    """What the settings window asks about a mini app: [(key, title, kind, more)], titles in the
+    reader's language. FlingPort's own are listed here; for a module from elsewhere, each of its
+    settings that is a yes / no, a number or a line of text (the rest is in its JSON)."""
+    own = W.name_now(name)
+    if own.startswith(MC.OWN):
+        words = MC.own_words(own, F.LANG)
+        tr = F.tr
+        return {
+            "MMM-FlingPortVolume": [(k, words.get(k.upper(), k), "amount", (0, 100, "{}")) for k in ("quiet", "normal", "loud")],
+            "MMM-FlingPortBreak": [("minutes", words.get("DURATION", "minutes"), "amount",
+                                    (1, 180, words.get("SHORT", "{value}").replace("{value}", "{}")))],
+            "MMM-FlingPortAbout": [("auto", tr("Искать самому, как только сменится фильм"), "yes", None)],
+            "MMM-FlingPortClimate": [("units", tr("Градусы"), "one", (("source", tr("Как у термостата")), ("C", "\u200e°C"), ("F", "\u200e°F"))),
+                                     ("showHumidity", tr("Показывать влажность"), "yes", None),
+                                     ("showMode", tr("Показывать режим"), "yes", None)],
+        }.get(own, [])
+    if is_wifi(name):                                  # its own form has the network; the rest is the module's
+        defaults = {k: v for k, v in defaults.items() if k not in ("network", "password", "authType")}
+    out = []
+    for k, v in defaults.items():
+        kind = "yes" if type(v) is bool else "number" if type(v) in (int, float) else "text" if isinstance(v, str) else ""
+        if kind and len(out) < 40:
+            out.append((k, plain_title(k), kind, None))
+    return out
+
+
 class SetupDialog(_Dialog):
-    """Config, height, access and sites of an installed widget."""
+    """The settings of an installed mini app: a picture of its card, a field for each setting, height,
+    access and sites. The JSON is one press away; it and the fields always say the same."""
 
     def __init__(self, library: W.Library, record: dict, parent=None):
         super().__init__(parent, title_of(record["module"]), "Сохранить")
         import fling_settings as S
-        self.library, self.record = library, record
+        self.S, self.library, self.record = S, library, record
+        name = record["module"]
         try:
-            asks = W.Package(W.read_package(library.folder(record["module"]))).permissions
+            asks = W.Package(W.read_package(library.folder(name))).permissions
         except W.WidgetError:
             asks = []
-        self.body.addWidget(S.section("Настройки мини-приложения (JSON)"))
+        self.defaults = W.find_defaults(library.source(name))
+        config = self._last = self._now()             # `_last`: the settings when the JSON was last whole
+        self.pic = None
+        if MC.known(name):
+            self.pic = MC.CardPicture(name, config, ground=True)
+            self.body.addWidget(self.pic)
+            self.body.addSpacing(4)
+        self.set_: dict = {}                          # key → what puts a value into its field
+        self._bad: set = set()                        # fields that hold no number yet
+        self._mine = False
+        for f in setup_fields(name, {**self.defaults, **config}):
+            self._field(*f, config)
         self.edit = QPlainTextEdit()
         self.edit.setFont(F.font(12, mono=True))
         self.edit.setStyleSheet(F.field_css(sel="QPlainTextEdit", pad="4px"))   # as the other fields, in any theme
         self.edit.setMinimumHeight(170)
-        self.defaults = W.find_defaults(library.source(record["module"]))
-        self.edit.setPlainText(self._text(record["config"] or self.defaults))
-        self.edit.textChanged.connect(self._valid)
-        self.body.addWidget(self.edit, 1)
+        self.edit.setAccessibleName(F.tr("Настройки мини-приложения (JSON)"))
+        self.edit.setPlainText(self._text(config))
+        self.edit.textChanged.connect(self._typed)
+        self.raw = QWidget()
+        rl = QVBoxLayout(self.raw); rl.setContentsMargins(0, 0, 0, 0); rl.setSpacing(6)
+        rl.addWidget(self.edit)
+        if self.defaults:
+            rl.addWidget(S.button("Вставить исходные настройки",
+                                  lambda: self.edit.setPlainText(self._text(self.defaults))),
+                         0, Qt.AlignmentFlag.AlignLeft)
+        self.raw.hide()
         self.error = F.label("", 11.5, F.T.red, wrap=True)
         self.error.hide()
         self.body.addWidget(self.error)
-        if self.defaults:
-            self.body.addWidget(S.button("Вставить настройки модуля",
-                                         lambda: self.edit.setPlainText(self._text(self.defaults))),
-                                0, Qt.AlignmentFlag.AlignLeft)
         row = QHBoxLayout()
         row.addWidget(F.label("Высота карточки", 12))
         self.height_ = QSpinBox()
         self.height_.setRange(W.MIN_H - 1, W.MAX_H)               # one below the least: "fits the content"
         self.height_.setSpecialValueText(F.tr("по содержимому"))
-        self.height_.setMinimumWidth(190)
+        self.height_.setMinimumWidth(170)
         self.height_.setFixedHeight(26)
         self.height_.setFont(F.font(12))
+        self.height_.setAccessibleName(F.tr("Высота карточки"))
         # the theme's field, not Qt's white one; its two arrows go, the wheel and the arrow keys stay
         self.height_.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
         self.height_.setStyleSheet(F.field_css(6, sel="QSpinBox"))
         self.height_.setValue(record["height"] or W.MIN_H - 1)
-        row.addWidget(self.height_); row.addStretch(1)
+        row.addStretch(1); row.addWidget(self.height_)
         self.body.addLayout(row)
         self.perms = {}
         if asks:
             self.body.addWidget(S.section("Мини-приложение сможет:"))
             self.perms = self.ticks([(p, p in record["permissions"]) for p in asks], PERMISSION_TEXT)
-        hosts = [*record["hosts"], *library.suggested_hosts(record["module"])][:W.MAX_HOSTS]
+        hosts = [*record["hosts"], *library.suggested_hosts(name)][:W.MAX_HOSTS]
         self.hosts = {}
         if hosts:
             self.body.addWidget(S.section("Сайты, куда мини-приложению можно подключаться:"))
             self.hosts = self.ticks([(h, h in record["hosts"]) for h in hosts])
+        if config or self.defaults:                   # nothing to set: nothing to open
+            self.more = S.button("Настройки мини-приложения (JSON)", self._show_raw)
+            self.body.addWidget(self.more, 0, Qt.AlignmentFlag.AlignLeft)
+            self.body.addWidget(self.raw)
+        else:
+            self.raw.setParent(self)
+        self.body.addStretch(1)
+
+    # --- what the card goes by now
+    def _store(self) -> W.Store:
+        return W.Store(self.library.store_file(self.record["module"]))
+
+    def _now(self) -> dict:
+        """The settings to start from. Levels changed on the "Volume" card itself count more than the file's."""
+        config = self.record["config"] or self.defaults
+        if W.name_now(self.record["module"]) == "MMM-FlingPortVolume":
+            got = self._store().get("levels")
+            got = got if isinstance(got, dict) else {}
+            config = {**config, **{k: v for k, v in got.items() if k in ("quiet", "normal", "loud") and type(v) in (int, float)}}
+        return config
+
+    def _forget(self, was: dict, now: dict) -> None:
+        """What the card had written down itself gives way to what is set here."""
+        name, store = W.name_now(self.record["module"]), self._store()
+        try:
+            if name == "MMM-FlingPortVolume" and store.get("levels") is not None:
+                store.set("levels", None)
+            elif name == "MMM-FlingPortBreak" and was.get("minutes") != now.get("minutes"):
+                b = store.get("break")
+                if isinstance(b, dict) and b.get("phase") not in ("running", "paused"):
+                    store.set("break", None)          # a break that is on goes on
+        except W.ApiError:
+            pass
+
+    # --- the fields
+    def _field(self, key, title, kind, more, config):
+        S = self.S
+        v = config.get(key, self.defaults.get(key))
+        if kind == "yes":
+            row = QHBoxLayout(); row.setSpacing(10)
+            lab = F.label("", 12.5, wrap=True); F.set_verbatim(F.plain(lab), title)
+            sw = S.Toggle(v is True); sw.setAccessibleName(title)
+            sw.toggled.connect(lambda on: self._put(key, on))
+            row.addWidget(lab, 1); row.addWidget(sw, 0, Qt.AlignmentFlag.AlignVCenter)
+            self.body.addLayout(row)
+            self.set_[key] = lambda v: sw.setChecked(v is True)
+            return
+        if kind == "one":
+            keys = [k for k, _ in more]
+            lab = F.label("", 12, F.T.fg, QFont.Weight.DemiBold); F.set_verbatim(lab, title)
+            seg = F.Segmented([t for _, t in more], keys.index(v) if v in keys else 0, lambda i: self._put(key, keys[i]), focus=True)
+            seg.setAccessibleName(title)
+            self.body.addWidget(lab); self.body.addWidget(seg, 0, Qt.AlignmentFlag.AlignLeft)
+            self.set_[key] = lambda v: seg.select(keys.index(v) if v in keys else 0)
+            return
+        lab = F.label("", 12, F.T.fg, QFont.Weight.DemiBold, wrap=True); F.set_verbatim(F.plain(lab), title)
+        if kind == "amount":
+            lo, hi, unit = more
+            row = QHBoxLayout(); row.setSpacing(8)
+            num = F.label("", 12, F.T.fg_a(0.75))
+            sl = F.SlimSlider()
+            sl.setRange(lo, hi); sl.setFixedHeight(22)
+            sl.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+            sl.setAccessibleName(title)
+
+            def put(v):
+                if type(v) in (int, float) and v == v and abs(v) < 1e9:
+                    sl.setValue(max(lo, min(hi, round(v))))
+                F.set_verbatim(num, unit.replace("{}", str(sl.value())))
+            put(v)
+            sl.valueChanged.connect(lambda n: (put(n), self._put(key, n)))
+            row.addWidget(lab, 1); row.addWidget(num)
+            self.body.addLayout(row); self.body.addWidget(sl)
+            self.set_[key] = put
+            return
+        e = QLineEdit(); e.setFont(F.font(12)); e.setFixedHeight(30)
+        e.setStyleSheet(F.field_css()); e.setAccessibleName(title)
+
+        def fill(v):
+            t = "" if v is None else f"{v:g}" if type(v) is float else str(v)
+            if e.text() != t:
+                e.setText(t); e.setCursorPosition(0)
+        fill(v)
+
+        def typed(t):
+            if kind == "text":
+                self._put(key, t)
+                return
+            try:
+                n = float(t.strip().replace(",", "."))
+                n = int(n) if n == int(n) else n
+            except (ValueError, OverflowError):
+                self._bad.add(key)
+                self._valid()
+                return
+            self._bad.discard(key)
+            self._put(key, n)
+        e.textEdited.connect(typed)
+        self.body.addWidget(lab); self.body.addWidget(e)
+        self.set_[key] = fill
+
+    def _put(self, key, value) -> None:
+        """A field has changed: the JSON follows."""
+        if self._mine:
+            return
+        try:
+            c = W.parse_config(self.edit.toPlainText())
+        except W.WidgetError:                         # half-typed JSON: the fields are what counts now
+            c = self._last
+        self._mine = True
+        self.edit.setPlainText(self._text({**c, key: value}))
+        self._mine = False
+        self._valid()
+
+    def _typed(self) -> None:
+        """The JSON was typed in: the fields follow."""
+        if self._mine:
+            return
+        c = self._valid()
+        if c is not None:
+            self._mine = True
+            self._bad.clear()
+            for key, put in self.set_.items():
+                put(c.get(key, self.defaults.get(key)))
+            self._mine = False
+            self._valid()
+
+    def _show_raw(self) -> None:
+        self.raw.setVisible(self.raw.isHidden())
+        self.grow()
+        F.soon(self, 0, lambda: self.page_area.ensureWidgetVisible(self.raw if not self.raw.isHidden() else self.more))
 
     @staticmethod
     def _text(d):
@@ -1427,14 +1765,19 @@ class SetupDialog(_Dialog):
             c = None
             self.error.setText(str(e))
             self.error.show()
-        self.ok.setEnabled(c is not None)
+        self.ok.setEnabled(c is not None and not self._bad)
+        if c is not None:
+            self._last = c
+            if self.pic is not None:
+                self.pic.show_config(c)
         return c
 
     def accept(self):
         c = self._valid()
-        if c is None:
+        if c is None or self._bad:
             return
         h = self.height_.value()
+        self._forget(self.record["config"], c)
         self.library.update(self.record["module"], config=c, height=h if h >= W.MIN_H else 0,
                             permissions=[p for p, b in self.perms.items() if b.isChecked()],
                             hosts=[h for h, b in self.hosts.items() if b.isChecked()])
@@ -1452,6 +1795,7 @@ class WifiDialog(_Dialog):
         import fling_settings as S
         self.library, self.record = library, record
         network, password, open_ = wifi_values(record["config"])
+        self.body.addWidget(MC.CardPicture(record["module"], record["config"], ground=True))
         self.body.addWidget(S.note("Гости наводят камеру телефона на QR-код и подключаются к Wi-Fi.", 11.5))
         self.body.addSpacing(4)
         self.network = self._field("Название сети", network, 32)
@@ -1543,11 +1887,25 @@ class WidgetsPage(QWidget):
         v = QVBoxLayout(self); v.setContentsMargins(*F.PAGE_MARGINS); v.setSpacing(F.PAGE_SPACING)
         v.addWidget(S.heading("Мини-приложения"))
         v.addWidget(S.note("Встроенные мини-приложения и модули MagicMirror² (zip или папка) — во втором окне панели."))
-        v.addWidget(S.note("FlingPort с проектом MagicMirror не связан; свои модули можно добавить ниже."))
         v.addWidget(S.section("На панели"))
-        box, self.mine = S.card(); v.addWidget(box)
+        self.mine = MC.Board()
+        self.mine.ordered.connect(self._order)
+        self.mine.taken.connect(lambda m: QTimer.singleShot(0, lambda: self.library.update(m, enabled=False)))
+        self.mine.opened.connect(self.setup)
+        v.addWidget(self.mine)
+        self.none = S.note("Мини-приложений пока нет.")
+        v.addWidget(self.none)
+        self.elsewhere = S.note("")                    # on, and nothing to do on the chosen TV: why it isn't seen
+        v.addWidget(self.elsewhere)
+        state.changed.connect(self._say_elsewhere)
+        self.more_title = S.section("Добавить")
+        v.addWidget(self.more_title)
+        self.more = MC.Shelf()
+        v.addWidget(self.more)
+        v.addSpacing(6)
+        v.addWidget(S.note("FlingPort с проектом MagicMirror не связан; свои модули можно добавить ниже."))
         row = QHBoxLayout(); row.setSpacing(8)
-        row.addWidget(S.button("Добавить zip…", self._pick_zip, primary=True))
+        row.addWidget(S.button("Добавить zip…", self._pick_zip))
         row.addWidget(S.button("Добавить папку…", self._pick_folder))
         row.addStretch(1)
         v.addLayout(row)
@@ -1557,61 +1915,50 @@ class WidgetsPage(QWidget):
         links.addWidget(S.link_button("Как сделать своё мини-приложение", GUIDE_URL.format(".ru" if F.LANG == "ru" else "")))
         links.addStretch(1)
         v.addLayout(links)
-        self.adaptive_rows = [(row, 0), (links, 0)]
-        self.more_title = S.section("В комплекте с FlingPort")
-        v.addWidget(self.more_title)
-        self.more_box, self.more = S.card(); v.addWidget(self.more_box)
         v.addStretch(1)
         self.library.listeners.append(self.fill)
         self.fill()
 
-    def _clear(self, lay):
-        while lay.count():
-            w = lay.takeAt(0).widget()
-            if w is not None:
-                w.hide()
-                w.deleteLater()
-
-    def _tool(self, kind, tip, fn):
-        b = F.IconBtn(F.LY._icon(kind, F.ICON_PX, F.T.fg_a(0.75)), tip, fn, focus=True)
-        sp = b.sizePolicy(); sp.setRetainSizeWhenHidden(True); b.setSizePolicy(sp)
-        return b
-
     def fill(self):
-        S, lib = self.S, self.library
-        self._clear(self.mine); self._clear(self.more)
-        n = len(lib.records)
-        for i, r in enumerate(lib.records):
-            name = r["module"]
-            w = QWidget(); w.setObjectName("w-" + name)
-            h = QHBoxLayout(w); h.setContentsMargins(0, 0, 0, 0); h.setSpacing(6)
-            lab = F.label("", 12.5, weight=QFont.Weight.DemiBold)
-            F.set_verbatim(F.plain(lab), title_of(name))
-            h.addWidget(lab, 1)
-            up = self._tool("up", "Выше", lambda _=False, m=name: lib.move(m, -1))
-            down = self._tool("down", "Ниже", lambda _=False, m=name: lib.move(m, 1))
-            h.addWidget(up); h.addWidget(down)
-            up.setVisible(i > 0); down.setVisible(i < n - 1)
-            h.addWidget(S.button("Настроить…", lambda _=False, m=name: self.setup(m)))
-            h.addWidget(S.button("Удалить", lambda _=False, m=name: self._remove(m)))
-            sw = S.Toggle(False)
-            sw.blockSignals(True)
-            sw.setChecked(r["enabled"])
-            sw.blockSignals(False)
-            sw.toggled.connect(lambda on, m=name: QTimer.singleShot(0, lambda: lib.update(m, enabled=on)))
-            h.addWidget(sw)
-            self.mine.addWidget(w)
-        if not n:
-            self.mine.addWidget(S.note("Мини-приложений пока нет."))
-        left = offered(lib)
-        for path in left:
-            w = QWidget(); h = QHBoxLayout(w); h.setContentsMargins(0, 0, 0, 0)
-            lab = F.label("", 12.5)
-            F.set_verbatim(lab, title_of(os.path.basename(path)))
-            h.addWidget(lab, 1)
-            h.addWidget(S.button("Добавить", lambda _=False, p=path: self.add(p)))
-            self.more.addWidget(w)
-        self.more_title.setVisible(bool(left)); self.more_box.setVisible(bool(left))
+        lib = self.library
+        on = [r for r in lib.records if r["enabled"]]
+        self.mine.fill([(r["module"], title_of(r["module"]), r["config"]) for r in on],
+                       {"setup": "Настроить…", "minus": "Убрать", "drag": "Перетащите плитку, чтобы переставить"})
+        self.mine.setVisible(bool(on))
+        self.none.setVisible(not on)
+        self._say_elsewhere()
+        tiles = []
+        for r in lib.records:                          # added once and off now: its settings wait for it
+            if not r["enabled"]:
+                m = r["module"]
+                tiles.append(MC.AddTile(m, title_of(m), desc_of(m), r["config"],
+                                        lambda m=m: QTimer.singleShot(0, lambda: lib.update(m, enabled=True)),
+                                        lambda m=m: self._remove(m)))
+        for path in offered(lib):
+            m = os.path.basename(path)
+            start = W.bundled_start(path, "en" if F.LANG != "ru" else "ru")
+            tiles.append(MC.AddTile(m, title_of(m), desc_of(m), start.get("config", {}),
+                                    lambda p=path: QTimer.singleShot(0, lambda: self.add_included(p))))
+        self.more.fill(tiles)
+        self.more_title.setVisible(bool(tiles)); self.more.setVisible(bool(tiles))
+
+    def _say_elsewhere(self):
+        on = [r for r in self.library.records if r["enabled"]]
+        off = [title_of(r["module"]) for r in on
+               if not TV.fits(self.state, r, [o["module"] for o in on if o is not r])] if self.state.device else []
+        text = F.tr("Не для выбранного ТВ: {n}").replace("{n}", ", ".join(off)) if off else ""
+        if text != self.elsewhere.text():
+            self.elsewhere.setText(text)
+        self.elsewhere.setVisible(bool(off))
+
+    def _order(self, name: str, before: str) -> None:
+        """Dropped before another card, or last: among those that are on; the others keep their places."""
+        if not before:
+            on = [r["module"] for r in self.library.records if r["enabled"] and r["module"] != name]
+            names = [r["module"] for r in self.library.records if r["module"] != name]
+            i = names.index(on[-1]) + 1 if on else len(names)
+            before = names[i] if i < len(names) else ""
+        self.library.put_before(name, before or None)
 
     # --- adding
     def _pick_zip(self):
@@ -1639,6 +1986,26 @@ class WidgetsPage(QWidget):
             self._refuse(str(e))
             return None
 
+    def add_included(self, path: str):
+        """"Add" in the list. One that can show nothing before it is set up (Wi-Fi for guests) asks right away."""
+        r = self._add_own(path) or self.add(path)
+        if r is not None and setup_invite(r):
+            self.setup(r["module"])
+
+    def _add_own(self, path: str) -> dict | None:
+        """FlingPort's own card that needs no site: nothing to ask about, it is FlingPort itself that
+        would press the keys. One with sites, and any other module, asks first (add)."""
+        name = os.path.basename(path)
+        start = W.bundled_start(path, "en" if F.LANG != "ru" else "ru")
+        if not name.startswith(MC.OWN) or not start or start.get("hosts") or self.library.get(name) is not None:
+            return None
+        try:
+            pkg = W.Package(W.read_package(path))
+            return self.library.install(pkg, list(pkg.permissions), [], start)
+        except W.WidgetError as e:
+            self._refuse(str(e))
+            return None
+
     def _refuse(self, text: str):
         """Why not, and another file right there."""
         m = QMessageBox(QMessageBox.Icon.Warning, "FlingPort", F.tr("Мини-приложение не добавлено"),
@@ -1652,7 +2019,9 @@ class WidgetsPage(QWidget):
 
     def setup(self, name: str):
         r = self.library.get(name)
-        if r and is_wifi(name) and WifiDialog(self.library, r, self.window()).exec() != WifiDialog.MORE:
+        import fling_miniforms
+        form = WifiDialog if is_wifi(name) else fling_miniforms.form_for(name)
+        if r and form and form(self.library, r, self.window()).exec() != form.MORE:
             return
         r = self.library.get(name)
         if r:

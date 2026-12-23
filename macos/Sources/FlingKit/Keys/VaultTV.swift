@@ -48,6 +48,13 @@ public struct VaultTV: Codable, Equatable, Sendable, Identifiable {
         }
     }
 
+    /// An address where this TV took its key, and the certificate it showed there ("": none seen).
+    public struct Home: Codable, Equatable, Sendable {
+        public var ip: String
+        public var pin: String
+        public init(ip: String, pin: String = "") { self.ip = ip; self.pin = pin }
+    }
+
     public enum Secret: String, CaseIterable, Sendable { case remote, samsung, lg }
 
     public var id = UUID()
@@ -59,6 +66,10 @@ public struct VaultTV: Codable, Equatable, Sendable, Identifiable {
     public var atv: Remote?
     public var samsung: String?
     public var lg: String?
+    /// Where the key of each kind ("samsung", "lg") may be sent: at most one address at home and one over Tailscale
+    /// (which proves by itself who is there). Changed only when the TV takes its key: a search that sees the TV
+    /// elsewhere moves the record, not this. A kind that isn't here: kept by a version that didn't remember it.
+    public var home: [String: [Home]]?
 
     public init() {}
 
@@ -80,6 +91,27 @@ public struct VaultTV: Codable, Equatable, Sendable, Identifiable {
     }
 
     public var holdsSomething: Bool { !secrets.isEmpty }
+
+    func homes(_ s: Secret) -> [Home] { home?[s.rawValue] ?? [] }
+
+    /// The TV at `host` let this Mac in with this key.
+    mutating func good(_ s: Secret, at host: String, pin: String) {
+        guard !host.isEmpty else { return }
+        let old = homes(s)
+        let seen = TVPin.isOne(pin) ? pin : old.first { $0.ip == host }?.pin ?? ""
+        let others = old.filter { $0.ip != host && Tailnet.isTailnetIP($0.ip) != Tailnet.isTailnetIP(host) }
+        home = (home ?? [:]).merging([s.rawValue: [Home(ip: host, pin: seen)] + others]) { $1 }
+    }
+
+    /// A key kept by a version that didn't remember where it works: its last addresses count, once. And no
+    /// addresses for a key that is gone.
+    mutating func settleHome() {
+        var all = home ?? [:]
+        for s in [Secret.samsung, .lg] {
+            if !has(s) { all[s.rawValue] = nil } else if all[s.rawValue] == nil { all[s.rawValue] = addresses.map { Home(ip: $0) } }
+        }
+        home = all.isEmpty ? nil : all
+    }
 
     mutating func setAddress(_ host: String) {
         if Tailnet.isTailnetIP(host) { tailnet = host } else { ip = host }

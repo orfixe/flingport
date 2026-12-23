@@ -68,6 +68,8 @@ final class Tls {
             try (java.io.FileInputStream in = new java.io.FileInputStream(pinFile)) {
                 PINS.load(in);
             } catch (IOException ignored) {                        // first run: no pins yet
+            } catch (IllegalArgumentException broken) {            // a damaged file: what was read before the damage counts
+                Diag.log("tls", "pins: " + broken.getMessage());
             }
         }
     }
@@ -116,9 +118,17 @@ final class Tls {
 
     private static void savePins() {                               // with PINS locked
         if (pinFile == null) return;
-        try (java.io.FileOutputStream out = new java.io.FileOutputStream(pinFile)) {
-            PINS.store(out, "FlingPort: TV certificate pins (SHA-256)");
-        } catch (IOException ignored) {
+        File whole = new File(pinFile.getPath() + ".new");         // written aside: with no space left the old pins stay
+        try {
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(whole)) {
+                PINS.store(out, "FlingPort: TV certificate pins (SHA-256)");
+                out.getFD().sync();
+            }
+            java.nio.file.Files.move(whole.toPath(), pinFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+        } catch (IOException e) {
+            Diag.log("tls", "pins not saved: " + e.getMessage());
+            //noinspection ResultOfMethodCallIgnored
+            whole.delete();
         }
     }
 
@@ -222,7 +232,9 @@ final class Tls {
             raw.setTcpNoDelay(true);
             SSLSocket s = (SSLSocket) ctx.getSocketFactory().createSocket(raw, host, port, true);
             s.setSoTimeout(timeoutMs);
-            s.startHandshake();
+            try (Limit all = new Limit(raw, 2L * timeoutMs)) {
+                try { s.startHandshake(); } catch (IOException e) { throw all.why(e); }
+            }
             s.setSoTimeout(0);
             return s;
         } catch (Exception e) {

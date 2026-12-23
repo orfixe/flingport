@@ -358,4 +358,83 @@ __UP__
         await c.installAPK([URL(fileURLWithPath: "/tmp/movie.mkv")])
         #expect(c.message == "That's not an APK file.")
     }
+
+    // MARK: "TV details": close the app, settings, restart
+
+    private func connected(_ r: ADBScriptRunner) async -> ADBController {
+        r.on(["mdns"], stdout: mdnsSample)
+        r.on(["devices"], stdout: devicesSample)
+        let c = controller(r)
+        c.use(ip: "192.168.1.50")
+        await c.connect()
+        await c.settle()
+        return c
+    }
+    private func ran(_ r: ADBScriptRunner, _ part: String) -> [String] { r.calls.map { $0.joined(separator: " ") }.filter { $0.contains(part) } }
+    private func front(_ focus: String, app: String = "null", home: String = "com.example.home/.Home") -> String {
+        "  mCurrentFocus=\(focus)\n  mFocusedApp=\(app)\n__HOME__\npriority=0 preferredOrder=0\n\(home)\n"
+    }
+
+    @Test func the_app_on_the_screen() {
+        #expect(TVCommand.frontApp(front("Window{a1b2 u0 com.example.video/com.example.video.Main}")) == "com.example.video")
+        #expect(TVCommand.frontApp(front("Window{a1b2 u0 VolumeDialog}", app: "ActivityRecord{c3 u0 com.example.video/.Main t12}")) == "com.example.video")
+        // the home screen (this TV's own too), the system's, nothing known
+        #expect(TVCommand.frontApp(front("Window{a u0 com.google.android.apps.tv.launcherx/.Home}", app: "ActivityRecord{c u0 com.example.video/.Main t1}")) == nil)
+        #expect(TVCommand.frontApp(front("Window{a u0 com.example.home/.Home}")) == nil)
+        #expect(TVCommand.frontApp(front("Window{a u0 com.android.tv.settings/.MainSettings}")) == nil)
+        #expect(TVCommand.frontApp(front("null")) == nil && TVCommand.frontApp("") == nil && TVCommand.frontApp("error: closed") == nil)
+        // a name goes into a command
+        for bad in ["com.x;reboot", "com.x$(id)", "com.x`id`", "com.x|sh", "-a", "com.x'", "..", "com.\u{430}pp"] {
+            #expect(TVCommand.frontApp(front("Window{a u0 \(bad)/.Main}")) == nil, "\(bad)")
+        }
+    }
+
+    @Test func test_close_app_stops_the_one_on_the_screen() async {
+        let r = ADBScriptRunner()
+        r.on(["dumpsys window"], stdout: front("Window{a u0 com.example.video/.Main}"))
+        let c = await connected(r)
+        await c.closeFrontApp()
+        #expect(ran(r, "force-stop") == ["-P 15037 -s 192.168.1.50:37123 shell am force-stop com.example.video"])
+        #expect(!c.messageIsError || c.message == nil)
+    }
+
+    @Test func test_close_app_leaves_the_home_screen() async {
+        let r = ADBScriptRunner()
+        r.on(["dumpsys window"], stdout: front("Window{a u0 com.example.home/.Home}"))
+        let c = await connected(r)
+        await c.closeFrontApp()
+        #expect(ran(r, "force-stop").isEmpty && c.message == "No foreground app found" && c.messageIsError)
+    }
+
+    @Test func test_tv_settings_and_a_tv_without_them() async {
+        let r = ADBScriptRunner()
+        let c = await connected(r)
+        await c.openTVSettings()
+        #expect(ran(r, "am start") == ["-P 15037 -s 192.168.1.50:37123 shell am start -a android.settings.SETTINGS"])
+        #expect(c.message == "Opened TV settings" && !c.messageIsError)
+        r.on(["am start"], stdout: "Starting: Intent { act=android.settings.SETTINGS }\nError: Activity not started, unable to resolve Intent")
+        await c.openTVSettings()
+        #expect(c.messageIsError && c.message?.hasPrefix("Error: Activity not started") == true)
+    }
+
+    @Test func test_reboot_and_the_link_that_goes_with_it() async {
+        for (out, err, exit) in [("", "", Int32(0)), ("", "error: closed", 1)] {
+            let r = ADBScriptRunner()
+            r.on(["reboot"], stdout: out, stderr: err, exit: exit)
+            let c = await connected(r)
+            await c.reboot(tv: "192.168.1.50")
+            #expect(ran(r, "reboot") == ["-P 15037 -s 192.168.1.50:37123 reboot"])
+            #expect(c.message == "TV is rebooting…" && !c.messageIsError && !c.isConnected)
+        }
+    }
+
+    @Test func test_reboot_refused_or_for_another_tv() async {
+        let r = ADBScriptRunner()
+        r.on(["reboot"], stderr: "error: device unauthorized.", exit: 1)
+        let c = await connected(r)
+        await c.reboot(tv: "192.168.1.60")
+        #expect(ran(r, "reboot").isEmpty)
+        await c.reboot(tv: "192.168.1.50")
+        #expect(c.messageIsError && c.isConnected)
+    }
 }

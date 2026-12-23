@@ -45,11 +45,13 @@ Module.register("MMM-FlingPortClimate", {
 	},
 
 	suspend () {
+		if (this.changes) this.changes.flush();
 		this.watch(false);
 	},
 
 	resume () {
 		this.watch(true);
+		this.draw();                                  // an old reading must not pass for a fresh one until the answer
 		if (this.api) this.load();
 	},
 
@@ -106,7 +108,7 @@ Module.register("MMM-FlingPortClimate", {
 	// ---- words ----------------------------------------------------------------------------
 
 	lang () {
-		return (typeof config === "object" && config.language) || "en";
+		return `${(typeof config === "object" && config.language) || "en"}-u-nu-latn`;    // one kind of digits on all cards
 	},
 
 	unit (s) {
@@ -153,22 +155,30 @@ Module.register("MMM-FlingPortClimate", {
 			this.draw();
 		});
 		d.modeText = make("span", "quiet");
-		d.mode = make("select", "select");
-		d.mode.setAttribute("aria-label", this.translate("MODE"));
-		d.mode.addEventListener("change", () => this.change({ mode: d.mode.value }));
-		d.top = make("div", "top", {}, d.name, d.pick, d.modeText, d.mode);
+		d.top = make("div", "top", {}, d.name, d.pick, d.modeText);
 
 		d.current = make("span", "current");
 		d.unit = make("span", "unit");
-		d.humidity = make("span", "quiet");
-		d.now = make("div", "now", {}, make("div", "", {}, d.current, d.unit), d.humidity);
+		d.reads = make("span", "", {}, d.current, d.unit);
+		d.reads.dir = "ltr";                          // "21.4°C" in a line that runs from the right, too
+		d.humidity = make("span", "humidity");
+		d.reading = make("div", "reading", {}, d.reads);
+		d.now = make("div", "now", {}, d.reading, d.humidity);
 		d.steppers = make("div", "steppers");
-		d.main = make("div", "main", {}, d.now, d.steppers);
+		// Where the target stands between the thermostat's lowest and highest, and the room beside it
+		d.span = make("div", "span");
+		d.room = make("div", "room");
+		d.scale = make("div", "scale", {}, d.span, d.room);
+		d.scale.setAttribute("aria-hidden", "true");
+		d.modes = make("div", "modes");
+		d.modes.setAttribute("role", "group");
+		d.modes.setAttribute("aria-label", this.translate("MODE"));
+		d.main = make("div", "main", {}, d.now, d.steppers, d.scale, d.modes);
 		d.rows = {};
 		for (const key of ["target", "low", "high"]) {
 			const row = { box: make("div", "row"), label: make("span", "quiet", { textContent: this.translate(key.toUpperCase()) }), value: make("span", "value") };
 			for (const [name, dir, sign] of [["less", -1, "−"], ["more", 1, "+"]]) {
-				const b = row[name] = make("button", "step", { type: "button", textContent: sign });
+				const b = row[name] = make("button", "tile fpc-step", { type: "button" }, make("span", "", { textContent: sign }));
 				b.addEventListener("click", () => this.press(key, dir));
 			}
 			row.box.setAttribute("role", "group");
@@ -179,13 +189,14 @@ Module.register("MMM-FlingPortClimate", {
 				e.preventDefault();
 				this.press(key, dir);
 			});
-			row.box.append(row.label, row.less, row.value, row.more);
+			row.box.append(row.less, make("div", "goal", {}, row.label, row.value), row.more);
 			d.rows[key] = row;
 			d.steppers.append(row.box);
 		}
 
 		d.text = make("span", "text");
-		d.act = make("button", "act", { type: "button" });
+		d.text.setAttribute("role", "status");
+		d.act = make("button", "tile fpc-act", { type: "button" });
 		d.act.addEventListener("click", () => this.act());
 		d.note = make("div", "note", {}, d.text, d.act);
 		d.live = make("div", "live");
@@ -222,7 +233,14 @@ Module.register("MMM-FlingPortClimate", {
 		d.act.textContent = fix ? this.translate(fix === "settings" ? "SET_UP" : "RETRY") : "";
 	},
 
+	/** What had the focus may be gone with the error that hid it: the button that helps takes over. */
 	draw () {
+		const d = this.dom, at = document.activeElement, held = d.root.contains(at) && at !== d.act;
+		this.fill();
+		if (held && !d.act.hidden && at.closest("[hidden]")) d.act.focus();
+	},
+
+	fill () {
 		const d = this.dom, s = this.api && this.state && this.state.configured ? this.source() : null;
 		d.top.hidden = d.main.hidden = !s;
 		d.root.classList.toggle("fpc-alone", !s);
@@ -237,21 +255,28 @@ Module.register("MMM-FlingPortClimate", {
 
 		const stale = FlingPortClimate.isStale(s, Date.now()), empty = s.readAt === null;
 		this.drawTop(s);
-		d.main.hidden = empty;
+		const lead = FlingPortClimate.leading(s);
 		d.main.classList.toggle("fpc-old", stale);
-		d.current.textContent = s.current === null ? "—" : this.degrees(s, s.current);
+		d.main.classList.toggle("fpc-lead", lead === "goal");
+		d.main.classList.toggle("fpc-off", s.mode === "off");       // the target waits, nothing is heated or cooled to it
+		d.reading.hidden = s.current === null;
+		d.current.textContent = s.current === null ? "" : this.degrees(s, s.current);
 		d.unit.textContent = s.current === null ? "" : this.unit(s);
 		d.humidity.hidden = !this.config.showHumidity || s.humidity === null;
 		d.humidity.textContent = s.humidity === null ? "" : this.translate("HUMIDITY", { value: this.number(Math.round(s.humidity)) });
+		d.now.hidden = d.reading.hidden && d.humidity.hidden;
+		d.main.hidden = empty || (lead === "" && d.now.hidden);
 		for (const key in d.rows) this.drawRow(s, key);
+		this.drawScale(s);
+		this.drawModes(s);
 
 		if (s.error) {
 			const when = stale ? ` ${this.asOf(s)}` : "";
-			const known = FlingPortClimate.CODES.includes(s.error);
-			return this.say(this.translate(known ? `ERROR_${s.error.toUpperCase()}` : "ERROR_UNREACHABLE") + when, FlingPortClimate.fixOf(s.error));
+			return this.say(this.translate(FlingPortClimate.errorKey(s)) + when, FlingPortClimate.fixOf(s.error));
 		}
 		if (this.trouble) {                            // − and + are the retry here
-			return this.say(this.translate(`ERROR_${this.trouble.toUpperCase()}`), FlingPortClimate.fixOf(this.trouble) === "settings" ? "settings" : "");
+			const when = stale ? ` ${this.asOf(s)}` : "";
+			return this.say(this.translate(`ERROR_${this.trouble.toUpperCase()}`) + when, FlingPortClimate.fixOf(this.trouble) === "settings" ? "settings" : "");
 		}
 		if (empty) return this.say(this.translate("LOADING"));
 		if (stale) return this.say(this.asOf(s), "retry");
@@ -277,14 +302,57 @@ Module.register("MMM-FlingPortClimate", {
 		const d = this.dom, many = this.state.sources.length > 1;
 		d.name.hidden = many;
 		d.pick.hidden = !many;
-		d.name.textContent = s.name;
+		d.name.textContent = d.name.title = d.pick.title = s.name;
+		d.pick.dir = /^[^A-Za-z\u00c0-\u058f\u0900-\uffff]*[\u0590-\u08ff]/.test(s.name) ? "rtl" : "ltr";      // a long name is cut at its end
 		if (many) this.options(d.pick, this.state.sources.map((x) => [x.id, x.name || this.translate("SENSOR")]), s.id);
-		const mode = this.config.showMode && s.mode !== null && s.readAt !== null, choose = mode && s.canSet && s.modes.length > 1;
-		d.modeText.hidden = !mode || choose;
-		d.mode.hidden = !choose;
-		d.modeText.textContent = mode ? this.modeName(s.mode) : "";
-		if (choose) this.options(d.mode, s.modes.map((m) => [m, this.modeName(m)]), s.mode);
-		d.top.hidden = !many && !s.name && !mode;
+		const said = this.hasMode(s) && !this.canChoose(s);
+		d.modeText.hidden = !said;
+		d.modeText.textContent = said ? this.modeName(s.mode) : "";
+		d.top.hidden = !many && !s.name && !said;
+	},
+
+	hasMode (s) {
+		return Boolean(this.config.showMode) && s.mode !== null && s.readAt !== null;
+	},
+
+	canChoose (s) {
+		return this.hasMode(s) && s.canSet && s.modes.length > 1;
+	},
+
+	/** The modes as tiles; made again only when the thermostat has other ones, so the focus stays. */
+	drawModes (s) {
+		const d = this.dom, choose = this.canChoose(s);
+		d.modes.hidden = !choose;
+		if (!choose) return;
+		const key = JSON.stringify([s.id, s.modes]);
+		if (d.modes.dataset.list !== key) {
+			d.modes.dataset.list = key;
+			d.modes.replaceChildren(...s.modes.map((m) => {
+				const word = document.createElement("span"), b = document.createElement("button");
+				word.textContent = this.modeName(m);
+				b.type = "button";
+				b.className = `fpc-tile fpc-mode fpc-is-${/^[a-z_]+$/.test(m) ? m : "other"}`;
+				b.dataset.mode = m;
+				b.append(word);
+				b.addEventListener("click", () => {
+					const now = this.source();
+					if (now && now.mode !== m) this.change({ mode: m });
+				});
+				return b;
+			}));
+		}
+		for (const b of d.modes.children) b.setAttribute("aria-pressed", String(b.dataset.mode === s.mode));
+	},
+
+	drawScale (s) {
+		const d = this.dom, { min, max } = s, from = s.low === null ? min : s.low, to = s.high === null ? s.target : s.high;
+		d.scale.hidden = min === null || max === null || max <= min || to === null;
+		if (d.scale.hidden) return;
+		const at = (v) => Math.min(100, Math.max(0, (v - min) / (max - min) * 100));
+		d.span.style.insetInlineStart = `${at(from)}%`;
+		d.span.style.width = `${at(to) - at(from)}%`;
+		d.room.hidden = s.current === null;
+		if (s.current !== null) d.room.style.insetInlineStart = `${at(s.current)}%`;
 	},
 
 	drawRow (s, key) {

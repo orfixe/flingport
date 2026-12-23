@@ -48,12 +48,12 @@ public final class UpdateJob extends JobService {
                 SharedPreferences prefs = Updater.prefs(this);
                 if (!prefs.getBoolean("upd_notify", true) || UpdateService.running) return;
                 Updater.Check c = Updater.latest(prefs);
-                if (c.rel == null) { retry = true; return; }       // offline / GitHub down: later today
+                if (c.rel == null) { retry = !c.gone; return; }    // offline / GitHub down: later today
                 String have = Updater.installedVersion(this);
                 if (!Updater.newer(c.rel.version, have) || !c.rel.hasApk()) return;
                 if (c.rel.version.equals(prefs.getString("upd_skip", ""))) return;        // the user skipped it
                 if (prefs.getBoolean("upd_auto", true) && getPackageManager().canRequestPackageInstalls()
-                        && !Updater.onScreen() && !CastService.running) {   // not while the TV plays from the phone
+                        && !Updater.onScreen() && !CastService.running && !SpeakerService.running) {   // not while the TV plays from the phone
                     java.io.File apk = new java.io.File(getCacheDir(), "fling-update.apk");
                     try {
                         Updater.fetchAsset(prefs, c.rel, apk, pct -> {}, msg -> {}, () -> stopped);

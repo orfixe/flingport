@@ -19,6 +19,10 @@ uname | grep -q Darwin || { echo "this build only runs on macOS"; exit 1; }
 SIGN_ID="$(security find-identity -p codesigning 2>/dev/null | awk '/"Fling Local"/ {print $2; exit}')"
 SIGN_ID="${SIGN_ID:--}"
 
+# for a release: the commit these files are made of (macos/tools/release-code.sh); nothing when there is
+# more here than the commit has
+FROM=""
+[ -n "$(git -C "$ROOT" status --porcelain 2>/dev/null || echo unknown)" ] || FROM="$(git -C "$ROOT" rev-parse HEAD)"
 rm -rf "$WORK" "$OUT"
 # Command Line Tools on macOS 27 ship SwiftUI's @State as a macro without its plugin
 # (only full Xcode has it). Fall back to the newest SDK < 27 when Xcode is absent.
@@ -73,7 +77,7 @@ python3 "$EXT_OUT/build.py" chrome firefox >/dev/null
   # Optimise TV's lists (TVTweaksWindow.swift), the same file as the PC and Android apps
   cp "$ROOT/android/assets/tv-cleanup.json" "$APP/Contents/Resources/"
   # The TV's menus on the way to debugging (TVPicker.swift, no TVs found), the Android app's file
-  cp "$ROOT/android/res/raw/tv_adb_howto.webp" "$APP/Contents/Resources/"
+  cp "$ROOT/android/res/raw/tv_adb_howto.webp" "$ROOT/android/res/raw/tv_adb_howto_en.webp" "$APP/Contents/Resources/"
   # Widgets (WidgetsUI.swift): the page that shows a MagicMirror² module, the same files as the PC
   # and Android apps, and the modules that come with FlingPort. mock/ is for development only.
   mkdir -p "$APP/Contents/Resources/widgets/modules"
@@ -85,6 +89,8 @@ python3 "$EXT_OUT/build.py" chrome firefox >/dev/null
   # the third-party MMM-WiFiPassword, which takes the password typed into its settings
   cp -R "$ROOT/macos/widgets/modules/." "$APP/Contents/Resources/widgets/modules/"
   rm -rf "$APP/Contents/Resources/widgets/modules/MMM-WiFiPassword"
+  # its bridge has no flingport.tools yet (Windows and Linux)
+  rm -rf "$APP/Contents/Resources/widgets/modules/MMM-FlingPortTools"
   # authorship and licences travel with the program, as in the Windows and Linux builds:
   # the port's MIT licence, the original Fling's Boost licence and the third-party notices
   mkdir -p "$APP/Contents/Resources/licenses"
@@ -120,6 +126,7 @@ ditto -c -k --sequesterRsrc --keepParent "$ZIPPED" "$OUT/Fling.app.zip"
 cp -R "$WORK/fling/build/Fling.app" "$OUT/Fling.app"
 cp "$WORK/fling/build/Fling.app/Contents/MacOS/Fling" "$OUT/Fling"
 cp "$ROOT/macos/Info.plist" "$OUT/Info.plist"
+[ "$FROM" != "$(git -C "$ROOT" rev-parse HEAD 2>/dev/null)" ] || echo "$FROM" > "$OUT/commit.txt"
 file "$OUT/Fling" || true
 ls -lh "$OUT"
 echo "OK: $OUT/Fling.app.zip (+ Fling Mach-O + Info.plist for curl-style install)"

@@ -15,8 +15,13 @@ enum NetTVRU {
         "LG · webOS": "LG · webOS",
         "Philips · JointSpace": "Philips · JointSpace",
         "Panasonic · Viera": "Panasonic · Viera",
+        "Vizio asks for the code shown on the TV.": "Vizio просит код с экрана ТВ.",
+        "Enter the Bravia Pre-Shared Key (Settings → Network → IP control).": "Укажите Pre-Shared Key Bravia (Настройки → Сеть → IP-управление).",
+        "For VIDAA set paths to your own client certificate and key (FlingPort does not ship app certificates).":
+            "Для VIDAA укажите пути к своему клиентскому сертификату и ключу (FlingPort не поставляет сертификаты приложения).",
         "Apps on this TV": "Приложения на этом ТВ",
         NetTVText.pressAllow: "Подтвердите на экране ТВ",
+        TVKeyText.again: "У ТВ новый адрес или новый сертификат. Разрешите подключение на его экране ещё раз.",
         NetTVText.denied: "ТВ не разрешил подключение.",
         NetTVText.noAnswer: "ТВ не отвечает — он выключен или в другой сети.",
         NoSuchKey.line: "На этом ТВ нет такой кнопки",
@@ -45,9 +50,9 @@ enum NetTVRU {
     ]
 
     static let patterns: [(NSRegularExpression, String)] = [
-        (#"^(LG|Roku|Philips|Panasonic) · not allowed on the TV$"#, "$1 · ТВ не разрешил подключение"),
-        (#"^(LG|Roku|Philips|Panasonic) · the TV doesn't answer$"#, "$1 · ТВ не отвечает"),
-        (#"^(LG|Roku|Philips|Panasonic|Kodi) · the TV answers, its remote is off$"#, "$1 · ТВ отвечает, пульт выключен"),
+        (#"^(LG|Roku|Philips|Panasonic|Vizio|Sony|Hisense) · not allowed on the TV$"#, "$1 · ТВ не разрешил подключение"),
+        (#"^(LG|Roku|Philips|Panasonic|Vizio|Sony|Hisense) · the TV doesn't answer$"#, "$1 · ТВ не отвечает"),
+        (#"^(Samsung|LG|Roku|Philips|Panasonic|Vizio|Sony|Hisense|Kodi|DLNA|Fire TV) · the TV answers, its remote is off$"#, "$1 · ТВ отвечает, пульт выключен"),
         (#"^No Samsung, LG, Roku, Philips, Panasonic, Kodi, Fire TV or DLNA renderer answers at (.+)\. No Google TV or Chromecast answers there either\.$"#,
          "По адресу $1 не отвечает ни Samsung, ни LG, Roku, Philips, Panasonic, Kodi, Fire TV или DLNA-плеер. Google TV и Chromecast там тоже нет."),
     ].map { (try! NSRegularExpression(pattern: $0.0), $0.1) }

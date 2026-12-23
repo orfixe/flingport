@@ -152,6 +152,7 @@ class OneTimer(unittest.TestCase):
     def setUp(self):
         self.told = []
         for target, name, value in ((A.State, "refresh", lambda *a, **k: None), (A.State, "scan", lambda *a, **k: None),
+                                    (A.State, "tv_paired", True),      # else it can't be turned off, and the card isn't there
                                     (A.P, "notify", lambda msg, *a, **k: self.told.append(msg))):
             p = unittest.mock.patch.object(target, name, value)
             p.start()

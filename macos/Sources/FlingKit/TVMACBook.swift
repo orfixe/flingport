@@ -47,11 +47,16 @@ public final class TVMACBook: @unchecked Sendable {
     /// An Android TV over ADB: its own cards (`/sys/class/net/<if>/address`). Used where macOS
     /// keeps the ARP table from the app (it does on macOS 27 without a word).
     public func learn(ip: String, adb client: ADBClient) {
-        let cmd = "cat /sys/class/net/wlan0/address /sys/class/net/eth0/address 2>/dev/null"
-        guard let out = try? client.shell(ip, cmd, timeout: 6).stdout,
+        guard let out = try? client.shell(ip, Self.cardsCommand(), timeout: 6).stdout,
               let mac = Self.firstMAC(out) else { return }
         set(mac, for: ip)
         ATVLog.shared.log("app", "\(ip): MAC for Wake-on-LAN from ADB")
+    }
+
+    /// The card in use first: a box on the cable has a Wi-Fi card too, and Wake-on-LAN to that one wakes nothing.
+    static func cardsCommand(_ net: String = "/sys/class/net") -> String {
+        #"for i in eth0 wlan0; do [ "$(cat \#(net)/$i/operstate 2>/dev/null)" = up ] && cat \#(net)/$i/address; done; "#
+            + "cat \(net)/wlan0/address \(net)/eth0/address 2>/dev/null"
     }
 
     /// The first real MAC in `text`, one per line (not the all-zero / random placeholder ones).

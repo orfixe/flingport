@@ -1,0 +1,369 @@
+{
+  "locale": {
+    "message": "ko"
+  },
+  "extName": {
+    "message": "FlingPort — TV로 전송"
+  },
+  "extDesc": {
+    "message": "이 탭을 Chromecast / Google TV로 전송하고 TV를 제어합니다. FlingPort 앱(Windows, macOS, Linux)이 필요합니다."
+  },
+  "cmdCastTab": {
+    "message": "이 탭을 TV로 전송"
+  },
+  "menuCastLink": {
+    "message": "이 링크 전송"
+  },
+  "menuCastMedia": {
+    "message": "이 동영상 전송"
+  },
+  "menuCastPage": {
+    "message": "이 페이지 전송"
+  },
+  "notWebPage": {
+    "message": "웹 페이지가 아님"
+  },
+  "offlineTitle": {
+    "message": "FlingPort 앱이 실행 중이 아닙니다"
+  },
+  "offlineBody": {
+    "message": "이 확장 프로그램은 FlingPort 앱과 함께 작동합니다. 이 컴퓨터에서 FlingPort를 시작하면 자동으로 연결됩니다."
+  },
+  "offlineGuide": {
+    "message": "FlingPort 설치 방법 →"
+  },
+  "retry": {
+    "message": "다시 시도"
+  },
+  "back30": {
+    "message": "30초 뒤로"
+  },
+  "fwd30": {
+    "message": "30초 앞으로"
+  },
+  "playPause": {
+    "message": "재생 / 일시정지 (스페이스)"
+  },
+  "stop": {
+    "message": "전송 중지"
+  },
+  "playing": {
+    "message": "재생 중"
+  },
+  "castTab": {
+    "message": "이 탭 전송"
+  },
+  "castTabInstead": {
+    "message": "대신 이 탭 전송"
+  },
+  "casting": {
+    "message": "전송 중…"
+  },
+  "resumeAt": {
+    "message": "TV에서 이어보기: $1"
+  },
+  "openVideoPage": {
+    "message": "이 브라우저에서 웹 페이지를 연 다음 다시 시도하세요."
+  },
+  "needCatt": {
+    "message": "FlingPort에 catt가 필요합니다. FlingPort 패널을 여세요."
+  },
+  "pairHint": {
+    "message": "먼저 FlingPort에서 TV를 페어링하세요."
+  },
+  "openPanel": {
+    "message": "FlingPort 패널 열기"
+  },
+  "settings": {
+    "message": "설정"
+  },
+  "searching": {
+    "message": "기기 검색 중…"
+  },
+  "noDevice": {
+    "message": "기기를 찾을 수 없음"
+  },
+  "rescan": {
+    "message": "다시 검색"
+  },
+  "optionsTitle": {
+    "message": "FlingPort 확장 프로그램 설정"
+  },
+  "optShareTabs": {
+    "message": "열려 있는 탭을 FlingPort에 알리기"
+  },
+  "optShareTabsHint": {
+    "message": "패널의 “이 탭 전송”과 시스템 전체 단축키를 이 브라우저에서 쓸 수 있습니다. 주소는 이 컴퓨터의 FlingPort 앱(127.0.0.1)으로만 전달되며 인터넷으로는 보내지 않습니다. 비공개 창의 탭은 공유하지 않습니다."
+  },
+  "optPause": {
+    "message": "전송 후 여기 동영상 일시정지"
+  },
+  "optPauseHint": {
+    "message": "소리가 두 번 나지 않게 합니다."
+  },
+  "optPort": {
+    "message": "FlingPort 앱 포트"
+  },
+  "optPortHint": {
+    "message": "47613을 그대로 두세요. 다른 프로그램이 이 포트를 쓰고 있으면 FlingPort가 다음 빈 포트를 쓰고 확장 프로그램이 찾아냅니다. fling.json에 bridge_port를 설정한 경우에만 다른 번호를 넣으세요."
+  },
+  "optConnected": {
+    "message": "FlingPort $1 ($2)에 연결됨 · TV: $3"
+  },
+  "credit": {
+    "message": "FlingPort는 Fling(Damion Rashford, Tatiana)의 이식판입니다."
+  },
+  "optNotify": {
+    "message": "동영상이 바뀔 때 알림"
+  },
+  "optNotifyHint": {
+    "message": "새 제목을 알려 주는 FlingPort 앱의 알림입니다. FlingPort 패널의 “동영상이 바뀔 때 알림”과 같은 스위치입니다."
+  },
+  "cmdCastNow": {
+    "message": "이 탭을 현재 시점부터 전송"
+  },
+  "cmdPlayPause": {
+    "message": "TV에서 재생 / 일시정지"
+  },
+  "cmdSeekBack": {
+    "message": "30초 뒤로"
+  },
+  "cmdSeekForward": {
+    "message": "30초 앞으로"
+  },
+  "cmdVolUp": {
+    "message": "TV 음량 높이기"
+  },
+  "cmdVolDown": {
+    "message": "TV 음량 낮추기"
+  },
+  "menuCastAudio": {
+    "message": "이 오디오 전송"
+  },
+  "menuCastFromHere": {
+    "message": "이 시점부터 전송"
+  },
+  "menuTypeOnTv": {
+    "message": "TV에 “%s” 입력"
+  },
+  "seekHint": {
+    "message": "클릭하면 이 지점으로 이동"
+  },
+  "prevVideo": {
+    "message": "이전 동영상 (P)"
+  },
+  "nextVideo": {
+    "message": "다음 동영상 (N)"
+  },
+  "castFromStart": {
+    "message": "처음부터 전송"
+  },
+  "castFrom": {
+    "message": "이 탭을 $1부터 전송"
+  },
+  "recent": {
+    "message": "최근"
+  },
+  "clear": {
+    "message": "지우기"
+  },
+  "optCasting": {
+    "message": "전송"
+  },
+  "optPrivacy": {
+    "message": "개인정보 보호"
+  },
+  "optShortcuts": {
+    "message": "키보드 단축키"
+  },
+  "optConnection": {
+    "message": "연결"
+  },
+  "optEditShortcuts": {
+    "message": "단축키 변경…"
+  },
+  "optNoShortcut": {
+    "message": "설정 안 됨"
+  },
+  "optShortcutsFirefox": {
+    "message": "about:addons를 열고 톱니바퀴를 클릭한 다음 “확장 기능 단축키 관리”를 선택하세요."
+  },
+  "optShortcutsManual": {
+    "message": "브라우저의 확장 프로그램 페이지를 열고 “키보드 단축키”를 찾으세요."
+  },
+  "optCheck": {
+    "message": "저장하고 확인"
+  },
+  "optPortBad": {
+    "message": "1024에서 65535 사이의 숫자를 입력하세요."
+  },
+  "optRecent": {
+    "message": "최근 전송 기억하기"
+  },
+  "optRecentHint": {
+    "message": "브라우저의 FlingPort 버튼 아래에 FlingPort가 이 컴퓨터에서 직접 전송한 항목과 함께 표시됩니다. 끄면 이 브라우저에서 전송한 항목을 기억하지 않습니다. 비공개 창의 내용은 저장하지 않습니다. “지금 지우기”를 누르면 FlingPort의 목록도 비워집니다."
+  },
+  "clearRecent": {
+    "message": "지금 지우기"
+  },
+  "clearSure": {
+    "message": "지우려면 다시 누르세요"
+  },
+  "cleared": {
+    "message": "지웠습니다"
+  },
+  "optExtId": {
+    "message": "확장 프로그램 ID (fling.json의 bridge_extension_ids용):"
+  },
+  "ytTo": {
+    "message": "기기:"
+  },
+  "ytCast": {
+    "message": "TV로 전송"
+  },
+  "ytLater": {
+    "message": "나중에"
+  },
+  "ytNever": {
+    "message": "다시 묻지 않기"
+  },
+  "ytOffer": {
+    "message": "YouTube 동영상을 TV로 전송하도록 제안"
+  },
+  "ytOfferOn": {
+    "message": "켜기"
+  },
+  "optAskYoutube": {
+    "message": "YouTube 동영상을 TV로 전송하도록 제안"
+  },
+  "optAskYoutubeHint": {
+    "message": "YouTube 동영상 페이지에 기기를 고를 수 있는 작은 카드 “TV로 전송할까요?”가 표시됩니다. youtube.com 접근 권한이 필요하며 브라우저가 한 번 묻습니다. 페이지 주소는 이 컴퓨터의 FlingPort로만 전달됩니다."
+  },
+  "pickTv": {
+    "message": "선택한 TV가 없습니다. 위에서 선택하세요."
+  },
+  "embeddedVideo": {
+    "message": "이 페이지에 있는 $HOST$ 동영상",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "noTvHint": {
+    "message": "아직 TV를 찾지 못했습니다. TV가 켜져 있고 같은 네트워크에 있는지 확인한 다음 “다시 검색”을 누르세요."
+  },
+  "volumeAria": {
+    "message": "볼륨"
+  },
+  "deviceAria": {
+    "message": "TV"
+  },
+  "queueAdd": {
+    "message": "대기열에 추가"
+  },
+  "queue": {
+    "message": "대기열"
+  },
+  "queuePlay": {
+    "message": "대기열 재생"
+  },
+  "queueNow": {
+    "message": "지금"
+  },
+  "queueMore": {
+    "message": "…외 $1개"
+  },
+  "queueUp": {
+    "message": "위로 이동"
+  },
+  "queueDown": {
+    "message": "아래로 이동"
+  },
+  "queueRemove": {
+    "message": "대기열에서 제거"
+  },
+  "queueItemPlay": {
+    "message": "지금 재생"
+  },
+  "menuQueuePage": {
+    "message": "이 페이지를 대기열에 추가"
+  },
+  "menuQueueLink": {
+    "message": "이 링크를 대기열에 추가"
+  },
+  "menuQueueMedia": {
+    "message": "이 동영상 또는 오디오를 대기열에 추가"
+  },
+  "videosHere": {
+    "message": "이 페이지의 동영상"
+  },
+  "videoNo": {
+    "message": "동영상 $1"
+  },
+  "fileOnPc": {
+    "message": "이 컴퓨터의 파일"
+  },
+  "busyTitle": {
+    "message": "FlingPort가 응답하지 않습니다"
+  },
+  "busyBody": {
+    "message": "이 컴퓨터에서 실행 중이지만 바쁜 상태입니다. 잠시 기다리세요. 계속되면 FlingPort를 다시 시작하세요."
+  },
+  "tvSilent": {
+    "message": "“$NAME$”이(가) 응답하지 않습니다.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "tvSilentShort": {
+    "message": "응답 없음"
+  },
+  "why_no_network": {
+    "message": "이 컴퓨터가 집 네트워크에 연결되어 있지 않습니다. Wi-Fi를 켜거나 케이블을 연결하세요."
+  },
+  "why_other_network": {
+    "message": "TV가 다른 네트워크에 있는 것 같습니다. 컴퓨터와 TV를 같은 공유기에 연결하세요."
+  },
+  "why_vpn": {
+    "message": "VPN이 집 네트워크를 가로채고 있습니다. VPN에서 로컬 네트워크 접근을 허용하거나 VPN을 끄세요."
+  },
+  "why_vpn_or_off": {
+    "message": "TV가 꺼져 있거나 VPN이 가로막고 있습니다. TV를 확인한 다음 VPN에서 로컬 네트워크 접근을 허용하세요."
+  },
+  "why_off": {
+    "message": "컴퓨터의 네트워크는 정상입니다. TV가 꺼져 있거나 연결이 끊긴 것 같습니다."
+  },
+  "needNewApp": {
+    "message": "이 FlingPort는 확장 프로그램보다 오래된 버전입니다. 대기열과 공유되는 최근 목록을 쓰려면 FlingPort를 업데이트하세요."
+  },
+  "needNewExt": {
+    "message": "확장 프로그램이 FlingPort보다 오래된 버전입니다. 다시 시작하세요. 이 줄이 계속 보이면 브라우저에서 업데이트하세요."
+  },
+  "restartExt": {
+    "message": "다시 시작"
+  },
+  "errQueueFull": {
+    "message": "대기열이 가득 찼습니다."
+  },
+  "errGone": {
+    "message": "목록이 방금 바뀌었습니다. 다시 시도하세요."
+  },
+  "errNoQueue": {
+    "message": "이 TV는 대기열을 재생할 수 없습니다."
+  },
+  "errNotAllowed": {
+    "message": "FlingPort가 컴퓨터 화면에서 이 확장 프로그램을 허용할지 묻고 있습니다. 거기에서 “허용”을 누르세요."
+  },
+  "notAllowedTitle": {
+    "message": "이 확장 프로그램을 허용하세요"
+  },
+  "noTv": {
+    "message": "TV 미선택"
+  },
+  "ytAsk": {
+    "message": "TV로 전송할까요?"
+  }
+}

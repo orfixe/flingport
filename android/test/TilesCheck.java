@@ -24,6 +24,7 @@ public final class TilesCheck {
         kept();
         samsung();
         missing();
+        seen();
         System.out.println(failures == 0 ? "TilesCheck: all " + checks + " checks passed" : "TilesCheck: " + failures + " of " + checks + " FAILED");
         if (failures != 0) System.exit(1);
     }
@@ -89,6 +90,20 @@ public final class TilesCheck {
         eq("YouTube video", SamsungProto.knownId("https://youtu.be/abcdefghijk"), "111299001912");
         eq("no such app on a Samsung", SamsungProto.knownId("https://tubitv.com/"), null);
         eq("no link", SamsungProto.knownId(null), null);
+    }
+
+    /** Two lines of tiles, the rest behind "more"; nothing is hidden for a "more" that would hide nothing. */
+    private static void seen() {
+        eq("they fit with \"+\": all", Tiles.seen(5, 6, 3, 2, false), 5);
+        eq("one too many: the last place is \"more\"", Tiles.seen(6, 7, 3, 2, false), 5);
+        eq("many", Tiles.seen(24, 24, 4, 2, false), 7);
+        eq("one line on a low screen", Tiles.seen(6, 7, 3, 1, false), 2);
+        eq("opened: all", Tiles.seen(24, 24, 4, 2, true), 24);
+        eq("none", Tiles.seen(0, 1, 4, 2, false), 0);
+        for (int cols = 2; cols <= 5; cols++) for (int apps = 0; apps < 30; apps++) for (int lines = 1; lines <= 2; lines++) {
+            int s = Tiles.seen(apps, apps + 1, cols, lines, false);
+            if (s < 0 || s > apps || s == apps && apps + 1 > cols * lines || s < apps && s + 1 != cols * lines) check("cols " + cols + ", apps " + apps + ", lines " + lines + ": " + s, false);
+        }
     }
 
     private static void missing() {

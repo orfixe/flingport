@@ -6,7 +6,7 @@ import ImageIO
 import SwiftUI
 import FlingKit
 
-/// Port: the small window over "Switch" at the panel's foot: the TVs, the search for them, adding
+/// Port: the small window over the TV's name at the panel's foot: the TVs, the search for them, adding
 /// one by its address or from Tailscale. The panel stays open and visible behind it. Esc, a choice
 /// or a click elsewhere closes it, and its search with it.
 @MainActor
@@ -242,7 +242,7 @@ struct TVPicker: View {
                     .frame(width: 7, height: 7)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(verbatim: d.name).font(.system(size: 12.5, weight: on ? .semibold : .regular)).lineLimit(1)
-                    Text(detail(d, online)).font(.system(size: 10.5)).foregroundStyle(.secondary).lineLimit(1)
+                    Text(detail(d, online)).font(.system(size: 10.5)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 Spacer(minLength: 4)
                 if on { Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(Color.accentColor) }
@@ -255,13 +255,14 @@ struct TVPicker: View {
         }
         .buttonStyle(.plain)
         .onHover { hover = $0 ? d.ip : (hover == d.ip ? nil : hover) }
-        .help(d.ip)
+        .help(d.name + "\n" + detail(d, online) + "\n" + d.ip)
         .contextMenu { Button(tr("Forget this device")) { Task { await state.forgetTV(ip: d.ip) } } }
         .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityAction(named: tr("Forget this device")) { Task { await state.forgetTV(ip: d.ip) } }
     }
 
     private func detail(_ d: DeviceInfo, _ online: Bool?) -> String {
-        let kind = tr(state.kind(of: d).label) + (d.isTailnet ? " · Tailscale" : "")
+        let kind = tr(state.kind(of: d).label) + (d.isTailnet ? " · Tailscale" : "") + (state.hasNamesake(d) ? " · " + d.ip : "")
         return online == false ? tr("Offline") + " · " + kind : kind
     }
 
@@ -291,7 +292,7 @@ struct TVPicker: View {
                 Button { Task { await addPeer(p) } } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "plus.circle").foregroundStyle(Color.accentColor)
-                        Text(verbatim: p.host).lineLimit(1)
+                        Text(verbatim: p.host).lineLimit(1).help(p.host)
                         Text(verbatim: "Tailscale").foregroundStyle(.secondary)
                         Spacer(minLength: 0)
                         if tailnet.adding != nil { BusyMark().scaleEffect(0.7) }
@@ -360,7 +361,7 @@ struct TVPicker: View {
         return TVFindText.line(state.tvSearch)
     }
 
-    private static func openLocalNetwork() {
+    static func openLocalNetwork() {
         if let u = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork") { NSWorkspace.shared.open(u) }
     }
 }
@@ -369,7 +370,10 @@ struct TVPicker: View {
 
 /// No TVs: what to check, with the TV's menus on the way to debugging (the Android app's picture).
 struct TVHowTo: View {
-    static var picture = Bundle.main.url(forResource: "tv_adb_howto", withExtension: "webp")
+    /// The TV's menus in Russian, for everyone else in English.
+    static var picture: URL? {
+        Bundle.main.url(forResource: Lang.current == "ru" ? "tv_adb_howto" : "tv_adb_howto_en", withExtension: "webp")
+    }
     @ObservedObject private var motion = Motion.shared
 
     var body: some View {

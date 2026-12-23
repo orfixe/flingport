@@ -61,6 +61,7 @@ public final class KeyVault: @unchecked Sendable {
         guard FileManager.default.fileExists(atPath: file.path) else { return }
         if let data = try? Data(contentsOf: file), let read = try? JSONDecoder().decode(VaultBook.self, from: data), read.v == 1 {
             book = read
+            for i in book.tvs.indices { book.tvs[i].settleHome() }
         } else {
             _unreadable = true
             ATVLog.shared.log("keys", "vault.json can't be read; kept as it is")
@@ -134,28 +135,40 @@ public final class KeyVault: @unchecked Sendable {
 
     // MARK: - Samsung, LG
 
-    public func samsungToken(mac: String, ip: String) -> String? {
-        locked { book.find(.samsung, ids: TVIDs.of(mac: mac), host: ip).flatMap { book.tvs[$0].samsung } }
+    /// The token, if it may be sent to the TV at `ip` (TVPin.swift).
+    public func samsungToken(mac: String, ip: String) -> String? { samsungKept(mac: mac, ip: ip).key }
+
+    func samsungKept(mac: String, ip: String) -> KeptTVKey {
+        locked { book.kept(.samsung, ids: TVIDs.of(mac: mac), host: ip) }
     }
 
-    public func setSamsungToken(_ token: String, mac: String, ip: String, name: String) {
-        change { $0.setSamsung(token, ids: TVIDs.of(mac: mac), host: ip, name: name) }
+    /// `pin`: the certificate the TV showed (`TVPin`), "" when there was none.
+    public func setSamsungToken(_ token: String, mac: String, ip: String, name: String, pin: String = "") {
+        change { $0.setSamsung(token, ids: TVIDs.of(mac: mac), host: ip, name: name, pin: pin) }
     }
 
-    /// The TV let this Mac in with the token kept for it.
-    public func samsungAccepted(mac: String, ip: String, name: String) {
+    /// The TV let this Mac in; `sent`: with the token kept for it.
+    public func samsungAccepted(mac: String, ip: String, name: String, pin: String = "", sent: Bool = true) {
         let ids = TVIDs.of(mac: mac)
-        change { $0.learn(.samsung, asked: ids, ids: ids, host: ip, name: name) }
+        change {
+            if sent { $0.took(.samsung, asked: ids, host: ip, pin: pin) }
+            $0.learn(.samsung, asked: ids, ids: ids, host: ip, name: name)
+        }
     }
 
     /// An LG is asked for by its UPnP id and address only: its MAC is what the TV says about itself
     /// (see `NetTVProto.webosKeyIDs`).
-    func lgKey(_ tv: NetTV) -> String? {
-        locked { book.find(.lg, ids: TVIDs.of(upnp: tv.uuid), host: tv.ip).flatMap { book.tvs[$0].lg } }
+    func lgKey(_ tv: NetTV) -> String? { lgKept(tv).key }
+
+    func lgKept(_ tv: NetTV) -> KeptTVKey { locked { book.kept(.lg, ids: TVIDs.of(upnp: tv.uuid), host: tv.ip) } }
+
+    func setLGKey(_ key: String, _ tv: NetTV, pin: String = "") {
+        change { $0.setLG(key, ids: TVIDs.of(mac: tv.mac, upnp: tv.uuid), host: tv.ip, name: tv.name, pin: pin) }
     }
 
-    func setLGKey(_ key: String, _ tv: NetTV) {
-        change { $0.setLG(key, ids: TVIDs.of(mac: tv.mac, upnp: tv.uuid), host: tv.ip, name: tv.name) }
+    /// The LG took the key it was sent.
+    func lgTook(_ tv: NetTV, pin: String) {
+        change { $0.took(.lg, asked: TVIDs.of(upnp: tv.uuid), host: tv.ip, pin: pin) }
     }
 
     /// A search, or the TV itself, told more about an LG.
@@ -164,7 +177,8 @@ public final class KeyVault: @unchecked Sendable {
         change { $0.learn(.lg, asked: asked, ids: TVIDs.of(mac: tv.mac, upnp: tv.uuid), host: tv.ip, name: tv.name) }
     }
 
-    /// The LG keys as `BehindBox` takes them: each TV's under the ids it is looked up by.
+    /// The LG keys as `BehindBox` takes them: each TV's under the ids it is looked up by, only of the TVs that would
+    /// let this Mac in without asking.
     func webosKeys(_ known: [NetTV]) -> [String: String] {
         var out: [String: String] = [:]
         for tv in known where tv.kind == .webos {

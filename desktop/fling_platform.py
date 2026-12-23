@@ -79,7 +79,43 @@ def instance(name: str) -> str:
     return f"{name}-{hashlib.sha256(os.path.normcase(PROFILE).encode()).hexdigest()[:12]}"
 
 
+def panel_socket() -> str:
+    """Where the running FlingPort takes commands. Linux: a file in this user's own runtime folder. By
+    name alone Qt puts it into /tmp, which everybody shares: with FlingPort of one user running, that of
+    another could not listen there, and every click opened one more panel. The folder is found by the
+    user's number, not by XDG_RUNTIME_DIR: a command from cron or ssh has no such variable."""
+    name = instance("fling-panel")
+    if not IS_LINUX:
+        return name
+    run = f"/run/user/{os.getuid()}"
+    try:
+        if os.stat(run).st_uid == os.getuid() and os.access(run, os.W_OK):
+            return os.path.join(run, name)
+    except OSError:
+        pass
+    path = os.path.join(DATA, name)
+    return path if len(os.fsencode(path)) < 90 else name       # a socket's path has to fit 107 bytes
+
+
+def desktop_id() -> str:
+    """Linux: FlingPort's desktop entry. A package and the AppImage (FLING_APP_DIR, see linux/fling)
+    have flingport.desktop, linux/install.sh writes fling.desktop."""
+    return "flingport" if os.environ.get("FLING_APP_DIR") else "fling"
+
+
 LOG = os.path.join(CACHE, "app.log")
+
+
+def private_dir(path: str) -> None:
+    """A folder of FlingPort's own that no other account may look into. Many systems let everybody read a
+    new folder, and the log names the TVs and what was sent to them."""
+    os.makedirs(path, mode=0o700, exist_ok=True)
+    if IS_LINUX and not os.path.islink(path):
+        try:
+            if os.stat(path).st_mode & 0o077:              # made by an older FlingPort, or by its launcher
+                os.chmod(path, 0o700)
+        except OSError:
+            pass
 
 # Hide console windows of helper processes (catt, adb, tasklist) on Windows.
 NOWIN: dict = {"creationflags": 0x08000000} if IS_WIN else {}   # CREATE_NO_WINDOW
@@ -216,8 +252,22 @@ def find_catt() -> str:
     return os.path.join(HOME, ".local", "bin", _exe("catt"))
 
 
-def catt_cmd(catt: str, args: list[str]) -> list[str]:
-    return [catt, "--catt", *args] if FROZEN else [catt, *args]
+def catt_cmd(catt: str, args: list[str], files: bool = False) -> list[str]:
+    """`files`: catt will serve a file from here. Then by FlingPort's own entry in a run from source and on
+    Linux too, when its Python has catt: that one gives the file to the TV alone (fling_cast_files)."""
+    if FROZEN:
+        return [catt, "--catt", *args]
+    if files:
+        import importlib.util
+        app = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fling_app.py")
+        if os.path.isfile(app) and importlib.util.find_spec("catt"):
+            return [sys.executable, app, "--catt", *args]
+    # a newer yt-dlp was downloaded (fling_ytdlp), and this catt runs in our own Python: through the module
+    # that checks it and loads it
+    if os.path.isfile(os.path.join(DATA, "ytdlp", "state.json")) and \
+            os.path.normcase(os.path.dirname(catt)) == os.path.normcase(os.path.dirname(sys.executable)):
+        return [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "fling_ytdlp.py"), "catt", *args]
+    return [catt, *args]
 
 
 # Official Google platform-tools zips (ADB). Used when the binary is missing.
@@ -331,7 +381,7 @@ def scrcpy_asset_prefix() -> str | None:
         return "scrcpy-winarm64-" if arm else ("scrcpy-win64-" if sys.maxsize > 2**32 else "scrcpy-win32-")
     if IS_MAC:
         return "scrcpy-macos-aarch64-" if arm else "scrcpy-macos-x86_64-"
-    return None if arm else "scrcpy-linux-x86_64-"
+    return "scrcpy-linux-x86_64-" if m in ("x86_64", "amd64") else None
 
 
 def adb_available() -> bool:
@@ -446,12 +496,16 @@ def prepare_qt_env() -> None:
             pass
 
 
+LOG_MAX = 2_000_000
+
+
 class _LogStream:
     """print() → the log file with the time at the start of each line, and to the console
     as well when there is one (running from a terminal). Thread-safe."""
 
     def __init__(self, f, echo=None):
         self.f, self.echo = f, echo
+        self._size = 0                       # written since the last look at the file's size
         self._bol = True
         self._lock = threading.Lock()
         self.encoding = "utf-8"
@@ -470,6 +524,10 @@ class _LogStream:
                 self._bol = part.endswith("\n")
             try:
                 self.f.write("".join(out))
+                self._size += sum(map(len, out))
+                if self._size > LOG_MAX // 8:
+                    self._size = 0
+                    self._cut()
             except Exception:
                 pass
             if self.echo is not None:
@@ -478,6 +536,14 @@ class _LogStream:
                 except Exception:
                     pass
         return len(s)
+
+    def _cut(self):
+        """FlingPort can run for months, and one error told every 2 s is 20 MB a day. The file is emptied,
+        not renamed: Windows doesn't rename an open one, and faulthandler writes to it too."""
+        self.f.flush()
+        if os.fstat(self.f.fileno()).st_size > LOG_MAX:
+            shutil.copyfile(LOG, LOG + ".old")
+            self.f.truncate(0)
 
     def flush(self):
         for x in (self.f, self.echo):
@@ -498,8 +564,9 @@ def setup_logging() -> None:
     time; a terminal still shows it. Hard crashes (faulthandler) and exceptions in threads
     land there too. Settings → About → "Report for the developer" packs it up (fling_report)."""
     try:
-        os.makedirs(CACHE, exist_ok=True)
-        if os.path.exists(LOG) and os.path.getsize(LOG) > 2_000_000:
+        private_dir(DATA)
+        private_dir(CACHE)
+        if os.path.exists(LOG) and os.path.getsize(LOG) > LOG_MAX:
             os.replace(LOG, LOG + ".old")
         f = open(LOG, "a", buffering=1, encoding="utf-8", errors="replace")
     except Exception:
@@ -540,6 +607,8 @@ def key_name(vk: int) -> str:
 
 def qt_log_handler(mode, ctx, msg) -> None:
     """Qt's own warnings ("QWindowsWindow::setGeometry…", "QPainter…") into the log too."""
+    if "does not support setting window opacity" in msg:       # Wayland, at every step of a fade
+        return
     try:
         kind = getattr(mode, "name", str(mode)).replace("Qt", "").replace("Msg", "").lower()
         print(f"qt {kind}: {msg}", flush=True)
@@ -566,10 +635,63 @@ def translucent_ok(conf: dict) -> bool:
             return bool(enabled.value)
         except Exception:
             return True
+    if IS_LINUX:                                # X11 with no compositor: black corners
+        import fling_linux
+        return fling_linux.composited()
     return True
 
 
 MONO_FONT = "Consolas" if IS_WIN else "Menlo" if IS_MAC else "monospace"
+
+# ---- the end of the session, other programs' help (Linux)
+
+def quit_on_signals(app) -> None:
+    """Linux: the end of the session, `kill` and a closed terminal end FlingPort as "Quit" does: files are no
+    longer served, the media controls and the keys are let go. Python's own handler would wait until Qt
+    next runs some Python; the socket wakes it at once."""
+    if not IS_LINUX:
+        return
+    import signal
+    import socket
+    from PyQt6.QtCore import QSocketNotifier
+    ours, theirs = socket.socketpair()
+    for s in (ours, theirs):
+        s.setblocking(False)
+    asked = []
+
+    def stop(num, _frame):
+        if asked:                                          # asked again: now
+            hard_exit(128 + num)
+        asked.append(num)
+
+    def woken(*_):
+        try:
+            ours.recv(64)
+        except OSError:
+            pass
+        if asked:
+            app.quit()
+    note = QSocketNotifier(ours.fileno(), QSocketNotifier.Type.Read, app)
+    note.activated.connect(woken)
+    app._fling_signals = note, ours, theirs
+    signal.set_wakeup_fd(theirs.fileno(), warn_on_full_buffer=False)
+    for s in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+        if signal.getsignal(s) != signal.SIG_IGN:          # nohup
+            signal.signal(s, stop)
+
+
+def wayland_clipboard() -> str:
+    """Linux: the text copied in a Wayland program. FlingPort's windows run through XWayland, and the desktop
+    hands the clipboard over there only while one of them is in use; `fling clip` from a key has none."""
+    if not (IS_LINUX and os.environ.get("WAYLAND_DISPLAY") and shutil.which("wl-paste")):
+        return ""
+    try:
+        r = run(["wl-paste", "--no-newline", "--type", "text"], stdin=subprocess.DEVNULL, capture_output=True, timeout=2)
+        return r.stdout.decode("utf-8", "replace") if r.returncode == 0 else ""
+    except (OSError, subprocess.TimeoutExpired) as e:
+        print("clipboard:", type(e).__name__, flush=True)
+        return ""
+
 
 # ---- processes / files
 
@@ -627,8 +749,10 @@ def firefox_session_files() -> list[str]:
                                       "sessionstore-backups", "recovery.jsonlz4"))
     if IS_MAC:
         return glob.glob(f"{HOME}/Library/Application Support/Firefox/Profiles/*/sessionstore-backups/recovery.jsonlz4")
-    return glob.glob(f"{HOME}/snap/firefox/common/.mozilla/firefox/*/sessionstore-backups/recovery.jsonlz4") + \
-        glob.glob(f"{HOME}/.mozilla/firefox/*/sessionstore-backups/recovery.jsonlz4")
+    # the snap, the usual place, where newer ones keep it (XDG), the Flatpak
+    return [f for d in ("snap/firefox/common/.mozilla", ".mozilla", ".config/mozilla", ".var/app/org.mozilla.firefox/.mozilla",
+                        ".var/app/org.mozilla.firefox/config/mozilla")
+            for f in glob.glob(f"{HOME}/{d}/firefox/*/sessionstore-backups/recovery.jsonlz4")]
 
 
 def open_path(path: str) -> None:
@@ -639,9 +763,40 @@ def open_path(path: str) -> None:
         elif IS_MAC:
             popen(["open", path])
         else:
-            popen(["xdg-open", path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            p = popen(["xdg-open", path], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+            def look():                            # it may live as long as the program it opened
+                if p.wait() in (3, 4):             # "a required tool is missing", "the action failed"
+                    print("open: xdg-open found nothing to open it with", flush=True)
+                    TELL(CANT_OPEN + path)
+            threading.Thread(target=look, daemon=True, name="fling-open").start()
     except Exception as e:
         print("open:", e, flush=True)
+        if IS_LINUX and isinstance(e, FileNotFoundError):          # small systems come without xdg-utils
+            TELL(CANT_OPEN + path)
+
+
+CANT_OPEN = "Не удалось открыть. Откройте сами: "
+
+
+def TELL(msg: str) -> None:                        # fling_app puts its notify_send here: in the user's language
+    notify(msg)
+
+
+def _bus_notify(title: str, msg: str, icon: str) -> None:
+    """The same notice straight over D-Bus: there is no notify-send on this system."""
+    from PyQt6.QtCore import QMetaType, QVariant
+    from PyQt6.QtDBus import QDBusConnection, QDBusMessage
+
+    def typed(value, kind):
+        v = QVariant(value)
+        v.convert(QMetaType(kind.value))
+        return v
+    m = QDBusMessage.createMethodCall("org.freedesktop.Notifications", "/org/freedesktop/Notifications",
+                                      "org.freedesktop.Notifications", "Notify")
+    m.setArguments(["FlingPort", typed(0, QMetaType.Type.UInt), icon, title, msg,
+                    typed([], QMetaType.Type.QStringList), {}, typed(-1, QMetaType.Type.Int)])
+    QDBusConnection.sessionBus().send(m)
 
 
 # Notifications: Linux uses notify-send; on Windows the tray icon shows a toast.
@@ -654,31 +809,92 @@ def set_notifier(fn) -> None:
     _notifier = fn
 
 
+_panel_notifier = None                 # the panel's own place for messages, asked first (fling_notice)
+
+
+def set_panel_notifier(fn) -> None:
+    global _panel_notifier
+    _panel_notifier = fn
+
+
 def notify(msg: str, title: str | None = None, icon=None) -> None:
     """A notice from FlingPort. `title`: in place of "FlingPort" on top; `icon`: a picture of what
-    the notice is about (a PNG file, or what the installed notifier takes) in place of FlingPort's."""
+    the notice is about (a PNG file, or what the installed notifier takes) in place of FlingPort's.
+    In the panel while that is on the screen, else the system's notification."""
+    try:
+        if _panel_notifier and _panel_notifier(msg, title, icon):
+            return
+    except RuntimeError as e:                      # the panel is gone already (quitting)
+        print("notice:", e, flush=True)
+    system_notify(msg, title, icon)
+
+
+def announce(window, text: str) -> None:
+    """Have a screen reader say `text` (a message that came up without taking the focus). Windows only:
+    PyQt has no door to Qt's own announcements, so it goes to UI Automation with the window as its source."""
+    if not IS_WIN:
+        return
+    try:
+        import ctypes
+        uia = ctypes.WinDLL("uiautomationcore")
+        if not uia.UiaClientsAreListening():       # nobody reads the screen
+            return
+        host = ctypes.c_void_p()
+        uia.UiaHostProviderFromHwnd.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
+        if uia.UiaHostProviderFromHwnd(int(window.winId()), ctypes.byref(host)) or not host:
+            return
+        ole = ctypes.WinDLL("oleaut32")
+        ole.SysAllocString.restype, ole.SysAllocString.argtypes = ctypes.c_void_p, [ctypes.c_wchar_p]
+        ole.SysFreeString.argtypes = [ctypes.c_void_p]
+        words = ole.SysAllocString(text), ole.SysAllocString("FlingPort")
+        try:                                       # NotificationKind_Other, NotificationProcessing_All
+            fn = uia.UiaRaiseNotificationEvent
+            fn.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p]
+            fn(host, 4, 2, *words)
+        finally:
+            for w in words:
+                ole.SysFreeString(w)
+            table = ctypes.cast(ctypes.cast(host, ctypes.POINTER(ctypes.c_void_p))[0], ctypes.POINTER(ctypes.c_void_p))
+            ctypes.WINFUNCTYPE(ctypes.c_ulong, ctypes.c_void_p)(table[2])(host)       # Release
+    except (OSError, AttributeError) as e:         # Windows 10 before 1709 has no such call
+        print("announce:", e, flush=True)
+
+
+def system_notify(msg: str, title: str | None = None, icon=None) -> None:
+    """The system's own notification, whatever is on the screen."""
     if _notifier:
         _notifier(msg, title, icon)
         return
     if IS_LINUX:
-        try:
-            popen(["notify-send", "-a", "FlingPort", "-i", icon if isinstance(icon, str) else "video-display",
+        if hasattr(icon, "save"):                  # the cover of what plays, a QPixmap: as a file
+            pic = os.path.join(CACHE, "notice.png")
+            icon = pic if icon.save(pic, "PNG") else None
+        icon = icon if isinstance(icon, str) else "video-display"
+        try:                                       # "--": a title may begin with a dash
+            popen(["notify-send", "-a", "FlingPort", "-i", icon, "-h", f"string:desktop-entry:{desktop_id()}", "--",
                    title or "FlingPort", msg], stderr=subprocess.DEVNULL)
         except OSError:
-            pass
+            try:
+                _bus_notify(title or "FlingPort", msg, icon)
+            except Exception as e:
+                print("notice:", e, flush=True)
+
+
+if IS_WIN:
+    import ctypes
+
+    class _SystemPowerStatus(ctypes.Structure):
+        """Win32 SYSTEM_POWER_STATUS. Share the layout, never the live reading."""
+        _fields_ = [("ACLineStatus", ctypes.c_ubyte), ("BatteryFlag", ctypes.c_ubyte),
+                    ("BatteryLifePercent", ctypes.c_ubyte), ("SystemStatusFlag", ctypes.c_ubyte),
+                    ("BatteryLifeTime", ctypes.c_ulong), ("BatteryFullLifeTime", ctypes.c_ulong)]
 
 
 def on_battery() -> bool:
     """True when the computer runs on battery (no AC adapter online)."""
     if IS_WIN:
         try:
-            import ctypes
-
-            class SPS(ctypes.Structure):
-                _fields_ = [("ACLineStatus", ctypes.c_ubyte), ("BatteryFlag", ctypes.c_ubyte),
-                            ("BatteryLifePercent", ctypes.c_ubyte), ("SystemStatusFlag", ctypes.c_ubyte),
-                            ("BatteryLifeTime", ctypes.c_ulong), ("BatteryFullLifeTime", ctypes.c_ulong)]
-            s = SPS()
+            s = _SystemPowerStatus()
             if ctypes.windll.kernel32.GetSystemPowerStatus(ctypes.byref(s)):
                 return s.ACLineStatus == 0
         except Exception:
@@ -853,19 +1069,33 @@ def trust_tool(exe: str) -> None:
         os.replace(tmp, GUARD_TRUSTED)
 
 
-def _release_pubkey() -> bytes | None:
-    """The raw Ed25519 release key from security/fling-release.pub (bundled)."""
+def _pubkey(text: str) -> bytes | None:
+    """The raw Ed25519 key in a .pub file; None for an empty slot, and for anything but one good key
+    (the same rules as fling-guard's check.rs)."""
     import base64
-    for base in (getattr(sys, "_MEIPASS", ""), os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")):
-        p = os.path.join(base, "security", "fling-release.pub")
-        try:
-            with open(p, encoding="ascii") as f:
-                line = [l.strip() for l in f if l.strip() and not l.startswith("untrusted comment:")][0]
-            raw = base64.b64decode(line)
-            return raw if len(raw) == 42 and raw[:2] == b"Ed" else None
-        except (OSError, IndexError, ValueError):
-            continue
-    return None
+    lines = [l.strip() for l in text.splitlines() if l.strip() and not l.strip().startswith("untrusted comment:")]
+    try:
+        raw = base64.b64decode(lines[0], validate=True) if len(lines) == 1 else b""
+    except ValueError:
+        return None
+    return raw if len(raw) == 42 and raw[:2] == b"Ed" and any(raw[10:]) else None
+
+
+def _release_pubkeys() -> list[bytes]:
+    """The keys a release may be signed with: security/fling-release.pub, and the spare one kept offline
+    in security/fling-spare.pub (SECURITY.md) once there is one. Both are bundled."""
+    keys = []
+    for name in ("fling-release.pub", "fling-spare.pub"):
+        for base in (getattr(sys, "_MEIPASS", ""), os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")):
+            try:
+                with open(os.path.join(base, "security", name), encoding="utf-8") as f:
+                    k = _pubkey(f.read())
+            except (OSError, ValueError):
+                continue
+            if k:
+                keys.append(k)
+            break
+    return keys
 
 
 def minisign_verify(data: bytes, sig_text: str, pub: bytes) -> str:
@@ -892,6 +1122,16 @@ def minisign_verify(data: bytes, sig_text: str, pub: bytes) -> str:
     return tc
 
 
+def _signer(sig_text: str, pubs: list[bytes]) -> bytes:
+    """The one of `pubs` the signature names; the first when it names none (minisign_verify refuses it)."""
+    import base64
+    try:
+        named = base64.b64decode(sig_text.splitlines()[1])[2:10]
+    except (IndexError, ValueError):
+        named = b""
+    return next((p for p in pubs if p[2:10] == named), pubs[0])
+
+
 def guard_state(app_dir: str) -> tuple[str, str]:
     """("signed" | "unsigned" | "source" | "tampered", detail) for the install in app_dir.
     Quick: checks the list's signature and the guard's own hash only."""
@@ -901,15 +1141,15 @@ def guard_state(app_dir: str) -> tuple[str, str]:
         return "source", "no fling.manifest"
     with open(man, "rb") as f:
         data = f.read()
-    pub = _release_pubkey()
+    pubs = _release_pubkeys()
     try:
         with open(man + ".minisig", encoding="utf-8") as f:
             sig = f.read()
-        if not pub:
+        if not pubs:
             raise ValueError("no release key in this build")
         lines = data.decode().splitlines()
         want_tc = f"fling-manifest version={lines[1][8:]} platform={lines[2][9:]}"
-        if minisign_verify(data, sig, pub) != want_tc:
+        if minisign_verify(data, sig, _signer(sig, pubs)) != want_tc:
             raise ValueError("signed for something else")
         signed = True
     except (OSError, ValueError, IndexError, ImportError) as e:
@@ -984,11 +1224,55 @@ def guard_alive() -> bool | None:
 
 # ---- LIVE windows left behind (Windows)
 
+OWNER_ENV = "FLING_OWNER"       # Linux: in the environment of the TV's window, the pid of its FlingPort
+
+
+def from_packages(text: str) -> str:
+    """A message with "sudo apt install adb" (or scrcpy) in it, with the command of this Linux instead."""
+    if not IS_LINUX or shutil.which("apt-get"):
+        return text
+    how = next((c for exe, c in (("pacman", "sudo pacman -S"), ("dnf", "sudo dnf install"),
+                                 ("zypper", "sudo zypper install"), ("apk", "sudo apk add")) if shutil.which(exe)), "")
+    return text.replace("sudo apt install adb", how + " android-tools").replace("sudo apt install", how) if how else text
+
+
+def _reap_linux(proc: str = "/proc", kill=os.kill) -> int:
+    """scrcpy windows (LIVE, the TV's screen) of a FlingPort that is gone, found by OWNER_ENV."""
+    import signal
+    n = 0
+    try:
+        pids = [p for p in os.listdir(proc) if p.isdigit()]
+    except OSError:
+        return 0
+    for pid in pids:
+        try:
+            with open(os.path.join(proc, pid, "environ"), "rb") as f:         # only this user's can be read
+                owner = next((v[len(OWNER_ENV) + 1:].decode() for v in f.read().split(b"\0")
+                              if v.startswith(OWNER_ENV.encode() + b"=")), "")
+            with open(os.path.join(proc, pid, "cmdline"), "rb") as f:
+                exe = os.path.basename(f.read().split(b"\0")[0]).decode(errors="replace")
+            if exe != "scrcpy" or not owner.isdigit():                        # its adb ends with it
+                continue
+            try:
+                with open(os.path.join(proc, owner, "cmdline"), "rb") as f:
+                    if b"fling" in f.read():
+                        continue                                              # still there
+            except OSError:
+                pass
+            kill(int(pid), signal.SIGTERM)
+            n += 1
+        except (OSError, ValueError):
+            continue
+    return n
+
+
 def reap_orphan_live() -> int:
     """Close LIVE windows whose FlingPort is gone. Each LIVE scrcpy window is titled
     "fling-live-<pid of its FlingPort>-…"; when that FlingPort was killed (a forced restart, a crash)
     the window stayed and kept the TV's screen streaming. Only scrcpy.exe windows with that
     title and a dead owner are closed — never another program's. Returns how many."""
+    if IS_LINUX:
+        return _reap_linux()
     if not IS_WIN:
         return 0
     import ctypes
@@ -1177,8 +1461,9 @@ def kill_helpers(keep: tuple[int, ...] = ()) -> int:
 
 # ---- start at login
 
-AUTOSTART = f"{HOME}/.config/autostart/fling.desktop"
+AUTOSTART = os.path.join((os.environ.get("XDG_CONFIG_HOME") if IS_LINUX else "") or f"{HOME}/.config", "autostart", "fling.desktop")
 _RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+_RUN_SWITCH = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
 LOGIN_ARG = "--login"           # in the login entry's command: start after the other startup programs
 
 
@@ -1218,6 +1503,32 @@ def _entry_program(text: str) -> str:
     return ""
 
 
+def _login_switched_off() -> bool:
+    """Task Manager → Startup apps (or Settings → Apps → Startup) says no: Windows keeps the entry and
+    skips it. Its first byte is odd then."""
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_SWITCH) as k:
+            v = winreg.QueryValueEx(k, "Fling")[0]
+        return isinstance(v, bytes) and bool(v) and bool(v[0] & 1)
+    except OSError:
+        return False
+
+
+def _entry_off(text: str) -> bool:
+    """Switched off in the desktop's own list of startup programs: GNOME, Cinnamon and Xfce keep the entry."""
+    got = {k.strip(): v.strip().lower() for k, _, v in (line.partition("=") for line in text.splitlines())}
+    return got.get("Hidden") == "true" or got.get("X-GNOME-Autostart-enabled") == "false"
+
+
+def _entry_text() -> str:
+    try:
+        with open(AUTOSTART, encoding="utf-8", errors="replace") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
 def login_enabled() -> bool:
     if PROFILE:
         return False
@@ -1226,10 +1537,10 @@ def login_enabled() -> bool:
         try:
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_KEY) as k:
                 winreg.QueryValueEx(k, "Fling")
-            return True
+            return not _login_switched_off()
         except OSError:
             return False
-    return os.path.exists(AUTOSTART)
+    return os.path.exists(AUTOSTART) and not _entry_off(_entry_text())
 
 
 def toggle_login() -> None:
@@ -1243,6 +1554,9 @@ def toggle_login() -> None:
             else:
                 winreg.SetValueEx(k, "Fling", 0, winreg.REG_SZ,
                                   subprocess.list2cmdline(self_command("tray", LOGIN_ARG)))
+                if _login_switched_off():         # switched on here: Windows' own switch goes with it
+                    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_SWITCH, 0, winreg.KEY_SET_VALUE) as s:
+                        winreg.DeleteValue(s, "Fling")
         return
     if login_enabled():
         os.remove(AUTOSTART)
@@ -1265,11 +1579,10 @@ def login_entry_upgrade() -> None:
                 if isinstance(val, str) and val.strip() and LOGIN_ARG not in val.split():
                     winreg.SetValueEx(k, "Fling", 0, kind, f"{val.rstrip()} {LOGIN_ARG}")
         elif os.path.exists(AUTOSTART):
-            with open(AUTOSTART) as f:
-                old = f.read()
+            old = _entry_text()
             # no LOGIN_ARG yet (an entry from before it), or its program is gone (the ~/.local
             # install was replaced by a package or an AppImage that moved): this FlingPort's own
-            if LOGIN_ARG not in old or not _runnable(_entry_program(old)):
+            if not _entry_off(old) and (LOGIN_ARG not in old or not _runnable(_entry_program(old))):
                 with open(AUTOSTART, "w") as f:
                     f.write(_login_desktop())
     except OSError:
@@ -2169,18 +2482,33 @@ def downloads_dir() -> str:
                 return d
         except OSError:
             pass
-    d = os.path.join(HOME, "Downloads")
+    d = (_user_dir("DOWNLOAD") if IS_LINUX else "") or os.path.join(HOME, "Downloads")
     return d if os.path.isdir(d) else HOME
+
+
+def _user_dir(kind: str, env=None) -> str:
+    """Linux: a folder named in the user's language ("~/Загрузки"), from user-dirs.dirs; "": not told there.
+    Not from the program xdg-user-dir: that one answers with the home folder then."""
+    env = os.environ if env is None else env
+    conf = os.path.join(env.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config"), "user-dirs.dirs")
+    try:
+        with open(conf, encoding="utf-8", errors="replace") as f:
+            lines = f.read().splitlines()
+    except OSError:
+        return ""
+    for line in lines:
+        k, _, v = line.partition("=")
+        if k.strip() == f"XDG_{kind}_DIR":
+            p = v.strip().strip('"').replace("\\", "")
+            p = HOME + p[5:] if p.startswith("$HOME") else p
+            # the home folder itself means "none": no pictures strewn over it
+            return p if p.startswith("/") and p.rstrip("/") != HOME.rstrip("/") else ""
+    return ""
 
 
 def pictures_dir() -> str:
     if IS_LINUX:
-        try:
-            p = run(["xdg-user-dir", "PICTURES"], capture_output=True, text=True).stdout.strip()
-            if p:
-                return p
-        except Exception:
-            pass
+        return _user_dir("PICTURES") or os.path.join(HOME, "Pictures")
     try:
         from PyQt6.QtCore import QStandardPaths
         p = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.PicturesLocation)

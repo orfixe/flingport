@@ -102,10 +102,11 @@ struct RemoteView: View {
     }
 
     /// Port: under the remote's page, a switch beside the keys it switches: does the Mac's keyboard move
-    /// the TV while the panel is open? Beside it, with which keys; off, that choice is dimmed.
+    /// the TV while the panel is open? Under it, with which keys; off, that choice is dimmed.
     private var keyboardRow: some View {
         VStack(spacing: 8) {
-            keyboardSwitch
+            KeyboardRow()
+            keyChoice
             if showKeyHelp {
                 KeyboardHelp(scheme: capture.scheme, shown: state.panelIsOpen,
                              close: { animate(.easeInOut(duration: 0.15)) { showKeyHelp = false } })
@@ -115,11 +116,11 @@ struct RemoteView: View {
         .padding(.horizontal, 14).padding(.top, 2).padding(.bottom, 8)
     }
 
-    /// The keys, "?" and the switch that turns them on, at the right as macOS puts a switch, as one control: one rounded bar, its parts the same
-    /// height with hairlines between them. No word needed (VoiceOver hears one).
-    private var keyboardSwitch: some View {
+    /// The keys, "?", as one control: one rounded bar, its parts the same height with a hairline between them.
+    private var keyChoice: some View {
         HStack(spacing: 0) {
             schemeSwitch.help(legendHelp)              // port: the key legend is the switch's tooltip
+                .environment(\.layoutDirection, .leftToRight)           // ← ↓ → and A S D as on the keyboard, in Arabic too
                 .disabled(!capture.enabled).opacity(capture.enabled ? 1 : 0.35)
                 .padding(.horizontal, 3)
             barLine
@@ -130,16 +131,6 @@ struct RemoteView: View {
             }
             .buttonStyle(.plain)
             .help(tr("How the keyboard controls the TV")).accessibilityLabel(tr("How the keyboard controls the TV"))
-            barLine
-            Toggle(isOn: Binding(get: { capture.enabled },
-                                 set: { v in animate(.easeInOut(duration: 0.12)) { capture.enabled = v } })) {
-                Text(tr("Keyboard"))
-            }
-            .labelsHidden()
-            .toggleStyle(.switch).controlSize(.mini)
-            .padding(.leading, 9).padding(.trailing, 10)
-            .help(tr(capture.enabled ? "The Mac's keys go to the TV while this panel is open. Click to turn this off"
-                                     : "Off: the keys stay with the Mac. Click to control the TV from the keyboard"))
         }
         .frame(height: 30 * k)
         .background(Color.primary.opacity(0.06), in: Capsule())
@@ -213,6 +204,8 @@ struct RemoteView: View {
         .help(tr(!capture.enabled ? "Keyboard capture is off — click to control the TV from the Mac keyboard"
               : state.tvPaired ? "Keyboard captured — keys go to the TV. Esc releases it. Click to turn capture off"
                                : "Keyboard captured — ← → seek, Space pauses. Esc releases it. Click to turn capture off"))
+        .accessibilityLabel(tr("Keyboard"))
+        .accessibilityAddTraits(capture.enabled ? .isSelected : [])
         .transition(.opacity)
     }
 
@@ -260,9 +253,11 @@ struct RemoteView: View {
             VStack(alignment: .leading, spacing: 2) {
                 SectionLabel(text: "ON THE TV")
                 if let subtitle = headerSubtitle {
-                    Text(tr(subtitle))
+                    Text(subtitle.text)
                         .font(.system(size: 12.5, weight: .semibold))
-                        .lineLimit(1)
+                        .lineLimit(subtitle.app ? 1 : nil)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .help(subtitle.text)
                 }
             }
             Spacer()
@@ -276,14 +271,15 @@ struct RemoteView: View {
         .padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 8)
     }
 
-    private var headerSubtitle: String? {
-        if let link = state.tvLink.title { return link }   // port: the same words as the dot and the error line
+    /// In the app's language; `app`: it names what plays, which alone may be cut.
+    private var headerSubtitle: (text: String, app: Bool)? {
+        if let link = state.tvLink.title { return (tr(link), false) }   // port: the same words as the dot and the error line
         if let package = state.tvCurrentApp {
             // port: the TV's own home screen by its name, not "Launcherx"
-            if FavoriteApps.launchers.contains(package) || package.hasSuffix(".tvlauncher") { return "Home screen" }
-            return "Now: \(TVApp.displayName(forPackage: package))"
+            if FavoriteApps.launchers.contains(package) || package.hasSuffix(".tvlauncher") { return (tr("Home screen"), false) }
+            return (trf("Now: {app}", ["app": TVApp.displayName(forPackage: package)]), true)
         }
-        if state.tvIsOn == false { return "TV is off" }
+        if state.tvIsOn == false { return (tr("TV is off"), false) }
         return nil
     }
 
@@ -299,6 +295,7 @@ struct RemoteView: View {
     private var dpad: some View {
         VStack(spacing: 6) {
             DPadRingView(state: state)
+                .environment(\.layoutDirection, .leftToRight)        // on a Mac in Arabic too: → stood on the left
                 .environment(\.flingKeyScale, CGFloat(layoutStore.layout.ringScale))   // port: bigger alone
             HStack(spacing: 8) {
                 WideKey(symbol: "arrow.uturn.backward", label: "Back", state: state, code: ATVKeyCode.back)
@@ -414,7 +411,7 @@ struct RemoteView: View {
                 }
                 .buttonStyle(KeyPressStyle())
                 .onHover { micHover = $0 }
-                .help(tr(state.tvVoiceActive ? "Stop voice search" : "Voice search"))
+                .named(tr(state.tvVoiceActive ? "Stop voice search" : "Voice search"))
                 }
             }
             if state.tvVoiceActive {
@@ -492,7 +489,7 @@ struct RemoteView: View {
         .buttonStyle(.plain)
         .frame(width: 22, height: 22)
         .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 5))
-        .help(tr(help))
+        .named(tr(help))
     }
 
     /// Live: the TV follows the field letter by letter (90 ms gathers a burst, as on Android):
@@ -557,6 +554,11 @@ struct RemoteView: View {
 
 // MARK: - controls
 
+extension View {
+    /// Port: an icon's name, in the tooltip and for VoiceOver, which else reads the symbol's own.
+    func named(_ words: String) -> some View { help(words).accessibilityLabel(words) }
+}
+
 /// Port (from the Windows build): the TV's own volume as a slider, on the
 /// TV's scale (some go to 15 or 60, not 100) shown in percent. Dragging walks
 /// the TV there with volume keys; a bubble over the knob shows the level.
@@ -610,6 +612,7 @@ struct BubbleSlider: View {
     let onChange: (Double) -> Void
     let onEnd: () -> Void
     @State private var dragging = false
+    @Environment(\.layoutDirection) private var direction
     private let knob: CGFloat = 11
 
     var body: some View {
@@ -646,7 +649,7 @@ struct BubbleSlider: View {
                 DragGesture(minimumDistance: 0)
                     .onChanged { g in
                         if !dragging { animate(.easeOut(duration: 0.1)) { dragging = true } }
-                        let f = min(1, max(0, g.location.x / max(w, 1)))
+                        let f = min(1, max(0, RightToLeft.along(g.location.x, width: w, turned: direction == .rightToLeft) / max(w, 1)))
                         let v = (range.lowerBound + Double(f) * span).rounded()
                         if v != value { onChange(v) }
                     }
@@ -803,7 +806,7 @@ struct DPadRingView: View {
         let r = diameter / 2 - 19 * keyScale   // arrow centres, just inside the rim
         let lit = held ?? flash
         return ZStack {
-            disc
+            RingDisc()                                   // in the keys' look (PanelBoard.swift)
             ForEach(Self.arrows, id: \.code) { a in
                 let on = lit == a.code
                 Quarter(angle: a.angle, inner: okRadius + 4 * keyScale)
@@ -842,20 +845,6 @@ struct DPadRingView: View {
             guard let code = note.userInfo?["code"] as? Int32, Self.arrows.contains(where: { $0.code == code }) else { return }
             flash = code
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) { if flash == code { flash = nil } }
-        }
-    }
-
-    /// The disc in the keys' look (KeyLook.ring): one raised piece for Raised, see-through for
-    /// Glass, an outline for Outline / High contrast, a faint disc for "No fill" (the quarters
-    /// need something to sit on).
-    @ViewBuilder private var disc: some View {
-        let c = KeyColors(dark: scheme == .dark)
-        if let ring = store.look.ring {
-            KeyBody(shape: Circle(), effect: ring.effect, dark: c.dark,
-                    fill: ring.fill == .tonal ? Color.primary.opacity(0.05) : c.fill(ring.fill))
-                .overlay(Circle().strokeBorder(c.line(ring.line), lineWidth: ring.lineWidth))
-        } else {
-            Circle().fill(Color.primary.opacity(0.04))
         }
     }
 }
@@ -913,8 +902,9 @@ struct WideKey: View {
         } label: {
             HStack(spacing: h * 0.2) {
                 Image(systemName: symbol).font(.system(size: h * 0.46, weight: .semibold))     // ×1.2
-                Text(tr(label)).font(.system(size: h * 0.4, weight: .semibold)).lineLimit(1)
+                Text(tr(label)).font(.system(size: h * 0.4, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
             }
+            .padding(.horizontal, 6)
             // port: Settings → Panel layout → Keys / Shape (PanelLookUI.swift)
             .modifier(KeyFace(hovering: hovering, flash: flash, width: 92 * keyScale, height: h))
         }
@@ -988,6 +978,8 @@ struct AppChip: View {
                             in: RoundedRectangle(cornerRadius: 5))
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(name)
+        .accessibilityAddTraits(active ? .isSelected : [])
         .onHover { hovering = $0 }
     }
 }

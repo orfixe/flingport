@@ -52,6 +52,9 @@ public extension ProcessRunning {
 }
 
 public struct SystemProcessRunner: ProcessRunning {
+    /// Of each stream; the rest is read and dropped, so the program isn't held up. The longest real one, a TV's dumpsys, is some MB.
+    static let maxOutput = 64 << 20
+
     public init() {}
 
     public func run(_ executable: String, _ args: [String],
@@ -84,9 +87,13 @@ public struct SystemProcessRunner: ProcessRunning {
                 // kill must survive even if something still holds the pipe.
                 let handle = pipe.fileHandleForReading
                 while true {
-                    let chunk = handle.availableData
-                    if chunk.isEmpty { break }
-                    buffer.append(chunk)
+                    // each piece goes once it is taken: this loop has no pool of its own
+                    let more = autoreleasepool { () -> Bool in
+                        let chunk = handle.availableData
+                        if !chunk.isEmpty { buffer.append(chunk) }
+                        return !chunk.isEmpty
+                    }
+                    if !more { break }
                 }
                 drained.leave()
             }
@@ -119,10 +126,14 @@ public struct SystemProcessRunner: ProcessRunning {
     private final class Buffer: @unchecked Sendable {
         private let lock = NSLock()
         private var data = Data()
-        func append(_ d: Data) { lock.lock(); data.append(d); lock.unlock() }
+        func append(_ d: Data) {
+            lock.lock(); defer { lock.unlock() }
+            data.append(d.prefix(max(0, SystemProcessRunner.maxOutput - data.count)))
+        }
         func text() -> String {
             lock.lock(); defer { lock.unlock() }
-            return String(data: data, encoding: .utf8) ?? ""
+            // a child killed in the middle of a letter: the rest of its words stays
+            return String(decoding: data, as: UTF8.self)
         }
     }
 }

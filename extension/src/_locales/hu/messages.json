@@ -1,0 +1,369 @@
+{
+  "locale": {
+    "message": "hu"
+  },
+  "extName": {
+    "message": "FlingPort — közvetítés a TV-re"
+  },
+  "extDesc": {
+    "message": "Ezt a lapot Chromecastra / Google TV-re közvetíti, és vezérli a TV-t. A FlingPort alkalmazás kell hozzá (Windows, macOS, Linux)."
+  },
+  "cmdCastTab": {
+    "message": "Ezen lap közvetítése a TV-re"
+  },
+  "menuCastLink": {
+    "message": "Hivatkozás közvetítése"
+  },
+  "menuCastMedia": {
+    "message": "Videó közvetítése"
+  },
+  "menuCastPage": {
+    "message": "Oldal közvetítése"
+  },
+  "notWebPage": {
+    "message": "Nem weboldal"
+  },
+  "offlineTitle": {
+    "message": "A FlingPort alkalmazás nem fut"
+  },
+  "offlineBody": {
+    "message": "Ez a bővítmény a FlingPort alkalmazással működik. Indítsa el a FlingPortot ezen a számítógépen, és magától csatlakozik."
+  },
+  "offlineGuide": {
+    "message": "A FlingPort telepítése →"
+  },
+  "retry": {
+    "message": "Újra"
+  },
+  "back30": {
+    "message": "30 mp vissza"
+  },
+  "fwd30": {
+    "message": "30 mp előre"
+  },
+  "playPause": {
+    "message": "Lejátszás / Szünet (szóköz)"
+  },
+  "stop": {
+    "message": "Közvetítés leállítása"
+  },
+  "playing": {
+    "message": "Lejátszás"
+  },
+  "castTab": {
+    "message": "Ezen lap közvetítése"
+  },
+  "castTabInstead": {
+    "message": "Inkább ezt a lapot közvetítse"
+  },
+  "casting": {
+    "message": "Közvetítés…"
+  },
+  "resumeAt": {
+    "message": "Folytatás a TV-n itt: $1"
+  },
+  "openVideoPage": {
+    "message": "Nyisson meg egy weboldalt ebben a böngészőben, majd próbálja újra."
+  },
+  "needCatt": {
+    "message": "A FlingPortnak kell a catt – nyissa meg a FlingPort panelt."
+  },
+  "pairHint": {
+    "message": "Előbb párosítsa a TV-t a FlingPortban."
+  },
+  "openPanel": {
+    "message": "A FlingPort panel megnyitása"
+  },
+  "settings": {
+    "message": "Beállítások"
+  },
+  "searching": {
+    "message": "Eszközök keresése…"
+  },
+  "noDevice": {
+    "message": "Nem található eszköz"
+  },
+  "rescan": {
+    "message": "Keresés újra"
+  },
+  "optionsTitle": {
+    "message": "A FlingPort bővítmény beállításai"
+  },
+  "optShareTabs": {
+    "message": "A FlingPort láthatja, melyik lap van nyitva"
+  },
+  "optShareTabsHint": {
+    "message": "Így az „Ezen lap közvetítése” a panelen és a rendszerszintű gyorsbillentyű működik ezzel a böngészővel. A cím csak az ezen a számítógépen futó FlingPort alkalmazáshoz jut el (127.0.0.1), az internetre soha. A privát ablakok lapjait soha nem adja át."
+  },
+  "optPause": {
+    "message": "A videó megállítása itt közvetítés után"
+  },
+  "optPauseHint": {
+    "message": "Hogy a hang ne szóljon kétszer."
+  },
+  "optPort": {
+    "message": "A FlingPort alkalmazás portja"
+  },
+  "optPortHint": {
+    "message": "Hagyja 47613-on: ha ezt a portot más program használja, a FlingPort a következő szabadot veszi, és a bővítmény megtalálja. Más szám csak akkor kell, ha a fling.json fájlban meg van adva a bridge_port."
+  },
+  "optConnected": {
+    "message": "Csatlakozva: FlingPort $1 ($2) · TV: $3"
+  },
+  "credit": {
+    "message": "A FlingPort a Fling átirata (Damion Rashford, Tatiana)."
+  },
+  "optNotify": {
+    "message": "Értesítés videóváltáskor"
+  },
+  "optNotifyHint": {
+    "message": "Értesítés a FlingPort alkalmazástól az új címmel. Ugyanaz a kapcsoló, mint az „Értesítés videóváltáskor” a FlingPort panelen."
+  },
+  "cmdCastNow": {
+    "message": "Ezen lap közvetítése a mostani pillanattól"
+  },
+  "cmdPlayPause": {
+    "message": "Lejátszás / szünet a TV-n"
+  },
+  "cmdSeekBack": {
+    "message": "30 mp vissza"
+  },
+  "cmdSeekForward": {
+    "message": "30 mp előre"
+  },
+  "cmdVolUp": {
+    "message": "TV hangosítása"
+  },
+  "cmdVolDown": {
+    "message": "TV halkítása"
+  },
+  "menuCastAudio": {
+    "message": "Hang közvetítése"
+  },
+  "menuCastFromHere": {
+    "message": "Közvetítés ettől a pillanattól"
+  },
+  "menuTypeOnTv": {
+    "message": "„%s” beírása a TV-n"
+  },
+  "seekHint": {
+    "message": "Kattintson, hogy ide ugorjon"
+  },
+  "prevVideo": {
+    "message": "Előző videó (P)"
+  },
+  "nextVideo": {
+    "message": "Következő videó (N)"
+  },
+  "castFromStart": {
+    "message": "Közvetítés az elejétől"
+  },
+  "castFrom": {
+    "message": "Ezen lap közvetítése innen: $1"
+  },
+  "recent": {
+    "message": "Legutóbbi"
+  },
+  "clear": {
+    "message": "Törlés"
+  },
+  "optCasting": {
+    "message": "Közvetítés"
+  },
+  "optPrivacy": {
+    "message": "Adatvédelem"
+  },
+  "optShortcuts": {
+    "message": "Gyorsbillentyűk"
+  },
+  "optConnection": {
+    "message": "Kapcsolat"
+  },
+  "optEditShortcuts": {
+    "message": "Gyorsbillentyűk módosítása…"
+  },
+  "optNoShortcut": {
+    "message": "nincs beállítva"
+  },
+  "optShortcutsFirefox": {
+    "message": "Nyissa meg az about:addons oldalt, kattintson a fogaskerékre, és válassza ezt: „Kiegészítő-gyorsbillentyűk kezelése”."
+  },
+  "optShortcutsManual": {
+    "message": "Nyissa meg a böngésző bővítményoldalát, és keresse a „Gyorsbillentyűk” részt."
+  },
+  "optCheck": {
+    "message": "Mentés és ellenőrzés"
+  },
+  "optPortBad": {
+    "message": "Írjon be egy számot 1024 és 65535 között."
+  },
+  "optRecent": {
+    "message": "A legutóbbi közvetítések megjegyzése"
+  },
+  "optRecentHint": {
+    "message": "A böngésző FlingPort gombja alatt jelennek meg, azzal együtt, amit maga a FlingPort közvetített erről a számítógépről. Kikapcsolva az ebből a böngészőből indított közvetítéseket nem jegyzi meg. Privát ablakokból semmit sem ment. A „Törlés most” a FlingPort listáját is kiüríti."
+  },
+  "clearRecent": {
+    "message": "Törlés most"
+  },
+  "clearSure": {
+    "message": "A törléshez nyomja meg újra"
+  },
+  "cleared": {
+    "message": "Törölve"
+  },
+  "optExtId": {
+    "message": "A bővítmény azonosítója (a fling.json bridge_extension_ids beállításához):"
+  },
+  "ytTo": {
+    "message": "Ide:"
+  },
+  "ytCast": {
+    "message": "Közvetítés a TV-re"
+  },
+  "ytLater": {
+    "message": "Most nem"
+  },
+  "ytNever": {
+    "message": "Ne kérdezze újra"
+  },
+  "ytOffer": {
+    "message": "Ajánlja fel a YouTube-videók közvetítését a TV-re"
+  },
+  "ytOfferOn": {
+    "message": "Bekapcsolás"
+  },
+  "optAskYoutube": {
+    "message": "Ajánlja fel a YouTube-videók közvetítését a TV-re"
+  },
+  "optAskYoutubeHint": {
+    "message": "A YouTube videóoldalain megjelenik egy kis „Közvetíti a TV-re?” kártya, ahol az eszköz is kiválasztható. Hozzáférés kell a youtube.com oldalhoz – a böngésző egyszer kérdezi meg; az oldalak címe csak az ezen a számítógépen futó FlingPorthoz jut el."
+  },
+  "pickTv": {
+    "message": "Nincs TV kiválasztva – válasszon egyet felül."
+  },
+  "embeddedVideo": {
+    "message": "Videó innen: $HOST$, ezen az oldalon",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "noTvHint": {
+    "message": "Még nem található TV – ellenőrizze, hogy be van-e kapcsolva és ugyanazon a hálózaton van-e, majd nyomja meg ezt: „Keresés újra”."
+  },
+  "volumeAria": {
+    "message": "Hangerő"
+  },
+  "deviceAria": {
+    "message": "TV"
+  },
+  "queueAdd": {
+    "message": "Hozzáadás a sorhoz"
+  },
+  "queue": {
+    "message": "Várólista"
+  },
+  "queuePlay": {
+    "message": "A sor lejátszása"
+  },
+  "queueNow": {
+    "message": "Most"
+  },
+  "queueMore": {
+    "message": "…és még $1"
+  },
+  "queueUp": {
+    "message": "Feljebb"
+  },
+  "queueDown": {
+    "message": "Lejjebb"
+  },
+  "queueRemove": {
+    "message": "Eltávolítás a sorból"
+  },
+  "queueItemPlay": {
+    "message": "Lejátszás most"
+  },
+  "menuQueuePage": {
+    "message": "Oldal hozzáadása a sorhoz"
+  },
+  "menuQueueLink": {
+    "message": "Hivatkozás hozzáadása a sorhoz"
+  },
+  "menuQueueMedia": {
+    "message": "Videó vagy hang hozzáadása a sorhoz"
+  },
+  "videosHere": {
+    "message": "Videók ezen az oldalon"
+  },
+  "videoNo": {
+    "message": "$1. videó"
+  },
+  "fileOnPc": {
+    "message": "Fájl ezen a számítógépen"
+  },
+  "busyTitle": {
+    "message": "A FlingPort nem válaszol"
+  },
+  "busyBody": {
+    "message": "Fut ezen a számítógépen, de elfoglalt. Várjon egy kicsit. Ha nem múlik el, indítsa újra a FlingPortot."
+  },
+  "tvSilent": {
+    "message": "„$NAME$” nem válaszol.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "tvSilentShort": {
+    "message": "nem válaszol"
+  },
+  "why_no_network": {
+    "message": "Ez a számítógép nincs az otthoni hálózaton. Kapcsolja be a Wi-Fi-t, vagy csatlakoztassa a kábelt."
+  },
+  "why_other_network": {
+    "message": "Úgy tűnik, a TV másik hálózaton van. Csatlakoztassa a számítógépet és a TV-t ugyanahhoz a routerhez."
+  },
+  "why_vpn": {
+    "message": "Egy VPN átveszi az otthoni hálózatot. Engedélyezze benne a helyi hálózat elérését, vagy kapcsolja ki."
+  },
+  "why_vpn_or_off": {
+    "message": "A TV ki van kapcsolva, vagy egy VPN az útjában áll. Ellenőrizze a TV-t, majd engedélyezze a VPN-ben a helyi hálózat elérését."
+  },
+  "why_off": {
+    "message": "A számítógép hálózata rendben van. A TV valószínűleg ki van kapcsolva, vagy megszakadt a kapcsolata."
+  },
+  "needNewApp": {
+    "message": "Ez a FlingPort régebbi, mint a bővítmény. Frissítse a FlingPortot, hogy legyen várólista és közös legutóbbi lista."
+  },
+  "needNewExt": {
+    "message": "A bővítmény régebbi, mint a FlingPort. Indítsa újra; ha ez a sor itt marad, frissítse a böngészőben."
+  },
+  "restartExt": {
+    "message": "Újraindítás"
+  },
+  "errQueueFull": {
+    "message": "A várólista megtelt."
+  },
+  "errGone": {
+    "message": "A lista épp most változott. Próbálja újra."
+  },
+  "errNoQueue": {
+    "message": "Ez a TV nem tud várólistát lejátszani."
+  },
+  "errNotAllowed": {
+    "message": "A FlingPort a számítógép képernyőjén kérdezi meg, hogy beengedi-e ezt a bővítményt. Ott nyomja meg ezt: „Engedélyezés”."
+  },
+  "notAllowedTitle": {
+    "message": "Engedélyezze ezt a bővítményt"
+  },
+  "noTv": {
+    "message": "Nincs TV kiválasztva"
+  },
+  "ytAsk": {
+    "message": "Közvetíti a TV-re?"
+  }
+}

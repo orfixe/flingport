@@ -589,6 +589,7 @@ class LiveYtPaneFollow(PaneCase):
         self.assertEqual(self.pane.loads, 1)
 
 
+@unittest.skipUnless(sys.platform == "win32", "FlingPort's own LIVE window is on Windows: Linux opens scrcpy's")
 class LiveWindowCompanion(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -612,7 +613,6 @@ class LiveWindowCompanion(unittest.TestCase):
     def _window(self):
         F = self.F
         st = F.State()
-        st.conf["live_tour_done"] = True
         st.conf["live_audio"] = False
         st.tvm = {"package": "com.google.android.youtube.tv", "state": "PLAYING"}
         st.yt = {"video_id": "dQw4w9WgXcQ", "elapsed": 0, "state": "PLAYING", "at": 0}

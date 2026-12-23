@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 orfixe and the Fling port contributors
 // Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
+import CryptoKit
 import Foundation
 
 /// A module read from a zip or a folder into memory, with every rule checked. Nothing is
@@ -124,6 +125,28 @@ public struct WidgetPackage: Sendable {
         module = try WidgetModule(files: files, folder: folder)
         files[WidgetModule.helper] = nil
         self.files = files
+    }
+
+    private init(module: WidgetModule, files: [String: Data]) { self.module = module; self.files = files }
+
+    /// One hash of the files, names and contents, line ends aside: the PC's folder_digest (desktop/fling_widgets.py).
+    var digest: String {
+        func hash(_ d: Data) -> String { SHA256.hash(data: d).map { String(format: "%02x", $0) }.joined() }
+        let rows = files.map { path, body in
+            path + "\0" + hash(Data(String(decoding: body, as: UTF8.self).replacingOccurrences(of: "\r\n", with: "\n").utf8))
+        }
+        return hash(Data(rows.sorted().joined(separator: "\n").utf8))
+    }
+
+    /// The same module under another name: FlingPort's own for a card that was added as MMM-Flingport…
+    /// and is known by that name in the settings, the panel's places and the store.
+    public func named(_ name: String) throws -> WidgetPackage {
+        var out: [String: Data] = [:]
+        for (path, body) in files {
+            let text = String(data: body, encoding: .utf8)?.replacingOccurrences(of: module.name, with: name)
+            out[path.replacingOccurrences(of: module.name, with: name)] = text.map { Data($0.utf8) } ?? body
+        }
+        return try WidgetPackage(module: WidgetModule(files: out, folder: name), files: out)
     }
 
     /// The folder a path starts with, "" for a file at the top.

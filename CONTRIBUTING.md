@@ -97,7 +97,7 @@ With the Command Line Tools only (no Xcode), see the `swift test` line in [macos
 
 ## Before you send a change
 
-- New text needs both languages. Desktop strings are Russian in `desktop/fling_app.py`, English in `EN_PHRASES` in the same file. The guide is `desktop/fling_help.py`. Android pairs go in `L.java` (and `res/values/strings.xml` plus `res/values-ru/strings.xml` for manifest labels). Extension strings go in `extension/src/_locales/en` and `ru`.
+- New text needs both languages. Desktop strings are Russian in `desktop/fling_app.py`, English in `EN_PHRASES` in the same file. The guide is `desktop/fling_help.py`. Android pairs go in `L.java` (and `res/values/strings.xml` plus `res/values-ru/strings.xml` for manifest labels). Extension strings go in every folder of `extension/src/_locales` (the same 31 languages as the app; a word the app has already is taken from `desktop/i18n`).
 - Try it on a real TV if you touched casting, the remote, or discovery. Play, pause, volume and the d-pad are the minimum.
 - Don't leave a real IP, a TV name, or a home path in code, screenshots or the APK.
 - Do not put secrets, signing keys or passwords in the repository, in an issue, or in a pull request.

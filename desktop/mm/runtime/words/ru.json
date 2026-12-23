@@ -1,0 +1,7 @@
+{
+ "{name} did not load. Tap to try again": "{name}: не загрузилось. Нажмите, чтобы повторить",
+ "{name} stopped: {error}. Tap to start it again": "{name}: ошибка «{error}». Нажмите, чтобы запустить снова",
+ "The mini app could not reach FlingPort. Tap to try again": "Мини-приложение не связалось с FlingPort. Нажмите, чтобы повторить",
+ "Network": "Сеть",
+ "Password": "Пароль"
+}

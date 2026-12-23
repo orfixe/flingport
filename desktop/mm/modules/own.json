@@ -2,11 +2,109 @@
  "v": 2,
  "modules": [
   {
+   "module": "MMM-FlingPortNow",
+   "kind": "miniapp",
+   "offline": true,
+   "title": {
+    "en": "Now on TV",
+    "ru": "Сейчас на ТВ"
+   },
+   "desc": {
+    "en": "What plays on the TV now, and how loud",
+    "ru": "Покажет, что сейчас играет на ТВ, и его громкость"
+   },
+   "hosts": [],
+   "height": 0,
+   "config": {
+    "en": {}
+   }
+  },
+  {
+   "module": "MMM-FlingPortVolume",
+   "kind": "miniapp",
+   "offline": true,
+   "title": {
+    "en": "Volume",
+    "ru": "Громкость"
+   },
+   "desc": {
+    "en": "Three volume levels of your own, one press each",
+    "ru": "Три своих уровня громкости одной кнопкой"
+   },
+   "hosts": [],
+   "height": 0,
+   "config": {
+    "en": {
+     "quiet": 10,
+     "normal": 25,
+     "loud": 50
+    }
+   }
+  },
+  {
+   "module": "MMM-FlingPortVolStep",
+   "kind": "miniapp",
+   "offline": true,
+   "title": {
+    "en": "Volume ±",
+    "ru": "Громкость ±"
+   },
+   "desc": {
+    "en": "Two buttons: quieter and louder",
+    "ru": "Две кнопки: тише и громче"
+   },
+   "hosts": [],
+   "height": 0,
+   "config": {
+    "en": {}
+   }
+  },
+  {
+   "module": "MMM-FlingPortMute",
+   "kind": "miniapp",
+   "offline": true,
+   "title": {
+    "en": "Mute",
+    "ru": "Без звука"
+   },
+   "desc": {
+    "en": "Mutes the TV and brings the sound back",
+    "ru": "Выключит звук ТВ и вернёт его"
+   },
+   "hosts": [],
+   "height": 0,
+   "config": {
+    "en": {}
+   }
+  },
+  {
+   "module": "MMM-FlingPortPlay",
+   "kind": "miniapp",
+   "offline": true,
+   "title": {
+    "en": "Play / Pause",
+    "ru": "Пауза / Играть"
+   },
+   "desc": {
+    "en": "Pause and resume with one button",
+    "ru": "Пауза и продолжение одной кнопкой"
+   },
+   "hosts": [],
+   "height": 0,
+   "config": {
+    "en": {}
+   }
+  },
+  {
    "module": "MMM-FlingPortKeys",
    "kind": "module",
    "title": {
     "en": "Quick keys",
     "ru": "Быстрые кнопки"
+   },
+   "desc": {
+    "en": "Your own buttons: several TV actions with one press",
+    "ru": "Свои кнопки: несколько действий ТВ одним нажатием"
    },
    "hosts": [],
    "hostsNotNeeded": [
@@ -14,40 +112,55 @@
    ],
    "height": 0,
    "config": {
-    "en": {}
+    "en": {
+     "keys": [
+      {
+       "name": "YouTube",
+       "icon": "film",
+       "steps": [
+        {
+         "launch": "https://www.youtube.com/"
+        }
+       ]
+      },
+      {
+       "name": "PAUSE",
+       "icon": "play",
+       "steps": [
+        {
+         "key": "PLAY_PAUSE"
+        }
+       ]
+      },
+      {
+       "name": "QUIET",
+       "icon": "moon",
+       "steps": [
+        {
+         "quiet": 10
+        }
+       ]
+      }
+     ]
+    }
    }
   },
   {
-   "module": "MMM-FlingPortClimate",
-   "kind": "module",
+   "module": "MMM-FlingPortTools",
+   "kind": "miniapp",
+   "offline": true,
    "title": {
-    "en": "Climate",
-    "ru": "Климат"
+    "en": "TV tools",
+    "ru": "Инструменты ТВ"
+   },
+   "desc": {
+    "en": "Screenshot, inputs, settings, optimising and restart",
+    "ru": "Снимок экрана, входы, настройки, оптимизация, перезагрузка"
    },
    "hosts": [],
    "height": 0,
    "config": {
     "en": {}
-   }
-  },
-  {
-   "module": "MMM-FlingPortAbout",
-   "kind": "module",
-   "title": {
-    "en": "What's on",
-    "ru": "Что это за фильм"
-   },
-   "height": 0,
-   "hosts": [
-    "en.wikipedia.org",
-    "ru.wikipedia.org",
-    "thumb.wikimedia.org",
-    "upload.wikimedia.org"
-   ],
-   "config": {
-    "en": {
-     "auto": false
-    }
    }
   },
   {
@@ -56,6 +169,10 @@
    "title": {
     "en": "Favourites for the TV",
     "ru": "Избранное для ТВ"
+   },
+   "desc": {
+    "en": "Your own links: one press opens them on the TV",
+    "ru": "Свои ссылки: откроются на ТВ одним нажатием"
    },
    "height": 0,
    "hosts": [
@@ -101,60 +218,16 @@
    }
   },
   {
-   "module": "MMM-FlingPortNow",
+   "module": "MMM-FlingPortSource",
    "kind": "miniapp",
    "offline": true,
    "title": {
-    "en": "Now on TV",
-    "ru": "Сейчас на ТВ"
+    "en": "Input",
+    "ru": "Источник"
    },
-   "hosts": [],
-   "height": 0,
-   "config": {
-    "en": {}
-   }
-  },
-  {
-   "module": "MMM-FlingPortBreak",
-   "kind": "miniapp",
-   "offline": true,
-   "title": {
-    "en": "Break",
-    "ru": "Перерыв"
-   },
-   "hosts": [],
-   "height": 0,
-   "config": {
-    "en": {
-     "minutes": 10
-    }
-   }
-  },
-  {
-   "module": "MMM-FlingPortVolume",
-   "kind": "miniapp",
-   "offline": true,
-   "title": {
-    "en": "Volume",
-    "ru": "Громкость"
-   },
-   "hosts": [],
-   "height": 0,
-   "config": {
-    "en": {
-     "quiet": 10,
-     "normal": 25,
-     "loud": 50
-    }
-   }
-  },
-  {
-   "module": "MMM-FlingPortMute",
-   "kind": "miniapp",
-   "offline": true,
-   "title": {
-    "en": "Mute",
-    "ru": "Без звука"
+   "desc": {
+    "en": "Opens the list of inputs: HDMI, antenna",
+    "ru": "Откроет список входов: HDMI, антенна"
    },
    "hosts": [],
    "height": 0,
@@ -170,6 +243,10 @@
     "en": "Channels",
     "ru": "Каналы"
    },
+   "desc": {
+    "en": "Two buttons: next and previous channel",
+    "ru": "Две кнопки: следующий и предыдущий канал"
+   },
    "hosts": [],
    "height": 0,
    "config": {
@@ -183,6 +260,10 @@
    "title": {
     "en": "TV Home",
     "ru": "Главный экран"
+   },
+   "desc": {
+    "en": "Takes the TV back to its home screen",
+    "ru": "Вернёт ТВ на главный экран"
    },
    "hosts": [],
    "height": 0,
@@ -198,33 +279,9 @@
     "en": "Back",
     "ru": "Назад"
    },
-   "hosts": [],
-   "height": 0,
-   "config": {
-    "en": {}
-   }
-  },
-  {
-   "module": "MMM-FlingPortPlay",
-   "kind": "miniapp",
-   "offline": true,
-   "title": {
-    "en": "Play / Pause",
-    "ru": "Пауза / Играть"
-   },
-   "hosts": [],
-   "height": 0,
-   "config": {
-    "en": {}
-   }
-  },
-  {
-   "module": "MMM-FlingPortVolStep",
-   "kind": "miniapp",
-   "offline": true,
-   "title": {
-    "en": "Volume ±",
-    "ru": "Громкость ±"
+   "desc": {
+    "en": "The same as Back on the remote",
+    "ru": "То же, что «Назад» на пульте"
    },
    "hosts": [],
    "height": 0,
@@ -240,19 +297,9 @@
     "en": "Info",
     "ru": "Инфо"
    },
-   "hosts": [],
-   "height": 0,
-   "config": {
-    "en": {}
-   }
-  },
-  {
-   "module": "MMM-FlingPortSource",
-   "kind": "miniapp",
-   "offline": true,
-   "title": {
-    "en": "Input",
-    "ru": "Источник"
+   "desc": {
+    "en": "Shows the programme's details on the TV",
+    "ru": "Покажет на ТВ сведения о передаче"
    },
    "hosts": [],
    "height": 0,
@@ -267,6 +314,71 @@
    "title": {
     "en": "Sleep timer",
     "ru": "Таймер сна"
+   },
+   "desc": {
+    "en": "Turns the TV off in 15, 30 or 60 minutes",
+    "ru": "Выключит ТВ через 15, 30 или 60 минут"
+   },
+   "hosts": [],
+   "height": 0,
+   "config": {
+    "en": {}
+   }
+  },
+  {
+   "module": "MMM-FlingPortBreak",
+   "kind": "miniapp",
+   "offline": true,
+   "title": {
+    "en": "Break",
+    "ru": "Перерыв"
+   },
+   "desc": {
+    "en": "Counts down a break: 10 minutes or as long as you set",
+    "ru": "Отсчитает перерыв: 10 минут или сколько зададите"
+   },
+   "hosts": [],
+   "height": 0,
+   "config": {
+    "en": {
+     "minutes": 10
+    }
+   }
+  },
+  {
+   "module": "MMM-FlingPortAbout",
+   "kind": "module",
+   "title": {
+    "en": "What's on",
+    "ru": "Что это за фильм"
+   },
+   "desc": {
+    "en": "Tells about what is on the TV, from Wikipedia",
+    "ru": "Расскажет, что идёт на ТВ, по Википедии"
+   },
+   "height": 0,
+   "hosts": [
+    "en.wikipedia.org",
+    "ru.wikipedia.org",
+    "thumb.wikimedia.org",
+    "upload.wikimedia.org"
+   ],
+   "config": {
+    "en": {
+     "auto": false
+    }
+   }
+  },
+  {
+   "module": "MMM-FlingPortClimate",
+   "kind": "module",
+   "title": {
+    "en": "Climate",
+    "ru": "Климат"
+   },
+   "desc": {
+    "en": "The room temperature and the thermostat's controls",
+    "ru": "Температура в комнате и управление термостатом"
    },
    "hosts": [],
    "height": 0,

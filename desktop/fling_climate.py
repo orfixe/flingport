@@ -42,6 +42,7 @@ SECRET = "climate_token"   # its name in the secret store: {"url", "token"} as J
 CODES = ("address",       # not an address
          "insecure",      # plain http to an address outside the home network
          "unreachable",   # no answer in time
+         "starting",      # it answers 5xx: Home Assistant (or the proxy before it) is starting or has failed
          "tls",           # https with a certificate the system doesn't trust
          "redirect",      # the address sends elsewhere; the token is not sent after it
          "not_ha",        # something answers, but not Home Assistant
@@ -59,6 +60,7 @@ _HALT = ("auth", "blocked")      # asking again only gets this computer banned
 _ENTITY = re.compile(r"(climate|sensor)\.[a-z0-9_]{1,200}")
 _TOKEN = re.compile(r"[A-Za-z0-9._~+/=-]{8,4096}")
 _LOCAL_NAMES = (".local", ".lan", ".home", ".home.arpa", ".internal")
+PORT = 8123                      # Home Assistant's own; people leave it out when they type the address
 _TAILNET = ipaddress.ip_network("100.64.0.0/10")
 _HOME_NETS = [ipaddress.ip_network(n) for n in
               ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8", "169.254.0.0/16",
@@ -125,6 +127,28 @@ def clean_url(text: str) -> str:
     return f"{scheme}://{shown}" + (f":{port}" if port else "")
 
 
+def addresses(text: str) -> list[str]:
+    """What the user typed → the addresses to try, the likeliest first. "homeassistant.local" without
+    a port means :8123 far more often than :80; an address typed with a scheme is tried as typed first."""
+    url = clean_url(text)
+    if urlsplit(url).port is not None:
+        return [url]
+    typed = "://" in text
+    more = f"{url}:{PORT}"
+    return [url, more] if typed or url.startswith("https:") else [more, url]
+
+
+def is_this_computer(url: str) -> bool:
+    """An address of clean_url() that never leaves this computer: nobody on the network sees the token."""
+    host = urlsplit(url).hostname or ""
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host.split("%")[0]).is_loopback
+    except ValueError:
+        return False
+
+
 def clean_token(text: str) -> str:
     text = (text or "").strip()
     if not _TOKEN.fullmatch(text):
@@ -146,7 +170,7 @@ def num(v):
 
 
 def unit_of(text) -> str | None:
-    return {"°C": "C", "C": "C", "°F": "F", "F": "F"}.get(text) if isinstance(text, str) else None
+    return {"°C": "C", "C": "C", "℃": "C", "°F": "F", "F": "F", "℉": "F"}.get(text) if isinstance(text, str) else None
 
 
 def convert(v, src: str, dst: str):
@@ -173,8 +197,9 @@ def source_id(entity: str) -> str:
     return "c" + hashlib.sha256(("ha|" + entity).encode()).hexdigest()[:12]
 
 
-def empty_source(sid: str, name: str, error=None) -> dict:
-    return {"id": sid, "name": name, "current": None, "target": None, "low": None, "high": None,
+def empty_source(sid: str, name: str, error=None, kind: str = "thermostat") -> dict:
+    """`kind`: "thermostat", or "sensor" for a card of its own made of the separate sensors."""
+    return {"id": sid, "kind": kind, "name": name, "current": None, "target": None, "low": None, "high": None,
             "min": None, "max": None, "step": None, "unit": "C", "humidity": None, "mode": None,
             "modes": [], "canSet": False, "readAt": None, "error": error}
 
@@ -246,11 +271,12 @@ def check_change(src: dict, change) -> dict:
 # Home Assistant
 
 class _HomeConnection(http.client.HTTPConnection):
-    """Plain http: the name is resolved once, and every address it has must be at home."""
+    """Plain http: the name is resolved once, and only its addresses at home are used. A computer
+    in the house often has a public IPv6 address beside the home one: that one is left alone."""
 
     def connect(self):
-        infos = socket.getaddrinfo(self.host, self.port, type=socket.SOCK_STREAM)
-        if not infos or not all(is_home_ip(i[4][0]) for i in infos):
+        infos = [i for i in socket.getaddrinfo(self.host, self.port, type=socket.SOCK_STREAM) if is_home_ip(i[4][0])]
+        if not infos:
             raise ClimateError("insecure")
         last = None
         for i in infos:
@@ -309,6 +335,8 @@ class HomeAssistant:
                     raise ClimateError("not_ha")
         except ssl.SSLError:
             raise ClimateError("tls") from None
+        except http.client.RemoteDisconnected:           # Docker's port while Home Assistant restarts
+            raise ClimateError("unreachable") from None
         except http.client.HTTPException:
             raise ClimateError("not_ha") from None
         except (OSError, UnicodeError):
@@ -326,27 +354,38 @@ class HomeAssistant:
             return
         if 300 <= status < 400:
             raise ClimateError("redirect")
-        code = {401: "auth", 403: "blocked", 429: "busy"}.get(status)
+        code = {401: "auth", 403: "blocked", 429: "busy", 502: "starting", 503: "starting", 504: "starting"}.get(status)
         if code is None:
             if method == "POST":                         # 400 a rule of the thermostat, 500 the device failed
                 code = "refused"
             else:
-                code = "missing" if status == 404 else "unreachable" if status >= 500 else "not_ha"
+                code = "missing" if status == 404 else "starting" if status >= 500 else "not_ha"
         raise ClimateError(code)
 
     def _state(self, entity: str) -> dict:
-        s = self._call("GET", "/api/states/" + entity)
+        try:
+            s = self._call("GET", "/api/states/" + entity)
+        except ClimateError as e:
+            if e.code == "missing":
+                self._config()                           # still starting: not known yet, not gone
+            raise
         if not isinstance(s, dict) or s.get("entity_id") != entity:
             raise ClimateError("not_ha")
         return s
 
+    def _config(self) -> dict:
+        """Its unit system. After a start Home Assistant answers before it has its thermostats."""
+        c = self._call("GET", "/api/config")
+        system = c.get("unit_system") if isinstance(c, dict) else None
+        if not isinstance(system, dict):
+            raise ClimateError("not_ha")
+        if c.get("state", "RUNNING") != "RUNNING":
+            raise ClimateError("starting")
+        return system
+
     def unit(self) -> str:
         if self._unit is None:
-            c = self._call("GET", "/api/config")
-            system = c.get("unit_system") if isinstance(c, dict) else None
-            if not isinstance(system, dict):
-                raise ClimateError("not_ha")
-            self._unit = unit_of(system.get("temperature")) or "C"
+            self._unit = unit_of(self._config().get("temperature")) or "C"
         return self._unit
 
     def _unit_for(self, state: dict) -> str:
@@ -355,8 +394,9 @@ class HomeAssistant:
 
     # -- for the settings form
     def choices(self) -> dict:
-        """What can be chosen: {"thermostats", "temperature", "humidity"}: lists of {"entity", "name"}."""
-        self.unit()                                      # also: is this Home Assistant at all
+        """What can be chosen: {"thermostats", "temperature", "humidity"}: lists of {"entity", "name", "now"};
+        `now` is what it shows at the moment, (number, "°C" | "°F" | "%"), or None when it gives nothing."""
+        self._config()                                   # is this Home Assistant at all, and is it ready
         found = {"thermostats": [], "temperature": [], "humidity": []}
         states = self._call("GET", "/api/states", limit=ALL_STATES)
         if not isinstance(states, list):
@@ -370,17 +410,27 @@ class HomeAssistant:
             group = "thermostats" if entity.startswith("climate.") else a.get("device_class")
             if group in found:
                 name = a.get("friendly_name")
-                found[group].append({"entity": entity, "name": name if isinstance(name, str) and name else entity})
+                found[group].append({"entity": entity, "name": name if isinstance(name, str) and name else entity,
+                                     "now": self._now(s, group)})
         for group in found.values():
             group.sort(key=lambda c: (c["name"].lower(), c["entity"]))
         return found
+
+    def _now(self, state: dict, group: str):
+        if group == "thermostats":
+            s = thermostat(state, self._unit_for(state), 0)
+            v, unit = s["current"], s["unit"]
+        else:
+            unit = self.unit()
+            v = sensor_value(state, unit, group)
+        return None if v is None else (v, "%" if group == "humidity" else "°" + unit)
 
     # -- for ClimateHub
     def blank(self) -> list[dict]:
         """The chosen sources before anything was read."""
         out = [empty_source(source_id(t["entity"]), t.get("name") or t["entity"]) for t in self.thermostats]
         if (self.temperature or self.humidity) and len(out) != 1:
-            out.append(empty_source(source_id(self.temperature or self.humidity), ""))
+            out.append(empty_source(source_id(self.temperature or self.humidity), "", kind="sensor"))
         return out
 
     def read(self, now_ms: int) -> list[dict]:
@@ -393,7 +443,7 @@ class HomeAssistant:
             return out
         # one thermostat: the sensor's values show on it; otherwise the sensor is a card of its own
         alone = len(out) != 1
-        s = empty_source(source_id(self.temperature or self.humidity), "") if alone else out[0]
+        s = empty_source(source_id(self.temperature or self.humidity), "", kind="sensor") if alone else out[0]
         if not alone and s["error"]:
             return out
         for entity, key in ((self.temperature, "temperature"), (self.humidity, "humidity")):
@@ -414,8 +464,10 @@ class HomeAssistant:
             except ClimateError as e:
                 if e.code not in ("missing", "unavailable"):
                     raise
-                if alone:
-                    s["error"] = e.code                  # a thermostat keeps its own value instead
+                # a thermostat keeps its own value instead; a card of sensors is out of order only when
+                # the temperature is: without its humidity it is a good thermometer
+                if alone and entity == (self.temperature or self.humidity):
+                    s["error"] = e.code
         if alone:
             out.append(s)
         return out
@@ -637,11 +689,13 @@ class ClimateHub:
             with self._cv:
                 self._writes += 1
                 if "mode" not in want and gen == self._gen:
-                    self._expect[sid] = (self._clock() + EXPECT, want)
+                    self._expect[sid] = (self._clock() + EXPECT, want, src["mode"])
         except ClimateError as e:
             if e.code in _HALT:
                 self._fail(gen, e.code)
                 self._changed()
+            else:                                        # only the answer may be lost: see what it is set to
+                threading.Thread(target=self._refresh, args=(0.0,), name="climate", daemon=True).start()
             raise
         finally:
             with self._cv:
@@ -671,7 +725,7 @@ class ClimateHub:
         except ClimateError as e:
             self._broken = e.code
             self._sources = [empty_source(source_id(t["entity"]), t["name"] or t["entity"], e.code)
-                             for t in self.settings.chosen()["thermostats"]] or [empty_source("c0", "", e.code)]
+                             for t in self.settings.chosen()["thermostats"]] or [empty_source("c0", "", e.code, "sensor")]
         if self._client is not None:
             self._sources = self._client.blank()
 
@@ -680,8 +734,9 @@ class ClimateHub:
 
     def _public(self, src: dict, allow_set: bool) -> dict:     # with _cv
         s = dict(src, modes=list(src["modes"]))
-        until, want = self._expect.get(s["id"], (0.0, {}))
-        if want and (self._clock() > until or all(s[k] == v for k, v in want.items())):
+        until, want, mode = self._expect.get(s["id"], (0.0, {}, None))
+        # a target belongs to the mode it was set in: another mode has its own
+        if want and (self._clock() > until or s["mode"] != mode or all(s[k] == v for k, v in want.items())):
             self._expect.pop(s["id"], None)
         elif all(s[k] is not None for k in want):        # None: the mode has changed since
             s.update(want)
@@ -707,7 +762,7 @@ class ClimateHub:
                 self._fail(gen, "not_ha")
             else:
                 with self._cv:
-                    if gen != self._gen or writes != self._writes:
+                    if gen != self._gen or writes != self._writes or self._halted:     # refused meanwhile
                         return
                     old = {s["id"]: s for s in self._sources}
                     self._sources = [self._merge(old.get(s["id"]), s) for s in new]

@@ -1,0 +1,369 @@
+{
+  "locale": {
+    "message": "sv"
+  },
+  "extName": {
+    "message": "FlingPort — sänd till TV:n"
+  },
+  "extDesc": {
+    "message": "Sänder den här fliken till Chromecast / Google TV och styr TV:n. Kräver appen FlingPort (Windows, macOS, Linux)."
+  },
+  "cmdCastTab": {
+    "message": "Sänd den här fliken till TV:n"
+  },
+  "menuCastLink": {
+    "message": "Sänd den här länken"
+  },
+  "menuCastMedia": {
+    "message": "Sänd den här videon"
+  },
+  "menuCastPage": {
+    "message": "Sänd den här sidan"
+  },
+  "notWebPage": {
+    "message": "Inte en webbsida"
+  },
+  "offlineTitle": {
+    "message": "Appen FlingPort är inte igång"
+  },
+  "offlineBody": {
+    "message": "Det här tillägget arbetar med appen FlingPort. Starta FlingPort på den här datorn så ansluter det av sig självt."
+  },
+  "offlineGuide": {
+    "message": "Så installerar du FlingPort →"
+  },
+  "retry": {
+    "message": "Försök igen"
+  },
+  "back30": {
+    "message": "Bakåt 30 s"
+  },
+  "fwd30": {
+    "message": "Framåt 30 s"
+  },
+  "playPause": {
+    "message": "Spela / Pausa (blanksteg)"
+  },
+  "stop": {
+    "message": "Stoppa sändning"
+  },
+  "playing": {
+    "message": "Spelar"
+  },
+  "castTab": {
+    "message": "Sänd den här fliken"
+  },
+  "castTabInstead": {
+    "message": "Sänd den här i stället"
+  },
+  "casting": {
+    "message": "Sänder…"
+  },
+  "resumeAt": {
+    "message": "Fortsätt på TV:n vid $1"
+  },
+  "openVideoPage": {
+    "message": "Öppna en webbsida i den här webbläsaren och försök igen."
+  },
+  "needCatt": {
+    "message": "FlingPort behöver catt – öppna FlingPort-panelen."
+  },
+  "pairHint": {
+    "message": "Para TV:n i FlingPort först."
+  },
+  "openPanel": {
+    "message": "Öppna FlingPort-panelen"
+  },
+  "settings": {
+    "message": "Inställningar"
+  },
+  "searching": {
+    "message": "Söker efter enheter…"
+  },
+  "noDevice": {
+    "message": "Ingen enhet hittades"
+  },
+  "rescan": {
+    "message": "Sök igen"
+  },
+  "optionsTitle": {
+    "message": "Inställningar för FlingPort-tillägget"
+  },
+  "optShareTabs": {
+    "message": "Låt FlingPort se vilken flik som är öppen"
+  },
+  "optShareTabsHint": {
+    "message": "Då fungerar ”Sänd den här fliken” i panelen och det globala kortkommandot med den här webbläsaren. Adressen går bara till appen FlingPort på den här datorn (127.0.0.1), aldrig till internet. Flikar i privata fönster delas aldrig."
+  },
+  "optPause": {
+    "message": "Pausa videon här efter sändning"
+  },
+  "optPauseHint": {
+    "message": "Så att ljudet inte hörs dubbelt."
+  },
+  "optPort": {
+    "message": "FlingPort-appens port"
+  },
+  "optPortHint": {
+    "message": "Låt 47613 stå: om ett annat program har den porten tar FlingPort nästa lediga och tillägget hittar den. Ett annat nummer bara om bridge_port är satt i fling.json."
+  },
+  "optConnected": {
+    "message": "Ansluten till FlingPort $1 ($2) · TV: $3"
+  },
+  "credit": {
+    "message": "FlingPort är en portning av Fling (Damion Rashford, Tatiana)."
+  },
+  "optNotify": {
+    "message": "Meddela när videon byts"
+  },
+  "optNotifyHint": {
+    "message": "En avisering från appen FlingPort med den nya titeln. Samma reglage som ”Meddela när videon byts” i FlingPort-panelen."
+  },
+  "cmdCastNow": {
+    "message": "Sänd den här fliken från det aktuella ögonblicket"
+  },
+  "cmdPlayPause": {
+    "message": "Spela / pausa på TV:n"
+  },
+  "cmdSeekBack": {
+    "message": "Bakåt 30 s"
+  },
+  "cmdSeekForward": {
+    "message": "Framåt 30 s"
+  },
+  "cmdVolUp": {
+    "message": "Höj TV:ns volym"
+  },
+  "cmdVolDown": {
+    "message": "Sänk TV:ns volym"
+  },
+  "menuCastAudio": {
+    "message": "Sänd det här ljudet"
+  },
+  "menuCastFromHere": {
+    "message": "Sänd från det här ögonblicket"
+  },
+  "menuTypeOnTv": {
+    "message": "Skriv ”%s” på TV:n"
+  },
+  "seekHint": {
+    "message": "Klicka för att hoppa hit"
+  },
+  "prevVideo": {
+    "message": "Föregående video (P)"
+  },
+  "nextVideo": {
+    "message": "Nästa video (N)"
+  },
+  "castFromStart": {
+    "message": "Sänd från början"
+  },
+  "castFrom": {
+    "message": "Sänd den här fliken från $1"
+  },
+  "recent": {
+    "message": "Senaste"
+  },
+  "clear": {
+    "message": "Rensa"
+  },
+  "optCasting": {
+    "message": "Sändning"
+  },
+  "optPrivacy": {
+    "message": "Integritet"
+  },
+  "optShortcuts": {
+    "message": "Kortkommandon"
+  },
+  "optConnection": {
+    "message": "Anslutning"
+  },
+  "optEditShortcuts": {
+    "message": "Ändra kortkommandon…"
+  },
+  "optNoShortcut": {
+    "message": "inte angivet"
+  },
+  "optShortcutsFirefox": {
+    "message": "Öppna about:addons, klicka på kugghjulet och välj ”Hantera genvägar för tillägg”."
+  },
+  "optShortcutsManual": {
+    "message": "Öppna webbläsarens sida för tillägg och leta efter ”Kortkommandon”."
+  },
+  "optCheck": {
+    "message": "Spara och kontrollera"
+  },
+  "optPortBad": {
+    "message": "Ange ett tal från 1024 till 65535."
+  },
+  "optRecent": {
+    "message": "Kom ihåg senaste sändningar"
+  },
+  "optRecentHint": {
+    "message": "De visas under FlingPort-knappen i webbläsaren, tillsammans med det FlingPort själv har sänt från den här datorn. När det är av sparas inte sändningar från den här webbläsaren. Inget från privata fönster sparas. ”Rensa nu” tömmer även listan i FlingPort."
+  },
+  "clearRecent": {
+    "message": "Rensa nu"
+  },
+  "clearSure": {
+    "message": "Tryck igen för att rensa"
+  },
+  "cleared": {
+    "message": "Rensat"
+  },
+  "optExtId": {
+    "message": "Tilläggets ID (för bridge_extension_ids i fling.json):"
+  },
+  "ytTo": {
+    "message": "Till:"
+  },
+  "ytCast": {
+    "message": "Sänd till TV:n"
+  },
+  "ytLater": {
+    "message": "Inte nu"
+  },
+  "ytNever": {
+    "message": "Fråga inte igen"
+  },
+  "ytOffer": {
+    "message": "Erbjud att sända YouTube-videor till TV:n"
+  },
+  "ytOfferOn": {
+    "message": "Aktivera"
+  },
+  "optAskYoutube": {
+    "message": "Erbjud att sända YouTube-videor till TV:n"
+  },
+  "optAskYoutubeHint": {
+    "message": "Ett litet kort ”Sända till TV:n?” visas på YouTubes videosidor, där du väljer enhet. Det kräver åtkomst till youtube.com – webbläsaren frågar en gång; sidadresser går bara till FlingPort på den här datorn."
+  },
+  "pickTv": {
+    "message": "Ingen TV vald – välj en högst upp."
+  },
+  "embeddedVideo": {
+    "message": "Video från $HOST$ på den här sidan",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "noTvHint": {
+    "message": "Ingen TV hittad ännu – se till att den är på och i samma nätverk och tryck sedan på ”Sök igen”."
+  },
+  "volumeAria": {
+    "message": "Volym"
+  },
+  "deviceAria": {
+    "message": "TV"
+  },
+  "queueAdd": {
+    "message": "Lägg till i kön"
+  },
+  "queue": {
+    "message": "Kö"
+  },
+  "queuePlay": {
+    "message": "Spela kön"
+  },
+  "queueNow": {
+    "message": "Nu"
+  },
+  "queueMore": {
+    "message": "…och $1 till"
+  },
+  "queueUp": {
+    "message": "Flytta upp"
+  },
+  "queueDown": {
+    "message": "Flytta ner"
+  },
+  "queueRemove": {
+    "message": "Ta bort från kön"
+  },
+  "queueItemPlay": {
+    "message": "Spela nu"
+  },
+  "menuQueuePage": {
+    "message": "Lägg till den här sidan i kön"
+  },
+  "menuQueueLink": {
+    "message": "Lägg till den här länken i kön"
+  },
+  "menuQueueMedia": {
+    "message": "Lägg till videon eller ljudet i kön"
+  },
+  "videosHere": {
+    "message": "Videor på den här sidan"
+  },
+  "videoNo": {
+    "message": "Video $1"
+  },
+  "fileOnPc": {
+    "message": "Fil på den här datorn"
+  },
+  "busyTitle": {
+    "message": "FlingPort svarar inte"
+  },
+  "busyBody": {
+    "message": "Appen är igång på den här datorn men upptagen. Vänta en stund. Om det inte går över, starta om FlingPort."
+  },
+  "tvSilent": {
+    "message": "”$NAME$” svarar inte.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "tvSilentShort": {
+    "message": "svarar inte"
+  },
+  "why_no_network": {
+    "message": "Den här datorn är inte på hemnätverket. Slå på Wi-Fi eller anslut kabeln."
+  },
+  "why_other_network": {
+    "message": "TV:n verkar vara på ett annat nätverk. Anslut datorn och TV:n till samma router."
+  },
+  "why_vpn": {
+    "message": "Ett VPN tar över hemnätverket. Tillåt åtkomst till det lokala nätverket i det eller stäng av det."
+  },
+  "why_vpn_or_off": {
+    "message": "TV:n är avstängd eller ett VPN är i vägen. Kontrollera TV:n och tillåt sedan åtkomst till det lokala nätverket i VPN:et."
+  },
+  "why_off": {
+    "message": "Datorns nätverk fungerar. TV:n är troligen avstängd eller har tappat anslutningen."
+  },
+  "needNewApp": {
+    "message": "Den här versionen av FlingPort är äldre än tillägget. Uppdatera FlingPort för att få kön och den gemensamma listan över senaste."
+  },
+  "needNewExt": {
+    "message": "Tillägget är äldre än FlingPort. Starta om det; om raden är kvar, uppdatera det i webbläsaren."
+  },
+  "restartExt": {
+    "message": "Starta om"
+  },
+  "errQueueFull": {
+    "message": "Kön är full."
+  },
+  "errGone": {
+    "message": "Listan har just ändrats. Försök igen."
+  },
+  "errNoQueue": {
+    "message": "Den här TV:n kan inte spela en kö."
+  },
+  "errNotAllowed": {
+    "message": "FlingPort frågar på datorns skärm om tillägget ska släppas in. Tryck på ”Tillåt” där."
+  },
+  "notAllowedTitle": {
+    "message": "Släpp in det här tillägget"
+  },
+  "noTv": {
+    "message": "Ingen TV vald"
+  },
+  "ytAsk": {
+    "message": "Sända till TV:n?"
+  }
+}

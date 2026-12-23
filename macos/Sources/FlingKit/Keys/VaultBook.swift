@@ -21,6 +21,18 @@ struct VaultBook: Codable, Equatable, Sendable {
         }
     }
 
+    /// What is kept for this TV, with the key only if it may go to `host` (TVPin.swift).
+    func kept(_ secret: VaultTV.Secret, ids: [String: String], host: String) -> KeptTVKey {
+        guard let i = find(secret, ids: ids, host: host) else { return KeptTVKey() }
+        let homes = tvs[i].homes(secret)
+        var out = KeptTVKey(known: true, pinned: homes.contains { !$0.pin.isEmpty })
+        if !host.isEmpty, let here = homes.first(where: { $0.ip == host }) {
+            out.key = secret == .samsung ? tvs[i].samsung : tvs[i].lg
+            out.pin = here.pin
+        }
+        return out
+    }
+
     /// A record to write `secret` into: the one that has it, else the same TV's, else a new one.
     private mutating func slot(_ secret: VaultTV.Secret, ids: [String: String], host: String?) -> Int {
         if let i = find(secret, ids: ids, host: host) { return i }
@@ -47,15 +59,17 @@ struct VaultBook: Codable, Equatable, Sendable {
 
     // MARK: - Samsung, LG
 
-    mutating func setSamsung(_ token: String, ids: [String: String], host: String, name: String) {
+    mutating func setSamsung(_ token: String, ids: [String: String], host: String, name: String, pin: String = "") {
         let i = slot(.samsung, ids: ids, host: host)
         tvs[i].samsung = token
+        tvs[i].good(.samsung, at: host, pin: pin)
         settle(i, ids: ids, host: host, name: name)
     }
 
-    mutating func setLG(_ key: String, ids: [String: String], host: String, name: String) {
+    mutating func setLG(_ key: String, ids: [String: String], host: String, name: String, pin: String = "") {
         let i = slot(.lg, ids: ids.filter { $0.key == "upnp" }, host: host)
         tvs[i].lg = key
+        tvs[i].good(.lg, at: host, pin: pin)
         settle(i, ids: ids, host: host, name: name)
     }
 
@@ -64,6 +78,12 @@ struct VaultBook: Codable, Equatable, Sendable {
                         host: String, name: String) {
         guard let i = find(secret, ids: asked, host: host) else { return }
         settle(i, ids: ids, host: host, name: name)
+    }
+
+    /// The TV at `host` took the key it had been sent there.
+    mutating func took(_ secret: VaultTV.Secret, asked: [String: String], host: String, pin: String) {
+        guard let i = find(secret, ids: asked, host: host) else { return }
+        tvs[i].good(secret, at: host, pin: pin)
     }
 
     private mutating func settle(_ i: Int, ids: [String: String], host: String, name: String) {
@@ -173,7 +193,8 @@ struct VaultBook: Codable, Equatable, Sendable {
     @discardableResult
     mutating func merge(_ incoming: [VaultTV], ownCert: Data?, replace: Bool) -> [Conflict] {
         var conflicts: [Conflict] = []
-        for new in incoming {
+        for var new in incoming {
+            new.settleHome()
             let i = mergeTarget(new)
             let name = [tvs[i].name, new.name, new.addresses.first ?? ""].first { !$0.isEmpty } ?? ""
             if var remote = new.atv {
@@ -188,19 +209,24 @@ struct VaultBook: Codable, Equatable, Sendable {
                     conflicts.append(Conflict(tv: name, secret: .remote))
                 }
             }
+            var from: [VaultTV.Secret] = []                  // the kinds whose key is the file's now
             if let token = new.samsung {
                 if let old = tvs[i].samsung, old != token { conflicts.append(Conflict(tv: name, secret: .samsung)) }
-                if tvs[i].samsung == nil || replace { tvs[i].samsung = token }
+                if tvs[i].samsung == nil || (replace && tvs[i].samsung != token) { tvs[i].samsung = token; from.append(.samsung) }
             }
             if let key = new.lg {
                 if let old = tvs[i].lg, old != key { conflicts.append(Conflict(tv: name, secret: .lg)) }
-                if tvs[i].lg == nil || replace { tvs[i].lg = key }
+                if tvs[i].lg == nil || (replace && tvs[i].lg != key) { tvs[i].lg = key; from.append(.lg) }
             }
             tvs[i].learn(new.ids)
             if tvs[i].name.isEmpty { tvs[i].name = new.name }
             // the file may be old: an address this Mac knows as another TV's stays that TV's
             for host in new.addresses where tvs[i].addresses.isEmpty {
                 if rivals(of: i, at: host).isEmpty { tvs[i].setAddress(host) }
+            }
+            for s in from {
+                let homes = new.homes(s).filter { rivals(of: i, at: $0.ip).isEmpty }
+                tvs[i].home = (tvs[i].home ?? [:]).merging([s.rawValue: homes]) { $1 }
             }
         }
         return conflicts

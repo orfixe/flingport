@@ -1,6 +1,9 @@
 /* SPDX-License-Identifier: MIT */
+/* Any language: a line runs the way its own letters do */
+.MMM-FlingPortBreak .fpb-card, .MMM-FlingPortBreak .fpb-card * { unicode-bidi: plaintext }
+
 .MMM-FlingPortBreak .fpb-card {
-  text-align: left;
+  text-align: start;
   font-size: 13px;
   line-height: 1.3;
   color: var(--color-text);
@@ -8,75 +11,159 @@
 
 .MMM-FlingPortBreak [hidden] { display: none !important }
 
+.fpb-main { display: flex; align-items: center; gap: 12px }
+.fpb-side { flex: 1 1 0; min-width: 0 }
+
+/* The time left, and how much of the break that is: a ring that empties */
 .fpb-face {
-  font-size: 36px;
-  font-weight: 300;
-  line-height: 1.1;
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  font-size: 22px;
+  font-weight: 400;
   color: var(--color-text-bright);
   font-variant-numeric: tabular-nums;
 }
 
-.fpb-presets, .fpb-actions, .fpb-step {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 8px;
+.fpb-face::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(var(--color-accent, #4a7dd6) var(--fpb-left, 100%), rgba(127, 127, 127, 0.28) 0);
+  -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
+  mask: radial-gradient(closest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
 }
 
+.fpb-presets, .fpb-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+/* Three in a row where there is room; on a narrow card the third fills a row of its own */
+.fpb-actions { display: flex; flex-wrap: wrap; margin-top: 8px }
+.fpb-actions .fpb-act { flex: 1 1 84px; min-width: min-content; max-width: 100%; overflow-wrap: break-word }
+
 .fpb-chip, .fpb-act {
+  position: relative;
+  z-index: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  box-sizing: border-box;
   border: 0;
+  min-width: 0;
   margin: 0;
-  min-height: 32px;
-  padding: 6px 10px;
-  border-radius: 8px;
+  min-height: 48px;
+  padding: 6px 3px;
+  border-radius: 12px;
   font: inherit;
+  text-align: center;
+  overflow-wrap: anywhere;
   cursor: pointer;
   color: var(--color-text-bright);
-  background: rgba(127, 127, 127, 0.22);
+  background: transparent;
+}
+
+/* The tile's colour: a soft layer of the accent */
+.fpb-chip::after, .fpb-act::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--color-accent, #4a7dd6);
+  opacity: 0.2;
+}
+
+.fpb-chip { font-size: 11px; line-height: 1.2 }
+.fpb-chip b { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums }
+.fpb-act { min-height: 56px; font-size: 12px; line-height: 1.2 }
+
+/* Pictures of what a tile does */
+.fpb-tune::before, .fpb-act::before {
+  content: "";
+  flex: none;
+  width: 20px;
+  height: 20px;
+  background: currentColor;
+}
+
+.fpb-tune::before {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8h9M17 8h3M4 16h3M11 16h9M15 6v4M9 14v4'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8h9M17 8h3M4 16h3M11 16h9M15 6v4M9 14v4'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
 .fpb-chip:focus-visible, .fpb-act:focus-visible {
   outline: 2px solid var(--color-accent, #4a7dd6);
 }
 
-.fpb-chip:hover:not(:disabled), .fpb-act:hover:not(:disabled) { background: rgba(127, 127, 127, 0.32) }
+.fpb-chip:hover:not(:disabled)::after, .fpb-act:hover:not(:disabled)::after { opacity: 0.32 }
 
-.fpb-act {
-  min-height: 36px;
-  padding: 8px 14px;
-}
-
-/* the chosen length, and the key that starts the break */
-.fpb-chip[aria-pressed="true"], .fpb-chip[aria-pressed="true"]:hover:not(:disabled), .fpb-go, .fpb-go:hover:not(:disabled) {
-  background: var(--color-accent, #4a7dd6);
-  color: #fff;
-}
+/* the chosen length, and the key that starts the timer */
+.fpb-chip[aria-pressed="true"], .fpb-go { box-shadow: inset 0 0 0 2px var(--color-accent, #4a7dd6) }
+.fpb-chip[aria-pressed="true"]::after, .fpb-go::after { opacity: 0.36 }
 
 .fpb-chip:disabled, .fpb-act:disabled {
   opacity: 0.45;
   cursor: default;
 }
 
-.fpb-step { align-items: center }
+/* minutes, by five and by one */
+.fpb-step {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(52px, auto) repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.fpb-step .fpb-chip { min-height: 36px; font-size: 14px }
 
 .fpb-stepval {
-  min-width: 64px;
   text-align: center;
   color: var(--color-text-bright);
   font-variant-numeric: tabular-nums;
 }
 
-.fpb-note {
-  margin-top: 8px;
-  color: var(--color-text-dimmed);
+.fpb-go::before {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 5l12 7-12 7z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 5l12 7-12 7z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.fpb-pause::before {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 5v14M16 5v14'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 5v14M16 5v14'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.fpb-reset::before {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 12a7 7 0 1 1-2-5M19 4v4h-4'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 12a7 7 0 1 1-2-5M19 4v4h-4'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.fpb-finish::before {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 7h10v10H7z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 7h10v10H7z'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
+.fpb-note { color: var(--color-text-dimmed) }
 .fpb-note:empty { display: none }
+
+/* running: the length is chosen already, the ring has the row to itself */
+.fpb-side[hidden] { display: none }
+.fpb-busy .fpb-main { justify-content: center }
+.fpb-busy .fpb-face { width: 112px; height: 112px; font-size: 28px }
 
 /* the break is over: the line that says so is the bright one, not 0:00 */
 .fpb-over .fpb-face { color: var(--color-text-dimmed) }
 
 .fpb-over .fpb-note {
+  margin-bottom: 8px;
   font-size: 15px;
   font-weight: 500;
   color: var(--color-text-bright);

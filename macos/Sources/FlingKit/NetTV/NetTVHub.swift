@@ -29,11 +29,15 @@ public final class NetTVHub {
     /// Port: Kodi, DLNA renderers, Fire TV (MediaTVDriver.swift, NetTVHub+Media.swift).
     lazy var media = MediaTVDriver(defaults: defaults)
     var mediaPoll: Task<Void, Never>?
+    var mediaEvery: Duration = .seconds(4)
+    /// Somebody can see the remote (AppState); else what plays is asked five times more seldom.
+    var isSeen: () -> Bool = { true }
     private var philipsRange: [String: (Int, Int)] = [:]
     private var appsOf: [String: [NetTVApp]]
     private var failedAt: [String: Date] = [:]
     /// Each TV's last command (`send`): the next one waits for it.
-    private var sending: [String: Task<Void, Never>] = [:]
+    /// Its value: the TV took it.
+    private var sending: [String: Task<Bool, Error>] = [:]
     private var offAt: [String: Date] = [:]
     private var liveText = ""
     /// Panasonic: the next play / pause press pauses (NetTVProto.vieraKey).
@@ -80,12 +84,17 @@ public final class NetTVHub {
         // by IP has no id yet, and the router may give it a new address — either way it must
         // not ask "Allow?" again.
         let s = WebOSSession(tlsPort: webosPorts.tls, plainPort: webosPorts.plain,
-                             keys: { [weak self] _ in (self?.current).flatMap { self?.webosKey($0) } },
-                             saveKey: { [weak self] id, key in
+                             keys: { [weak self] _ in
+                                 guard let self, let tv = self.current else { return KeptTVKey() }
+                                 return self.webosKept(tv)
+                             },
+                             accepted: { [weak self] id, key, pin, sent in
                                  if let vault = self?.vault {
-                                     if let tv = self?.current { vault.setLGKey(key, tv) }
+                                     guard let tv = self?.current else { return }
+                                     if !key.isEmpty { vault.setLGKey(key, tv, pin: pin) } else if sent { vault.lgTook(tv, pin: pin) }
                                      return
                                  }
+                                 guard !key.isEmpty else { return }
                                  var all = (d.dictionary(forKey: Self.keysKey) as? [String: String]) ?? [:]
                                  all[id] = key
                                  if let tv = self?.current, tv.kind == .webos { all = NetTVProto.webosKeys(all, adding: key, for: tv) }
@@ -114,11 +123,13 @@ public final class NetTVHub {
     }
 
     /// The key an LG gave this Mac; nil: it would ask "Allow?" on its screen.
-    private func webosKey(_ tv: NetTV) -> String? {
-        guard tv.kind == .webos else { return nil }
-        if let vault { return vault.lgKey(tv) }
+    private func webosKey(_ tv: NetTV) -> String? { webosKept(tv).key }
+
+    private func webosKept(_ tv: NetTV) -> KeptTVKey {
+        guard tv.kind == .webos else { return KeptTVKey() }
+        if let vault { return vault.lgKept(tv) }
         let all = (defaults.dictionary(forKey: Self.keysKey) as? [String: String]) ?? [:]
-        return NetTVProto.webosKey(all, for: tv) ?? all[tv.uuid.isEmpty ? tv.ip : tv.uuid]
+        return KeptTVKey(key: NetTVProto.webosKey(all, for: tv) ?? all[tv.uuid.isEmpty ? tv.ip : tv.uuid])
     }
 
     // MARK: - the list
@@ -432,6 +443,8 @@ public final class NetTVHub {
         }
         if current?.ip == ip, state == .ready || state == .waiting { return }
         mediaSelected(ip)
+        relinks = 0
+        relinkedAt = nil
         current = tv
         volume = nil
         wantedVolume = nil
@@ -439,15 +452,18 @@ public final class NetTVHub {
         vieraPauseNext = true
         vieraTurn = nil
         vidaaCertWarned = false
-        if asking || asksNothing { connect() }
+        if asking || asksNothing { connect(quiet: !asking) }
     }
 
     /// Connect (again): an LG asks on its screen the first time; the others just answer.
-    public func connect() {
+    public func connect() { connect(quiet: false) }
+
+    /// `quiet`: by itself, the TV isn't made to ask again and again.
+    private func connect(quiet: Bool) {
         guard let tv = current else { return }
         switch tv.kind {
         case .webos:
-            webos.connect(host: tv.ip, keyID: tv.uuid.isEmpty ? tv.ip : tv.uuid)
+            webos.connect(host: tv.ip, keyID: tv.uuid.isEmpty ? tv.ip : tv.uuid, quiet: quiet)
         case .kodi, .dlna, .firetv:
             connectMedia(tv)
         default:
@@ -513,11 +529,27 @@ public final class NetTVHub {
     /// The TV answers on the network again and its remote is down: connected by itself, only
     /// where that asks nothing on the TV. Never one that refused or waits for "Allow".
     @discardableResult
-    func linkUpAgain() -> Bool {
-        guard state == .off || state == .error, asksNothing else { return false }
-        connect()
+    func linkUpAgain(stale: Bool = false) -> Bool {
+        // `stale`: an LG's socket from before the Mac slept (the others keep none open)
+        guard state == .off || state == .error || (stale && state == .ready && current?.kind == .webos), asksNothing else { return false }
+        connect(quiet: true)
         return true
     }
+
+    /// An LG that answers on the network, but whose remote dropped after it had been up (its Wi-Fi was gone
+    /// for a moment): connected again, at most once in 30 s (also when it
+    /// comes up and drops at once) and three times in a row. Only with its key, and
+    /// not once it has asked or refused: nothing may appear on the TV by itself.
+    @discardableResult
+    func linkDroppedAgain(now: Date = Date()) -> Bool {
+        guard current?.kind == .webos, relinks > 0, state == .off || state == .error,
+              relinkedAt.map({ abs(now.timeIntervalSince($0)) >= 30 }) ?? true else { return false }
+        relinks -= 1
+        relinkedAt = now
+        return linkUpAgain()
+    }
+    private var relinks = 0
+    private var relinkedAt: Date?
 
     /// An LG's socket is down and a command is waiting for it: connects, with a kept key only
     /// (without one the TV would ask on its screen). False: the command goes nowhere.
@@ -533,9 +565,9 @@ public final class NetTVHub {
         switch st {
         case .off: state = .off
         case .connecting: state = .connecting
-        case .waiting: state = .waiting; onMessage?(NetTVText.pressAllow)
-        case .ready: state = .ready; onMessage?(nil)
-        case .denied: state = .denied; onMessage?(NetTVText.denied)
+        case .waiting: relinks = 0; state = .waiting; onMessage?(webos.heldBack ? TVKeyText.again : NetTVText.pressAllow)
+        case .ready: relinks = 3; state = .ready; onMessage?(nil)
+        case .denied: relinks = 0; state = .denied; onMessage?(NetTVText.denied)
         case .error: state = .error; volume = nil; onMessage?(NetTVText.noAnswer)
         }
     }
@@ -583,7 +615,7 @@ public final class NetTVHub {
         guard let tv = current else { return "" }
         switch state {
         case .ready: return tv.kind.label
-        case .waiting: return NetTVText.pressAllow
+        case .waiting: return current?.kind == .webos && webos.heldBack ? TVKeyText.again : NetTVText.pressAllow
         case .connecting: return "Connecting to the TV…"
         case .denied: return "\(tv.kind.maker) · not allowed on the TV"
         case .off, .error: return "\(tv.kind.maker) · the TV doesn't answer"
@@ -604,29 +636,75 @@ public final class NetTVHub {
     /// One command; no answer makes the remote "not answering" (keys in the next 3 s don't each wait).
     /// A TV's commands go one after the other, in the order given: Return after typed text
     /// waits until the text is in (a Fire TV first switches its keyboard).
+    /// `then`: what is read after it (the next command waits for that too, `pressed` doesn't);
+    /// `dropped`: its turn came after `sendBy`, so it didn't go.
     @discardableResult
-    func send(_ tv: NetTV, _ work: @escaping () async throws -> Void) -> Bool {
-        if let f = failedAt[tv.ip], Date().timeIntervalSince(f) < 3 { return false }
-        let previous = sending[tv.ip]
-        sending[tv.ip] = Task { [weak self] in
-            await previous?.value
+    func send(_ tv: NetTV, _ work: @escaping () async throws -> Void, then: (() async -> Void)? = nil,
+              dropped: (() -> Void)? = nil) -> Bool {
+        if let f = failedAt[tv.ip], abs(Date().timeIntervalSince(f)) < 3 { return false }
+        let previous = sending[tv.ip], by = sendBy
+        let mine = Task { [weak self] () async throws -> Bool in
+            _ = try? await previous?.value
+            if let by, ContinuousClock.now >= by { dropped?(); return false }
             do {
-                try await work()
-                guard let self, self.current?.ip == tv.ip else { return }
+                var took = true
+                do { try await work() } catch is NotTaken { took = false }
+                guard let self, self.current?.ip == tv.ip else { return took }
                 self.failedAt[tv.ip] = nil
                 if self.state != .ready { self.state = .ready; self.onMessage?(nil) }
+                return took
             } catch is NetTVNet.Refused {
-                if let self, self.mediaRefused(tv) { return }
+                if let self, self.mediaRefused(tv) { return false }
                 self?.onMessage?(NetTVText.refused)
             } catch {
                 self?.down(tv.ip)
             }
+            return false
         }
+        lastSent = mine
+        sending[tv.ip] = then.map { then in
+            Task {
+                let took = try await mine.value
+                if took { await then() }
+                return took
+            }
+        } ?? mine
         return true
     }
 
-    /// Waits until the commands given to this TV so far have gone (tests).
-    func flushSending(_ ip: String) async { await sending[ip]?.value }
+    /// The TV answered, but doesn't do this (the person has been told).
+    private struct NotTaken: Error {}
+    /// The last command itself, without what is read after it.
+    private(set) var lastSent: Task<Bool, Error>?
+    /// Set while `pressed` gives its key: after it the key must not go any more.
+    private var sendBy: ContinuousClock.Instant?
+    /// The last button given to an LG.
+    private var lastPress: WebOSSession.Press?
+
+    /// Waits until the commands given to this TV so far have gone (a held arrow, tests).
+    func flushSending(_ ip: String) async { _ = try? await sending[ip]?.value }
+
+    /// A key for the ones who wait to hear whether it arrived (mini apps, the desktop remotes): true once
+    /// the TV has taken it. An LG says nothing about a button, but it reads them in order: its answer to
+    /// a ping sent after one says so (`TVSocket.arrived`).
+    func pressed(_ code: Int32, within limit: TimeInterval = KeyWent.wait) async -> Bool {
+        guard let tv = current, tv.kind.has(key: code) else { return false }
+        let end = ContinuousClock.now + .seconds(limit), since = Date()
+        lastSent = nil
+        lastPress = nil
+        sendBy = end
+        key(code)
+        sendBy = nil
+        if tv.kind == .webos {
+            if code == 66 || code == 67 {
+                return await webos.arrived(uri: code == 66 ? NetTVProto.uriEnter : NetTVProto.uriDelete, since: since, until: end)
+            }
+            guard let press = lastPress else { return false }                       // no such button, or no way to the TV
+            return await webos.arrived(press, until: end)
+        }
+        guard let mine = lastSent else { return false }                             // the TV has just not answered
+        return (try? await AndroidTVRemote.value(of: mine, within: KeyWent.seconds(to: end))) ?? false
+    }
 
     private func post(_ tv: NetTV, _ path: String) async throws { _ = try await NetTVNet.http("POST", base(tv) + path, body: "") }
 
@@ -708,13 +786,13 @@ public final class NetTVHub {
             let b: String?
             if code == 85 { b = webos.pauseNext ? "PAUSE" : "PLAY"; webos.pauseNext.toggle() }
             else { b = NetTVProto.webosButton(for: code) }
-            if let b { webos.button(b) }
+            if let b { lastPress = webos.button(b) }
         case .roku:
             guard let k = NetTVProto.rokuKey(code) else { return }
             send(tv) { try await self.post(tv, NetTVProto.rokuKeyPath(k)) }
         case .philips:
             guard let k = NetTVProto.philipsKey(code) else { return }
-            send(tv) { try await self.philipsKey(tv, k); if isVolume { await self.readVolume(tv) } }
+            send(tv, { try await self.philipsKey(tv, k) }, then: { if isVolume { await self.readVolume(tv) } })
         case .viera:
             let turn = code == 85
             // one play / pause at a time: a second press before the TV took the first would
@@ -724,14 +802,14 @@ public final class NetTVHub {
             let pausing = vieraPauseNext
             vieraTurns += 1
             let mine = vieraTurns
-            let started = send(tv) {
+            let started = send(tv, {
                 // only the press that holds the turn gives it back, and only a press the TV
                 // took flips play / pause (another TV may have been chosen meanwhile)
                 defer { if turn, self.vieraTurn == mine { self.vieraTurn = nil } }
                 try await self.viera(tv, NetTVProto.vieraNRCPath, NetTVProto.vieraSendKey(k))
                 if turn, self.vieraTurn == mine { self.vieraPauseNext = !pausing }
-                if isVolume { await self.readVolume(tv) }
-            }
+            }, then: { if isVolume { await self.readVolume(tv) } },
+               dropped: { if turn, self.vieraTurn == mine { self.vieraTurn = nil } })
             if turn, started { vieraTurn = mine }
         case .vizio:
             guard let pair = NetTVProto.vizioKey(code) else { return }
@@ -743,10 +821,9 @@ public final class NetTVHub {
             guard let k = NetTVProto.vidaaKey(code) else { return }
             _ = vidaaKey(tv, name: k)
         case .kodi, .dlna, .firetv:
-            send(tv) {
-                if let line = try await self.media.key(tv, code) { self.onMessage?(line) }
-                if isVolume { await self.readVolume(tv) } else { await self.mediaNowPlaying(tv) }
-            }
+            send(tv, {
+                if let line = try await self.media.key(tv, code) { self.onMessage?(line); throw NotTaken() }
+            }, then: { if isVolume { await self.readVolume(tv) } else { await self.mediaNowPlaying(tv) } })
         }
     }
 
@@ -839,23 +916,28 @@ public final class NetTVHub {
         }
     }
 
+    /// The wake-up call and the wait between looks whether it helped (the tests' to change).
+    var wake: (NetTV) -> Bool = { NetTVNet.wake($0) }
+    var wakeLook: Duration = .milliseconds(1500)
+
     /// Wake-on-LAN (the TV's own setting for it must be on); Viera can't be turned on over the network.
     public func powerOn() {
         guard let tv = current else { return }
         if tv.kind == .viera || tv.kind == .vidaa { onMessage?(NetTVText.noWake); return }
         if tv.kind == .kodi || tv.kind == .dlna { onMessage?(MediaTVText.noPower); return }
         if tv.kind == .firetv { send(tv) { _ = try await self.media.key(tv, 224) }; return }     // WAKEUP
-        let sent = NetTVNet.wake(tv)
+        let sent = wake(tv)
         if tv.kind == .roku { send(tv) { try await self.post(tv, NetTVProto.rokuKeyPath("PowerOn")) } }
         if !sent { onMessage?(NetTVText.noMAC); return }
         onMessage?("Turning the TV on…")
         Task { [weak self] in
             for _ in 0..<10 {
-                try? await Task.sleep(for: .milliseconds(1500))
+                try? await Task.sleep(for: self?.wakeLook ?? .zero)
                 guard let self, self.current?.ip == tv.ip else { return }
                 if self.state == .ready { self.onMessage?(nil); return }
                 if await NetTVNet.answers(tv.ip, ports: tv.kind.ports) { self.onMessage?(nil); self.connect(); return }
             }
+            if let self, self.current?.ip == tv.ip { self.onMessage?(NetTVText.noAnswer) }     // "Turning on…" ends
         }
     }
 
@@ -863,7 +945,7 @@ public final class NetTVHub {
     /// within 15 s isn't sent. One that never reached the TV doesn't count.
     public func powerOff() {
         guard let tv = current else { return }
-        if let at = offAt[tv.ip], Date().timeIntervalSince(at) < 15 { return }
+        if let at = offAt[tv.ip], abs(Date().timeIntervalSince(at)) < 15 { return }
         let at = Date()
         offAt[tv.ip] = at
         switch tv.kind {
@@ -941,7 +1023,7 @@ public final class NetTVHub {
     private func sendVolume(_ tv: NetTV) {
         guard !volumeSending else { return }
         // the TV has just not answered: nothing is sent, so nothing is waited for either
-        if let f = failedAt[tv.ip], Date().timeIntervalSince(f) < 3 { wantedVolume = nil; return }
+        if let f = failedAt[tv.ip], abs(Date().timeIntervalSince(f)) < 3 { wantedVolume = nil; return }
         volumeSending = true
         Task { [weak self] in
             var sent: Int?

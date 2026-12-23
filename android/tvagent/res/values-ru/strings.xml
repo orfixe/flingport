@@ -5,6 +5,8 @@
     <string name="ch_status">Fling Agent</string>
     <string name="ch_problems">Проблемы ТВ</string>
     <string name="running">Держит ТВ на связи с FlingPort</string>
+    <string name="dimmed">Картинка затемнена на %1$s</string>
+    <string name="undim">Полная яркость</string>
     <string name="disk_low">На ТВ мало места (свободно %1$s). Приложения могут не обновиться.</string>
     <string name="ram_low">На ТВ мало свободной памяти (%1$s). Закройте ненужные приложения.</string>
     <string name="hot">ТВ сильно нагрелся (%1$s). Дайте ему остыть.</string>

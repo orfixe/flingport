@@ -14,6 +14,7 @@ import Network
 /// * a request with an Origin must come from an extension origin;
 /// * POST needs `X-Fling: 1` and a JSON object body, so a web page can't send even a
 ///   "simple" cross-site request without a preflight — and web-origin preflights are refused;
+/// * an extension the person hasn't allowed is refused (ExtensionGate);
 /// * optionally (`allowedIDs`) only the listed extension IDs are accepted.
 public enum BridgeHTTP {
     public static let defaultPort: UInt16 = 47613
@@ -84,6 +85,8 @@ public enum BridgeHTTP {
     public enum Route: Equatable {
         case reply(code: Int, json: [String: String]?, origin: String?)
         case preflight(origin: String)
+        /// /v1/ping of a browser that doesn't say who asks (ExtensionGate).
+        case hello
         /// Ask the app: `path` with the JSON body (empty for GET).
         case dispatch(path: String, body: Data, origin: String?)
     }
@@ -108,9 +111,10 @@ public enum BridgeHTTP {
             guard r.headers["x-fling"] == "1" else {
                 return .reply(code: 403, json: ["error": "missing X-Fling header"], origin: origin)
             }
-            let obj = r.body.isEmpty ? [:] : (try? JSONSerialization.jsonObject(with: r.body)) as? [String: Any]
+            let obj = r.body.isEmpty ? [:] : (try? SafeJSON.object(with: r.body)) as? [String: Any]
             guard obj != nil else { return .reply(code: 400, json: ["error": "JSON object expected"], origin: origin) }
-            guard ["/v1/action", "/v1/tab"].contains(r.path) else {
+            // status by POST: only a POST carries the extension's name
+            guard ["/v1/action", "/v1/tab", "/v1/status"].contains(r.path) else {
                 return .reply(code: 404, json: ["error": "not found"], origin: origin)
             }
             return .dispatch(path: r.path, body: r.body, origin: origin)
@@ -157,6 +161,8 @@ public enum BridgeHTTP {
         guard let fields else { return nil }
         var o: [String: Any] = ["ok": false]
         if let e = fields["error"] { o["error"] = e }
+        if let c = fields["code"] { o["code"] = c }
+        if fields["answered"] != nil { o["answered"] = true }
         return json(o)
     }
 }
@@ -174,6 +180,7 @@ public final class BrowserBridge: @unchecked Sendable {
     private let fixed: Bool
     private let allowedIDs: Set<String>
     private let handler: Handler
+    private let door: ExtensionDoor
     /// Set for the desktop remotes: is the program at the other end (its TCP port) FlingPort's own widget?
     private let widget: (@Sendable (_ from: UInt16, _ to: UInt16) -> Bool)?
     private let queue = DispatchQueue(label: "fling-bridge")
@@ -181,8 +188,10 @@ public final class BrowserBridge: @unchecked Sendable {
     public var onLost: (@MainActor @Sendable (String) -> Void)?
 
     public init(port: UInt16 = BridgeHTTP.defaultPort, fixed: Bool = false, allowedIDs: Set<String> = [],
+                door: ExtensionDoor = ExtensionDoor(),
                 widget: (@Sendable (_ from: UInt16, _ to: UInt16) -> Bool)? = nil, handler: @escaping Handler) {
         self.widget = widget
+        self.door = door
         _port = port
         self.fixed = fixed
         self.allowedIDs = Set(allowedIDs.map { $0.lowercased() })
@@ -292,19 +301,23 @@ public final class BrowserBridge: @unchecked Sendable {
     }
 
     private func handle(_ c: NWConnection, _ r: BridgeHTTP.Request) {
+        var from: UInt16 = 0
+        if case .hostPort(_, let p) = c.endpoint { from = p.rawValue }
         if let widget {
-            guard case .hostPort(_, let from) = c.endpoint, widget(from.rawValue, port) else {
+            guard from != 0, widget(from, port) else {
                 send(c, BridgeHTTP.response(code: 403, body: BridgeHTTP.errorJSON(["error": "not the widget"]), origin: nil))
                 return
             }
         }
-        switch widget == nil ? BridgeHTTP.route(r, port: port, allowedIDs: allowedIDs) : BridgeHTTP.routeWidget(r, port: port) {
+        switch widget == nil ? door.route(r, from: from, port: port, allowedIDs: allowedIDs) : BridgeHTTP.routeWidget(r, port: port) {
         case .reply(let code, let fields, let origin):
             send(c, BridgeHTTP.response(code: code, body: BridgeHTTP.errorJSON(fields), origin: origin))
         case .preflight(let origin):
             send(c, BridgeHTTP.response(code: 204, body: nil, origin: origin, preflight: true))
+        case .hello:
+            send(c, BridgeHTTP.response(code: 200, body: BridgeHTTP.json(["ok": true, "app": "fling"]), origin: nil))
         case .dispatch(let path, let body, let origin):
-            let obj = (body.isEmpty ? [:] : (try? JSONSerialization.jsonObject(with: body)) as? [String: Any]) ?? [:]
+            let obj = (body.isEmpty ? [:] : (try? SafeJSON.object(with: body)) as? [String: Any]) ?? [:]
             let handler = self.handler
             let box = ReplyOnce { [weak self] data in self?.send(c, data) }
             Task { @MainActor in

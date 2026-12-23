@@ -24,9 +24,8 @@
 
 Нужна версия FlingPort с мини-приложениями и настройками климата.
 
-1. Возьмите `MMM-FlingPortClimate.zip` или соберите его: `python scripts/pack.py`.
-2. Во FlingPort: Настройки → Мини-приложения → добавить из файла.
-3. Нажмите на мини-приложении **Настроить** и подключите Home Assistant, а на Mac можно и «Быстрые команды».
+1. Во FlingPort: Настройки → Мини-приложения → В комплекте с FlingPort → Климат → **Добавить**.
+2. Нажмите на мини-приложении **Настроить** и подключите Home Assistant, а на Mac можно и «Быстрые команды».
 
 ## Home Assistant (Windows, Linux, Android, macOS)
 
@@ -98,16 +97,14 @@
 
 ## Разработка
 
-Сборки и зависимостей нет. Нужны Node 22 или новее и Python для архива.
+Сборки и зависимостей нет. Для проверок нужен Node 22 или новее, для просмотра — Python. В папке с исходным кодом FlingPort:
 
-    node mock/serve.mjs ПУТЬ_К_MM_RUNTIME       мини-приложение в браузере с выдуманными термостатами
-    node --test test/model.test.mjs             логика
-    npm test                                    логика и мини-приложение в Chrome или Edge без окна
-    python scripts/pack.py                      dist/MMM-FlingPortClimate.zip
+    python widgets/mm-runtime/mock/serve.py desktop/mm/modules
+    node --test desktop/mm/modules/MMM-FlingPortClimate/test/model.test.mjs
 
-`ПУТЬ_К_MM_RUNTIME` ведёт к среде мини-приложений FlingPort вместе с её папкой `mock`. `npm test` берёт его из переменной
-`MM_RUNTIME`, а без неё пропускает проверки в браузере. Выдуманные состояния перечислены в `mock/climate.js`: откройте
-`/index.html?climate=range` и добавьте `&lang=ru`, `&dark=0` или `&perms=climate`.
+Первая команда показывает карточку с выдуманным термостатом, тёмную и светлую: откройте
+<http://127.0.0.1:8765/mock/cards.html?module=MMM-FlingPortClimate>. Можно добавить `&lang=ru`, `&perms=climate` или изменить
+термостат: `&climate={"mode":"off","current":null}`.
 
 ## Лицензия
 

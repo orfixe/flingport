@@ -32,9 +32,50 @@ private struct Silent: ProcessRunning {
 
 // MARK: - an LG on 127.0.0.1
 
-/// ws:// side of an LG: takes the client key "k1", asks on its screen without it.
-private final class FakeLG: @unchecked Sendable {
+/// Takes connections and never says a word.
+private final class BlackHole: @unchecked Sendable {
     let port: UInt16
+    private let listener: NWListener
+    private let taken = Locked<[NWConnection]>([])
+    var count: Int { taken.get().count }
+
+    init() async throws {
+        let params = NWParameters.tcp
+        params.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: TestPort.next())
+        let l = try NWListener(using: params), queue = DispatchQueue(label: "black-hole"), taken = self.taken
+        l.newConnectionHandler = { c in taken.mutate { $0.append(c) }; c.start(queue: queue) }
+        l.start(queue: queue)
+        var p: UInt16 = 0
+        for _ in 0..<250 where p == 0 {
+            try await Task.sleep(for: .milliseconds(20))
+            p = l.port?.rawValue ?? 0
+        }
+        listener = l
+        port = p
+    }
+    func stop() { listener.cancel(); taken.get().forEach { $0.cancel() } }
+}
+
+/// ws:// side of an LG: takes the client key "k1", asks on its screen without it.
+final class FakeLG: @unchecked Sendable {
+    let port: UInt16
+    /// Whether it says where its buttons go (this same server), and the buttons it got.
+    let pointer = Locked(false)
+    /// Another port for them, the pings answered, a socket closed as soon as it brings a button, "registered" held back.
+    let pointerPort = Locked<UInt16?>(nil)
+    let pongs = Locked(true)
+    let pings = Locked(0)
+    let dropsOnButton = Locked(false)
+    let waits = Locked(false)
+    private let kept = Locked<[([String: Any], NWConnection)]>([])
+    func letIn() {
+        waits.mutate { $0 = false }
+        for (m, c) in kept.get() { answer(m, on: c) }
+        kept.mutate { $0 = [] }
+    }
+    /// Only the buttons' socket (the second one) drops.
+    func dropPointer() { connections.get().last?.cancel() }
+    let buttons = Locked<[String]>([])
     let requests = Locked<[[String: Any]]>([])
     let connections = Locked<[NWConnection]>([])
     let powerState = Locked<String?>("Active")
@@ -43,7 +84,7 @@ private final class FakeLG: @unchecked Sendable {
 
     init() async throws {
         let params = NWParameters.tcp
-        params.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
+        params.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: TestPort.next())
         params.defaultProtocolStack.applicationProtocols.insert(NWProtocolWebSocket.Options(), at: 0)
         let l = try NWListener(using: params)
         listener = l
@@ -66,11 +107,21 @@ private final class FakeLG: @unchecked Sendable {
     }
 
     private func read(_ c: NWConnection) {
-        c.receiveMessage { [weak self] data, _, _, error in
+        c.receiveMessage { [weak self] data, context, _, error in
             guard let self, error == nil else { return }
-            if let data, let m = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] {
+            let meta = context?.protocolMetadata(definition: NWProtocolWebSocket.definition) as? NWProtocolWebSocket.Metadata
+            if meta?.opcode == .ping {
+                self.pings.mutate { $0 += 1 }
+                if self.pongs.get() {
+                    let pong = NWConnection.ContentContext(identifier: "pong", metadata: [NWProtocolWebSocket.Metadata(opcode: .pong)])
+                    c.send(content: data, contentContext: pong, isComplete: true, completion: .idempotent)
+                }
+            } else if let data, let m = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] {
                 self.requests.mutate { $0.append(m) }
                 self.answer(m, on: c)
+            } else if let data, case let s = String(decoding: data, as: UTF8.self), s.hasPrefix("type:button") {
+                self.buttons.mutate { $0.append(s) }
+                if self.dropsOnButton.get() { c.cancel(); return }
             }
             self.read(c)
         }
@@ -79,9 +130,12 @@ private final class FakeLG: @unchecked Sendable {
     private func answer(_ m: [String: Any], on c: NWConnection) {
         let id = m["id"] as? String ?? ""
         if m["type"] as? String == "register" {
+            if waits.get() { kept.mutate { $0.append((m, c)) }; return }
             let key = (m["payload"] as? [String: Any])?["client-key"] as? String
             if key == "k1" { say(["type": "registered", "id": id, "payload": ["client-key": "k1"]], on: c) }
             else { say(["type": "response", "id": id, "payload": ["pairingType": "PROMPT"]], on: c) }
+        } else if m["uri"] as? String == NetTVProto.uriPointer, pointer.get() {
+            say(["type": "response", "id": id, "payload": ["socketPath": "ws://127.0.0.1:\(pointerPort.get() ?? port)/ptr"]], on: c)
         } else if m["uri"] as? String == NetTVProto.uriPowerState {
             if let s = powerState.get() { say(["type": "response", "id": id, "payload": ["state": s]], on: c) }
             else { say(["type": "error", "id": id, "error": "404 no such service or method"], on: c) }
@@ -225,6 +279,179 @@ struct LGLinkDownTests {
             await state.pressTVKeyUnpaired(19)           // the key itself brings it back too
             #expect(state.lastError != TVConnectionText.notPaired)
             #expect(await until { h.ready })
+        }
+    }
+
+    /// An LG that answers all along and whose remote dropped (a socket found dead): back by itself, not at every check.
+    @Test func aDroppedRemoteComesBackWhileTheTVAnswers() async throws {
+        try await withDefaults { d in
+            let tv = try await FakeLG()
+            defer { tv.stop() }
+            let h = hub(d, port: Int(tv.port))
+            #expect(!h.linkDroppedAgain(), "none is chosen")
+            await dropped(h, tv)
+            let t = Date()
+            #expect(h.linkDroppedAgain(now: t))
+            #expect(!h.linkDroppedAgain(now: t.addingTimeInterval(1)), "one at a time")
+            #expect(await until { h.ready })
+            tv.dropAll()                                 // let in and dropped at once: still not at every check
+            #expect(await until { h.state == .error })
+            #expect(!h.linkDroppedAgain(now: t.addingTimeInterval(10)))
+            #expect(h.linkDroppedAgain(now: t.addingTimeInterval(31)))
+            #expect(await until { h.ready })
+        }
+        try await withDefaults { d in
+            let h = hub(d, port: 1)                      // it was never up: nothing to bring back
+            h.select(ip: ip)
+            #expect(await until { h.state == .error })
+            #expect(!h.linkDroppedAgain())
+        }
+    }
+
+    /// Mini apps and the desktop remotes hear whether the key arrived.
+    @Test func aKeyWaitedForSaysWhetherItArrived() async throws {
+        try await withDefaults { d in
+            let tv = try await FakeLG()
+            defer { tv.stop() }
+            let h = hub(d, port: Int(tv.port))
+            await dropped(h, tv)
+            #expect(await h.pressed(66), "the link came back for it")
+            #expect(await until { tv.uris.contains(NetTVProto.uriEnter) })
+            // this one never says where its buttons go: no "sent" for them, and none kept for later
+            #expect(await h.pressed(19, within: 0.4) == false)
+            tv.stop()
+            #expect(await until { h.state == .error })
+            #expect(await h.pressed(66, within: 0.6) == false)
+        }
+    }
+
+    /// Two buttons while the link is down: only the newest goes, and only that one is told "sent".
+    @Test func aButtonReplacedByANewerOneIsNotToldAsSent() async throws {
+        try await withDefaults { d in
+            let tv = try await FakeLG()
+            defer { tv.stop() }
+            tv.pointer.mutate { $0 = true }
+            let h = hub(d, port: Int(tv.port))
+            await dropped(h, tv)
+            async let first = h.pressed(19)
+            while h.state != .connecting && h.state != .ready { await Task.yield() }
+            async let second = h.pressed(20)
+            let told = await [first, second]
+            #expect(told == [false, true])
+            #expect(await until { !tv.buttons.get().isEmpty })
+            #expect(tv.buttons.get() == [NetTVProto.webosButton("DOWN")])
+            #expect(await h.pressed(21))                 // the link is up now
+            #expect(await until { tv.buttons.get().last == NetTVProto.webosButton("LEFT") })
+            #expect(await h.pressed(9999) == false, "no such button on an LG")
+        }
+    }
+
+    /// The buttons' socket is lost while the TV stays: a button that didn't go waits for the next one...
+    @Test func aButtonAfterItsSocketIsGoneGoesByTheNextOne() async throws {
+        try await withDefaults { d in
+            let tv = try await FakeLG()
+            defer { tv.stop() }
+            tv.pointer.mutate { $0 = true }
+            let h = hub(d, port: Int(tv.port))
+            h.select(ip: ip)
+            #expect(await until { h.ready && tv.pings.get() >= 2 })
+            tv.dropPointer()
+            try await Task.sleep(for: .milliseconds(200))
+            #expect(await h.pressed(19))
+            #expect(await until { tv.buttons.get() == [NetTVProto.webosButton("UP")] })
+        }
+    }
+
+    /// ... and one that did go is told as unknown ("not sent"), not given twice.
+    @Test func aButtonWhoseSocketClosedOnItIsNotGivenTwice() async throws {
+        try await withDefaults { d in
+            let tv = try await FakeLG()
+            defer { tv.stop() }
+            tv.pointer.mutate { $0 = true }
+            let h = hub(d, port: Int(tv.port))
+            h.select(ip: ip)
+            #expect(await until { h.ready && tv.pings.get() >= 2 })
+            try await Task.sleep(for: .milliseconds(200))        // its answers are here
+            tv.pongs.mutate { $0 = false }
+            tv.dropsOnButton.mutate { $0 = true }
+            let start = ContinuousClock.now
+            #expect(await h.pressed(19) == false)
+            #expect(ContinuousClock.now - start < .seconds(2), "the closed socket tells, not the time limit")
+            tv.dropsOnButton.mutate { $0 = false }
+            try await Task.sleep(for: .seconds(2.5))             // the TV may be asked for a new socket by now
+            #expect(tv.buttons.get() == [NetTVProto.webosButton("UP")])
+        }
+    }
+
+    /// A button stuck in a socket that never opened: after "not sent" it doesn't go by the next one. The panel's own does.
+    @Test func aButtonThatFailedLateDoesNotComeBack() async throws {
+        for panel in [false, true] {
+            try await withDefaults { d in
+                let tv = try await FakeLG(), hole = try await BlackHole()
+                defer { tv.stop(); hole.stop() }
+                tv.pointer.mutate { $0 = true }
+                tv.pointerPort.mutate { $0 = hole.port }
+                let h = hub(d, port: Int(tv.port))
+                h.select(ip: ip)
+                #expect(await until { h.ready && hole.count > 0 })
+                if panel { h.key(19) } else { #expect(await h.pressed(19, within: 0.3) == false) }
+                try await Task.sleep(for: .seconds(2.1))         // a socket is asked for at most every 2 s
+                tv.pointerPort.mutate { $0 = nil }
+                hole.stop()                                      // only now the button fails
+                if panel {
+                    #expect(await until { tv.buttons.get() == [NetTVProto.webosButton("UP")] })
+                } else {
+                    try await Task.sleep(for: .milliseconds(700))
+                    #expect(tv.buttons.get().isEmpty)
+                    #expect(await h.pressed(20))
+                    #expect(await until { tv.buttons.get() == [NetTVProto.webosButton("DOWN")] })
+                }
+            }
+        }
+    }
+
+    /// Enter that gave up takes only itself away: the panel's Enter still goes.
+    @Test func thePanelsEnterStaysWhenAMiniAppsGivesUp() async throws {
+        for (code, uri) in [(Int32(66), NetTVProto.uriEnter), (67, NetTVProto.uriDelete)] {
+            try await withDefaults { d in
+                let tv = try await FakeLG()
+                defer { tv.stop() }
+                tv.waits.mutate { $0 = true }
+                let h = hub(d, port: Int(tv.port))
+                h.select(ip: ip)
+                #expect(await until { !tv.requests.get().isEmpty })
+                async let mini = h.pressed(code, within: 0.4)
+                try await Task.sleep(for: .milliseconds(100))
+                h.key(code)
+                let told = await mini
+                #expect(!told)
+                tv.letIn()
+                #expect(await until { tv.uris.contains(uri) })
+                try await Task.sleep(for: .milliseconds(200))
+                #expect(tv.uris.filter { $0 == uri }.count == 1)
+            }
+        }
+    }
+
+    /// HTTP TVs: a key whose turn came too late doesn't go after "not sent"; what is read after a key isn't waited for.
+    @Test func aKeyBehindASlowCommand() async throws {
+        try await withDefaults { d in
+            let h = NetTVHub(defaults: d, vault: nil, webosPorts: (1, 1))
+            let roku = NetTV(kind: .roku, ip: ip, name: "Demo Roku", model: "Roku")
+            h.remember([roku])
+            h.select(ip: ip, asking: false)
+            #expect(await until { h.state == .error })   // nobody there
+            try await Task.sleep(for: .seconds(3.1))     // a TV that has just not answered takes nothing for 3 s
+            #expect(h.send(roku) { try await Task.sleep(for: .milliseconds(600)) })
+            #expect(await h.pressed(19, within: 0.2) == false)
+            await h.flushSending(ip)
+            #expect(h.ready, "the key would have found nobody and taken the remote down")
+
+            let start = ContinuousClock.now
+            #expect(h.send(roku, {}, then: { try? await Task.sleep(for: .seconds(2)) }))
+            #expect(try await h.lastSent?.value == true)
+            #expect(ContinuousClock.now - start < .seconds(1.5))
+            h.select(ip: nil)
         }
     }
 
@@ -564,7 +791,7 @@ private final class OneTV: ATVTransporting, @unchecked Sendable {
 
     private final class NoCatt: QueueLaunching {
         final class Child: QueueProcess { func kill() {} }
-        func launch(_ executable: String, _ args: [String], onLine: @escaping @Sendable (String) -> Void,
+        func launch(_ executable: String, _ args: [String], direct: String?, onLine: @escaping @Sendable (String) -> Void,
                     onExit: @escaping @Sendable (Int32) -> Void) throws -> QueueProcess { Child() }
     }
 

@@ -14,7 +14,7 @@ permissions:
 jobs:
   pc:
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     outputs:
       count: ${{ steps.run.outputs.count }}
     steps:
@@ -65,7 +65,7 @@ jobs:
             if setup; then echo "it says installed, but can't start"; exit 1; fi
             grep -q "can't start yet" out.txt
           fi
-          sudo apt-get update -q && sudo apt-get install -yq libegl1 libgl1 libxkbcommon0 libxcb-cursor0 libdbus-1-3 libfontconfig1
+          sudo apt-get update -q && sudo apt-get install -yq desktop-file-utils libegl1 libgl1 libxkbcommon0 libxcb-cursor0 libdbus-1-3 libfontconfig1
           setup; setup
           if grep -q "can install them later" out.txt; then echo "adb or scrcpy is missing"; exit 1; fi
           test -x "$HOME/.local/bin/fling"
@@ -73,6 +73,28 @@ jobs:
           ls "$HOME/.local/share/fling/extension"/fling-firefox-*.zip
           cd "$HOME/.local/share/fling"
           QT_QPA_PLATFORM=offscreen venv/bin/python -c 'import catt, lz4.block, fling_app; print(fling_app.VERSION)'
+          desktop-file-validate "$HOME"/.local/share/applications/fling*.desktop
+      - name: The tests of the Linux parts, with what the installer brought
+        working-directory: desktop
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          "$RUNNER_TEMP/home/.local/share/fling/venv/bin/python" -X faulthandler -m unittest \
+            tests.test_linux_install tests.test_launcher tests.test_linux_tray tests.test_packaging
+      - name: It starts, one at a time, quits, and is removed without a trace but the settings
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          export HOME="$RUNNER_TEMP/home"
+          echo '{"first_run_done": true, "upd_check": false}' > "$HOME/.config/fling.json"
+          runs() { pgrep -cf "$HOME/.local/share/fling/fling_app.py" || true; }
+          "$HOME/.local/bin/fling" tray; sleep 10
+          "$HOME/.local/bin/fling" tray; sleep 5
+          [ "$(runs)" = 1 ] || { runs; cat "$HOME/.cache/fling/app.log"; exit 1; }
+          "$HOME/.local/bin/fling" uninstall
+          [ "$(runs)" = 0 ]
+          left="$(find "$HOME/.local" "$HOME/.config" "$HOME/.cache" -type f ! -name mimeinfo.cache ! -name 'fling.json*' ! -name tools.json ! -path '*/.cache/dconf/*')"   # dconf: GNOME's, from gsettings
+          [ -z "$left" ] || { echo "left behind: $left"; exit 1; }
 
   android:
     runs-on: ubuntu-latest

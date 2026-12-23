@@ -13,7 +13,6 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -134,18 +133,16 @@ public class WidgetConfigActivity extends Activity {
         stage = new FrameLayout(this) {
             @Override public boolean onInterceptTouchEvent(MotionEvent e) { return true; }
         };
-        GradientDrawable wall = new GradientDrawable(GradientDrawable.Orientation.TL_BR,       // a wallpaper of no colour in particular: transparency shows on it
-                ui.dark ? new int[]{0xFF39465E, 0xFF5A4763} : new int[]{0xFFAFC0DD, 0xFFDCC3DF});
-        wall.setCornerRadius(ui.dp(24));
-        stage.setBackground(wall);
+        stage.setBackground(wallpaper(ui, 24));
         stage.setPadding(ui.dp(12), ui.dp(14), ui.dp(12), ui.dp(14));
         stage.setContentDescription(what);
         stage.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         // a low screen (landscape, a split window, a large font): the picture scrolls with the rest
-        boolean roomy = getResources().getConfiguration().screenHeightDp >= SIZE[kind][1] + 430;
+        boolean roomy = getResources().getConfiguration().screenHeightDp
+                >= SIZE[kind][1] + 430 * Math.max(1f, getResources().getConfiguration().fontScale);
         if (roomy) page.addView(stage, ui.margins(Ui.lp(-1, -2), 14, 0, 14, 6));
 
-        ScrollView scroll = new ScrollView(this);
+        ScrollView scroll = ui.new Page();
         scroll.setFillViewport(true);
         scroll.setClipToPadding(false);
         LinearLayout body = ui.col();
@@ -157,11 +154,19 @@ public class WidgetConfigActivity extends Activity {
         page.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
         // under the thumb: what ends the screen
-        LinearLayout bar = ui.row();
+        final TextView reset = button(L.t("Сбросить"), 0, ui.accentInk, () -> { cur = new WidgetPrefs(); fill(); });
+        final TextView cancel = button(L.t("Отмена"), ui.tonal, ui.onTonal, this::finish), done = button(L.t("Сохранить"), ui.accent, ui.onAccent, this::save);
+        final ViewGroup bar;
+        if (getResources().getConfiguration().screenWidthDp / getResources().getConfiguration().fontScale < 260) {
+            bar = ui.new Wrap(true);                                 // large letters: on two lines
+            for (TextView k : new TextView[]{reset, cancel, done}) bar.addView(k);
+        } else {
+            bar = ui.row();
+            bar.addView(reset, new LinearLayout.LayoutParams(0, -2, 1));
+            bar.addView(cancel, ui.margins(new LinearLayout.LayoutParams(0, -2, 1), 8, 0, 0, 0));
+            bar.addView(done, ui.margins(new LinearLayout.LayoutParams(0, -2, 1.25f), 8, 0, 0, 0));
+        }
         bar.setPadding(pad, ui.dp(8), pad, ui.dp(10));
-        bar.addView(button(L.t("Сбросить"), 0, ui.accentInk, () -> { cur = new WidgetPrefs(); fill(); }), new LinearLayout.LayoutParams(0, -2, 1));
-        bar.addView(button(L.t("Отмена"), ui.tonal, ui.onTonal, this::finish), ui.margins(new LinearLayout.LayoutParams(0, -2, 1), 8, 0, 0, 0));
-        bar.addView(button(L.t("Сохранить"), ui.accent, ui.onAccent, this::save), ui.margins(new LinearLayout.LayoutParams(0, -2, 1.25f), 8, 0, 0, 0));
         page.addView(bar);
         fill();
     }
@@ -185,23 +190,43 @@ public class WidgetConfigActivity extends Activity {
 
     private void preview() {
         stage.removeAllViews();
-        float d = getResources().getDisplayMetrics().density;
-        int screen = Math.min(getResources().getConfiguration().screenWidthDp, 480);
-        int w = Math.min(SIZE[kind][0], screen - 2 * 14 - 2 * 12 - 4), h = SIZE[kind][1];
+        View v = picture(this, kind, cur, Math.min(getResources().getConfiguration().screenWidthDp, 480) - 2 * 14 - 2 * 12 - 4);
+        if (v != null) stage.addView(v, new FrameLayout.LayoutParams(v.getLayoutParams().width, v.getLayoutParams().height, Gravity.CENTER));
+    }
+
+    /** A wallpaper of no colour in particular: transparency shows on it. */
+    static GradientDrawable wallpaper(Ui ui, float radiusDp) {
+        GradientDrawable wall = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                ui.dark ? new int[]{0xFF39465E, 0xFF5A4763} : new int[]{0xFFAFC0DD, 0xFFDCC3DF});
+        wall.setCornerRadius(ui.dp(radiusDp));
+        return wall;
+    }
+
+    /** The widget as it will be, no wider than `room` dp, its size in its layout params; null: it can't be drawn. */
+    static View picture(Context c, int kind, WidgetPrefs p, int room) {
+        float d = c.getResources().getDisplayMetrics().density;
+        int w = Math.min(SIZE[kind][0], room), h = SIZE[kind][1];
         try {
-            Context home = getApplicationContext();                  // day or night as the home screen is, not as the app is set
-            View v = RemoteWidget.views(home, RemoteWidget.layoutOf(kind), w, h, sample(), cur, -1).apply(home, stage);
-            stage.addView(v, new FrameLayout.LayoutParams(Math.round(w * d), Math.round(h * d), Gravity.CENTER));
+            Context home = c.getApplicationContext();                // day or night as the home screen is, not as the app is set
+            View v = RemoteWidget.views(home, RemoteWidget.layoutOf(kind), w, h, sample(c, p), p, -1).apply(home, new FrameLayout(home));
+            v.setLayoutParams(new FrameLayout.LayoutParams(Math.round(w * d), Math.round(h * d)));
+            return v;
         } catch (Exception e) {
             Diag.log("widget", "preview: " + e);
+            return null;
         }
     }
 
     /** The widget's own TV under its own name, with a level and an app to show: what each switch
-     *  hides must be there to be hidden. A TV that is gone, or none at all, is shown as it is. */
-    private RemoteWidget.Shown sample() {
-        RemoteWidget.Shown s = RemoteWidget.Shown.of(this, cur);
-        if (s.gone || s.host == null) return s;
+     *  hides must be there to be hidden. A TV that is gone is shown as it is; none chosen yet: any TV. */
+    private static RemoteWidget.Shown sample(Context c, WidgetPrefs p) {
+        RemoteWidget.Shown s = RemoteWidget.Shown.of(c, p);
+        if (s.gone) return s;
+        if (s.host == null) {
+            s.host = "";
+            s.name = L.t("Телевизор");
+            for (int i = 0; i < 4; i++) s.tiles.add(TvApps.TV_APPS[i]);
+        }
         s.line = null;
         s.dot = WidgetState.ONLINE;
         s.power = 1;
@@ -232,7 +257,7 @@ public class WidgetConfigActivity extends Activity {
         section(L.t("Телевизор"));
         LinearLayout c = card();
         String chosen = prefs.getString("host", null);
-        c.addView(choice(L.t("Как в приложении"), chosen == null ? null : tvs.get(chosen), !cur.pinned(), false, () -> pick("", "")));
+        c.addView(choice(L.t("Тот, что выбран в приложении"), chosen == null ? null : tvs.get(chosen), !cur.pinned(), false, () -> pick("", "")));
         for (Map.Entry<String, String> e : tvs.entrySet())
             c.addView(choice(e.getValue(), null, e.getKey().equals(cur.host), false, () -> pick(e.getKey(), e.getValue())));
         if (cur.pinned() && !tvs.containsKey(cur.host)) {
@@ -255,7 +280,7 @@ public class WidgetConfigActivity extends Activity {
         if (!slot && !power && !seek && !nav) return;
         section(L.t("Кнопки"));
         LinearLayout c = card();
-        if (slot) segments(c, L.t("Главная кнопка"), new String[]{L.t("Пауза"), L.t("Без звука"), L.t("Домой")},
+        if (slot) segments(c, L.t("Выделенная кнопка"), new String[]{L.t("Пауза"), L.t("Без звука"), L.t("Домой")},
                 java.util.Arrays.asList(WidgetPrefs.SLOTS).indexOf(cur.slot), i -> cur.slot = WidgetPrefs.SLOTS[i]);
         if (power) c.addView(toggle(L.t("Кнопка питания"), null, cur.power, on -> cur.power = on));
         if (seek) c.addView(toggle(L.t("Перемотка"), null, cur.seek, on -> cur.seek = on));
@@ -279,7 +304,7 @@ public class WidgetConfigActivity extends Activity {
             for (String[] k : known) there |= same(k, mine);
             if (!there) known.add(mine);
         }
-        if (known.isEmpty()) { c.addView(note(L.t("Приложения появятся, когда вы откроете FlingPort"), ui.mute)); return; }
+        if (known.isEmpty()) { c.addView(note(L.t(host == null ? "Выберите ТВ" : "Список приложений появится после связи с ТВ."), ui.mute)); return; }
         for (String[] app : known) {
             int at = -1;
             for (int i = 0; i < cur.apps.size(); i++) if (same(cur.apps.get(i), app)) at = i;
@@ -299,7 +324,7 @@ public class WidgetConfigActivity extends Activity {
         LinearLayout c = card();
         c.addView(toggle(L.t("Название ТВ"), null, cur.showName, on -> cur.showName = on));
         c.addView(toggle(L.t("Громкость"), null, cur.showVol, on -> cur.showVol = on));
-        c.addView(toggle(L.t("Связь"), null, cur.showLink, on -> cur.showLink = on));
+        c.addView(toggle(L.t("Подключение"), null, cur.showLink, on -> cur.showLink = on));
         c.addView(toggle(L.t("Что открыто"), null, cur.showApp, on -> cur.showApp = on));
     }
 
@@ -311,7 +336,7 @@ public class WidgetConfigActivity extends Activity {
             c.addView(note(L.t("Тему и цвет виджета можно менять с Android 12."), ui.mute));
             return;
         }
-        segments(c, L.t("Тема"), new String[]{L.t("Авто"), L.t("Светлая"), L.t("Тёмная"), L.t("Системная")},
+        segments(c, L.t("Тема"), new String[]{L.t("Как в приложении"), L.t("Светлая"), L.t("Тёмная"), L.t("Системная")},
                 java.util.Arrays.asList(WidgetPrefs.THEMES).indexOf(cur.theme), i -> cur.theme = WidgetPrefs.THEMES[i]);
         final boolean own = !cur.accent.equals("app");
         caption(c, L.t("Цвет"));
@@ -368,8 +393,23 @@ public class WidgetConfigActivity extends Activity {
         return seg;
     }
 
+    /** Do these stand side by side with every word whole? Segments share the width evenly. */
+    private boolean fits(String[] items) {
+        float room = (Math.min(getResources().getConfiguration().screenWidthDp, 480) - 2 * 16 - 2 * 8 - 8) * getResources().getDisplayMetrics().density / items.length - 2 * ui.dp(6);
+        Paint p = ui.text("", 14, 0, true).getPaint();
+        for (String item : items) for (String word : item.split("[ \\-]")) if (p.measureText(word) > room) return false;
+        return true;
+    }
+
     private void segments(LinearLayout c, String name, String[] items, int selected, java.util.function.IntConsumer on) {
         caption(c, name);
+        if (!fits(items)) {                                           // a large font, long words: one under another, none broken in two
+            for (int i = 0; i < items.length; i++) {
+                final int at = i;
+                c.addView(choice(items[i], null, i == Math.max(0, selected), false, () -> { on.accept(at); fill(); }));
+            }
+            return;
+        }
         c.addView(tall(ui.segmented(items, Math.max(0, selected), i -> { on.accept(i); preview(); })), ui.margins(Ui.lp(-1, -2), 8, 0, 8, 8));
     }
 
@@ -426,7 +466,7 @@ public class WidgetConfigActivity extends Activity {
         r.addView(mark, Ui.lp(ui.dp(24), ui.dp(24)));
         TextView t = ui.text(title, 16, ui.fg, on);
         t.setPadding(ui.dp(14), 0, ui.dp(8), 0);
-        t.setMaxLines(2);
+        t.setMaxLines(5);
         t.setEllipsize(android.text.TextUtils.TruncateAt.END);
         r.addView(t, Ui.lpW(1));
         if (trail != null && !trail.isEmpty()) {
@@ -472,12 +512,10 @@ public class WidgetConfigActivity extends Activity {
     }
 
     private TextView button(String label, int fill, int ink, Runnable on) {
-        TextView b = ui.text(label, 15, ink, true);
+        TextView b = ui.new Fit(label, 15, ink, true, 1);                // a long word at a large font: smaller, not cut
         b.setGravity(Gravity.CENTER);
         b.setMinHeight(ui.dim(R.dimen.tap));
         b.setPadding(ui.dp(8), ui.dp(12), ui.dp(8), ui.dp(12));
-        b.setMaxLines(1);
-        b.setAutoSizeTextTypeUniformWithConfiguration(11, 15, 1, TypedValue.COMPLEX_UNIT_SP);   // a long word at a large font: smaller, not cut
         b.setBackground(ui.rippleRound(fill, ui.dimDp(R.dimen.btn_radius)));
         b.setOnClickListener(v -> on.run());
         return b;

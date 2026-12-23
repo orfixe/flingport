@@ -4,10 +4,14 @@
  * translated, anything else is shown as it is. Steps run in order:
  *   { key: "HOME" }   { volume: 25 }   { launch: "https://..." }   { wait: 500 }  (ms)
  *   { quiet: 10 }     this volume; the same key then brings the old one back
+ *
+ * flingport.state().can says what the chosen TV takes: a key that can do nothing there is not shown, and
+ * a step that can't is passed over. Without `can` (the Mac) every key is there.
  */
 Module.register("MMM-FlingPortKeys", {
   defaults: {
-    // Volume presets live in MMM-FlingPortVolume; keep quick keys to launch / media / home.
+    // Not to be changed: whoever has not set up keys of their own has these. What the card starts with
+    // today when it is added is in own.json.
     keys: [
       { name: "MOVIE", icon: "film", steps: [{ launch: "https://www.youtube.com/" }, { volume: 25 }] },
       { name: "PAUSE", icon: "play", steps: [{ key: "PLAY_PAUSE" }] },
@@ -51,6 +55,7 @@ Module.register("MMM-FlingPortKeys", {
     const row = document.createElement("div");
     row.className = "fpkeys-row";
     const keys = Array.isArray(this.config.keys) ? this.config.keys.slice(0, 8) : [];
+    this.row = row;
     this.rows = keys.map(k => {
       const b = document.createElement("button"), label = document.createElement("span");
       const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -72,13 +77,25 @@ Module.register("MMM-FlingPortKeys", {
     return box;
   },
 
+  // can this step do anything on the chosen TV? (fling_widgettv.key_works decides the same way)
+  works(s) {
+    const can = this.tv.can;
+    if (!can || !s) return !!s;
+    if (s.key) return can.keys.includes(String(s.key).toUpperCase().replace(/^KEYCODE_/, ""));
+    if (s.launch) return can.launch === true || can.launch === "page" && !/^https:\/\/[^/]+\/?$/.test(s.launch);
+    if (typeof s.volume === "number" || typeof s.quiet === "number") return can.volume;
+    return false;
+  },
+
   async run(k) {
     if (this.busy) return;
     this.busy = true;
     this.again = null;
     this.paint();
     try {
-      for (const step of Array.isArray(k.steps) ? k.steps.slice(0, 20) : []) await this.step(step);
+      for (const step of Array.isArray(k.steps) ? k.steps.slice(0, 20) : []) {
+        if (typeof step.wait === "number" || this.works(step)) await this.step(step);
+      }
     } catch (e) {
       this.again = k;
     }
@@ -111,10 +128,16 @@ Module.register("MMM-FlingPortKeys", {
     const c = [n >> 16, n >> 8 & 255, n & 255], a = x => "rgba(" + c.join(",") + "," + x + ")";
     const css = this.box.style;
     css.setProperty("--fpk-accent", a(1));
-    css.setProperty("--fpk-on", c[0] * .299 + c[1] * .587 + c[2] * .114 > 150 ? "#000" : "#fff");
     css.setProperty("--fpk-key", a(theme.dark === false ? .16 : .24));
     css.setProperty("--fpk-over", a(theme.dark === false ? .28 : .36));
     this.box.className = "fpkeys" + (s.motion === true ? " fpkeys-move" : "");
+    let shown = 0;
+    for (const { k, b } of this.rows) {
+      const steps = Array.isArray(k.steps) ? k.steps : [];
+      b.hidden = steps.length > 0 && !steps.some(x => this.works(x));
+      if (!b.hidden) shown++;
+    }
+    this.row.style.setProperty("--fpk-cols", shown === 4 ? 2 : Math.min(3, Math.max(1, shown)));
     for (const { k, b, label } of this.rows) {
       const quiet = (k.steps || []).some(x => typeof x.quiet === "number") && this.before !== null;
       let name = String(k.name || "");
@@ -124,7 +147,7 @@ Module.register("MMM-FlingPortKeys", {
       b.disabled = this.busy || away;
       b.classList.toggle("fpkeys-on", quiet);
     }
-    this.say.hidden = !this.again && !away;
+    this.say.hidden = !this.again && (!away || s.told === true);      // "Now on TV" says it already
     this.say.disabled = !this.again;
     this.say.textContent = this.translate(this.again ? "AGAIN" : String(s.tv && s.tv.name || "").trim() ? "AWAY" : "NO_TV");
   }

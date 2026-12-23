@@ -125,19 +125,30 @@ always an Android TV, even when it also speaks DLNA or DIAL.
 
 ## Behind a VPN
 
-- **Past the tunnel, through the Mac's own card:** the Android TV remote, the online check, the
+- **Past the tunnel, through the Mac's own card:** the Android TV remote, the WebSocket remotes of
+  Samsung and LG (`TVSocket`; the system's way when the card doesn't get there), the online check, the
   certificate checks, SSDP, plain HTTP to a home address (Roku, Philips, Panasonic, Kodi, DLNA,
   the Samsung and LG descriptions).
-- **Not past it:** the two WebSocket remotes (Samsung, LG) and the two outside programs (`catt`,
-  `adb`) go the system's way. When a VPN has taken the home network and the TV itself answers, the
+- **Not past it:** the two outside programs (`catt`, `adb`) go the system's way. When a VPN has taken the home network and the TV itself answers, the
   panel names the VPN instead of "off or on another network".
+
+## When a TV is silent
+
+- **The reason**, from this Mac's own cards and routes (`TVSilence.swift`, nothing is sent): no network,
+  the TV on another network, a VPN that took the home network, macOS keeping FlingPort off the local
+  network, or the TV itself off. Shown only after two missed checks; for a tailnet address or a name the
+  Mac can't tell, and the old general line stays.
+- **An LG whose socket was found dead** (three pings unanswered, about 20 s) is connected again while the
+  TV answers: at most every 30 s, three times, only with its kept key. A Samsung already was.
 
 ## Known gaps
 
-1. **Samsung and LG remotes under a VPN that takes the home network** don't connect: their
-   WebSocket would have to be carried over a connection bound to the Mac's card.
-2. **Casting and ADB under such a VPN** likewise: both are other programs with their own sockets.
-3. **Mini apps:** a key for a Samsung, LG or Roku counts as sent before the TV answers; the mini app
-   waits 5 s, the volume up to 12 s.
-4. **Philips sets with Android TV** (HTTPS on 1926 with its own pairing) are driven only as
+1. **Casting and ADB under a VPN that takes the home network** don't connect: both are other
+   programs with their own sockets.
+2. **Mini apps and desktop remotes:** a key counts as sent once the TV has it: Roku and the other HTTP
+   TVs answer the request, a Samsung or LG answers a ping sent after the key. A set that has
+   answered no ping yet (the first goes 5 s after connecting) can't be asked, so there "it went out" still has to do. At most 3.5 s; a key that waited for
+   the link and didn't go by then is dropped. The panel's own keys and typing don't wait. The mini app
+   itself waits 5 s, the volume up to 12 s.
+3. **Philips sets with Android TV** (HTTPS on 1926 with its own pairing) are driven only as
    Android TVs.

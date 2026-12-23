@@ -67,7 +67,7 @@ public struct DeskRemote: Equatable, Sendable {
 
     /// nil when it isn't FlingPort that answered.
     public static func parse(_ data: Data) -> DeskRemote? {
-        guard let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any], o["app"] as? String == "fling",
+        guard let o = try? SafeJSON.object(with: data) as? [String: Any], o["app"] as? String == "fling",
               o["muted"] != nil else { return nil }
         return DeskRemote(tv: o["tv"] as? String, online: o["online"] as? Bool,
                           seenAgo: o["seen_ago"] as? Double, on: o["on"] as? Bool,
@@ -150,7 +150,7 @@ public struct DeskRemote: Equatable, Sendable {
     /// The app's answer to a key: nil when it went.
     public static func failure(status: Int, body: Data) -> Failure? {
         if status == 200 { return nil }
-        let o = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
+        let o = try? SafeJSON.object(with: body) as? [String: Any]
         return (o?["code"] as? String).flatMap(Failure.init) ?? .notSent
     }
 

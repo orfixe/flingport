@@ -10,13 +10,19 @@ public protocol SamsungTokenStore: AnyObject {
     func setToken(_ token: String, for key: String)
     /// Port: with everything known about the TV (the key vault finds it by MAC or address).
     func token(for tv: SamsungTV) -> String?
-    /// Port: the TV let this Mac in; `token` when it handed one out.
-    func accepted(_ tv: SamsungTV, token: String?)
+    /// Port: the token as it may be sent to where the TV is now, and the certificate the TV must show first.
+    func kept(for tv: SamsungTV) -> KeptTVKey
+    /// Port: the TV let this Mac in; `token` when it handed one out, `pin` the certificate it showed, `sent`: with
+    /// the token kept for it.
+    func accepted(_ tv: SamsungTV, token: String?, pin: String, sent: Bool)
 }
 
 public extension SamsungTokenStore {
     func token(for tv: SamsungTV) -> String? { token(for: tv.tokenKey) }
-    func accepted(_ tv: SamsungTV, token: String?) { if let token { setToken(token, for: tv.tokenKey) } }
+    /// A store that keeps no addresses: a token is known only as one that may be sent.
+    func kept(for tv: SamsungTV) -> KeptTVKey { KeptTVKey(key: token(for: tv).flatMap { $0.isEmpty ? nil : $0 }) }
+    func accepted(_ tv: SamsungTV, token: String?, pin: String, sent: Bool) { if let token { setToken(token, for: tv.tokenKey) } }
+    func accepted(_ tv: SamsungTV, token: String?) { accepted(tv, token: token, pin: "", sent: true) }
 }
 
 public final class DefaultsSamsungTokens: SamsungTokenStore {
@@ -42,7 +48,7 @@ public final class MemorySamsungTokens: SamsungTokenStore {
 /// The TV speaks first: `ms.channel.connect` (in, with a token the first time)
 /// or `ms.channel.unauthorized` (Deny). While it shows "Allow?" the socket is
 /// open but silent — that's `.waiting`. wss://TV:8002 first; a 2016 set without
-/// TLS gets ws://TV:8001.
+/// TLS gets ws://TV:8001, never with the token, and never a TV that was let in over TLS (TVPin.swift).
 @MainActor
 public final class SamsungRemote {
     public enum State: Equatable, Sendable { case off, connecting, waiting, ready, denied, error }
@@ -53,7 +59,17 @@ public final class SamsungRemote {
     public var onState: ((State) -> Void)?
 
     /// The current TV already let FlingPort in: connecting asks nothing on its screen.
-    public var hasToken: Bool { tv.flatMap { tokens.token(for: $0) }.map { !$0.isEmpty } ?? false }
+    public var hasToken: Bool { tv.map { !(tokens.kept(for: $0).key ?? "").isEmpty } ?? false }
+
+    /// Whether a TV that shows another certificate than before may be asked to show "Allow?": a person chose to
+    /// connect; the app connects by itself (once, until the TV lets this Mac in); a key that must not ask.
+    enum Asking { case yes, once, never }
+
+    /// A key is kept for this TV, but not sent to where it is now: why it asks again (`TVKeyText.again`).
+    public private(set) var heldBack = false
+    private var sentToken = false
+    private var asking = Asking.yes
+    private var asked: Set<String> = []
     public var onApps: (() -> Void)?
 
     private let tokens: SamsungTokenStore
@@ -78,18 +94,26 @@ public final class SamsungRemote {
         self.waitForAllow = waitForAllow
     }
 
-    public func connect(_ tv: SamsungTV, plain: Bool = false) {
+    public func connect(_ tv: SamsungTV, plain: Bool = false) { connect(tv, plain: plain, asking: .yes) }
+
+    /// `ask`: without the token kept for this TV, so that the TV itself asks.
+    func connect(_ tv: SamsungTV, plain: Bool = false, asking: Asking, ask: Bool = false) {
         teardown()
+        let kept = tokens.kept(for: tv)
+        let token = ask || plain ? nil : kept.key
+        self.asking = asking
+        heldBack = ask || kept.heldBack
+        sentToken = token != nil
         if self.tv?.tokenKey != tv.tokenKey { apps = [] }
         self.tv = tv
         triedPlain = plain
         generation += 1
         let gen = generation
-        guard let url = SamsungProtocol.remoteURL(host: tv.ip, token: tokens.token(for: tv),
+        guard let url = SamsungProtocol.remoteURL(host: tv.ip, token: token,
                                                   plain: plain, tlsPort: tlsPort, plainPort: plainPort)
         else { state = .error; return }
         // port: through the Mac's own card when a VPN is up, else as before (TVSocket.swift)
-        let task = TVSocket(url: url, host: tv.ip, onOpen: { [weak self] in
+        let task = TVSocket(url: url, host: tv.ip, pin: token == nil ? "" : kept.pin, onOpen: { [weak self] in
             Task { @MainActor in self?.handle(.opened, gen: gen) }
         })
         self.task = task
@@ -110,7 +134,7 @@ public final class SamsungRemote {
     func resume(_ tv: SamsungTV) {
         guard self.tv == nil else { return }
         self.tv = tv
-        if hasToken { connect(tv) }
+        if hasToken { connect(tv, asking: .once) }
     }
 
     public func close() {
@@ -156,6 +180,12 @@ public final class SamsungRemote {
         return true
     }
 
+    /// Has the TV read what was sent so far (`TVSocket.arrived`)? nil: this TV can't be asked.
+    func arrived(within limit: TimeInterval) async -> Bool? {
+        guard state == .ready, let task else { return false }
+        return await task.arrived(within: limit)
+    }
+
     // MARK: - plumbing
 
     private func receive(_ task: TVSocket, gen: Int) {
@@ -187,7 +217,10 @@ public final class SamsungRemote {
         switch SamsungProtocol.parse(text) {
         case .connected(let token):
             timer?.cancel(); timer = nil
-            if let tv { tokens.accepted(tv, token: token) }      // port: key vault
+            if let tv {                                          // port: key vault
+                asked.remove(tv.ip)
+                tokens.accepted(tv, token: token, pin: task?.seenPin ?? "", sent: sentToken)
+            }
             state = .ready
             send(SamsungProtocol.installedAppsMessage)
         case .unauthorized:
@@ -225,8 +258,17 @@ public final class SamsungRemote {
     }
 
     private func fallbackOrError() {
-        if !triedPlain, let tv {
-            connect(tv, plain: true)
+        if let tv, let task, task.otherCertificate {
+            // a new certificate, or somebody else at the TV's address: the token stays here
+            ATVLog.shared.log("samsung", "\(tv.ip) shows another certificate: the token wasn't sent")
+            if asking == .yes || (asking == .once && !asked.contains(tv.ip)) {
+                asked.insert(tv.ip)
+                connect(tv, asking: asking, ask: true)
+            } else {
+                teardown(); heldBack = true; state = .error
+            }
+        } else if !triedPlain, let tv, !tokens.kept(for: tv).known {
+            connect(tv, plain: true, asking: asking)
         } else {
             teardown(); state = .error
         }

@@ -195,12 +195,13 @@ final class LangPacks {
         return phoneTag;
     }
 
-    /** The first run: the row that is already chosen is the language FlingPort detected. Tapping it
-     *  changes nothing, so nothing is saved and FlingPort goes on following the phone; any other
-     *  row, or a language chosen before, is saved as its code. Returns what to save, null = nothing. */
-    static String firstRunChoice(String pref, String shownNow, String tapped) {
-        boolean following = pref == null || pref.isEmpty() || "auto".equals(pref);
-        return following && tapped != null && tapped.equals(shownNow) ? null : tapped;
+    /** Is FlingPort in the phone's language, whichever that is? */
+    static boolean follows(String pref) { return pref == null || pref.isEmpty() || "auto".equals(pref); }
+
+    /** The first run: "As in the system" ("auto") is how it is already, so nothing is saved; a language's
+     *  own row is saved as its code, the phone's own language too. Returns what to save, null = nothing. */
+    static String firstRunChoice(String pref, String tapped) {
+        return "auto".equals(tapped) && follows(pref) ? null : tapped;
     }
 
     static String of(String code, String russian) {

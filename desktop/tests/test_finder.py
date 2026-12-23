@@ -425,7 +425,8 @@ class Window(Base):
         self.assertEqual(line(), "Не найдено")
         s.devices = []
         w.sync()
-        self.assertEqual(line(), A.D.SAID["none"])
+        self.assertEqual(line(), "")                          # the heading says it, once
+        self.assertEqual(w.nothing.text().replace("\u00a0", " "), A.D.SAID["none"])
         self.assertFalse(w.again.isVisible())                 # the button below says it in words
         self.assertTrue(w.empty.isVisible())
         self.assertIsNotNone(w.howto.movie)

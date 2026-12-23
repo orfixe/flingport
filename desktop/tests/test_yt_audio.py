@@ -199,7 +199,7 @@ class AfterCastTest(unittest.TestCase):
             last_error=None, media=mock.Mock(), changed=mock.Mock(), _set=mock.Mock(), _yt_audio=mock.Mock())
         st.media.start_for.return_value = None
 
-        def catt(args, timeout=25, after=None):
+        def catt(args, timeout=25, after=None, run=None):
             st.last_error = error
             after()
         st._catt = catt
@@ -217,6 +217,74 @@ class AfterCastTest(unittest.TestCase):
         self.cast(URL, None).assert_not_called()
         self.cast(URL, "ru.3", error="Телевизор не ответил.").assert_not_called()
         self.cast("https://example.com/video.mp4", "ru.3").assert_not_called()
+
+
+class WithoutYtdlpTest(unittest.TestCase):
+    """youtube_play: YouTube breaks yt-dlp every few months, and catt asks it before it starts the TV's own
+    YouTube app, which needs the video's id alone. No TV and no network: catt and the Cast link are stand-ins."""
+    ARGS = ["cast", URL]
+
+    def play(self, error=None, cast=None, start=None):
+        cast = cast or mock.Mock(available=True)
+        with mock.patch.object(A, "catt_run", side_effect=A.CattError(error) if error else None) as catt, \
+                mock.patch.object(A, "CAST", cast):
+            try:
+                A.youtube_play("192.0.2.10", self.ARGS, "demoVideo01", start)
+                said = None
+            except A.CattError as e:
+                said = str(e)
+        catt.assert_called_once_with(["-d", "192.0.2.10", *self.ARGS], timeout=120)
+        return cast.play_youtube, said
+
+    def test_catt_alone_when_it_works(self):
+        direct, said = self.play()
+        direct.assert_not_called()
+        self.assertIsNone(said)
+
+    def test_the_tv_is_asked_when_ytdlp_fails(self):
+        for error in ("Remote resource not found", "yt-dlp extractor failed"):
+            direct, said = self.play(error, start=42)
+            direct.assert_called_once_with("192.0.2.10", "demoVideo01", 42)
+            self.assertIsNone(said)
+
+    def test_other_errors_stay(self):
+        direct, said = self.play("ТВ не ответил. Включите его и попробуйте ещё раз.")
+        direct.assert_not_called()
+        self.assertIn("не ответил", said)
+
+    def test_the_first_error_is_told_when_both_fail(self):
+        cast = mock.Mock(available=True)
+        cast.play_youtube.side_effect = OSError("no route")
+        self.assertEqual(self.play("yt-dlp extractor failed", cast)[1], "yt-dlp extractor failed")
+        self.assertEqual(self.play("yt-dlp extractor failed", mock.Mock(available=False))[1], "yt-dlp extractor failed")
+
+    def test_catts_words_are_the_ones_looked_for(self):
+        """The errors are told apart by catt's own text: a new catt that says it otherwise shows here."""
+        import inspect
+        from catt import stream_info
+        for text in A.YTDLP_FAILED:
+            self.assertIn(text, inspect.getsource(stream_info))
+
+    def link(self, states):
+        cc, link = mock.Mock(), A.CastLink()
+        link.ip, link.cc = "192.0.2.10", cc
+        link.info = mock.Mock(side_effect=[{}] + states)
+        return link, cc
+
+    def test_the_id_and_the_position_go_to_the_tv(self):
+        link, cc = self.link([{"content_id": "old", "state": "PLAYING"}, {"content_id": "demoVideo01", "state": "BUFFERING"},
+                              {"content_id": "demoVideo01", "state": "PLAYING"}])
+        with mock.patch("pychromecast.controllers.youtube.YouTubeController") as yt, mock.patch.object(A.time, "sleep"):
+            link.play_youtube("192.0.2.10", "demoVideo01", 42.7)
+        yt().play_video.assert_called_once_with("demoVideo01")
+        cc.media_controller.seek.assert_called_once_with(42)
+        cc.unregister_handler.assert_called_once_with(yt())
+
+    def test_from_the_beginning_nothing_is_waited_for(self):
+        link, cc = self.link([])
+        with mock.patch("pychromecast.controllers.youtube.YouTubeController"):
+            link.play_youtube("192.0.2.10", "demoVideo01")
+        cc.media_controller.seek.assert_not_called()
 
 
 if __name__ == "__main__":

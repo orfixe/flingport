@@ -44,6 +44,9 @@ public final class ATVReconnector {
     public var onPhase: ((TVLinkPhase) -> Void)?
     public private(set) var host: String?
     private var backoff = ReconnectBackoff()
+    /// Sessions in a row that ended soon after they came up: each makes the first wait longer.
+    private var brief = 0
+    private var upAt: Date?
     private var task: Task<Void, Never>?
     private var run = 0
     private let sleep: @Sendable (TimeInterval) async throws -> Void
@@ -65,13 +68,18 @@ public final class ATVReconnector {
         endRun()
         self.host = host
         backoff.reset()
+        if phase != .up { upAt = now() }
         phase = .up
     }
 
     /// The TV dropped the session, or a command found it down: try again after the next wait.
     /// A second call while attempts are scheduled changes nothing.
     public func dropped(host: String, connect: @escaping Connect) {
-        if self.host != host { endRun(); backoff.reset() }
+        if self.host != host { endRun(); backoff.reset(); brief = 0; upAt = nil }
+        if phase == .up, let at = upAt {
+            brief = abs(now().timeIntervalSince(at)) < ReconnectBackoff.cap ? brief + 1 : 0
+            for _ in 1..<max(brief, 1) { _ = backoff.take() }
+        }
         self.host = host
         if case .connecting = phase {} else { phase = .connecting(since: now()) }
         guard task == nil else { return }
@@ -81,6 +89,7 @@ public final class ATVReconnector {
     /// "Reconnect": an attempt now, the waits from 1 s again.
     public func reconnectNow(host: String, connect: @escaping Connect) {
         endRun()
+        brief = 0
         self.host = host
         backoff.reset()
         phase = .connecting(since: now())

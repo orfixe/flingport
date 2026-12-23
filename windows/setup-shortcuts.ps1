@@ -7,24 +7,55 @@ param([switch]$Remove)
 $ErrorActionPreference = 'Stop'
 $Here = $PSScriptRoot
 $Exe = Join-Path $Here 'Fling.exe'
-$Lnk = Join-Path ([Environment]::GetFolderPath('Programs')) 'Fling.lnk'
+$Lnk = Join-Path ([Environment]::GetFolderPath('Programs')) 'FlingPort.lnk'
+$OldLnk = Join-Path ([Environment]::GetFolderPath('Programs')) 'Fling.lnk'      # the name until 0.8.8
+$SendTo = Join-Path ([Environment]::GetFolderPath('SendTo')) 'FlingPort - TV.lnk'
 $Bin = Join-Path $env:LOCALAPPDATA 'Fling\bin'
 
+# The user's PATH as it is written, %VARIABLES% included: [Environment]::GetEnvironmentVariable expands
+# them, and writing that back would fix them for good.
+function Get-UserPath($Key = 'Environment') {
+  $k = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($Key)
+  if (-not $k) { return '' }
+  try { [string]$k.GetValue('Path', '', 'DoNotExpandEnvironmentNames') } finally { $k.Close() }
+}
+function Set-UserPath($value, $Key = 'Environment') {
+  $k = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($Key)
+  try { $k.SetValue('Path', [string]$value, 'ExpandString') } finally { $k.Close() }
+  if ($Key -eq 'Environment') { [Environment]::SetEnvironmentVariable('FlingPathChanged', $null, 'User') }  # tells Windows
+}
+
 if ($Remove) {
-  Remove-Item $Lnk -Force -ErrorAction SilentlyContinue
+  Remove-Item $Lnk, $OldLnk, $SendTo -Force -ErrorAction SilentlyContinue
   Remove-Item 'HKCU:\Software\Classes\SystemFileAssociations\.apk\shell\FlingInstallApk' -Recurse -Force -ErrorAction SilentlyContinue
+  # "Cast to TV with FlingPort" (desktop\fling_explorer.py), whatever file types it was switched on for
+  foreach ($t in Get-ChildItem 'HKCU:\Software\Classes\SystemFileAssociations' -ErrorAction SilentlyContinue) {
+    $verb = "$($t.PSPath)\shell\FlingPortCast"
+    if (-not (Test-Path -LiteralPath $verb)) { continue }
+    Remove-Item -LiteralPath $verb -Recurse -Force -ErrorAction SilentlyContinue
+    foreach ($left in "$($t.PSPath)\shell", $t.PSPath) {      # made for this line only
+      $k = Get-Item -LiteralPath $left -ErrorAction SilentlyContinue
+      if ($k -and $k.SubKeyCount -eq 0 -and $k.ValueCount -eq 0) { Remove-Item -LiteralPath $left -Force -ErrorAction SilentlyContinue }
+    }
+  }
+  Remove-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run' -Name Fling -ErrorAction SilentlyContinue
   Remove-Item $Bin -Recurse -Force -ErrorAction SilentlyContinue
-  $p = [Environment]::GetEnvironmentVariable('Path', 'User')
-  [Environment]::SetEnvironmentVariable('Path', (($p -split ';') | Where-Object { $_ -and $_ -ne $Bin }) -join ';', 'User')
+  Set-UserPath ((((Get-UserPath) -split ';') | Where-Object { $_ -and $_ -ne $Bin }) -join ';')
   Remove-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name Fling -ErrorAction SilentlyContinue
   Write-Host 'Shortcuts removed. Delete this folder to remove FlingPort completely.'
   return
 }
 if (-not (Test-Path $Exe)) { throw "Fling.exe not found next to this script ($Here)" }
 
-$s = (New-Object -ComObject WScript.Shell).CreateShortcut($Lnk)
+Remove-Item $OldLnk -Force -ErrorAction SilentlyContinue
+$sh = New-Object -ComObject WScript.Shell
+$s = $sh.CreateShortcut($Lnk)
 $s.TargetPath = $Exe; $s.Arguments = 'show'; $s.WorkingDirectory = $Here
 $s.IconLocation = "$Exe,0"; $s.Description = 'FlingPort - cast to Chromecast / Google TV and control the TV'
+$s.Save()
+# Explorer: Send to -> "FlingPort - TV" (fling send: installs APKs, plays media, copies the rest)
+$s = $sh.CreateShortcut($SendTo)
+$s.TargetPath = $Exe; $s.Arguments = 'send'; $s.WorkingDirectory = $Here; $s.IconLocation = "$Exe,0"
 $s.Save()
 
 # Explorer: right-click an .apk -> "Install on TV (FlingPort)" (fling install-apk)
@@ -47,9 +78,9 @@ if ($a.Count) { Start-Process -FilePath '__EXE__' -ArgumentList $a } else { Star
 '@
 [IO.File]::WriteAllText($run, $runBody.Replace('__EXE__', $exeLit), [Text.UTF8Encoding]::new($true))
 "@echo off`r`npowershell -NoProfile -ExecutionPolicy Bypass -File `"%~dp0fling-run.ps1`" %*`r`n" | Set-Content -Encoding ascii (Join-Path $Bin 'fling.cmd')
-$p = [Environment]::GetEnvironmentVariable('Path', 'User')
+$p = Get-UserPath
 if (-not (($p -split ';') -contains $Bin)) {
-  [Environment]::SetEnvironmentVariable('Path', (($p, $Bin) -join ';').TrimStart(';'), 'User')
+  Set-UserPath (($p, $Bin) -join ';').TrimStart(';')
 }
 Write-Host "Start menu: FlingPort  -  command: fling (new terminals)"
 Start-Process $Exe -ArgumentList 'show'

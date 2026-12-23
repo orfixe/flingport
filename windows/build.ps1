@@ -35,6 +35,10 @@ if ($PSVersionTable.PSVersion.Major -lt 6) {
       $_ -and $_ -notmatch 'microsoft\.powershell_|\\Documents\\PowerShell\\|\\Program Files\\PowerShell\\' }) -join ';'
 }
 $ErrorActionPreference = 'Stop'
+# The release key's password (release.ps1) is for fling-sign alone: pip, PyInstaller and the build scripts of the
+# Rust crates run other people's code and would find it in the environment they inherit.
+$SignPw = $env:FLING_SIGN_PASSWORD
+Remove-Item Env:FLING_SIGN_PASSWORD -ErrorAction SilentlyContinue
 $Repo  = Split-Path -Parent $PSScriptRoot
 $Work  = Join-Path $Repo 'build\windows'
 $Dist  = Join-Path $Repo 'dist'
@@ -84,8 +88,11 @@ $Loader = Join-Path $Work 'WebView2Loader.dll'          # the widgets' web view
 & (Join-Path $PSScriptRoot 'webview2-loader.ps1') -OutFile $Loader
 # Settings → About shows which build this is
 $BuildInfo = Join-Path $Work 'build-info.json'
-$commit = (git -C $Repo log -1 --format=%h 2>$null)
-$dirty = [bool](git -C $Repo status --porcelain --untracked-files=no 2>$null)
+$commit = ''; $dirty = $false
+if (Test-Path (Join-Path $Repo '.git')) {                # not in a source zip, where git's complaint would stop the build
+  $commit = (git -C $Repo log -1 --format=%h 2>$null)
+  $dirty = [bool](git -C $Repo status --porcelain --untracked-files=no 2>$null)
+}
 # official = a release build: it refuses to run without its guard (fling_platform.start_guard)
 @{ commit = "$commit"; date = (Get-Date -Format 'yyyy-MM-dd'); dirty = $dirty; kind = 'installer'; official = [bool]$Official } |
   ConvertTo-Json -Compress | ForEach-Object { [IO.File]::WriteAllText($BuildInfo, $_) }
@@ -100,21 +107,24 @@ Exec $Py -m PyInstaller --noconfirm --clean --windowed --name Fling @languageDat
   --paths $D `
   --hidden-import fling_platform --hidden-import fling_bridge --hidden-import fling_help --hidden-import sf_icons `
   --hidden-import fling_themes --hidden-import fling_settings --hidden-import fling_remote --hidden-import fling_tools `
-  --hidden-import fling_media --hidden-import fling_finder --hidden-import fling_devices --hidden-import fling_catalog --hidden-import fling_catalog_icons --hidden-import fling_tailscale --hidden-import fling_samsung --hidden-import fling_welcome --hidden-import fling_motion --hidden-import fling_report --hidden-import fling_update --hidden-import fling_climate --hidden-import fling_climate_ui --hidden-import PyQt6.QtWebSockets `
+  --hidden-import fling_media --hidden-import fling_finder --hidden-import fling_devices --hidden-import fling_catalog --hidden-import fling_tailscale --hidden-import fling_samsung --hidden-import fling_welcome --hidden-import fling_motion --hidden-import fling_report --hidden-import fling_update --hidden-import fling_climate --hidden-import fling_climate_ui --hidden-import PyQt6.QtWebSockets `
   --collect-submodules catt --collect-submodules pychromecast --collect-submodules yt_dlp `
   --collect-submodules androidtvremote2 --collect-data androidtvremote2 `
   --collect-submodules pyytlounge --collect-submodules zeroconf `
   --copy-metadata catt --copy-metadata yt-dlp --exclude-module tkinter `
   --add-data "$(Join-Path $Repo 'security\fling-release.pub');security" `
+  --add-data "$(Join-Path $Repo 'security\fling-spare.pub');security" `
   --add-data "$BuildInfo;." `
   --add-data "$(Join-Path $Repo 'android\assets\tv-icons.dex');assets" `
   --add-data "$(Join-Path $Repo 'android\assets\tv-agent.apk');assets" `
   --add-data "$(Join-Path $Repo 'android\res\raw\tv_adb_howto.webp');assets" `
+  --add-data "$(Join-Path $Repo 'android\res\raw\tv_adb_howto_en.webp');assets" `
   --hidden-import fling_tvagent --hidden-import fling_keepawake --hidden-import fling_gateway `
   --hidden-import fling_typing --hidden-import fling_tvaudio --hidden-import fling_fastkeys `
   --add-binary "$Loader;." --add-data "$(Join-Path $D 'mm');mm" `
-  --hidden-import fling_widgets --hidden-import fling_widgetui --hidden-import fling_widgetdrag --hidden-import fling_widgetplaces --hidden-import fling_widgetnet --hidden-import fling_webview2 `
+  --hidden-import fling_widgets --hidden-import fling_widgetui --hidden-import fling_widgetdrag --hidden-import fling_widgetplaces --hidden-import fling_widgettv --hidden-import fling_widgetnet --hidden-import fling_webview2 `
   --hidden-import fling_tvicons --hidden-import fling_portalkeys --hidden-import fling_tvtweaks --hidden-import fling_nettv --hidden-import fling_live `
+  --hidden-import fling_explorer --hidden-import fling_smtc --hidden-import fling_access `
   (Join-Path $D 'fling_app.py')
 
 Write-Host '==> extensions' -ForegroundColor Cyan
@@ -234,6 +244,12 @@ Write-Host '==> guard (Rust)' -ForegroundColor Cyan
 if ($Official) { $Sign = $true }
 $Pub = Get-Content (Join-Path $Repo 'security\fling-release.pub') -Raw
 if ($Sign -and $Pub -match 'placeholder') { throw 'security\fling-release.pub is a placeholder: run fling-sign keygen first (see SECURITY.md)' }
+# the spare slot is either empty or one whole key: a damaged one would only be noticed when it is needed
+$Spare = @(Get-Content (Join-Path $Repo 'security\fling-spare.pub') | Where-Object { $_.Trim() -and $_ -notlike 'untrusted comment:*' })
+if ($Spare.Count -gt 1 -or ($Spare.Count -eq 1 -and $Spare[0] -notmatch '^RW[A-Za-z0-9+/]{54}$')) {
+  throw 'security\fling-spare.pub is neither empty nor one minisign key (see SECURITY.md, "The spare key")'
+}
+if ($Official -and -not $Spare) { Write-Host '    no spare release key yet (SECURITY.md, "The spare key")' -ForegroundColor Yellow }
 $Cargo = (Get-Command cargo -ErrorAction SilentlyContinue).Source
 if (-not $Cargo) { $Cargo = Join-Path $env:USERPROFILE '.cargo\bin\cargo.exe' }
 if (-not (Test-Path $Cargo)) { throw 'Rust is not installed (winget install Rustlang.Rustup)' }
@@ -252,12 +268,23 @@ Remove-Item (Join-Path $Out 'fling.manifest'), (Join-Path $Out 'fling.manifest.m
 Exec (Join-Path $GuardBin 'fling-guard.exe') manifest $Out $Ver 'windows-x64'
 if ($Sign) {
   Write-Host '    release key password:' -ForegroundColor Yellow
-  & (Join-Path $GuardBin 'fling-sign.exe') sign (Join-Path $Out 'fling.manifest') --comment "fling-manifest version=$Ver platform=windows-x64"
+  if ($SignPw) { $env:FLING_SIGN_PASSWORD = $SignPw }
+  try { & (Join-Path $GuardBin 'fling-sign.exe') sign (Join-Path $Out 'fling.manifest') --comment "fling-manifest version=$Ver platform=windows-x64" }
+  finally { Remove-Item Env:FLING_SIGN_PASSWORD -ErrorAction SilentlyContinue }
   if ($LASTEXITCODE -ne 0) { throw 'signing failed' }
   Exec (Join-Path $GuardBin 'fling-guard.exe') check $Out
 } else {
   Write-Host '    not signed (-Sign / -Official): the guard only reports on this build' -ForegroundColor Yellow
 }
+
+# Nothing else ever starts the finished program: a module PyInstaller missed would first be seen by the users
+Write-Host '==> does it start' -ForegroundColor Cyan
+$TryIco = Join-Path $Work 'try.ico'
+Remove-Item $TryIco -Force -ErrorAction SilentlyContinue
+$Try = Start-Process (Join-Path $Out 'Fling.exe') -ArgumentList '--make-icon', "`"$TryIco`"" -PassThru -WindowStyle Hidden
+if (-not $Try.WaitForExit(90000)) { $Try.Kill(); throw 'the built Fling.exe did not finish --make-icon within 90 s' }
+if ($Try.ExitCode -ne 0 -or -not (Test-Path $TryIco)) { throw "the built Fling.exe does not start (exit $($Try.ExitCode))" }
+Remove-Item $TryIco -Force
 
 $Iscc = @((Get-Command iscc -ErrorAction SilentlyContinue).Source,
           "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe",

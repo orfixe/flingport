@@ -41,16 +41,79 @@ public class SettingsActivity extends Activity {
         prefs = getSharedPreferences("fling", MODE_PRIVATE);
         updater = new Updater(this, ui, prefs);
         lookSeen = lookNow();
+        if (getIntent().getStringExtra("page") == null) getIntent().putExtra("list", true);
         build();
+    }
+
+    // On a phone each page is a screen of its own over the list. With room for two (Ui.wide) the list stays
+    // on the left and the page beside it changes in place; the intent holds which one, so a restyle keeps it.
+    private boolean wide;
+
+    private String shownPage() {
+        String p = getIntent().getStringExtra("page");               // null: the list of categories
+        return p == null && wide ? "look" : p;
+    }
+
+    /** The page this one is opened from, or null: from the list. */
+    private static String over(String page) {
+        return page != null && java.util.Arrays.asList("preset", "panel", "card", "icon", "widgets").contains(page) ? "look" : null;
+    }
+
+    private void show(String page) {
+        if (page == null) getIntent().removeExtra("page"); else getIntent().putExtra("page", page);
+        build();
+    }
+
+    /** Back goes to a page of this same screen: {the page}, {null} for the list; null: it leaves. */
+    private String[] backTo() {
+        String p = getIntent().getStringExtra("page");
+        boolean list = getIntent().getBooleanExtra("list", false);
+        if (over(p) != null && (wide || list)) return new String[]{over(p)};
+        return p != null && list && !wide ? new String[]{null} : null;          // it was two columns, then turned
+    }
+
+    private void back() {
+        String[] to = backTo();
+        if (to == null) finish(); else show(to[0]);
+    }
+
+    @android.annotation.SuppressLint("GestureBackNavigation")          // Android 13+: watchBack
+    @Override public void onBackPressed() { back(); }
+
+    private Object backCb;
+
+    /** The back gesture is caught only while it stays on this screen. */
+    private void watchBack() {
+        if (Build.VERSION.SDK_INT < 33) return;
+        boolean here = backTo() != null;
+        if (here == (backCb != null)) return;
+        if (here) {
+            android.window.OnBackInvokedCallback cb = this::back;
+            backCb = cb;
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb);
+        } else {
+            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback((android.window.OnBackInvokedCallback) backCb);
+            backCb = null;
+        }
+    }
+
+    @Override public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        if (ui != null && Ui.wide(this) != wide) build();
     }
 
     /** Theme, accent and language apply at once: the screen is rebuilt in the new look. */
     private void restyle() {
+        AppIcon.syncSplash(this);                                     // the next start opens in this theme
         RemoteWidget.refresh(getApplicationContext());
         recreate();
     }
 
     private void build() {
+        wide = Ui.wide(this);
+        widgetsBox = panelBox = cardBox = null;                       // of the page that was here
+        motionNote = null;
+        watchBack();
         getWindow().setBackgroundDrawable(new ColorDrawable(ui.page));
         getWindow().setStatusBarColor(0);
         getWindow().setNavigationBarColor(0);
@@ -67,7 +130,7 @@ public class SettingsActivity extends Activity {
             if (!ui.dark) f |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
             getWindow().getDecorView().setSystemUiVisibility(f);
         }
-        ScrollView scroll = new ScrollView(this);
+        ScrollView scroll = ui.new Page();
         scroll.setBackgroundColor(ui.page);
         scroll.setFillViewport(true);
         scroll.setClipToPadding(false);
@@ -76,9 +139,23 @@ public class SettingsActivity extends Activity {
         FrameLayout center = new FrameLayout(this);
         center.addView(root, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
         scroll.addView(center);
-        ui.column(root, 480);
-        setContentView(scroll);
-        scroll.setOnApplyWindowInsetsListener((v, ins) -> {
+        ui.column(root, wide ? 600 : 480);
+        View all = scroll;
+        LinearLayout side = null;                                     // the list of categories, beside the page
+        if (wide) {
+            LinearLayout two = ui.row();
+            two.setBackgroundColor(ui.page);
+            ScrollView ls = new ScrollView(this);
+            ls.setClipToPadding(false);
+            side = ui.col();
+            side.setPadding(ui.dim(R.dimen.page_pad), ui.dim(R.dimen.page_pad_top), ui.dp(4), ui.dp(24));
+            ls.addView(side);
+            two.addView(ls, Ui.lp(ui.dp(340), -1));
+            two.addView(scroll, new LinearLayout.LayoutParams(0, -1, 1));
+            all = two;
+        }
+        setContentView(all);
+        all.setOnApplyWindowInsetsListener((v, ins) -> {
             if (Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets i = ins.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
                 v.setPadding(i.left, i.top, i.right, i.bottom);
@@ -91,33 +168,35 @@ public class SettingsActivity extends Activity {
         // header: back + title
         LinearLayout header = ui.row();
         header.setPadding(0, ui.dp(6), ui.dp(4), ui.dp(14));
-        View back = ui.key("left", null, 36, false, v -> finish());
+        View back = ui.key("left", null, 36, false, v -> back());
         back.setContentDescription(L.t("Назад"));
         header.addView(back);
-        final String page = getIntent().getStringExtra("page");      // null: the list of categories; else one of them
+        final String page = shownPage();
         TextView title = ui.text(page == null ? L.t("Настройки") : pageTitle(page), 26, ui.fg, true);
         title.setPadding(ui.dp(10), 0, 0, 0);
         header.addView(title, Ui.lpW(1));
         root.addView(header);
-
-        if (page == null) {                                          // the categories, and the language (one tap)
-            LinearLayout c = card();
-            c.addView(ui.row(pageTitle("look"), "moon", null, false, v -> page("look")));
-            buildLanguage(c);
-            c = card();
-            c.addView(ui.row(pageTitle("remote"), "grip", null, false, v -> page("remote")));
-            c.addView(ui.row(pageTitle("tv"), "tv_play", null, false, v -> page("tv")));
-            c.addView(ui.row(pageTitle("keys"), "pin", null, false, v -> page("keys")));
-            c = card();
-            if (BuildConfig.SELF_UPDATE)
-                c.addView(ui.row(pageTitle("updates"), "refresh", Updater.installedVersion(this), false, v -> page("updates")));
-            c.addView(ui.row(pageTitle("help"), "help", null, false, v -> page("help")));
-            c.addView(ui.row(pageTitle("about"), "github", BuildConfig.SELF_UPDATE ? null : Updater.installedVersion(this),
-                    false, v -> page("about")));
-            return;
+        if (side != null) {                                           // the list's own title and way out; the page's back only from a page under a page
+            header.setMinimumHeight(ui.dp(56));                       // level with the list's title, with a back key or without
+            back.setVisibility(over(page) == null ? View.GONE : View.VISIBLE);
+            LinearLayout page0 = root;
+            root = side;
+            LinearLayout h = ui.row();
+            h.setPadding(0, ui.dp(6), ui.dp(4), ui.dp(14));
+            View out = ui.key("left", null, 36, false, v -> finish());
+            out.setContentDescription(L.t("Назад"));
+            h.addView(out);
+            TextView name = ui.text(L.t("Настройки"), 26, ui.fg, true);
+            name.setPadding(ui.dp(10), 0, 0, 0);
+            h.addView(name, Ui.lpW(1));
+            root.addView(h);
+            categories(over(page) == null ? page : over(page));
+            root = page0;
         }
+
+        if (page == null) { categories(null); return; }
         switch (page) {
-            case "look": buildLook(); buildAccent(); buildMotion(); buildLookLinks(); break;
+            case "look": buildLook(); buildAccent(); buildLookLinks(); buildMotion(); break;
             case "preset": buildIcon(); break;
             case "panel": buildPanel(); break;
             case "card": buildCard(); break;
@@ -132,9 +211,50 @@ public class SettingsActivity extends Activity {
         }
     }
 
+    /** The categories, and the language (one tap). `on`: the one shown beside them, or null. */
+    private void categories(String on) {
+        LinearLayout c = card();
+        c.addView(category("look", "sun", themeName(Ui.theme(this)) + " · " + accentName(Ui.accentId(this)), on));
+        c.addView(category("remote", "grip", L.t("Чувствительность") + " · " + L.t("Вибрация"), on));
+        c.addView(category("tv", "tv_play", "LIVE · YouTube", on));
+        c = card();
+        buildLanguage(c);
+        c.addView(category("keys", "key", L.t("Ключи телевизоров"), on));
+        c = card();
+        if (BuildConfig.SELF_UPDATE) c.addView(category("updates", "refresh", Updater.installedVersion(this), on));
+        c.addView(category("help", "help", L.t("Первые шаги"), on));
+        c.addView(category("about", "github", BuildConfig.SELF_UPDATE ? L.t("Лицензии открытого ПО") : Updater.installedVersion(this), on));
+    }
+
+    private View category(String page, String icon, String under, String on) {
+        View r = line(icon, pageTitle(page), under, page.equals(on), v -> page(page));
+        if (page.equals(on)) {
+            r.setBackground(ui.rippleRound(ui.accA(0.14f), ui.dimDp(R.dimen.row_radius)));
+            r.setSelected(true);
+        }
+        return r;
+    }
+
+    /** A picture on a round ground, a name and under it what is there now. */
+    private LinearLayout line(String icon, String name, String under, boolean on, View.OnClickListener go) {
+        LinearLayout r = ui.row();
+        r.setPadding(ui.dp(8), ui.dp(9), ui.dp(12), ui.dp(9));
+        r.setBackground(ui.rippleRound(0, ui.dimDp(R.dimen.row_radius)));
+        r.addView(ui.disc(icon, on ? ui.onPrimC : ui.onTonal, on ? ui.primC : ui.tonal), ui.margins(Ui.lp(ui.dp(40), ui.dp(40)), 0, 0, 14, 0));
+        LinearLayout t = ui.col();
+        t.addView(ui.text(name, 16, on ? ui.accentInk : ui.fg, on));
+        if (under != null && !under.isEmpty()) t.addView(ui.text(under, 13, ui.mute, false), ui.margins(Ui.lp(-1, -2), 0, 3, 0, 0));
+        r.addView(t, Ui.lpW(1));
+        r.setFocusable(true);
+        r.setOnClickListener(go);
+        return r;
+    }
+
+    private static String themeName(String id) { return L.t("light".equals(id) ? "Светлая" : "dark".equals(id) ? "Тёмная" : "Системная"); }
+
     private static String pageTitle(String page) {
         switch (page) {
-            case "look": return L.t("Внешний вид");
+            case "look": return L.t("Оформление");
             case "preset": return L.t("Наборы");
             case "panel": return L.t("Вид панели");
             case "card": return L.t("Карточка плеера");
@@ -145,7 +265,7 @@ public class SettingsActivity extends Activity {
             case "keys": return L.t("Ключи и разрешения");
             case "updates": return L.t("Обновления");
             case "help": return L.t("Справка");
-            default: return L.t("О проекте");
+            default: return L.t("О программе");
         }
     }
 
@@ -162,6 +282,7 @@ public class SettingsActivity extends Activity {
     }
 
     private void page(String name) {
+        if (wide) { if (!name.equals(shownPage())) show(name); return; }
         startActivity(new android.content.Intent(this, SettingsActivity.class).putExtra("page", name));
     }
 
@@ -179,29 +300,159 @@ public class SettingsActivity extends Activity {
 
     private void buildLook() {
         LinearLayout c = card();
-        // Auto | Light | Dark in one control, as the system settings do; pure black is a switch
-        // of its own below, for whenever the theme ends up dark (Auto at night too)
+        // each theme as it looks; pure black is a switch of its own below, for whenever the theme
+        // ends up dark (Auto at night too)
         String cur = Ui.theme(this);
-        String[] names = {L.t("Авто"), L.t("Светлая"), L.t("Тёмная")};
-        LinearLayout seg = ui.segmentedCompact(names, java.util.Arrays.asList(Ui.THEMES).indexOf(cur), idx -> {
+        String[] names = {L.t("Системная"), L.t("Светлая"), L.t("Тёмная")};
+        final Ui day = new Ui(shade(false)), night = new Ui(shade(true));
+        c.addView(picks(L.t("Тема"), names, java.util.Arrays.asList(Ui.THEMES).indexOf(cur), i -> new ThemeThumb(i == 2 ? night : day, i == 1 ? day : night), idx -> {
             String id = Ui.THEMES[idx];
             if (id.equals(Ui.theme(this))) return;
             prefs.edit().putString("theme", id).apply();
             restyle();
-        });
-        AppIcon.Look current = AppIcon.now(this);
-        c.addView(ui.row(L.t("Наборы"), "edit", current.matches(this) ? (current.id.equals("you") ? L.t("Системная") : AppIcon.name(current.id)) : null,
-                false, v -> page("preset")));
-        c.addView(ui.iconRow("moon", L.t("Тема"), seg));
-        if (ui.dark) c.addView(toggle("AMOLED", null, "amoled", false, this::restyle));
+        }));
+        if (ui.dark) c.addView(toggle("moon", L.t("Чёрный фон"), null, "amoled", false, this::restyle));
     }
 
+    private Context shade(boolean night) {
+        android.content.res.Configuration f = new android.content.res.Configuration(getResources().getConfiguration());
+        f.uiMode = f.uiMode & ~android.content.res.Configuration.UI_MODE_NIGHT_MASK
+                | (night ? android.content.res.Configuration.UI_MODE_NIGHT_YES : android.content.res.Configuration.UI_MODE_NIGHT_NO);
+        return createConfigurationContext(f);
+    }
+
+    /** The main screen in small, in one theme or in two halves (as the system: light by day, dark at night). */
+    private final class ThemeThumb extends View {
+        private final Ui a, b;
+
+        ThemeThumb(Ui a, Ui b) {
+            super(SettingsActivity.this);
+            this.a = a; this.b = b;
+            setLayoutParams(new FrameLayout.LayoutParams(ui.dp(72), ui.dp(104)));
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            float w = getWidth(), h = getHeight();
+            draw(c, a, w, h);
+            if (a == b) return;
+            android.graphics.Path half = new android.graphics.Path();
+            half.moveTo(w, 0); half.lineTo(w, h); half.lineTo(0, h); half.close();
+            c.save();
+            c.clipPath(half);
+            draw(c, b, w, h);
+            c.restore();
+        }
+
+        private void draw(Canvas c, Ui u, float w, float h) {
+            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            float r = ui.dp(12), k = w / 72;
+            p.setColor(u.page);
+            c.drawRoundRect(0, 0, w, h, r, r, p);
+            p.setColor(u.fgA(0.8f));
+            c.drawRoundRect(10 * k, 11 * k, 38 * k, 15 * k, 2 * k, 2 * k, p);
+            p.setColor(u.tonal);
+            for (int i = 0; i < 3; i++) c.drawRoundRect((8 + i * 19.5f) * k, 23 * k, (25 + i * 19.5f) * k, 35 * k, 4 * k, 4 * k, p);
+            p.setColor(u.fgA(0.1f));
+            c.drawCircle(w / 2, 64 * k, 21 * k, p);
+            p.setColor(u.accent);
+            c.drawCircle(w / 2, 64 * k, 8 * k, p);
+            p.setColor(u.tonal);
+            c.drawRoundRect(14 * k, 91 * k, 58 * k, 97 * k, 3 * k, 3 * k, p);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(Math.max(1, ui.dp(1)));
+            p.setColor(ui.fgA(0.2f));
+            c.drawRoundRect(1, 1, w - 1, h - 1, r, r, p);
+        }
+    }
+
+    /** What else has a look of its own, each as it looks now; then the ready-made sets of all of it. */
     private void buildLookLinks() {
+        java.util.List<View> cells = new java.util.ArrayList<>();
+        cells.add(show(L.t("Вид панели"), "panel", new PanelBoard.Thumb(this, ui, RemoteLayout.parse(prefs.getString("remote_layout", null))), 132));
+        CardView player = new CardView(CardLook.parse(prefs.getString("card", null)));
+        player.setLayoutParams(new FrameLayout.LayoutParams(-1, ui.dp(92)));
+        cells.add(show(L.t("Карточка плеера"), "card", player, 132));
+        android.widget.ImageView im = new android.widget.ImageView(this);
+        im.setImageDrawable(getDrawable(AppIcon.now(this).icon));
+        im.setLayoutParams(new FrameLayout.LayoutParams(ui.dp(64), ui.dp(64)));
+        cells.add(show(L.t("Значок приложения"), "icon", im, 84));
+        View w = WidgetConfigActivity.picture(this, 0, new WidgetPrefs(), 300);
+        cells.add(show(L.t("Виджеты"), "widgets", w == null ? ui.icon("devices", ui.onSurfVar, 48) : new Shrunk(w), 84));
+        ui.grid(root, cells, ui.across(), 0);
+
         LinearLayout c = card();
-        c.addView(ui.row(L.t("Вид панели"), "grip", null, false, v -> page("panel")));
-        c.addView(ui.row(L.t("Карточка плеера"), "tv_play", null, false, v -> page("card")));
-        c.addView(ui.row(L.t("Значок приложения"), "phone", null, false, v -> page("icon")));
-        c.addView(ui.row(L.t("Виджеты"), "devices", null, false, v -> page("widgets")));
+        ((LinearLayout.LayoutParams) c.getLayoutParams()).topMargin = ui.dp(12);
+        AppIcon.Look current = AppIcon.now(this);
+        LinearLayout r = ui.row();
+        r.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8));
+        r.setMinimumHeight(ui.dp(56));
+        r.setBackground(ui.rippleRound(0, ui.dimDp(R.dimen.row_radius)));
+        LinearLayout t = ui.col();
+        t.addView(ui.text(L.t("Наборы"), 16, ui.fg, false));
+        if (current.matches(this)) t.addView(ui.text(AppIcon.name(current.id), 13, ui.mute, false), ui.margins(Ui.lp(-1, -2), 0, 3, 0, 0));
+        r.addView(t, Ui.lpW(1));
+        for (int i = 2; i < 6; i++) {
+            android.widget.ImageView k = new android.widget.ImageView(this);
+            k.setImageDrawable(getDrawable(AppIcon.ALL[i].icon));
+            r.addView(k, ui.margins(Ui.lp(ui.dp(32), ui.dp(32)), i == 2 ? 8 : -8, 0, 0, 0));
+        }
+        r.setOnClickListener(v -> page("preset"));
+        r.setContentDescription(L.t("Наборы"));
+        c.addView(r);
+    }
+
+    /** A page's subject as it looks now, over its name. */
+    private View show(String name, String page, View art, float tall) {
+        LinearLayout c = ui.card();
+        c.setGravity(Gravity.CENTER_HORIZONTAL);
+        c.setPadding(ui.dp(10), ui.dp(12), ui.dp(10), ui.dp(12));
+        FrameLayout room = new FrameLayout(this) {
+            @Override public boolean onInterceptTouchEvent(android.view.MotionEvent e) { return true; }     // a picture, not keys
+        };
+        ViewGroup.LayoutParams p = art.getLayoutParams();
+        room.addView(art, new FrameLayout.LayoutParams(p.width, p.height, Gravity.CENTER));
+        room.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        c.addView(room, new LinearLayout.LayoutParams(-1, ui.dp(tall), 1));
+        TextView t = ui.new Fit(name, 14, ui.fg, true, 2);
+        t.setGravity(Gravity.CENTER);
+        c.addView(t, ui.margins(Ui.lp(-1, -2), 0, 10, 0, 0));
+        c.setForeground(ui.rippleRound(0, ui.dimDp(R.dimen.card_radius)));
+        c.setContentDescription(name);
+        c.setFocusable(true);
+        c.setOnClickListener(v -> page(page));
+        return c;
+    }
+
+    /** A widget's picture drawn at its own size and made small enough for its place. */
+    private final class Shrunk extends ViewGroup {
+        private final View of;
+        private float k = 1;
+
+        Shrunk(View of) {
+            super(SettingsActivity.this);
+            this.of = of;
+            addView(of);
+            setLayoutParams(new FrameLayout.LayoutParams(-1, -2));
+        }
+
+        @Override protected void onMeasure(int w, int h) {
+            ViewGroup.LayoutParams p = of.getLayoutParams();
+            of.measure(MeasureSpec.makeMeasureSpec(p.width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(p.height, MeasureSpec.EXACTLY));
+            int room = MeasureSpec.getSize(w);
+            k = Math.min(1, room / (float) p.width);
+            if (MeasureSpec.getMode(h) != MeasureSpec.UNSPECIFIED) k = Math.min(k, MeasureSpec.getSize(h) / (float) p.height);
+            setMeasuredDimension(room, Math.round(p.height * k));
+        }
+
+        @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            ViewGroup.LayoutParams p = of.getLayoutParams();
+            int x = Math.round((r - l - p.width * k) / 2);
+            of.layout(x, 0, x + p.width, p.height);
+            of.setPivotX(0);
+            of.setPivotY(0);
+            of.setScaleX(k);
+            of.setScaleY(k);
+        }
     }
 
     private void buildMotion() {
@@ -212,7 +463,7 @@ public class SettingsActivity extends Activity {
             AppIcon.syncSplash(this);
             motionText();
         });
-        c.addView(ui.iconRow("play", L.t("Анимации"), mv));
+        c.addView(ui.iconRow("play", L.t("Анимации"), mv));   // the last: chosen once, if ever
         for (int i = 0; i < mv.getChildCount(); i++) mv.getChildAt(i).getLayoutParams().height = -1;   // one name takes two lines
         motionNote = ui.text("", 13, ui.mute, false);
         c.addView(motionNote, ui.margins(Ui.lp(-1, -2), 12, 0, 12, 12));
@@ -331,6 +582,7 @@ public class SettingsActivity extends Activity {
         cardBox.removeAllViews();
         final CardLook l = CardLook.parse(prefs.getString("card", null));
         final CardView view = new CardView(l);
+        view.pick = slot -> pickButton(l, slot);
         cardBox.addView(view, ui.margins(Ui.lp(-1, ui.dp(168)), 0, 0, 0, 18));
 
         LinearLayout c = cardIn(cardBox);
@@ -382,6 +634,20 @@ public class SettingsActivity extends Activity {
         private final CardLook l;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
 
+        java.util.function.IntConsumer pick;                              // a tap on a button of the picture
+
+        private float step() { return Math.min(Math.min(ui.dp(52), (getWidth() - ui.dp(28)) / 5.6f) * 1.25f, (getWidth() - ui.dp(28)) / 5f); }
+
+        @android.annotation.SuppressLint("ClickableViewAccessibility")    // TalkBack has the rows under the picture
+        @Override public boolean onTouchEvent(android.view.MotionEvent e) {
+            if (pick == null) return super.onTouchEvent(e);
+            int at = Math.round((e.getX() - getWidth() / 2f) / step()) + 2;
+            boolean on = e.getY() > getHeight() * 0.5f && at >= 0 && at < 5 && at != 2;
+            if (e.getActionMasked() == android.view.MotionEvent.ACTION_UP && on)
+                pick.accept(new int[]{CardLook.C, CardLook.LEFT, 0, CardLook.RIGHT, CardLook.D}[at]);
+            return on;
+        }
+
         CardView(CardLook l) {
             super(SettingsActivity.this);
             this.l = l;
@@ -393,6 +659,7 @@ public class SettingsActivity extends Activity {
             Integer own = CastService.cardColor(SettingsActivity.this, l.color);
             int col = own != null ? own : 0xFF5B5F77;
             p.setStyle(Paint.Style.FILL);
+            p.setColor(0xFF000000);                                       // the last button left it see-through: the second drawing came out pale
             p.setShader(new android.graphics.LinearGradient(0, 0, w, h, Ui.blend(col, 0xFF000000, 0.25f), Ui.blend(col, 0xFF000000, 0.7f),
                     android.graphics.Shader.TileMode.CLAMP));
             cv.drawRoundRect(0, 0, w, h, r, r, p);
@@ -400,8 +667,10 @@ public class SettingsActivity extends Activity {
             p.setColor(0xFFFFFFFF);
             p.setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 15, getResources().getDisplayMetrics()));
             p.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
-            cv.drawText(L.t("Название ролика") + " · YouTube", ui.dp(22), ui.dp(36), p);
-            float y = ui.dp(62), x1 = w - ui.dp(22);
+            String title = L.t("Название ролика") + (pick == null ? "" : " · YouTube");
+            title = android.text.TextUtils.ellipsize(title, new android.text.TextPaint(p), w - ui.dp(44), android.text.TextUtils.TruncateAt.END).toString();
+            cv.drawText(title, ui.dp(22), Math.min(ui.dp(36), h * 0.26f), p);
+            float y = Math.min(ui.dp(62), h * 0.44f), x1 = w - ui.dp(22);
             p.setStrokeCap(Paint.Cap.ROUND);
             p.setStrokeWidth(ui.dp(4));
             p.setColor(0x55FFFFFF);
@@ -411,10 +680,17 @@ public class SettingsActivity extends Activity {
             cv.drawCircle(w * 0.35f, y, ui.dp(7), p);
             String[] s = l.now(false, Build.VERSION.SDK_INT < 33);
             String[] line = {s[CardLook.C], s[CardLook.LEFT], "pause", s[CardLook.RIGHT], s[CardLook.D]};
-            float d = Math.min(ui.dp(52), (w - ui.dp(28)) / 5.6f), step = Math.min(d * 1.25f, (w - ui.dp(28)) / 5f), cy = h - ui.dp(48);
+            float d = Math.min(ui.dp(52), (w - ui.dp(28)) / 5.6f), step = step(), cy = h - Math.min(ui.dp(48), h * 0.29f);
             for (int i = 0; i < line.length; i++) {
-                if (line[i].equals(CardLook.NONE)) continue;
                 float cx = w / 2 + (i - 2) * step;
+                if (line[i].equals(CardLook.NONE)) {                      // an empty place: it can be filled
+                    p.setColor(0x40FFFFFF);
+                    p.setStyle(Paint.Style.STROKE);
+                    p.setStrokeWidth(ui.dp(1.5f));
+                    cv.drawCircle(cx, cy, d / 2 - ui.dp(1), p);
+                    p.setStyle(Paint.Style.FILL);
+                    continue;
+                }
                 p.setColor(0x2EFFFFFF);
                 cv.drawCircle(cx, cy, d / 2, p);
                 android.graphics.drawable.Drawable g = getDrawable(line[i].equals("pause") ? R.drawable.ic_n_pause : CastService.slotIcon(line[i])).mutate();
@@ -437,23 +713,26 @@ public class SettingsActivity extends Activity {
         return sv;
     }
 
-    /** Chips, three in a row, under a small heading. */
+    /** Chips, three in a row (two when the words are long for that), under a small heading. */
     private void chips(LinearLayout col, String head, java.util.List<String> names, String now, java.util.function.IntConsumer on) {
         TextView h = ui.label(head);
         h.setPadding(ui.dp(4), ui.dp(12), 0, ui.dp(6));
         col.addView(h);
         LinearLayout row = null;
-        for (int i = 0; i < (names.size() + 2) / 3 * 3; i++) {
-            if (i % 3 == 0) { row = ui.row(); col.addView(row, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 6)); }
+        // 80: the dialog's sides; 6 and 24: between the chips and inside one
+        int cols = Ui.Fit.tooLong(ui, names, (Math.min(getResources().getConfiguration().screenWidthDp, 480) - 80) / 3f - 6 - 24) ? 2 : 3;
+        for (int i = 0; i < (names.size() + cols - 1) / cols * cols; i++) {
+            if (i % cols == 0) { row = ui.row(); col.addView(row, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 6)); }
             final int at = i;
             View v = new View(this);
             if (i < names.size()) {
-                TextView t = ui.chip(names.get(i), x -> on.accept(at));
+                TextView t = ui.chip(names.get(i).replaceAll("(?<=\\d) (?=\\S{1,2}$)", "\u00a0"), x -> on.accept(at));
+                t.setMaxLines(2);                                     // two words over each other, not "Остановить транс…"
                 if (names.get(i).equals(now)) ui.setChipActive(t, true);
                 ui.reach(col, t);
                 v = t;
             }
-            row.addView(v, ui.margins(Ui.lpW(1), 3, 0, 3, 0));
+            row.addView(v, ui.margins(new LinearLayout.LayoutParams(0, -1, 1), 3, 0, 3, 0));
         }
     }
 
@@ -586,7 +865,8 @@ public class SettingsActivity extends Activity {
         AppIcon.Look now = AppIcon.now(this);
         LinearLayout row = null;
         boolean preset = choosingPreset();
-        int columns = preset ? 2 : getResources().getConfiguration().screenWidthDp < 360
+        final float room = getResources().getConfiguration().screenWidthDp / getResources().getConfiguration().fontScale;
+        int columns = preset || room < 260 ? 2 : getResources().getConfiguration().screenWidthDp < 360
                 || getResources().getConfiguration().fontScale > 1.15f ? 3 : 4;
         int i = 0;
         for (final AppIcon.Look k : AppIcon.ALL) {
@@ -601,15 +881,15 @@ public class SettingsActivity extends Activity {
             if (on && k == preview) AppIcon.show(im, k, false);
             else im.setImageDrawable(getDrawable(k.icon));
             cell.addView(im, Ui.lp(ui.dp(54), ui.dp(54)));
-            final String title = preset && k.id.equals("you") ? L.t("Системная") : AppIcon.name(k.id);
+            final String title = AppIcon.name(k.id);
             TextView t = ui.text(title, 12, on ? ui.accentInk : ui.fgA(0.7f), on);
             t.setGravity(Gravity.CENTER);
-            t.setMaxLines(2);
+            t.setMaxLines(3);
             cell.addView(t, ui.margins(Ui.lp(-1, -2), 0, 6, 0, 0));
             String description = title;
             if (preset) {
-                String detail = L.t("system".equals(k.theme) ? "Авто" : "light".equals(k.theme) ? "Светлая" : "Тёмная");
-                if (k.black) detail += " AMOLED";
+                String detail = L.t("system".equals(k.theme) ? "Системная" : "light".equals(k.theme) ? "Светлая" : "Тёмная");
+                if (k.black) detail += " · " + L.t("Чёрный фон");
                 if (!title.equals(accentName(k.accent))) detail += " · " + accentName(k.accent);
                 TextView hint = ui.text(detail, 12, ui.mute, false);
                 hint.setGravity(Gravity.CENTER);
@@ -623,6 +903,7 @@ public class SettingsActivity extends Activity {
                     if (k != AppIcon.now(this)) AppIcon.set(this, k);
                     prefs.edit().putString("theme", k.theme).putString("accent", k.accent)
                             .putBoolean("amoled", k.black).apply();
+                    if (backTo() != null) { getIntent().putExtra("page", "look"); restyle(); return; }
                     AppIcon.syncSplash(this);
                     RemoteWidget.refresh(getApplicationContext());
                     finish();
@@ -638,7 +919,7 @@ public class SettingsActivity extends Activity {
             });
             row.addView(cell, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
         }
-        for (; i % columns != 0; i++) row.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+        for (; i % columns != 0; i++) row.addView(new android.widget.Space(this), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));       // 1 px high it made the whole last row 1 px high
     }
 
     // ------------------------------------------------------------ the main screen's layout
@@ -647,7 +928,7 @@ public class SettingsActivity extends Activity {
      *  blocks of the remote show in what order. Saved at once (prefs "remote_layout", the same the
      *  pencil on the main screen edits); the main screen takes it on return. */
     private LinearLayout panelBox;
-    private String panelFocus;                                         // after a move: the block's row keeps TalkBack's focus
+    private String panelFocus;                                         // the block just moved or added keeps TalkBack's focus
 
     private void buildPanel() {
         panelBox = card();
@@ -671,38 +952,55 @@ public class SettingsActivity extends Activity {
         LinearLayout c = panelBox;
         c.removeAllViews();
         final RemoteLayout l = RemoteLayout.parse(prefs.getString("remote_layout", null));
-        c.addView(keyPreview(RemoteLayout.SIZE[l.size]), Ui.lp(-1, -2));
-        c.addView(ui.separator());
         final String[] presets = {"compact", "classic", "large"};
         String[] pn = new String[presets.length];
         for (int i = 0; i < presets.length; i++) pn[i] = MainActivity.presetName(presets[i]);
-        c.addView(lookRow(L.t("Шаблон"), pn, java.util.Arrays.asList(presets).indexOf(l.preset),
-                idx -> replacePanel(l, L.f("Заменить на «%s»?", pn[idx]), L.t("Заменить"), RemoteLayout.preset(presets[idx]))));
-        c.addView(lookRow(L.t("Размер кнопок"), new String[]{"S", "M", "L"}, l.size, idx -> { l.setSize(idx); savePanel(l); }));
-        int ci = 0;
-        for (int i = 0; i < RemoteLayout.COLS.length; i++) if (RemoteLayout.COLS[i] == l.cols) ci = i;
-        c.addView(lookRow(L.t("Плиток в ряд"), new String[]{L.t("Авто"), "3", "4", "5"}, ci,
-                idx -> { l.setCols(RemoteLayout.COLS[idx]); savePanel(l); }));
+        c.addView(picks(L.t("Шаблон"), pn, java.util.Arrays.asList(presets).indexOf(l.preset),
+                i -> new PanelBoard.Thumb(this, ui, RemoteLayout.preset(presets[i])),
+                i -> replacePanel(l, L.f("Заменить на «%s»?", pn[i]), L.t("Заменить"), RemoteLayout.preset(presets[i]))));
+        c.addView(ui.separator());
+
+        c.addView(ui.text(L.t("Пульт"), 16, ui.fg, false), ui.margins(Ui.lp(-1, -2), 12, 10, 12, 4));
+        PanelBoard board = new PanelBoard(this, ui, l, id -> { panelFocus = id; savePanel(l); });
+        c.addView(board, ui.margins(Ui.lp(-1, -2), 8, 0, 8, 0));
+        if (panelFocus != null) { board.focus(panelFocus); panelFocus = null; }
+        if (!l.hidden.isEmpty()) {
+            c.addView(ui.text(L.t("Добавить"), 14, ui.mute, false), ui.margins(Ui.lp(-1, -2), 12, 12, 12, 6));
+            Ui.Wrap w = ui.new Wrap(false);
+            for (String id : RemoteLayout.HIDABLE) {
+                if (!l.hides(id)) continue;
+                LinearLayout p = ui.pill("plus", MainActivity.blockName(id), v -> { l.setHidden(id, false); panelFocus = id; savePanel(l); });
+                p.setPadding(ui.dp(12), ui.dp(12), ui.dp(14), ui.dp(12));
+                p.setContentDescription(L.t("Добавить") + ": " + MainActivity.blockName(id));
+                w.addView(p);
+            }
+            c.addView(w, ui.margins(Ui.lp(-1, -2), 12, 0, 12, 4));
+        }
+        TextView hint = ui.text(L.t("Блоки можно перетаскивать и на главном экране: карандаш над пультом."), 13, ui.mute, false);
+        hint.setLineSpacing(0, 1.15f);
+        c.addView(hint, ui.margins(Ui.lp(-1, -2), 12, 8, 12, 10));
+        c.addView(ui.separator());
+
+        c.addView(picks(L.t("Размер кнопок"), new String[]{"S", "M", "L"}, l.size,
+                i -> sample(44 * RemoteLayout.SIZE[i], ui.keyStyle, ui.keyShape), i -> { l.setSize(i); savePanel(l); }));
         String[] styles = {L.t("Тональные"), L.t("Залитые"), L.t("Контур"), L.t("Без фона")};
-        c.addView(lookRow(L.t("Стиль кнопок"), styles, java.util.Arrays.asList(Ui.KEY_STYLES).indexOf(ui.keyStyle), idx -> {
-            ui.keyStyle = Ui.KEY_STYLES[idx];
+        c.addView(picks(L.t("Стиль кнопок"), styles, java.util.Arrays.asList(Ui.KEY_STYLES).indexOf(ui.keyStyle),
+                i -> sample(44, Ui.KEY_STYLES[i], ui.keyShape), i -> {
+            ui.keyStyle = Ui.KEY_STYLES[i];
             prefs.edit().putString("keys_style", ui.keyStyle).apply();
             fillPanel();
         }));
         String[] shapes = {L.t("Круг"), L.t("Скруглённые"), L.t("Квадрат")};
-        c.addView(lookRow(L.t("Форма кнопок"), shapes, java.util.Arrays.asList(Ui.KEY_SHAPES).indexOf(ui.keyShape), idx -> {
-            ui.keyShape = Ui.KEY_SHAPES[idx];
+        c.addView(picks(L.t("Форма кнопок"), shapes, java.util.Arrays.asList(Ui.KEY_SHAPES).indexOf(ui.keyShape),
+                i -> sample(44, ui.keyStyle, Ui.KEY_SHAPES[i]), i -> {
+            ui.keyShape = Ui.KEY_SHAPES[i];
             prefs.edit().putString("keys_shape", ui.keyShape).apply();
             fillPanel();
         }));
-        c.addView(ui.separator());
-        TextView bl = ui.text(L.t("Блоки"), 16, ui.fg, false);
-        c.addView(bl, ui.margins(Ui.lp(-1, -2), 12, 10, 12, 2));
-        for (int i = 0; i < l.order.size(); i++) c.addView(blockRow(l, l.order.get(i), i));
-        c.addView(blockRow(l, "link", -1));
-        TextView hint = ui.text(L.t("Блоки можно перетаскивать и на главном экране: карандаш над пультом."), 13, ui.mute, false);
-        hint.setLineSpacing(0, 1.15f);
-        c.addView(hint, ui.margins(Ui.lp(-1, -2), 12, 6, 12, 8));
+        int ci = 0;
+        for (int i = 0; i < RemoteLayout.COLS.length; i++) if (RemoteLayout.COLS[i] == l.cols) ci = i;
+        c.addView(lookRow(L.t("Плиток в ряд"), new String[]{L.t("Авто"), "3", "4", "5"}, ci,
+                idx -> { l.setCols(RemoteLayout.COLS[idx]); savePanel(l); }));
         if (!l.same(new RemoteLayout())) {
             c.addView(ui.separator());
             c.addView(ui.row(L.t("Сбросить вид панели"), null, null, false,
@@ -710,40 +1008,56 @@ public class SettingsActivity extends Activity {
         }
     }
 
-    /** A block: its name, ↑ ↓ (not for the link card) and shown. */
-    private View blockRow(RemoteLayout l, String id, int at) {
-        String name = MainActivity.blockName(id);
-        boolean shown = !l.hides(id);
-        LinearLayout r = ui.row();
-        r.setGravity(Gravity.CENTER_VERTICAL);
-        r.setMinimumHeight(ui.dp(52));
-        r.setPadding(ui.dp(12), 0, ui.dp(8), 0);
-        TextView t = ui.text(name, 15, shown ? ui.fg : ui.mute, false);
-        t.setMaxLines(2);
-        r.addView(t, Ui.lpW(1));
-        if (at >= 0) {
-            for (int dir = -1; dir <= 1; dir += 2) {
-                final int d = dir;
-                View k = ui.key(d < 0 ? "up" : "down", null, 40, false, v -> {
-                    if (!l.move(id, d)) return;
-                    panelFocus = id + d;
-                    savePanel(l);
-                });
-                k.setContentDescription(L.t(d < 0 ? "Выше" : "Ниже") + ": " + name);
-                boolean can = d < 0 ? at > 0 : at < l.order.size() - 1;
-                k.setEnabled(can);
-                r.addView(k, ui.margins(Ui.lp(ui.dp(40), ui.dp(40)), 4, 0, 0, 0));
-                if (can && (id + d).equals(panelFocus)) {
-                    panelFocus = null;
-                    k.post(() -> k.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null));
-                }
-            }
+    /** A name over pictures to choose from, each with its word: seen before it is chosen. */
+    private View picks(String name, String[] labels, int sel, java.util.function.IntFunction<View> art, java.util.function.IntConsumer on) {
+        LinearLayout r = ui.col();
+        r.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10));
+        r.addView(ui.text(name, 16, ui.fg, false));
+        android.content.res.Configuration f = getResources().getConfiguration();
+        int cols = labels.length == 3 && Ui.Fit.tooLong(ui, java.util.Arrays.asList(labels), (Math.min(f.screenWidthDp, 600) - 56) / 3f - 15) ? 2       // three long words can't stand side by side whole
+                : labels.length < 4 ? Math.max(2, labels.length) : f.fontScale > 1.15f || f.screenWidthDp < 340 ? 2 : 4;
+        LinearLayout line = null;
+        for (int i = 0; i < labels.length; i++) {
+            if (i % cols == 0) { line = ui.row(); r.addView(line, ui.margins(Ui.lp(-1, -2), 0, 8, 0, 0)); }
+            final int idx = i;
+            boolean chosen = i == sel;
+            LinearLayout cell = ui.col();
+            cell.setGravity(Gravity.CENTER_HORIZONTAL);
+            cell.setPadding(ui.dp(4), ui.dp(8), ui.dp(4), ui.dp(8));
+            android.graphics.drawable.GradientDrawable edge = ui.round(chosen ? ui.accA(0.07f) : 0, 14);    // a fill would swallow the key in it
+            if (chosen) edge.setStroke(ui.dp(2), ui.accent);
+            cell.setBackground(ui.ripple(edge, ui.round(0xFFFFFFFF, 14)));
+            FrameLayout room = new FrameLayout(this);
+            View a = art.apply(i);
+            a.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            ViewGroup.LayoutParams size = a.getLayoutParams();
+            room.addView(a, new FrameLayout.LayoutParams(size.width, size.height, Gravity.CENTER));
+            cell.addView(room, Ui.lp(-1, Math.max(size.height, ui.dp(52))));
+            Ui.Fit t = ui.new Fit(labels[i], 12, chosen ? ui.accentInk : ui.fgA(0.7f), chosen, 2);
+            t.setGravity(Gravity.CENTER);
+            cell.addView(t, ui.margins(Ui.lp(-1, -2), 0, 6, 0, 0));
+            cell.setContentDescription(name + ": " + labels[i]);
+            cell.setSelected(chosen);
+            cell.setFocusable(true);
+            cell.setOnClickListener(v -> on.accept(idx));
+            line.addView(cell, ui.margins(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1), i % cols == 0 ? 0 : 4, 0, 0, 0));
         }
-        Ui.M3Switch sw = ui.new M3Switch(shown);
-        sw.setContentDescription(name);
-        sw.onChange = () -> { l.setHidden(id, !sw.on); savePanel(l); };
-        r.addView(sw, ui.margins(Ui.lp(-2, -2), 12, 0, 0, 0));
+        if (cols == 2 && labels.length == 3) line.addView(new android.widget.Space(this), ui.margins(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1), 4, 0, 0, 0));
         return r;
+    }
+
+    /** One of the remote's keys in a look that may not be the chosen one. */
+    private View sample(float size, String style, String shape) {
+        String st = ui.keyStyle, sh = ui.keyShape;
+        ui.keyStyle = style;
+        ui.keyShape = shape;
+        View k = ui.remoteKey("spk_plus", null, size, Ui.K_KEY, null);
+        ui.keyStyle = st;
+        ui.keyShape = sh;
+        k.setClickable(false);
+        k.setFocusable(false);
+        k.setLayoutParams(new FrameLayout.LayoutParams(ui.dp(size), ui.dp(size)));
+        return k;
     }
 
     /** A name over a segmented control at the card's width (four words don't fit beside a name). */
@@ -755,73 +1069,15 @@ public class SettingsActivity extends Activity {
         return r;
     }
 
-    /** A small remote in the chosen look: power, the ring with OK, volume, Back / Home, a digit. */
-    private View keyPreview(float kf) {
-        LinearLayout p = ui.row();
-        p.setGravity(Gravity.CENTER);
-        p.setPadding(ui.dp(10), ui.dp(14), ui.dp(10), ui.dp(14));
-        View.OnClickListener none = v -> {};
-        int sw = getResources().getConfiguration().screenWidthDp;
-        final float ks = sw <= 0 ? kf : Math.min(kf, (sw - 84) / 268f);   // the chosen size, as far as the card is wide
-        DpadRing ring = new DpadRing(this, ui, ks);                     // the remote's own ring, smaller
-        int in = ui.dp(4 * ks), a = ui.dp(34 * ks);
-        for (int q = 0; q < 4; q++) {
-            View k = ring.arrow(q, a, in, "", none);
-            k.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            k.setFocusable(false);
-        }
-        View ok = ui.remoteKey(null, "OK", 50 * ks, Ui.K_MAIN, none);
-        ok.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        ring.ok(ok, ui.dp(50 * ks));
-        p.addView(ring, Ui.lp(ui.dp(132 * ks), ui.dp(132 * ks)));
-
-        LinearLayout side = ui.col();
-        side.setGravity(Gravity.CENTER_HORIZONTAL);
-        LinearLayout top = ui.row();
-        top.setGravity(Gravity.CENTER);
-        String[][] row1 = {{"power", null}, {"spk_minus", null}, {"spk_plus", null}};
-        for (int i = 0; i < row1.length; i++) {
-            View k = ui.remoteKey(row1[i][0], null, 40 * ks, i == 0 ? Ui.K_POWER : Ui.K_KEY, none);
-            k.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            top.addView(k, ui.margins(Ui.lp(ui.dp(40 * ks), ui.dp(40 * ks)), i == 0 ? 0 : 8, 0, 0, 0));
-        }
-        side.addView(top);
-        LinearLayout wide = ui.row();                                  // Back as under the real ring: a wide named key
-        wide.setGravity(Gravity.CENTER);
-        wide.setBackground(ui.keyFace(Ui.K_KEY));
-        android.widget.ImageView bi = new android.widget.ImageView(this);
-        bi.setImageDrawable(new Ui.Glyph("back", ui.keyInk(Ui.K_KEY), 2.0f));
-        wide.addView(bi, Ui.lp(ui.dp(16 * ks), ui.dp(16 * ks)));
-        TextView bt = ui.text(L.t("Назад"), 13 * Math.min(1f, ks), ui.keyInk(Ui.K_KEY), true);
-        bt.setPadding(ui.dp(6), 0, 0, 0);
-        bt.setSingleLine(true);
-        wide.addView(bt);
-        wide.setClickable(true);
-        wide.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        side.addView(wide, ui.margins(Ui.lp(ui.dp(136 * ks), ui.dp(40 * ks)), 0, 10, 0, 0));
-        LinearLayout digits = ui.row();
-        digits.setGravity(Gravity.CENTER);
-        for (int i = 1; i <= 3; i++) {
-            View k = ui.remoteKey(null, String.valueOf(i), 40 * ks, Ui.K_KEY, none);
-            k.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            digits.addView(k, ui.margins(Ui.lp(ui.dp(40 * ks), ui.dp(40 * ks)), i == 1 ? 0 : 8, 0, 0, 0));
-        }
-        side.addView(digits, ui.margins(Ui.lp(-2, -2), 0, 10, 0, 0));
-        p.addView(side, ui.margins(Ui.lp(-2, -2), 16, 0, 0, 0));
-        p.setContentDescription(L.t("Так будут выглядеть кнопки пульта"));
-        return p;
-    }
-
     // ------------------------------------------------------------ behaviour
 
     private void buildBehaviour() {
         LinearLayout c = card();
-        c.addView(toggle(L.t("Аналоговый пульт"), L.t("Круг вместо кнопок-стрелок."), "analog_pad", false));
-        c.addView(ui.separator());
-        c.addView(toggle(L.t("Быстрые кнопки"), L.t("Без задержки, через отладку."), "fast_keys", true));
-        c.addView(ui.separator());
-        c.addView(toggle(L.t("Кнопки громкости телефона"), null, "volKeys", true));
-
+        final boolean ring = prefs.getBoolean("analog_pad", false);
+        c.addView(picks(L.t("Пульт"), new String[]{L.t("Кнопки"), L.t("Аналоговый пульт")}, ring ? 1 : 0, i -> new PadThumb(i == 1), i -> {
+            prefs.edit().putBoolean("analog_pad", i == 1).apply();
+            build();
+        }));
         c.addView(ui.separator());
         {   // one speed for the touchpad and the mouse: 0.5x to 2x, the middle is 1x
             LinearLayout r = ui.col();
@@ -829,7 +1085,7 @@ public class SettingsActivity extends Activity {
             LinearLayout top = ui.row();
             top.addView(ui.text(L.t("Чувствительность"), 16, ui.fg, false), Ui.lpW(1));
             TextView num = ui.text("", 14, ui.mute, false);
-            top.addView(num);
+            top.addView(num, ui.margins(Ui.lp(-2, -2), 10, 0, 0, 0));
             r.addView(top);
             Ui.Slider s = ui.new Slider();
             s.setContentDescription(L.t("Чувствительность"));
@@ -844,38 +1100,62 @@ public class SettingsActivity extends Activity {
             r.addView(s, ui.margins(Ui.lp(-1, ui.dp(48)), 0, 4, 0, 0));
             c.addView(r);
         }
+        c = card();                                                       // what a press gives back
+        c.addView(toggle("buzz", L.t("Вибрация"), null, "haptics", true, null));
+        c.addView(toggle("chat", L.t("Сообщать о нажатиях"), L.t("Короткое сообщение, когда кнопка ушла на ТВ."), "say_sent", false, null));
+        c = card();                                                       // the phone itself
+        c.addView(toggle("spk_wave", L.t("Кнопки громкости телефона"), null, "volKeys", true, null));
+        c.addView(toggle("bell", L.t("Уведомление о воспроизведении"), null, "notify", true, null));
+        c.addView(toggle("sun", L.t("Не гасить экран"), null, "keepOn", false, null));
         c = card();
-        c.addView(toggle(L.t("Вибрация"), null, "haptics", true));
-        c.addView(ui.separator());
-        c.addView(toggle(L.t("Сообщать о нажатиях"), L.t("Короткое сообщение, когда кнопка ушла на ТВ."), "say_sent", false));
-        c.addView(ui.separator());
-        c.addView(toggle(L.t("Уведомление с кнопками"), null, "notify", true));
-        c.addView(ui.separator());
-        c.addView(toggle(L.t("Не гасить экран"), null, "keepOn", false));
+        c.addView(toggle("bolt", L.t("Быстрые кнопки"), L.t("Нажатия доходят сразу. На ТВ должна быть включена отладка."), "fast_keys", true, null));
+    }
+
+    /** The two d-pads in small: a ring of arrows, or a stick. */
+    private final class PadThumb extends View {
+        private final boolean stick;
+
+        PadThumb(boolean stick) {
+            super(SettingsActivity.this);
+            this.stick = stick;
+            setLayoutParams(new FrameLayout.LayoutParams(ui.dp(88), ui.dp(88)));
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            float w = getWidth(), m = w / 2;
+            if (!stick) {
+                PanelBoard.sketch(c, ui, new RemoteLayout(), "pad", new android.graphics.RectF(0, 0, w, w), w / 84);
+                return;
+            }
+            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            p.setColor(ui.fgA(ui.dark ? 0.06f : 0.05f));
+            c.drawCircle(m, m, m, p);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(ui.dp(1.5f));
+            p.setColor(ui.fgA(0.18f));
+            c.drawCircle(m, m, w * 0.37f, p);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(ui.primC);
+            c.drawCircle(m + w * 0.1f, m - w * 0.08f, w * 0.2f, p);        // pushed a little: it moves
+        }
     }
 
     private void buildBehaviourMore() {
         LinearLayout c = card();
-        if (TvAudio.seenBox(this)) {                                    // only where a box sits on a TV FlingPort can drive
-            c.addView(toggle(L.t("Громкость — на ТВ за приставкой"), L.t("Громкость меняет сам телевизор."), "tv_behind", true));
-            c.addView(ui.separator());
-        }
-        {
-            final boolean on = TvIcons.allowed(this);
-            prefs.edit().putBoolean("tv_helper_on", on).apply();
-            c.addView(toggle(L.t("Помощник"), L.t("Названия и иконки приложений ТВ."), "tv_helper_on", on,
-                    () -> prefs.edit().putString("tv_helper", prefs.getBoolean("tv_helper_on", true) ? "yes" : "no").apply()));
-            c.addView(ui.separator());
-        }
-        c.addView(toggle(L.t("Чёткий LIVE"), L.t("Чётче, но менее плавно."), "live_sharp", false));
+        c.addView(toggle("tv_play", L.t("Чёткая картинка в LIVE"), L.t("Чётче, но менее плавно."), "live_sharp", false, null));
+        final boolean on = TvIcons.allowed(this);
+        prefs.edit().putBoolean("tv_helper_on", on).apply();
+        c.addView(toggle("apps", L.t("Помощник на ТВ"), L.t("Названия и иконки приложений ТВ."), "tv_helper_on", on,
+                () -> prefs.edit().putString("tv_helper", prefs.getBoolean("tv_helper_on", true) ? "yes" : "no").apply()));
+        if (TvAudio.seenBox(this))                                        // only where a box sits on a TV FlingPort can drive
+            c.addView(toggle("spk_wave", L.t("Громкость — на ТВ за приставкой"), L.t("Громкость меняет сам телевизор."), "tv_behind", true, null));
     }
 
-    private View toggle(String title, String hint, String key, boolean def) { return toggle(title, hint, key, def, null); }
-
-    private View toggle(String title, String hint, String key, boolean def, Runnable after) {
+    private View toggle(String glyph, String title, String hint, String key, boolean def, Runnable after) {
         LinearLayout r = ui.row();
         r.setMinimumHeight(ui.dp(48));
-        r.setPadding(ui.dp(12), ui.dp(7), ui.dp(8), ui.dp(7));
+        r.setPadding(ui.dp(12), ui.dp(9), ui.dp(8), ui.dp(9));
+        r.addView(ui.icon(glyph, ui.onSurfVar, 22), ui.margins(Ui.lp(ui.dp(22), ui.dp(22)), 0, 0, 14, 0));
         LinearLayout t = ui.col();
         t.addView(ui.text(title, 16, ui.fg, false));
         if (hint != null && !hint.isEmpty()) {
@@ -910,7 +1190,7 @@ public class SettingsActivity extends Activity {
         final TextView[] says = new TextView[1];
         LinearLayout box = ui.col();
         box.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(6));
-        box.addView(ui.segmented(new String[]{L.t("Кнопками ±30 с"), L.t("Точно, по коду")}, exact ? 1 : 0, idx -> {
+        box.addView(ui.segmented(new String[]{L.t("Кнопками ±30 с").replace("30 ", "30\u00a0"), L.t("Точно, по коду")}, exact ? 1 : 0, idx -> {
             if (idx == 0) { prefs.edit().putString("yt_seek", "keys").apply(); restyle(); return; }
             final String tv = prefs.getString("host", null), tvName = prefs.getString("name", null);
             if (yt.paired() && yt.here(tv, tvName)) { prefs.edit().putString("yt_seek", "lounge").apply(); restyle(); return; }
@@ -955,28 +1235,30 @@ public class SettingsActivity extends Activity {
     /** Pairing keys, each reset on its own: the rest of FlingPort (TVs, tiles, settings) stays. */
     private void buildKeys() {
         LinearLayout c = card();
-        c.addView(ui.row(L.t("Ключи телевизоров"), "tv_play", null, false, v -> KeysActivity.open(this)));   // the list, forget one, to a file and back
-        c.addView(ui.separator());
-        c.addView(ui.row(L.t("Сбросить связь пульта"), "tv_plus", null, false, v -> confirmReset(
+        c.addView(line("key", L.t("Ключи телевизоров"), null, false, v -> KeysActivity.open(this)));   // the list, forget one, to a file and back
+        TextView hint = ui.text(L.t("Если ТВ перестал слушаться."), 14, ui.mute, false);
+        root.addView(hint, ui.margins(Ui.lp(-1, -2), 12, 8, 12, 8));
+        c = card();
+        c.addView(reset("tv_plus", L.t("Сбросить связь пульта"), v -> confirmReset(
                 L.t("Сбросить связь пульта?"),
                 L.t("FlingPort сделает новый ключ пульта и забудет связанные ТВ. Чтобы снова управлять телевизором, нажмите «Связать» и введите код с его экрана."),
                 L.t("Сбросить"), () -> Tls.resetIdentity(this))));
-        c.addView(ui.separator());
-        c.addView(ui.row(L.t("Новый ключ ADB"), "refresh", null, false, v -> confirmReset(
-                L.t("Сделать новый ключ ADB?"),
+        c.addView(reset("refresh", L.t("Сбросить ключ отладки"), v -> confirmReset(
+                L.t("Сбросить ключ отладки?"),
                 L.t("Старый ключ будет удалён. При следующем подключении ТВ снова спросит «Разрешить отладку?», а для беспроводной отладки понадобится новый код."),
-                L.t("Сделать"), () -> Adb.resetKey(this))));
-        if (Samsung.hasTokens(this) || WebOs.anyKnown(this)) {   // only once a TV has given its "Allow"
-            c.addView(ui.separator());
-            c.addView(ui.row(L.t("Забыть разрешения"), "tv_play", null, false, v -> confirmReset(
+                L.t("Сбросить"), () -> Adb.resetKey(this))));
+        if (Samsung.hasTokens(this) || WebOs.anyKnown(this))     // only once a TV has given its "Allow"
+            c.addView(reset("shield", L.t("Забыть разрешения"), v -> confirmReset(
                     L.t("Забыть разрешения телевизоров?"),
                     L.t("При следующем подключении телевизор снова спросит разрешение на своём экране."),
                     L.t("Забыть"), () -> { Samsung.forgetTokens(this); WebOs.forgetKeys(this); })));
-        }
-        TextView hint = ui.text(L.t("Если ТВ перестал слушаться."), 13, ui.mute, false);
-        hint.setLineSpacing(0, 1.15f);
-        hint.setPadding(ui.dp(12), ui.dp(4), ui.dp(12), ui.dp(10));
-        c.addView(hint);
+    }
+
+    private View reset(String icon, String name, View.OnClickListener on) {
+        Ui.Row r = ui.row(name, icon, null, false, on);
+        r.setIconColor(ui.redInk);
+        r.title.setTextColor(ui.redInk);
+        return r;
     }
 
     private interface Reset { void run() throws java.io.IOException; }
@@ -1000,7 +1282,7 @@ public class SettingsActivity extends Activity {
     private void buildLanguage(LinearLayout c) {
         String pref = L.lang(this);
         String trail = "auto".equals(pref) ? L.t("Как в системе") : LangPacks.nativeName(L.code());
-        c.addView(ui.row(L.t("Язык"), "globe", trail, false, v -> pickLanguage()));
+        c.addView(line("globe", L.t("Язык"), trail, false, v -> pickLanguage()));
     }
 
     /** Scrollable list: As system / auto, then every supported language by native name. */
@@ -1042,11 +1324,13 @@ public class SettingsActivity extends Activity {
         LinearLayout b = ui.row();
         b.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12));
         b.setBackground(ui.rippleRound(on ? ui.accA(0.16f) : ui.fgA(0.04f), 12));
-        b.addView(ui.text(title, 16, ui.fg, on), new LinearLayout.LayoutParams(0, -2, 1f));
+        boolean under = getResources().getConfiguration().fontScale > 1.15f;          // no room beside the name
+        if (under) { b.setOrientation(LinearLayout.VERTICAL); b.setGravity(Gravity.START); }
+        b.addView(ui.text(title, 16, ui.fg, on), under ? Ui.lp(-1, -2) : new LinearLayout.LayoutParams(0, -2, 1f));
         if (mark != null && !mark.isEmpty()) {
             TextView m = ui.text(mark, 12, ui.fgA(0.55f), false);
-            m.setMaxLines(1);
-            b.addView(m, ui.margins(Ui.lp(-2, -2), 10, 0, 0, 0));
+            if (!under) m.setMaxLines(1);
+            b.addView(m, under ? ui.margins(Ui.lp(-1, -2), 0, 3, 0, 0) : ui.margins(Ui.lp(-2, -2), 10, 0, 0, 0));
         }
         b.setSelected(on);
         b.setOnClickListener(v -> go.run());
@@ -1067,27 +1351,79 @@ public class SettingsActivity extends Activity {
      *  launcher opens from the widget itself. None placed: how to place one. */
     private void fillWidgets() {
         widgetsBox.removeAllViews();
-        LinearLayout c = ui.card();
-        widgetsBox.addView(c, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 12));
         java.util.List<int[]> placed = RemoteWidget.placedIds(this);
-        if (placed.isEmpty()) {
-            c.addView(ui.text(L.t("Виджетов на экране пока нет."), 16, ui.fg, false), ui.margins(Ui.lp(-1, -2), 12, 8, 12, 0));
+        final android.appwidget.AppWidgetManager am = android.appwidget.AppWidgetManager.getInstance(this);
+        if (!placed.isEmpty()) placedWidgets(placed);
+        else widgetsBox.addView(ui.text(L.t("Виджетов на экране пока нет."), 14, ui.mute, false), ui.margins(Ui.lp(-1, -2), 12, 0, 12, 12));
+
+        if (!am.isRequestPinAppWidgetSupported()) {                       // this launcher takes them only from its own list
+            LinearLayout c = ui.card();
             TextView how = ui.text(L.t("Чтобы добавить, подержите палец на пустом месте главного экрана и выберите «Виджеты» → FlingPort."), 14, ui.mute, false);
             how.setLineSpacing(0, 1.15f);
-            c.addView(how, ui.margins(Ui.lp(-1, -2), 12, 6, 12, 8));
+            c.addView(how, ui.margins(Ui.lp(-1, -2), 12, 8, 12, 8));
+            widgetsBox.addView(c, Ui.lp(-1, -2));
             return;
         }
+        widgetsBox.addView(ui.label(L.t("Добавить")), ui.margins(Ui.lp(-1, -2), 12, 4, 12, 8));
+        java.util.List<View> cells = new java.util.ArrayList<>();
+        for (android.appwidget.AppWidgetProviderInfo info : am.getInstalledProvidersForPackage(getPackageName(), null)) {
+            final android.content.ComponentName who = info.provider;
+            int kind = RemoteWidget.kindOf(who);
+            if (kind < 0) continue;
+            String name = RemoteWidget.kindName(this, info);
+            cells.add(widget(name, null, WidgetConfigActivity.picture(this, kind, new WidgetPrefs(), 320),
+                    L.t("Добавить") + ": " + name, v -> am.requestPinAppWidget(who, null, null)));
+        }
+        if (ui.across() == 2 && cells.size() % 2 == 1) cells.add(new android.widget.Space(this));       // the last alone keeps its half
+        ui.grid(widgetsBox, cells, ui.across(), 0);
+    }
+
+    /** A widget as it looks, on a ground like a wallpaper, over its name. */
+    private View widget(String name, String about, View art, String says, View.OnClickListener on) {
+        LinearLayout c = ui.card();
+        c.setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(12));
+        FrameLayout wall = new FrameLayout(this) {
+            @Override public boolean onInterceptTouchEvent(android.view.MotionEvent e) { return true; }     // a picture, not keys
+        };
+        wall.setBackground(WidgetConfigActivity.wallpaper(ui, 14));
+        wall.setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10));
+        wall.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        if (art != null) wall.addView(new Shrunk(art), new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER));
+        c.addView(wall, new LinearLayout.LayoutParams(-1, ui.dp(116), 1));
+        TextView t = ui.new Fit(name, 14, ui.fg, true, 3);
+        c.addView(t, ui.margins(Ui.lp(-1, -2), 4, 10, 4, 0));
+        if (about != null) c.addView(ui.new Fit(about, 12, ui.mute, false, 4), ui.margins(Ui.lp(-1, -2), 4, 4, 4, 0));
+        c.setForeground(ui.rippleRound(0, ui.dimDp(R.dimen.card_radius)));
+        c.setContentDescription(says);
+        c.setFocusable(true);
+        c.setOnClickListener(on);
+        return c;
+    }
+
+    private void placedWidgets(java.util.List<int[]> placed) {
+        java.util.List<View> cells = new java.util.ArrayList<>();
         java.util.Map<String, String> tvs = RemoteWidget.savedTvs(this);
         android.appwidget.AppWidgetManager m = android.appwidget.AppWidgetManager.getInstance(this);
+        java.util.Map<String, Integer> same = new java.util.HashMap<>();
         for (int[] w : placed) {
             final int id = w[0];
             WidgetPrefs f = RemoteWidget.cfg(this, id);
             android.appwidget.AppWidgetProviderInfo info = m.getAppWidgetInfo(id);
             String name = RemoteWidget.kindName(this, info);
-            String tv = !f.pinned() ? L.t("Как в приложении") : tvs.containsKey(f.host) ? tvs.get(f.host) : f.name;
-            c.addView(ui.row(name, null, tv, false, v -> startActivity(new android.content.Intent(this, WidgetConfigActivity.class)
-                    .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, id))));
+            // which of them this is: its TV and what it was given of its own; two alike are numbered
+            String tv = !f.pinned() ? tvs.get(prefs.getString("host", "")) : tvs.containsKey(f.host) ? tvs.get(f.host) : f.name;
+            StringBuilder about = new StringBuilder(tv == null ? L.t("Выберите ТВ") : tv);
+            if (!f.theme.equals("app")) about.append(" · ").append(L.t(f.theme.equals("light") ? "Светлая" : f.theme.equals("dark") ? "Тёмная" : "Системная"));
+            if (!f.accent.equals("app")) about.append(" · ").append(accentName(f.accent));
+            int n = same.merge(name + "\n" + about, 1, Integer::sum);
+            String title = n > 1 ? name + " (" + n + ")" : name;
+            cells.add(widget(title, about.toString(), WidgetConfigActivity.picture(this, w[1], f, 320), title + ", " + about,
+                    v -> startActivity(new android.content.Intent(this, WidgetConfigActivity.class)
+                            .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, id))));
         }
+        if (ui.across() == 2 && cells.size() % 2 == 1) cells.add(new android.widget.Space(this));
+        ui.grid(widgetsBox, cells, ui.across(), 0);
+        widgetsBox.addView(new View(this), Ui.lp(-1, ui.dp(12)));
     }
 
     @Override protected void onResume() {
@@ -1106,41 +1442,60 @@ public class SettingsActivity extends Activity {
     }
 
     private void buildUpdates() {
+        emblem(L.t("Версия") + " " + Updater.installedVersion(this), null);
+        if (!BuildConfig.SELF_UPDATE) return;            // Play updates the app itself
+        TextView b = ui.new Fit(L.t("Проверить обновления"), 16, ui.onAccent, true, 3);
+        b.setGravity(Gravity.CENTER);
+        b.setMinHeight(ui.dp(52));
+        b.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
+        b.setBackground(ui.rippleRound(ui.accent, 16));
+        b.setOnClickListener(v -> updater.check(true));
+        root.addView(b, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 12));
         LinearLayout c = card();
-        if (BuildConfig.SELF_UPDATE) {                   // the GitHub build; Play updates the app itself
-            c.addView(ui.row(L.t("Проверить обновления"), "refresh", Updater.installedVersion(this), false, v -> updater.check(true)));
-            c.addView(toggle(L.t("Сообщать о новых версиях"), L.t("Раз в сутки."), "upd_notify", true, () -> Updater.background(this)));
-            c.addView(toggle(L.t("Автообновление"), null, "upd_auto", true));
-        } else {
-            c.addView(ui.row(L.t("Версия"), "refresh", Updater.installedVersion(this), false, null));
+        c.addView(toggle("bell", L.t("Сообщать о новых версиях"), L.t("Раз в сутки."), "upd_notify", true, () -> Updater.background(this)));
+        c.addView(toggle("refresh", L.t("Автообновление"), null, "upd_auto", true, null));
+    }
+
+    /** The app's icon and name in the middle, and a line or two about it. */
+    private void emblem(String line, String more) {
+        LinearLayout c = card();
+        c.setGravity(Gravity.CENTER_HORIZONTAL);
+        c.setPadding(ui.dp(16), ui.dp(22), ui.dp(16), ui.dp(20));
+        android.widget.ImageView im = new android.widget.ImageView(this);
+        im.setImageDrawable(getDrawable(AppIcon.now(this).icon));
+        c.addView(im, Ui.lp(ui.dp(72), ui.dp(72)));
+        TextView n = ui.text("FlingPort", 22, ui.fg, true);
+        c.addView(n, ui.margins(Ui.lp(-2, -2), 0, 12, 0, 0));
+        for (String s : new String[]{line, more}) {
+            if (s == null) continue;
+            TextView t = ui.text(s, s == line ? 14 : 12, ui.mute, false);
+            t.setGravity(Gravity.CENTER);
+            t.setLineSpacing(0, 1.15f);
+            t.setTextIsSelectable(true);
+            c.addView(t, ui.margins(Ui.lp(-1, -2), 0, 6, 0, 0));
         }
     }
 
     private void buildHelp() {
         LinearLayout c = card();
-        c.addView(ui.row(L.t("Как пользоваться"), "help", null, false, v -> Help.show(this, ui)));
-        c.addView(ui.row(L.t("Первые шаги"), "gear", null, false, v -> {   // shows on the main screen
+        c.addView(line("help", L.t("Как пользоваться"), null, false, v -> Help.show(this, ui)));
+        c.addView(line("tv_plus", L.t("Первые шаги"), null, false, v -> {   // shows on the main screen
             prefs.edit().putBoolean("setup_shown", false).apply();
             toMain();
         }));
-        c.addView(ui.row(L.t("Показать подсказки снова"), "refresh", null, false, v -> {
-            prefs.edit().putBoolean("tour_again", true).remove("live_tour").apply();   // LIVE's own at its next start
+        c.addView(line("chat", L.t("Показать подсказки снова"), null, false, v -> {
+            prefs.edit().putBoolean("tour_again", true).apply();
             toMain();                                    // the main screen runs the tips when it comes back
         }));
     }
 
     /** About the project: GitHub, the licences, the report; who made it and the build, only here. */
     private void buildAbout() {
+        emblem(L.t("Сборка") + " " + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")", BuildConfig.GIT_COMMIT + " · " + BuildConfig.BUILD_DATE);
         LinearLayout c = card();
-        c.addView(ui.row("GitHub", "github", "orfixe/flingport", false, v -> open(REPO_URL)));
-        c.addView(ui.row(L.t("Лицензии открытого ПО"), "clipboard", null, false, v -> Licences.show(this, ui)));
-        c.addView(ui.row(L.t("Отчёт для разработчика"), "send", null, false, v -> Diag.report(this)));
-        String build = L.t("Сборка") + " " + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ") · "
-                + BuildConfig.GIT_COMMIT + " · " + BuildConfig.BUILD_DATE;
-        TextView bi = ui.text(build, 12, ui.mute, false);
-        bi.setGravity(Gravity.CENTER);
-        bi.setTextIsSelectable(true);
-        root.addView(bi, ui.margins(Ui.lp(-1, -2), 12, 10, 12, 0));
+        c.addView(line("github", "GitHub", "orfixe/flingport", false, v -> open(REPO_URL)));
+        c.addView(line("send", L.t("Отчёт для разработчика"), null, false, v -> Diag.report(this)));
+        c.addView(line("clipboard", L.t("Лицензии открытого ПО"), null, false, v -> Licences.show(this, ui)));
         TextView credit = ui.text(L.t("FlingPort — порт Fling (Damion Rashford, Tatiana). Разработка: orfixe. Лицензия MIT."), 12, ui.mute, false);
         credit.setGravity(Gravity.CENTER);
         credit.setLineSpacing(0, 1.2f);

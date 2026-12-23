@@ -100,7 +100,7 @@ public struct BrowserReader: @unchecked Sendable {
 
         let output = result.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let data = output.data(using: .utf8),
-              let json = try? JSONSerialization.jsonObject(with: data) as? [String: String]
+              let json = try? SafeJSON.object(with: data) as? [String: String]
         else {
             throw BrowserError.unreadable(browser, output)
         }

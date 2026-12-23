@@ -79,13 +79,26 @@ private struct OfflineLine: View {
     @State private var busy = false
 
     var body: some View {
+        let why = state.silence(of: tv.ip)
         VStack(alignment: .leading, spacing: 6) {
-            Text(trf("“{name}” doesn't answer: it is off or asleep, or on another network.", ["name": tv.name]))
-                .font(.system(size: 10.5)).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            if let why {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(trf("“{name}” isn't answering", ["name": tv.name])).fontWeight(.medium)
+                    Text(tr(why.text)).foregroundStyle(.secondary)
+                }
+                .font(.system(size: 10.5)).fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text(trf("“{name}” doesn't answer: it is off or asleep, or on another network.", ["name": tv.name]))
+                    .font(.system(size: 10.5)).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             HStack(spacing: 6) {
-                Button(tr("Wake")) { run { await state.wakeTV() } }
-                    .help(tr("Wake-on-LAN and Cast wake: works when the TV sleeps on this network"))
+                if why == .notAllowed {
+                    Button(tr("Open")) { TVPicker.openLocalNetwork() }
+                } else if why?.canWake != false {
+                    Button(tr("Wake")) { run { await state.wakeTV() } }
+                        .help(tr("Wake-on-LAN and Cast wake: works when the TV sleeps on this network"))
+                }
                 Button(tr("Check again")) { run {} }
                 if state.devices.count > 1 {
                     Menu(tr("Other TV")) {

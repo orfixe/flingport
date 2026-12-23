@@ -9,25 +9,48 @@ const YT_ORIGINS = ["https://www.youtube.com/*", "https://m.youtube.com/*", "htt
 const t = (k, ...s) => api.i18n.getMessage(k, s) || k;
 const $ = (id) => document.getElementById(id);
 
+// The first press only asks: this list is FlingPort's own too. True on the second one within 4 s.
+function sure(b) {
+  if (b.dataset.sure) {
+    b.textContent = b.dataset.sure;
+    delete b.dataset.sure;
+    return true;
+  }
+  b.dataset.sure = b.textContent;
+  b.textContent = t("clearSure");
+  setTimeout(() => {
+    if (!b.dataset.sure) return;
+    b.textContent = b.dataset.sure;
+    delete b.dataset.sure;
+  }, 4000);
+  return false;
+}
+
 for (const el of document.querySelectorAll("[data-i18n]")) el.textContent = t(el.dataset.i18n);
-document.documentElement.lang = (api.i18n.getUILanguage() || "").toLowerCase().startsWith("ru") ? "ru" : "en";
+document.documentElement.lang = t("locale");
+document.documentElement.dir = t("locale") === "ar" ? "rtl" : "ltr";
 
 // ------------------------------------------------------------ connection
 
+let connected = false;
 async function check() {
   const r = await api.runtime.sendMessage({ type: "status" }).catch(() => null);
-  const el = $("state");
   const notify = $("notify");
-  if (r && r.ok) {
-    el.className = "ok";
-    el.textContent = t("optConnected", r.version || "?", r.os || "", r.device ? r.device.name : t("noDevice"));
-    notify.disabled = false;
+  connected = !!(r && r.ok);
+  $("state").className = `card ${connected ? "ok" : "bad"}`;
+  let title, body = "";
+  if (connected) {
+    title = t("optConnected", r.version || "?", r.os || "", r.device ? r.device.name : t("noTv"));
     notify.checked = r.notify_track !== false;
-  } else {
-    el.className = "bad";
-    el.textContent = t("offlineTitle");
-    notify.disabled = true;
+  } else {                                 // the same three cases as in the popup
+    const there = !!r && !r.offline;
+    title = t(!there ? "offlineTitle" : r.code === "not_allowed" ? "notAllowedTitle" : "busyTitle");
+    body = !there ? t("offlineBody") : r.busy || !r.error ? t("busyBody") : r.error;
   }
+  notify.disabled = !connected;
+  if ($("stateTitle").textContent !== title) $("stateTitle").textContent = title;
+  if ($("stateBody").textContent !== body) $("stateBody").textContent = body;
+  $("stateBody").hidden = !body;
 }
 
 function portValue() {
@@ -123,7 +146,7 @@ $("editKeys").addEventListener("click", async () => {
     if (!r || !r.ok) check();
   });
   $("clearRecent").addEventListener("click", async (e) => {
-    e.preventDefault();             // inside a <label>: don't toggle the checkbox
+    if (!sure(e.target)) return;
     await api.runtime.sendMessage({ type: "clearRecent" }).catch(() => null);
     e.target.disabled = true;
     e.target.textContent = t("cleared");
@@ -135,4 +158,7 @@ $("editKeys").addEventListener("click", async () => {
   try { $("extId").textContent = new URL(api.runtime.getURL("")).host; } catch (e) { /* ignore */ }
   showKeys();
   check();
+  // back from the browser's shortcuts page, or FlingPort has just been started: no need to reload this one
+  window.addEventListener("focus", () => { showKeys(); check(); });
+  setInterval(() => { if (!connected && !document.hidden) check(); }, 3000);
 })();

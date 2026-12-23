@@ -7,6 +7,9 @@ import Foundation
 /// the same wording as desktop/fling_tailscale.py. Looked up by tr() after RU.exact.
 enum TailscaleRU {
     static let exact: [String: String] = [
+        "via Tailscale · {n} ms": "через Tailscale · {n} мс",
+        "Tailscale: through the {relay} relay, so the delay is higher than with a direct connection.":
+            "Tailscale: через ретранслятор {relay} — задержка выше, чем напрямую.",
         // this Mac as a gateway (GatewayUI.swift)
         "This Mac as a gateway": "Этот Мак как шлюз",
         "Let my devices on the tailnet reach the TV through this Mac": "Пускать мои устройства из Tailscale к телевизору через этот Мак",
@@ -85,7 +88,6 @@ enum TailscaleRU {
     ]
 
     static let patterns: [(NSRegularExpression, String)] = [
-        (#"^via Tailscale · (<?\d+) ms$"#, "через Tailscale · $1 мс"),
         (#"^This Mac: (.+)$"#, "Этот Mac: $1"),
         (#"^Account: (.+)$"#, "Аккаунт: $1"),
         (#"^Show all devices \((\d+)\)$"#, "Показать все устройства ($1)"),
@@ -95,7 +97,5 @@ enum TailscaleRU {
         (#"^Neither Cast, the remote nor ADB answers at (.+)\. Is Tailscale running on the TV\?$"#,
          "По адресу $1 не отвечают ни Cast, ни пульт, ни ADB. Включён ли Tailscale на ТВ?"),
         (#"^Couldn't find “(.+)” on the tailnet or in DNS\.$"#, "Не нашёл «$1» ни в сети Tailscale, ни в DNS."),
-        (#"^Tailscale: through the (.+) relay, so the delay is higher than with a direct connection\.$"#,
-         "Tailscale: через ретранслятор $1 — задержка выше, чем напрямую."),
     ].map { (try! NSRegularExpression(pattern: $0.0, options: [.dotMatchesLineSeparators]), $0.1) }
 }

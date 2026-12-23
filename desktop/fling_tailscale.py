@@ -32,8 +32,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from PyQt6.QtCore import QObject, Qt, QTimer, QUrl
 from PyQt6.QtGui import QColor, QDesktopServices, QFont, QGuiApplication
-from PyQt6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy,
-                             QVBoxLayout, QWidget)
+from PyQt6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget)
 
 import fling_gateway as GW
 import fling_platform as P
@@ -618,10 +617,10 @@ class PeerRow(QFrame):
         super().__init__()
         T = F.T
         self.setObjectName("peer")
-        self.setFixedHeight(46)
+        self.setMinimumHeight(46)
         self.setStyleSheet(f"QFrame#peer{{background:{_css(T.fg_a(0.04))};border-radius:9px}}")
         h = QHBoxLayout(self)
-        h.setContentsMargins(12, 0, 8, 0)
+        h.setContentsMargins(12, 5, 8, 6)
         h.setSpacing(10)
         dot = QLabel()
         dot.setFixedSize(7, 7)
@@ -629,19 +628,23 @@ class PeerRow(QFrame):
         dot.setStyleSheet(f"background:{_css(T.green_dot if peer['online'] else T.fg_a(0.25))};border-radius:3px")
         h.addWidget(dot)
         col = QVBoxLayout()
-        col.setSpacing(1)
+        col.setSpacing(0)
         col.setContentsMargins(0, 0, 0, 0)
-        name = F.label(peer["host"], 12.5, T.fg, QFont.Weight.DemiBold)
-        name.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-        name.setToolTip(peer["dns"] or peer["host"])
+        col.addStretch(1)
+        name = F.OneLine(12.5, T.fg, QFont.Weight.DemiBold, plain=True)      # a long name ends in "…"
+        name.setText(peer["host"])
+        if peer["dns"]:
+            self.setToolTip(peer["dns"])
         col.addWidget(name)
         bits = [peer["ip"]]
         if peer["short"] and peer["short"].lower() != peer["host"].lower():
             bits.append(peer["short"])
         bits.append(_tr("в сети" if peer["online"] else "не в сети"))
-        sub = F.label(" · ".join(bits), 10.5, T.fg_a(0.55))
-        sub.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        sub = F.plain(F.label("", 10.5, T.fg_a(0.55), wrap=True))
+        F.set_verbatim(sub, " · ".join(bits))
+        sub.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignAbsolute)      # under the name, in Arabic too
         col.addWidget(sub)
+        col.addStretch(1)
         h.addLayout(col, 1)
         if added or current:
             mark = F.label(_tr("выбран" if current else "добавлен"), 11, T.accent if current else T.fg_a(0.5))
@@ -691,7 +694,7 @@ class SecurityNote(QFrame):
     def _copy(self):
         QGuiApplication.clipboard().setText(acl_example(self.login))
         self.copy.setText("Скопировано")
-        QTimer.singleShot(1600, lambda: self.copy.setText("Скопировать пример ACL"))
+        F.soon(self.copy, 1600, lambda: self.copy.setText("Скопировать пример ACL"))
 
     def _dismiss(self):
         self.state.conf["tailscale_acl_seen"] = True
@@ -923,9 +926,26 @@ def settings_page(win) -> QWidget:
 
     v.addWidget(S.section("Безопасность"))
     box, lay = S.card()
-    lay.addWidget(F.label("ADB через Tailscale — полный доступ к ТВ", 12.5, weight=QFont.Weight.DemiBold))
+    lay.addWidget(F.label("ADB через Tailscale — полный доступ к ТВ", 12.5, weight=QFont.Weight.DemiBold, wrap=True))
     lay.addWidget(S.note("Разрешите в правилах доступа (ACL) порты ТВ 5555, 6466 и 6467 только своим устройствам. "
                          "FlingPort ничего не открывает в интернет, а шлюз — только внутри вашей сети Tailscale."))
+    fold = QWidget()                             # the rule itself: for whoever writes such rules
+    fold.hide()
+    more = S.button("", lambda: None)
+
+    def details(show):
+        fold.setVisible(show)
+        more.setText(_tr("Подробности") + (" ▴" if show else " ▾"))
+    more.clicked.connect(lambda: details(fold.isHidden()))
+    details(False)
+    row = QHBoxLayout()
+    row.addWidget(more)
+    row.addStretch(1)
+    lay.addLayout(row)
+    lay.addWidget(fold)
+    lay = QVBoxLayout(fold)
+    lay.setContentsMargins(0, 0, 0, 0)
+    lay.setSpacing(8)
     lay.addWidget(S.note("Пометьте ТВ тегом tag:tv в консоли Tailscale (Machines → ТВ → Edit ACL tags) и вставьте "
                          "правило ниже. Если в ваших правилах есть «всё всем» (src \"*\" → dst \"*:*\"), уберите его, "
                          "иначе ТВ видят все устройства сети."))
@@ -934,6 +954,7 @@ def settings_page(win) -> QWidget:
     code.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
     code.setStyleSheet(f"color:{_css(T.fg_a(0.85))};background:{_css(T.fg_a(0.06))};"
                        f"border:1px solid {_css(T.fg_a(0.1))};border-radius:7px;padding:8px 10px")
+    code.setWordWrap(True)                       # its long comment and rule: whole in a narrow window too
     code.setText(acl_example().rstrip("\n"))
     lay.addWidget(code)
     row = QHBoxLayout()
@@ -944,7 +965,7 @@ def settings_page(win) -> QWidget:
         login = (sec_tn.net or {}).get("login", "")
         QGuiApplication.clipboard().setText(acl_example(login))
         cp.setText(_tr("Скопировано"))
-        QTimer.singleShot(1600, lambda: cp.setText(_tr("Скопировать пример ACL")))
+        F.soon(cp, 1600, lambda: cp.setText(_tr("Скопировать пример ACL")))
     cp.clicked.connect(copy)
     row.addWidget(cp)
     row.addStretch(1)

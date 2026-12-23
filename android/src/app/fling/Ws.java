@@ -37,6 +37,16 @@ final class Ws {
     void start() throws IOException { start(6000); }
 
     void start(int timeoutMs) throws IOException {
+        try (Limit all = new Limit(sock, 2L * timeoutMs)) {      // header after header would never end
+            try { hello(timeoutMs); } catch (IOException e) { throw all.why(e); }
+        }
+        sock.setSoTimeout(Math.max(0, deadMs));
+        Thread t = new Thread(this::readLoop, "fling-ws");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private void hello(int timeoutMs) throws IOException {
         sock.setSoTimeout(timeoutMs);
         out = sock.getOutputStream();
         in = sock.getInputStream();
@@ -50,10 +60,6 @@ final class Ws {
         String status = line();
         if (status == null || !status.contains(" 101")) throw new IOException("WebSocket: " + status);
         for (String h; (h = line()) != null && !h.isEmpty(); ) { /* headers */ }
-        sock.setSoTimeout(Math.max(0, deadMs));
-        Thread t = new Thread(this::readLoop, "fling-ws");
-        t.setDaemon(true);
-        t.start();
     }
 
     private String line() throws IOException {
@@ -85,7 +91,7 @@ final class Ws {
                 long len = b1 & 0x7f;
                 if (len == 126) { byte[] e = new byte[2]; readFully(e); len = ((e[0] & 0xff) << 8) | (e[1] & 0xff); }
                 else if (len == 127) { byte[] e = new byte[8]; readFully(e); len = 0; for (byte x : e) len = (len << 8) | (x & 0xff); }
-                if (len > MAX_FRAME) break;
+                if (len < 0 || len > MAX_FRAME) break;          // 8 bytes of length can say "less than nothing"
                 byte[] mask = null;
                 if ((b1 & 0x80) != 0) { mask = new byte[4]; readFully(mask); }
                 byte[] p = new byte[(int) len];
@@ -100,7 +106,9 @@ final class Ws {
                     if ((b0 & 0x80) != 0) {
                         String s = new String(msg.toByteArray(), StandardCharsets.UTF_8);
                         msg.reset();
-                        onText.on(s);
+                        // org.json reads brackets in brackets one call deeper each: 300 KB of them end the thread's stack
+                        try { onText.on(s); }
+                        catch (RuntimeException | StackOverflowError e) { Diag.log("ws", "message dropped: " + e); }
                     }
                 }
             }

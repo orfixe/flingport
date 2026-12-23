@@ -60,20 +60,23 @@ extension AppState {
     // MARK: - reconnecting by itself
 
     /// The chosen TV answers again after "not answering": its remote connects now, not after
-    /// the reconnect waits (up to 30 s). A session that is up is left alone.
+    /// the reconnect waits (up to 30 s). A session that is up is left alone, but for one from before
+    /// the Mac slept: it is dead, and keys would go nowhere until that is found out.
     func remoteBack() {
+        let stale = staleLink
+        staleLink = false
         // only a link that broke: never one waiting for "Allow" or refused (no new prompt on the TV)
         // Samsung: a session that dropped is .off; only a TV that accepted this Mac (its token is
         // kept) is connected again, so no "Allow?" appears on it. .error is an "Allow?" that timed out.
         if isSamsungSelected {
-            if let s = samsung, s.remote.state == .off, let tv = s.remote.tv,
-               SamsungTokens.standard.token(for: tv) != nil { s.connect() }
+            if let s = samsung, s.remote.state == .off || (stale && s.ready), s.remote.hasToken { s.connectQuietly() }
             return
         }
         // An LG with its key kept, Roku, Philips, Panasonic, Kodi, DLNA (`NetTVHub.asksNothing`)
-        if isNetTVSelected { netTV?.linkUpAgain(); return }
-        guard usesATVSession, atvLink.phase != .up, let atv, let ip = selectedDevice?.ip else { return }
-        ATVLog.shared.log("app", "\(selectedDevice?.name ?? ip) answers again: connecting the remote")
+        if isNetTVSelected { netTV?.linkUpAgain(stale: stale); return }
+        guard usesATVSession, atvLink.phase != .up || stale, let atv, let ip = selectedDevice?.ip else { return }
+        if stale { tvIsOn = nil }                       // the TV says it anew: POWER toggles
+        ATVLog.shared.log("app", "\(ip) answers again: connecting the remote")
         atvLink.reconnectNow(host: ip, connect: atvConnect(atv, ip))
     }
 
@@ -105,8 +108,16 @@ extension AppState {
         lookAgain()
     }
 
+    /// For the sleep timer that ran out while the Mac slept: until the TV was looked for and its remote is back.
+    func settledAfterWaking() async {
+        try? await Task.sleep(for: .seconds(3))         // the news of the waking may come after the timer
+        var seen: Task<Void, Never>?
+        while let t = lookTask, t != seen { seen = t; await t.value }
+    }
+
     private func lookAgain() {
         lookTask?.cancel()
+        staleLink = true
         lookTask = Task { [weak self] in
             for wait in Self.lookAfter {
                 try? await Task.sleep(for: wait)
@@ -151,7 +162,8 @@ extension AppState {
     /// The remote session is up (AppState's event watcher).
     func atvLinkUp() {
         if let ip = selectedDevice?.ip { atvLink.connected(host: ip) }
-        if TVConnectionText.isLinkError(lastError) { lastError = nil }
+        staleLink = false
+        if TVConnectionText.isLinkError(lastError) || errorFix == .pairAgain { lastError = nil }
     }
 
     /// The TV dropped the session, or a command found it down (`after` the error): connect
@@ -172,6 +184,8 @@ extension AppState {
         { [weak self] in
             self?.watchATVEvents()
             try await atv.connect(host: ip)
+            // dropped at once: that was heard already, and "up" now would stand for good
+            guard await atv.isUp(ip) else { throw ATVError.connectionClosed }
             self?.atvLinkUp()
         }
     }

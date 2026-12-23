@@ -95,12 +95,34 @@ final class LanRule {
      *  its routes: that is the way home from elsewhere (a Tailscale subnet router, WireGuard). A
      *  VPN that takes everything names none. */
     static boolean own(byte[] ip, List<Net> lan, List<Net> vpnRoutes) {
-        if (tailnet(ip)) return false;
-        for (Net r : vpnRoutes) {
-            int home = homeBits(r.addr);
-            if (home > 0 && r.bits >= home && r.has(ip)) return false;
-        }
+        if (tailnet(ip) || taken(ip, vpnRoutes)) return false;
         for (Net n : lan) if (n.has(ip)) return true;
         return false;
+    }
+
+    /** A VPN names the home network this address is in among its routes: what goes there goes into the VPN. */
+    private static boolean taken(byte[] ip, List<Net> vpnRoutes) {
+        for (Net r : vpnRoutes) {
+            int home = homeBits(r.addr);
+            if (home > 0 && r.bits >= home && r.has(ip)) return true;
+        }
+        return false;
+    }
+
+    static final int CANT_TELL = 0, NO_NETWORK = 1, OTHER_NETWORK = 2, VPN_OR_OFF = 3, OFF = 4;
+
+    /** What the phone's own networks say about a TV that doesn't answer (on the PC: fling_nettv.why_silent).
+     *  OFF: the same network, and the check went out by the Wi‑Fi itself, so it is up to the TV. VPN_OR_OFF:
+     *  the check never got there, a VPN has taken the home network in or lets nothing past it (`blocked`).
+     *  The VPN alone is never named: that takes proof that the TV is there, and the phone has none (no
+     *  neighbour table since Android 10, and what mDNS says may be remembered from before the TV went off).
+     *  CANT_TELL: a name, a tailnet address, or a TV reached from elsewhere through a VPN. */
+    static int whySilent(byte[] ip, List<Net> lan, List<Net> vpnRoutes, boolean blocked) {
+        if (ip == null || ip.length != 4 || tailnet(ip)) return CANT_TELL;
+        boolean home = false, same = false;
+        for (Net n : lan) if (n.addr.length == 4) { home = true; same |= n.has(ip); }
+        boolean vpn = taken(ip, vpnRoutes);
+        if (!same) return vpn ? CANT_TELL : home ? OTHER_NETWORK : NO_NETWORK;
+        return vpn || blocked ? VPN_OR_OFF : OFF;
     }
 }

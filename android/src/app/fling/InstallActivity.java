@@ -10,7 +10,6 @@ import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
-import android.content.res.ColorStateList;
 import android.database.Cursor;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
@@ -30,7 +29,6 @@ import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
-import android.widget.CheckBox;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -89,8 +87,10 @@ public class InstallActivity extends Activity {
     private int seq;
 
     private LinearLayout list;
-    private CheckBox downgrade, grant;
-    private TextView installBtn, cancelBtn, note;
+    private Ui.M3Switch downgrade, grant;
+    private View empty;
+    private LinearLayout opts;
+    private TextView installBtn, cancelBtn, pickBtn, note;
 
     private static ExecutorService daemon(String name) {
         return Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, name); t.setDaemon(true); return t; });
@@ -117,7 +117,7 @@ public class InstallActivity extends Activity {
         build();
         ArrayList<Uri> uris = shared(i);
         if (!uris.isEmpty()) add(uris);
-        else if (b == null) pick();
+        else if (b == null && host != null) pick();
     }
 
     @Override protected void onNewIntent(Intent i) {
@@ -158,7 +158,7 @@ public class InstallActivity extends Activity {
             if (!ui.dark) f |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
             getWindow().getDecorView().setSystemUiVisibility(f);
         }
-        ScrollView scroll = new ScrollView(this);
+        ScrollView scroll = ui.new Page();
         scroll.setBackgroundColor(ui.page);
         scroll.setFillViewport(true);
         scroll.setClipToPadding(false);
@@ -168,8 +168,11 @@ public class InstallActivity extends Activity {
         center.addView(root, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
         scroll.addView(center);
         ui.column(root, 480);
-        setContentView(scroll);
-        scroll.setOnApplyWindowInsetsListener((v, ins) -> {
+        LinearLayout page = ui.col();                       // the files scroll; what to do with them stays under the thumb
+        page.setBackgroundColor(ui.page);
+        page.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        setContentView(page);
+        page.setOnApplyWindowInsetsListener((v, ins) -> {
             if (Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets i = ins.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
                 v.setPadding(i.left, i.top, i.right, i.bottom);
@@ -186,59 +189,93 @@ public class InstallActivity extends Activity {
         header.addView(back);
         LinearLayout titles = ui.col();
         titles.setPadding(ui.dp(10), 0, 0, 0);
-        titles.addView(ui.text(L.t("Установка на ТВ"), 24, ui.fg, true));
+        titles.addView(ui.text(L.t("Установка на ТВ"), 26, ui.fg, true));
         if (host != null) {
-            TextView sub = ui.text(host, 13, ui.mute, false);
+            android.content.SharedPreferences p = getSharedPreferences("fling", MODE_PRIVATE);
+            String name = host.equals(p.getString("host", null)) ? p.getString("name", null) : null;
+            TextView sub = ui.text(name == null || name.isEmpty() ? host : name, 13, ui.mute, false);
             sub.setPadding(0, ui.dp(4), 0, 0);
             titles.addView(sub);
         }
         header.addView(titles, Ui.lpW(1));
         root.addView(header);
 
-        LinearLayout opts = ui.card();
-        downgrade = option(L.t("Разрешить откат версии"));
-        grant = option(L.t("Выдать разрешения"));
-        opts.addView(downgrade);
-        opts.addView(grant);
-        root.addView(opts, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 14));
-
         list = ui.col();
         root.addView(list, Ui.lp(-1, -2));
+
+        empty = host == null ? ui.noTv(this) : emptyCard();
+        root.addView(empty, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 12));
 
         note = ui.text("", 14, ui.redInk, false);
         note.setGravity(Gravity.CENTER);
         note.setVisibility(View.GONE);
-        root.addView(note, ui.margins(Ui.lp(-1, -2), 8, 4, 8, 10));
+        root.addView(note, ui.margins(Ui.lp(-1, -2), 8, 4, 8, 12));
+
+        opts = ui.card();                                   // seldom needed: after the files
+        downgrade = option("refresh", L.t("Разрешить откат версии"));
+        grant = option("shield", L.t("Выдать разрешения"));
+        root.addView(opts, Ui.lp(-1, -2));
+        if (host == null) opts.setVisibility(View.GONE);
 
         installBtn = button(L.t("Установить"), true, v -> startInstall());
-        root.addView(installBtn, ui.margins(Ui.lp(-1, -2), 0, 4, 0, 0));
         cancelBtn = button(L.t("Отмена"), false, v -> cancel());
-        root.addView(cancelBtn, ui.margins(Ui.lp(-1, -2), 0, 8, 0, 0));
-        TextView pickBtn = button(L.t("Выбрать файлы"), false, v -> pick());
-        root.addView(pickBtn, ui.margins(Ui.lp(-1, -2), 0, 8, 0, 0));
-        if (host == null) { note.setText(L.t("ТВ не выбран")); note.setVisibility(View.VISIBLE); }
+        pickBtn = button(L.t("Выбрать файлы"), false, v -> pick());
+        android.content.res.Configuration cf = getResources().getConfiguration();
+        boolean narrow = cf.screenWidthDp / cf.fontScale < 300;                  // large letters: one above the other
+        LinearLayout bar = narrow ? ui.col() : ui.row();
+        bar.setPadding(ui.dim(R.dimen.page_pad), ui.dp(8), ui.dim(R.dimen.page_pad), ui.dp(12));
+        for (TextView k : new TextView[]{pickBtn, cancelBtn, installBtn})
+            bar.addView(k, ui.margins(narrow ? Ui.lp(-1, -2) : new LinearLayout.LayoutParams(0, -1, 1), narrow || k == pickBtn ? 0 : 8, narrow && k != pickBtn ? 8 : 0, 0, 0));
+        FrameLayout foot = new FrameLayout(this);
+        foot.addView(bar, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_HORIZONTAL));
+        ui.column(bar, 480);
+        page.addView(foot, Ui.lp(-1, -2));
         refresh();
     }
 
-    private CheckBox option(String label) {
-        CheckBox c = new CheckBox(this);
-        c.setText(label);
-        c.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16);
-        c.setTextColor(ui.fg);
-        c.setButtonTintList(ColorStateList.valueOf(ui.accent));
-        c.setMinHeight(ui.dp(48));
-        c.setPadding(ui.dp(6), 0, ui.dp(8), 0);
-        c.setBackground(pressable(0x00000000, 12));
+    /** Nothing chosen yet: a place for files that is tapped to choose them. */
+    private View emptyCard() {
+        LinearLayout c = ui.card();
+        c.setGravity(Gravity.CENTER);
+        c.setPadding(ui.dp(16), ui.dp(28), ui.dp(16), ui.dp(28));
+        ImageView i = ui.icon("download", ui.onPrimC, 64);
+        i.setBackground(ui.oval(ui.primC));
+        i.setPadding(ui.dp(17), ui.dp(17), ui.dp(17), ui.dp(17));
+        c.addView(i);
+        TextView t = ui.text(L.t("Выбрать файлы"), 17, ui.fg, true);
+        t.setGravity(Gravity.CENTER);
+        c.addView(t, ui.margins(Ui.lp(-1, -2), 0, 14, 0, 0));
+        TextView kinds = ui.text(".apk · .apks · .apkm · .xapk", 13, ui.mute, false);
+        kinds.setGravity(Gravity.CENTER);
+        c.addView(kinds, ui.margins(Ui.lp(-1, -2), 0, 6, 0, 0));
+        c.setForeground(ui.rippleRound(0, ui.dimDp(R.dimen.card_radius)));
+        c.setContentDescription(L.t("Выбрать файлы"));
+        c.setOnClickListener(v -> pick());
         return c;
+    }
+
+    private Ui.M3Switch option(String glyph, String label) {
+        Ui.M3Switch sw = ui.new M3Switch(false);
+        sw.setContentDescription(label);
+        LinearLayout r = ui.row();
+        r.setMinimumHeight(ui.dp(48));
+        r.setPadding(ui.dp(12), ui.dp(9), ui.dp(8), ui.dp(9));
+        r.addView(ui.icon(glyph, ui.onSurfVar, 22), ui.margins(Ui.lp(ui.dp(22), ui.dp(22)), 0, 0, 14, 0));
+        r.addView(ui.text(label, 16, ui.fg, false), Ui.lpW(1));
+        r.addView(sw, ui.margins(Ui.lp(-2, -2), 12, 0, 0, 0));
+        r.setBackground(ui.rippleRound(0, 12));
+        r.setOnClickListener(v -> { if (sw.isEnabled()) sw.toggle(); });
+        opts.addView(r);
+        return sw;
     }
 
     /** A button that lights up while pressed (a stronger tone under the ripple). */
     private TextView button(String label, boolean main, View.OnClickListener on) {
-        TextView t = ui.text(label, 16, main ? ui.onPrimC : ui.onTonal, main);
+        TextView t = ui.new Fit(label, 15, main ? ui.onAccent : ui.onTonal, true, 3);
         t.setGravity(Gravity.CENTER);
         t.setMinHeight(ui.dp(50));
         t.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
-        t.setBackground(pressable(main ? ui.primC : ui.tonal, 16));
+        t.setBackground(pressable(main ? ui.accent : ui.tonal, 16));
         t.setOnClickListener(on);
         return t;
     }
@@ -259,6 +296,9 @@ public class InstallActivity extends Activity {
         installBtn.setVisibility(host != null && ready > 0 && !auto ? View.VISIBLE : View.GONE);
         installBtn.setText(ready > 1 ? L.f("Установить (%d)", ready) : L.t("Установить"));
         cancelBtn.setVisibility(busy ? View.VISIBLE : View.GONE);
+        empty.setVisibility(items.isEmpty() || host == null ? View.VISIBLE : View.GONE);
+        pickBtn.setVisibility(items.isEmpty() ? View.GONE : View.VISIBLE);
+        opts.setAlpha(busy ? 0.45f : 1f);
         downgrade.setEnabled(!busy);
         grant.setEnabled(!busy);
         if (busy) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -332,7 +372,7 @@ public class InstallActivity extends Activity {
                 try { read(it); it.state = Item.READY; }
                 catch (Exception e) {
                     it.state = Item.FAILED;
-                    it.error = e instanceof IOException && e.getMessage() != null && !(e instanceof java.util.zip.ZipException)
+                    it.error = e instanceof IOException && e.getMessage() != null && !(e instanceof java.util.zip.ZipException || e instanceof java.io.FileNotFoundException)
                             ? e.getMessage() : L.t("Файл не открылся");
                 }
                 h.post(() -> {
@@ -494,7 +534,7 @@ public class InstallActivity extends Activity {
 
     private void queue(Item it) {
         it.state = Item.QUEUED;
-        final boolean d = downgrade.isChecked(), g = grant.isChecked();
+        final boolean d = downgrade.on, g = grant.on;
         work.execute(() -> {
             if (cancelled) { h.post(() -> { it.state = Item.READY; it.show(it.summary(), ui.mute); refresh(); }); return; }
             current = it;
@@ -670,16 +710,21 @@ public class InstallActivity extends Activity {
         return s.isEmpty() ? L.t("Связь прервалась") : s.length() > 160 ? s.substring(0, 160) : s;
     }
 
+    /** The TV hasn't let this phone debug it: it asks on its screen only after Adb.promptNow. */
+    static boolean unasked() { return "unauthorized".equals(Adb.lastState) || "asking".equals(Adb.lastState); }
+
     /** Why the connection failed, in a few words. */
-    private static String why(Exception e) {
+    static String why(Exception e) {
         String st = Adb.lastState;
-        if ("unauthorized".equals(st) || "asking".equals(st)) return L.t("Подтвердите на ТВ «Разрешить отладку» и повторите");
+        if (unasked()) return L.t("Подтвердите на ТВ «Разрешить отладку» и повторите");
         if ("closed".equals(st)) return L.t("Нужен ADB: «Отладка по сети» на ТВ");
         if ("unpaired".equals(st) && e.getMessage() != null) return e.getMessage();
+        if (e instanceof java.net.SocketTimeoutException || e instanceof java.net.ConnectException || e instanceof java.net.NoRouteToHostException)
+            return L.t("ТВ не отвечает. Он включён и в той же сети?");
         if (e instanceof java.io.InterruptedIOException) return L.t("Отменено");
         if (e instanceof IOException && !(e instanceof java.io.FileNotFoundException)) {
             String m = e.getMessage();
-            if (m == null || m.startsWith("ADB") || m.contains("closed") || m.contains("timed out") || m.contains("stream")) return L.t("Связь прервалась");
+            if (m == null || m.startsWith("ADB") || m.contains("closed") || m.contains("timed out") || m.contains("stream") || m.contains("reset") || m.contains("Broken pipe")) return L.t("Связь прервалась");
             return m;
         }
         return e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
@@ -759,7 +804,7 @@ public class InstallActivity extends Activity {
             view.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12));
             LinearLayout top = ui.row();
             iconView = new ImageView(InstallActivity.this);
-            iconView.setImageDrawable(new Ui.Glyph("tv_plus", ui.onSurfVar, 1.6f));
+            iconView.setImageDrawable(new Ui.Glyph("download", ui.onSurfVar, 1.6f));
             LinearLayout.LayoutParams ip = Ui.lp(ui.dp(44), ui.dp(44));
             ip.rightMargin = ui.dp(12);
             top.addView(iconView, ip);

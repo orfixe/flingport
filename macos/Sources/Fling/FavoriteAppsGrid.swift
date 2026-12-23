@@ -141,7 +141,8 @@ struct FavoriteAppsGrid: View {
                 Label(tr("Add apps to the panel"), systemImage: "plus")
                     .font(.system(size: 11.5, weight: .medium))
             } else {
-                Image(systemName: "plus").font(.system(size: 10, weight: .semibold))
+                // the name is on the picture: a label on a borderless menu itself is not read
+                Image(systemName: "plus").font(.system(size: 10, weight: .semibold)).accessibilityLabel(tr("Add an app"))
             }
         }
         .menuStyle(.borderlessButton)

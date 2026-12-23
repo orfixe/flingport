@@ -39,7 +39,7 @@ public final class SamsungHub {
 
     /// FlingPort turned this TV off a moment ago and the TV can't say whether it is on.
     public func turnedOffByUs(_ ip: String) -> Bool {
-        guard let at = offSentAt[ip], now().timeIntervalSince(at) < Self.offBlind else { return false }
+        guard let at = offSentAt[ip], abs(now().timeIntervalSince(at)) < Self.offBlind else { return false }
         return tv(ip: ip)?.saysPower != true
     }
     private var wakeTask: Task<Void, Never>?
@@ -132,6 +132,14 @@ public final class SamsungHub {
         remote.connect(tv)
     }
 
+    /// By itself: the TV isn't made to ask again and again.
+    func connectQuietly() {
+        guard let tv = remote.tv else { return }
+        remote.connect(tv, asking: .once)
+    }
+
+    private var pressAllow: String { remote.heldBack ? TVKeyText.again : SamsungText.pressAllow }
+
     private func remoteChanged(_ st: SamsungRemote.State) {
         if [.ready, .error, .denied].contains(st), let off = offWhenReady {
             offWhenReady = nil
@@ -148,7 +156,7 @@ public final class SamsungHub {
         }
         switch st {
         case .ready, .off, .connecting: onMessage?(nil)
-        case .waiting: onMessage?(SamsungText.pressAllow)
+        case .waiting: onMessage?(pressAllow)
         case .denied: onMessage?(SamsungText.denied)
         case .error: onMessage?(SamsungText.noAnswer)
         }
@@ -158,7 +166,7 @@ public final class SamsungHub {
     public var statusLine: String {
         switch remote.state {
         case .ready: return "Samsung"
-        case .waiting: return SamsungText.pressAllow
+        case .waiting: return pressAllow
         case .connecting: return "Connecting to the TV…"
         case .denied: return "Samsung · not allowed on the TV"
         case .off, .error: return "Samsung · the TV doesn't answer"
@@ -175,10 +183,10 @@ public final class SamsungHub {
     @discardableResult
     public func linkUpAgain(now: Date = Date()) -> Bool {
         guard let tv = remote.tv, [.off, .error].contains(remote.state), remote.hasToken else { return false }
-        if let last = lastLinkTry, now.timeIntervalSince(last) < Self.linkRetry { return false }
+        if let last = lastLinkTry, abs(now.timeIntervalSince(last)) < Self.linkRetry { return false }
         lastLinkTry = now
         ATVLog.shared.log("samsung", "\(tv.ip) answers, its remote is \(remote.state): reconnecting")
-        remote.connect(tv)
+        remote.connect(tv, asking: .once)
         return true
     }
 
@@ -209,6 +217,26 @@ public final class SamsungHub {
         }
     }
 
+    /// A key for the ones who wait to hear whether it arrived (mini apps, the desktop remotes): true once
+    /// the TV has read it. A TV that answers no pings can't be asked: there "it went out" has to do.
+    /// One that waited for the link and didn't go in time is forgotten: it must not come after "not sent".
+    func pressed(_ code: Int32, within limit: TimeInterval = KeyWent.wait) async -> Bool {
+        guard let ip = remote.tv?.ip else { return false }
+        let end = ContinuousClock.now + .seconds(limit), since = Date()
+        key(code)
+        while !ready {
+            guard remote.tv?.ip == ip, [.connecting, .waiting].contains(remote.state), ContinuousClock.now < end,
+                  !Task.isCancelled else {
+                // its own one only: the same key may have been pressed in the panel since
+                if let i = held.firstIndex(where: { $0.what == .key(code) && $0.at >= since }) { held.remove(at: i) }
+                return false
+            }
+            try? await Task.sleep(for: .milliseconds(30))
+        }
+        guard remote.tv?.ip == ip else { return false }
+        return await remote.arrived(within: KeyWent.seconds(to: end)) ?? true
+    }
+
     public func text(_ s: String) {
         guard !s.isEmpty else { return }
         if !remote.text(s) { hold(.text(s)); reconnect() }
@@ -227,6 +255,9 @@ public final class SamsungHub {
 
     private func hold(_ what: Held) {
         guard let ip = remote.tv?.ip else { return }
+        // a key held down meanwhile: a few of it, not dozens at once (Del is typing: each one counts)
+        if what != .key(LiveTyping.delKey), case .key = what,
+           held.suffix(AndroidTVRemote.maxWaitingKeys).filter({ $0.what == what }).count == AndroidTVRemote.maxWaitingKeys { return }
         held.append((what, ip, Date()))
     }
 
@@ -312,7 +343,7 @@ public final class SamsungHub {
     public func powerOff(only: String? = nil) async -> Bool {
         guard let tv = remote.tv, !offAsking else { return false }
         if let only, tv.ip != only { return false }
-        if let at = offSentAt[tv.ip], now().timeIntervalSince(at) < 15 { return true }   // it is turning off
+        if let at = offSentAt[tv.ip], abs(now().timeIntervalSince(at)) < 15 { return true }   // it is turning off
         offAsking = true
         let info = await probe(tv.ip)
         offAsking = false
@@ -362,6 +393,7 @@ public final class SamsungHub {
             playing = true
             return nil
         } catch {
+            dlnaControl[tv.ip] = nil                 // it may have moved (the TV restarted): looked for again next time
             return "The TV didn't accept the video (\(Self.describe(error)))."
         }
     }

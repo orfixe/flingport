@@ -569,7 +569,7 @@ class DamagedSettings(Base):
                 mock.patch.object(SV, "search", lambda *a: ([], "")):
             s.devices = []
             s.scan()
-            self.assertTrue(spin(lambda: s.devices, 2))
+            spin(lambda: len(s.devices) > 1, 2)            # the added one is on the list before the found one
         self.assertEqual({d["ip"] for d in s.devices}, {TV_A["ip"], "192.0.2.50"})
 
 

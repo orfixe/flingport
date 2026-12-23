@@ -506,7 +506,7 @@ class Remotes(_QtCase):
         self.assertTrue(self.pump(lambda: self.said == ["ТВ отклонил команду"]), self.said)
         self.assertEqual(r.state, "ready")               # the TV is there: it said no
 
-    def _webos_tv(self, deny=False, known_key=None):
+    def _webos_tv(self, deny=False, known_key=None, refuse=()):
         srv = QWebSocketServer("tv", QWebSocketServer.SslMode.NonSecureMode)
         self.assertTrue(srv.listen(QHostAddress("127.0.0.1"), 0))
         port, tls = srv.serverPort(), _Closer()
@@ -534,6 +534,8 @@ class Remotes(_QtCase):
                     if not (known_key and m["payload"].get("client-key") == known_key):
                         ws.sendTextMessage(json.dumps({"type": "response", "id": m["id"], "payload": {"pairingType": "PROMPT", "returnValue": True}}))
                     ws.sendTextMessage(json.dumps({"type": "registered", "id": m["id"], "payload": {"client-key": "KEY1"}}))
+                elif m.get("uri") in refuse:                     # what a real set says to what it won't do
+                    ws.sendTextMessage(json.dumps({"type": "error", "id": m["id"], "error": "401 insufficient permissions", "payload": {}}))
                 elif m.get("uri") == NT.URI_POINTER:
                     ws.sendTextMessage(json.dumps({"type": "response", "id": m["id"], "payload": {"socketPath": f"ws://192.0.2.77:{port}/ptr/sock", "returnValue": True}}))
                 elif m.get("uri") == NT.URI_APPS:
@@ -555,6 +557,22 @@ class Remotes(_QtCase):
         srv.newConnection.connect(incoming)
         self.addCleanup(srv.close)
         return log
+
+    def test_webos_that_refuses_is_heard(self):
+        """A launch, a file, a text the TV refused were taken for done; without the keys' socket
+        every key vanished, press after press."""
+        self._webos_tv(refuse=(NT.URI_POINTER, NT.URI_MEDIA))
+        r = self.remotes["webos"]
+        r.connect_to({"ip": "127.0.0.1", "kind": "webos", "name": "LG"})
+        self.assertTrue(self.pump(lambda: r.state == "ready", 12), self.states)
+        self.pump(lambda: False, 0.3)
+        self.assertEqual(self.said, [])                  # nobody has pressed anything yet
+        r.key(19)
+        self.assertTrue(self.pump(lambda: self.said == ["ТВ отклонил команду"]), self.said)
+        self.assertEqual(r._pending, [])
+        r.play("http://192.0.2.2/f.mp4", "f", "video/mp4")
+        self.assertTrue(self.pump(lambda: len(self.said) == 2), self.said)
+        self.assertEqual(r.state, "ready")               # the TV is there: it said no
 
     def test_webos(self):
         log = self._webos_tv()
@@ -1322,6 +1340,7 @@ class _Viera(BaseHTTPRequestHandler):
     "pair first"; the DMR side (volume, playback) still answers."""
     encrypted, seen = False, []
     vol, muted = 20, False
+    standby = False
 
     def log_message(self, *a):
         pass
@@ -1368,6 +1387,8 @@ class _Viera(BaseHTTPRequestHandler):
                     return ok()
             return self._out(500, VIERA_FAULT.format(code=401, text="Invalid Action"))
         if self.path == "/dmr/control_0" and service == "schemas-upnp-org:service:RenderingControl:1":
+            if c.standby:
+                return self._out(500, VIERA_FAULT.format(code=501, text="Action Failed"))
             if args.get("InstanceID") != "0" or args.get("Channel") != "Master":
                 return self._out(500, VIERA_FAULT.format(code=402, text="Invalid Args"))
             if name == "GetVolume":
@@ -1543,6 +1564,18 @@ class Emulators(_QtCase):
         self.assertEqual(h.vol, 35)
         self.assertTrue(b.key(tv, {}, 24))
 
+    def test_viera_sleep_timer_never_turns_it_on(self):
+        h = self.emulate(55000, _Viera)
+        r = self.remotes["viera"]
+        r.connect_to(NT.identify("127.0.0.1"))
+        self.assertTrue(self.pump(lambda: r.state == "ready"), self.states)
+        for h.standby, keys in ((True, 0), (False, 1)):
+            h.seen.clear()
+            r.key(223)
+            self.assertTrue(self.pump(lambda: any("GetMute" in (a or "") for *_x, a in h.seen)), h.seen)
+            self.pump(lambda: False, 0.4)
+            self.assertEqual(sum("NRC_POWER" in (b or "") for _m, _p, b, _a in h.seen), keys, h.standby)
+
     def test_viera_encrypted(self):
         h = self.emulate(55000, _Viera, encrypted=True)
         r = self.remotes["viera"]
@@ -1558,18 +1591,18 @@ class Emulators(_QtCase):
 
 class Tunnelled(unittest.TestCase):
     """A VPN in TUN mode answers every connection (and ping) itself: an off TV looked online."""
-    MINE = staticmethod(lambda: ["198.18.0.1", "192.168.50.248", "172.20.0.1"])
+    MINE = staticmethod(lambda: ["198.18.0.1", "192.168.50.10", "172.20.0.1"])
 
     def test_the_home_network_through_a_tun_is_tunnelled(self):
-        self.assertTrue(NT.tunnelled("192.168.50.121", route=lambda ip: "198.18.0.1", mine=self.MINE))
+        self.assertTrue(NT.tunnelled("192.168.50.21", route=lambda ip: "198.18.0.1", mine=self.MINE))
 
     def test_the_card_route_is_not(self):
-        self.assertFalse(NT.tunnelled("192.168.50.121", route=lambda ip: "192.168.50.248", mine=self.MINE))
+        self.assertFalse(NT.tunnelled("192.168.50.21", route=lambda ip: "192.168.50.10", mine=self.MINE))
 
     def test_a_tv_on_another_network_is_not(self):
         # Tailscale, a gateway: no address of ours there, the route decides
         self.assertFalse(NT.tunnelled("100.101.5.7", route=lambda ip: "100.64.0.2", mine=self.MINE))
-        self.assertFalse(NT.tunnelled("192.168.50.121", route=lambda ip: "", mine=self.MINE))
+        self.assertFalse(NT.tunnelled("192.168.50.21", route=lambda ip: "", mine=self.MINE))
         self.assertFalse(NT.tunnelled("wfd:Room TV", route=lambda ip: "198.18.0.1", mine=self.MINE))
 
 

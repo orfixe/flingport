@@ -72,6 +72,7 @@ struct FirstRunView: View {
                 }
                 .pickerStyle(.menu)
                 .labelsHidden()
+                .accessibilityLabel(tr("Language"))
                 .fixedSize()
                 .controlSize(.small)
             }
@@ -103,6 +104,7 @@ struct FirstRunView: View {
                         HStack(spacing: 8) {
                             Image(systemName: "tv").font(.system(size: 12)).foregroundStyle(on ? Color.accentColor : .secondary)
                             Text(verbatim: d.name).font(.system(size: 12.5, weight: on ? .semibold : .regular)).lineLimit(1)
+                            if state.hasNamesake(d) { Text(verbatim: d.ip).font(.system(size: 10.5)).foregroundStyle(.secondary) }
                             Spacer(minLength: 4)
                             if on { Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(Color.accentColor) }
                         }
@@ -112,6 +114,8 @@ struct FirstRunView: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .help(d.name)
+                    .accessibilityAddTraits(on ? .isSelected : [])
                 }
             }
             .padding(.vertical, 2)
@@ -183,6 +187,7 @@ struct TourOverlay: View {
     let spots: [Int: Anchor<CGRect>]
     @ObservedObject private var run = FirstRunCenter.shared
     @State private var cardHeight: CGFloat = 130
+    @Environment(\.layoutDirection) private var direction
 
     private static let texts: [(title: String, body: String)] = [
         ("The remote", "Arrows, volume, apps, typing. The Mac's keyboard works too."),
@@ -207,11 +212,12 @@ struct TourOverlay: View {
                     RoundedRectangle(cornerRadius: 9).strokeBorder(Color.accentColor, lineWidth: 2)
                         .frame(width: r.width, height: r.height).offset(x: r.minX, y: r.minY)
                         .allowsHitTesting(false)
-                    card(i)
+                    card(i).environment(\.layoutDirection, direction)
                         .frame(width: g.size.width - 24)
                         .background(GeometryReader { c in Color.clear.preference(key: CardHeight.self, value: c.size.height) })
                         .offset(x: 12, y: max(6, y))
                 }
+                .environment(\.layoutDirection, .leftToRight)        // `r` counts from the left: in Arabic the wrong button was lit
                 .onPreferenceChange(CardHeight.self) { h in DispatchQueue.main.async { cardHeight = h } }
             }
             .transition(.opacity)

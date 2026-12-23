@@ -1,0 +1,369 @@
+{
+  "locale": {
+    "message": "ky"
+  },
+  "extName": {
+    "message": "FlingPort — сыналгыга берүү"
+  },
+  "extDesc": {
+    "message": "Өтмөктү Chromecast / Google TV'ге берип, сыналгыны башкарат. FlingPort колдонмосу керек (Windows, macOS, Linux)."
+  },
+  "cmdCastTab": {
+    "message": "Бул өтмөктү сыналгыга берүү"
+  },
+  "menuCastLink": {
+    "message": "Бул шилтемени берүү"
+  },
+  "menuCastMedia": {
+    "message": "Бул видеону берүү"
+  },
+  "menuCastPage": {
+    "message": "Бул баракты берүү"
+  },
+  "notWebPage": {
+    "message": "Бул веб-барак эмес"
+  },
+  "offlineTitle": {
+    "message": "FlingPort колдонмосу иштебей турат"
+  },
+  "offlineBody": {
+    "message": "Бул кеңейтүү FlingPort колдонмосу менен иштейт. Ушул компьютерде FlingPort'ту иштетиңиз, ал өзү туташат."
+  },
+  "offlineGuide": {
+    "message": "FlingPort'ту кантип орнотуу керек →"
+  },
+  "retry": {
+    "message": "Кайталап көрүү"
+  },
+  "back30": {
+    "message": "30 с артка"
+  },
+  "fwd30": {
+    "message": "30 с алдыга"
+  },
+  "playPause": {
+    "message": "Ойнотуу / Тыныгуу (Боштук)"
+  },
+  "stop": {
+    "message": "Берүүнү токтотуу"
+  },
+  "playing": {
+    "message": "Ойнотулууда"
+  },
+  "castTab": {
+    "message": "Бул өтмөктү берүү"
+  },
+  "castTabInstead": {
+    "message": "Ордуна бул өтмөктү берүү"
+  },
+  "casting": {
+    "message": "Берилүүдө…"
+  },
+  "resumeAt": {
+    "message": "Сыналгыда $1 баштап улантуу"
+  },
+  "openVideoPage": {
+    "message": "Бул браузерде веб-баракты ачып, кайталап көрүңүз."
+  },
+  "needCatt": {
+    "message": "FlingPort үчүн catt керек — FlingPort панелин ачыңыз."
+  },
+  "pairHint": {
+    "message": "Адегенде сыналгыны FlingPort'то жупташтырыңыз."
+  },
+  "openPanel": {
+    "message": "FlingPort панелин ачуу"
+  },
+  "settings": {
+    "message": "Жөндөөлөр"
+  },
+  "searching": {
+    "message": "Түзмөктөр изделүүдө…"
+  },
+  "noDevice": {
+    "message": "Түзмөк табылган жок"
+  },
+  "rescan": {
+    "message": "Кайра издөө"
+  },
+  "optionsTitle": {
+    "message": "FlingPort кеңейтүүсүнүн жөндөөлөрү"
+  },
+  "optShareTabs": {
+    "message": "FlingPort кайсы өтмөк ачык экенин көрсүн"
+  },
+  "optShareTabsHint": {
+    "message": "Ошондо панелдеги «Бул өтмөктү берүү» жана жалпы ыкчам баскыч ушул браузер менен иштейт. Дарек ушул компьютердеги FlingPort колдонмосуна (127.0.0.1) гана барат, интернетке эч качан чыкпайт. Купуя терезелердеги өтмөктөр эч качан берилбейт."
+  },
+  "optPause": {
+    "message": "Бергенден кийин видеону бул жерде тындыруу"
+  },
+  "optPauseHint": {
+    "message": "Үн эки жолу угулбашы үчүн."
+  },
+  "optPort": {
+    "message": "FlingPort колдонмосунун порту"
+  },
+  "optPortHint": {
+    "message": "47613 калсын: бул портту башка программа ээлесе, FlingPort кийинки бошун алат, кеңейтүү аны табат. Башка сан fling.json файлында bridge_port коюлган болсо гана керек."
+  },
+  "optConnected": {
+    "message": "FlingPort $1 ($2) туташкан · Сыналгы: $3"
+  },
+  "credit": {
+    "message": "FlingPort — Fling программасынын порту (Damion Rashford, Tatiana)."
+  },
+  "optNotify": {
+    "message": "Видео алмашканда билдирүү"
+  },
+  "optNotifyHint": {
+    "message": "FlingPort колдонмосунан жаңы аталышы бар билдирме. Бул FlingPort панелиндеги «Видео алмашканда билдирүү» которгучу менен бирдей."
+  },
+  "cmdCastNow": {
+    "message": "Бул өтмөктү учурдагы жеринен берүү"
+  },
+  "cmdPlayPause": {
+    "message": "Сыналгыда ойнотуу / тыныгуу"
+  },
+  "cmdSeekBack": {
+    "message": "30 с артка"
+  },
+  "cmdSeekForward": {
+    "message": "30 с алдыга"
+  },
+  "cmdVolUp": {
+    "message": "Сыналгынын үнүн көтөрүү"
+  },
+  "cmdVolDown": {
+    "message": "Сыналгынын үнүн басаңдатуу"
+  },
+  "menuCastAudio": {
+    "message": "Бул аудиону берүү"
+  },
+  "menuCastFromHere": {
+    "message": "Ушул учурдан баштап берүү"
+  },
+  "menuTypeOnTv": {
+    "message": "Сыналгыда «%s» деп жазуу"
+  },
+  "seekHint": {
+    "message": "Бул жерге өтүү үчүн басыңыз"
+  },
+  "prevVideo": {
+    "message": "Мурунку видео (P)"
+  },
+  "nextVideo": {
+    "message": "Кийинки видео (N)"
+  },
+  "castFromStart": {
+    "message": "Башынан берүү"
+  },
+  "castFrom": {
+    "message": "Бул өтмөктү $1 баштап берүү"
+  },
+  "recent": {
+    "message": "Акыркылар"
+  },
+  "clear": {
+    "message": "Тазалоо"
+  },
+  "optCasting": {
+    "message": "Берүү"
+  },
+  "optPrivacy": {
+    "message": "Купуялык"
+  },
+  "optShortcuts": {
+    "message": "Ыкчам баскычтар"
+  },
+  "optConnection": {
+    "message": "Туташуу"
+  },
+  "optEditShortcuts": {
+    "message": "Ыкчам баскычтарды өзгөртүү…"
+  },
+  "optNoShortcut": {
+    "message": "коюлган эмес"
+  },
+  "optShortcutsFirefox": {
+    "message": "about:addons барагын ачып, тиштүү дөңгөлөктү басыңыз да, «Manage Extension Shortcuts» дегенди тандаңыз."
+  },
+  "optShortcutsManual": {
+    "message": "Браузердин кеңейтүүлөр барагын ачып, «Ыкчам баскычтар» бөлүмүн табыңыз."
+  },
+  "optCheck": {
+    "message": "Сактоо жана текшерүү"
+  },
+  "optPortBad": {
+    "message": "1024төн 65535ке чейинки санды жазыңыз."
+  },
+  "optRecent": {
+    "message": "Акыркы берилгендерди эстеп калуу"
+  },
+  "optRecentHint": {
+    "message": "Алар браузердеги FlingPort баскычынын астында, FlingPort өзү ушул компьютерден бергендер менен бирге көрүнөт. Өчүк болсо, бул браузерден берилгендер эсте калбайт. Купуя терезелерден эч нерсе сакталбайт. «Азыр тазалоо» FlingPort'тогу тизмени да тазалайт."
+  },
+  "clearRecent": {
+    "message": "Азыр тазалоо"
+  },
+  "clearSure": {
+    "message": "Тазалоо үчүн кайра басыңыз"
+  },
+  "cleared": {
+    "message": "Тазаланды"
+  },
+  "optExtId": {
+    "message": "Кеңейтүүнүн ID'си (fling.json файлындагы bridge_extension_ids үчүн):"
+  },
+  "ytTo": {
+    "message": "Түзмөк:"
+  },
+  "ytCast": {
+    "message": "Сыналгыга берүү"
+  },
+  "ytLater": {
+    "message": "Азыр эмес"
+  },
+  "ytNever": {
+    "message": "Экинчи сурабоо"
+  },
+  "ytOffer": {
+    "message": "YouTube видеолорун сыналгыга берүүнү сунуштоо"
+  },
+  "ytOfferOn": {
+    "message": "Күйгүзүү"
+  },
+  "optAskYoutube": {
+    "message": "YouTube видеолорун сыналгыга берүүнү сунуштоо"
+  },
+  "optAskYoutubeHint": {
+    "message": "YouTube'дун видео барактарында түзмөк тандалуучу кичинекей «Сыналгыга берилсинби?» картасы чыгат. youtube.com сайтына уруксат керек — браузер бир жолу сурайт; барактардын даректери ушул компьютердеги FlingPort'ко гана барат."
+  },
+  "pickTv": {
+    "message": "Сыналгы тандалган жок — жогору жактан тандаңыз."
+  },
+  "embeddedVideo": {
+    "message": "Бул барактагы $HOST$ видеосу",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "noTvHint": {
+    "message": "Сыналгы азырынча табыла элек — анын күйүк жана ошол эле тармакта экенин текшерип, «Кайра издөө» баскычын басыңыз."
+  },
+  "volumeAria": {
+    "message": "Үн деңгээли"
+  },
+  "deviceAria": {
+    "message": "ТВ"
+  },
+  "queueAdd": {
+    "message": "Кезекке кошуу"
+  },
+  "queue": {
+    "message": "Кезек"
+  },
+  "queuePlay": {
+    "message": "Кезекти ойнотуу"
+  },
+  "queueNow": {
+    "message": "Азыр"
+  },
+  "queueMore": {
+    "message": "…жана дагы $1"
+  },
+  "queueUp": {
+    "message": "Жогору"
+  },
+  "queueDown": {
+    "message": "Төмөн"
+  },
+  "queueRemove": {
+    "message": "Кезектен алып салуу"
+  },
+  "queueItemPlay": {
+    "message": "Азыр ойнотуу"
+  },
+  "menuQueuePage": {
+    "message": "Бул баракты кезекке кошуу"
+  },
+  "menuQueueLink": {
+    "message": "Бул шилтемени кезекке кошуу"
+  },
+  "menuQueueMedia": {
+    "message": "Бул видеону же аудиону кезекке кошуу"
+  },
+  "videosHere": {
+    "message": "Бул барактагы видеолор"
+  },
+  "videoNo": {
+    "message": "Видео $1"
+  },
+  "fileOnPc": {
+    "message": "Ушул компьютердеги файл"
+  },
+  "busyTitle": {
+    "message": "FlingPort жооп бербей жатат"
+  },
+  "busyBody": {
+    "message": "Ал ушул компьютерде иштеп турат, бирок бош эмес. Бир аз күтүңүз. Өтпөсө, FlingPort'ту кайра иштетиңиз."
+  },
+  "tvSilent": {
+    "message": "«$NAME$» жооп бербей жатат.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "tvSilentShort": {
+    "message": "жооп бербей жатат"
+  },
+  "why_no_network": {
+    "message": "Бул компьютер үй тармагында эмес. Wi-Fi'ды күйгүзүңүз же кабелди сайыңыз."
+  },
+  "why_other_network": {
+    "message": "Сыналгы башка тармакта окшойт. Компьютер менен сыналгыны бир роутерге туташтырыңыз."
+  },
+  "why_vpn": {
+    "message": "Үй тармагын VPN ээлеп алган. Анда жергиликтүү тармакка кирүүгө уруксат бериңиз же аны өчүрүңүз."
+  },
+  "why_vpn_or_off": {
+    "message": "Сыналгы өчүк же ага VPN тоскоол болууда. Сыналгыны текшерип, андан кийин VPN'де жергиликтүү тармакка кирүүгө уруксат бериңиз."
+  },
+  "why_off": {
+    "message": "Компьютердин тармагы жайында. Сыналгы өчүк же тармактан ажыраган болушу мүмкүн."
+  },
+  "needNewApp": {
+    "message": "Бул FlingPort кеңейтүүдөн эскирээк. Кезек жана жалпы акыркылар тизмеси үчүн FlingPort'ту жаңыртыңыз."
+  },
+  "needNewExt": {
+    "message": "Кеңейтүү FlingPort'тон эскирээк. Аны кайра иштетиңиз; бул сап калса, аны браузерде жаңыртыңыз."
+  },
+  "restartExt": {
+    "message": "Кайра иштетүү"
+  },
+  "errQueueFull": {
+    "message": "Кезек толду."
+  },
+  "errGone": {
+    "message": "Тизме азыр эле өзгөрдү. Кайталап көрүңүз."
+  },
+  "errNoQueue": {
+    "message": "Бул сыналгы кезекти ойното албайт."
+  },
+  "errNotAllowed": {
+    "message": "FlingPort компьютердин экранында бул кеңейтүүгө уруксат берүүнү сурап жатат. Ал жерден «Уруксат берүү» баскычын басыңыз."
+  },
+  "notAllowedTitle": {
+    "message": "Бул кеңейтүүгө уруксат бериңиз"
+  },
+  "noTv": {
+    "message": "Сыналгы тандалган жок"
+  },
+  "ytAsk": {
+    "message": "Сыналгыга берилсинби?"
+  }
+}

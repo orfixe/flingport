@@ -8,5 +8,14 @@ import java.net.Socket;
 final class Lan {
     static void init(android.content.Context c) {}
     static void watch(Socket s) {}
-    static Socket socket(String host) { return new Socket(); }
+    /** Where the fake TV's port 5555 really is; 0: there. */
+    static volatile int adb;
+    static Socket socket(String host) {
+        return new Socket() {
+            @Override public void connect(java.net.SocketAddress a, int ms) throws java.io.IOException {
+                java.net.InetSocketAddress to = (java.net.InetSocketAddress) a;
+                super.connect(adb > 0 && to.getPort() == 5555 ? new java.net.InetSocketAddress(to.getAddress(), adb) : to, ms);
+            }
+        };
+    }
 }

@@ -61,7 +61,9 @@ private struct Silent: ProcessRunning {
             #expect(folderMode == 0o700)
             #expect(fileMode == 0o600)
             let again = KeyVault(directory: folder)
-            #expect(again.samsungToken(mac: "aa-bb-cc-00-00-01", ip: "192.0.2.99") == "t1")
+            #expect(again.samsungToken(mac: "aa-bb-cc-00-00-01", ip: "192.0.2.10") == "t1")
+            #expect(again.samsungToken(mac: "aa-bb-cc-00-00-01", ip: "192.0.2.99") == nil, "it may be anybody with that MAC")
+            #expect(again.samsungKept(mac: "aa-bb-cc-00-00-01", ip: "192.0.2.99").heldBack)
             #expect(again.samsungToken(mac: "aa:bb:cc:00:00:02", ip: "192.0.2.10") == nil)
         }
     }
@@ -129,7 +131,8 @@ private struct Silent: ProcessRunning {
                 #expect(newDER == der)
                 #expect(vault.pairedHosts() == ["192.0.2.10"])
                 #expect(vault.tvs.first { $0.atv != nil }?.name == "Demo Box")
-                #expect(vault.samsungToken(mac: samsung.mac, ip: "192.0.2.99") == "t1")
+                #expect(vault.samsungToken(mac: samsung.mac, ip: samsung.ip) == "t1")
+                #expect(vault.samsungToken(mac: samsung.mac, ip: "192.0.2.99") == nil)
                 #expect(vault.samsungToken(mac: "", ip: "192.0.2.21") == "t2")
                 #expect(vault.lgKey(lg) == "k1")
                 #expect(vault.lgKey(tookItsAddress) == nil, "the first LG's key, left under an address")
@@ -169,10 +172,14 @@ private struct Silent: ProcessRunning {
         hub.remember([found])                               // a search told its id
         var moved = found
         moved.ip = "192.0.2.77"
-        #expect(vault.lgKey(moved) == "k1")
-        hub.remember([moved])
+        #expect(vault.webosKeys([found]) == ["uuid:1": "k1", "192.0.2.30": "k1"])
+        #expect(vault.lgKey(moved) == nil && vault.lgKept(moved).heldBack, "it asks once more there")
+        hub.remember([moved])                               // a search moves the record, not the permission
         #expect(vault.tvs.first?.ip == "192.0.2.77")
-        #expect(vault.webosKeys([moved]) == ["uuid:1": "k1", "192.0.2.77": "k1"])
+        #expect(vault.lgKey(moved) == nil && vault.webosKeys([moved]).isEmpty)
+        vault.setLGKey("k2", moved)
+        #expect(vault.webosKeys([moved]) == ["uuid:1": "k2", "192.0.2.77": "k2"])
+        #expect(vault.tvs.count == 1)
         var other = moved                                   // another LG at that address
         other.uuid = "uuid:2"
         #expect(vault.lgKey(other) == nil)
@@ -187,9 +194,10 @@ private struct Silent: ProcessRunning {
             tv.mac = "AA:BB:CC:00:00:01"                    // it told its MAC since
             #expect(tokens.token(for: tv) == "t1")
             tokens.accepted(tv, token: nil)
+            #expect(tokens.token(for: tv.tokenKey) == nil, "a MAC alone doesn't say where it would go")
             tv.ip = "192.0.2.77"
-            #expect(tokens.token(for: tv) == "t1")
-            #expect(tokens.token(for: tv.tokenKey) == "t1")
+            #expect(tokens.token(for: tv) == nil)
+            #expect(tokens.kept(for: tv).heldBack)
         }
     }
 
@@ -265,7 +273,8 @@ private struct Silent: ProcessRunning {
             #expect(!otherStore.identityExists)
             let used = try certificate(try otherStore.loadIdentity(for: "192.0.2.10"))
             #expect(used == mine)
-            #expect(other.samsungToken(mac: "aa:bb:cc:00:00:01", ip: "") == "t1")
+            #expect(other.samsungToken(mac: "aa:bb:cc:00:00:01", ip: "192.0.2.20") == "t1")
+            #expect(other.samsungToken(mac: "aa:bb:cc:00:00:01", ip: "") == nil)
             // a TV that isn't from the file gets that Mac's own
             let own = try certificate(try otherStore.loadIdentity(for: "192.0.2.99"))
             #expect(own != mine)

@@ -2,7 +2,7 @@
 """The browser extension's popup on demo data, light or dark, through headless Chrome / Edge.
 
     python docs/screenshots/shoot_popup.py light out.png
-    python docs/screenshots/shoot_popup.py dark out.png [state] [en|ru]
+    python docs/screenshots/shoot_popup.py dark out.png [state] [en|ru]     # any folder of extension/src/_locales
 
 state: idle (default), casting, resume, embedded, volume, offline, nodevice, nocatt — see popup_demo.js.
 

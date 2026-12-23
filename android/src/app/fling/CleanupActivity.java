@@ -5,7 +5,7 @@ package app.fling;
 
 import android.app.Activity;
 import android.content.Context;
-import android.content.res.ColorStateList;
+import android.graphics.Bitmap;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.StateListDrawable;
@@ -13,14 +13,13 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
-import android.widget.CheckBox;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -48,10 +47,11 @@ public class CleanupActivity extends Activity {
 
     private TvCleanup.Detection det;
     private boolean busy, expertOpen;
-    private final Map<String, CheckBox> boxes = new LinkedHashMap<>();
-    private CheckBox animBox;
+    private final Map<String, Ui.Tick> boxes = new LinkedHashMap<>();
+    private Ui.Tick animBox;
     private LinearLayout body;
     private TextView status, apply, restore;
+    private View refresh;
 
     @Override protected void attachBaseContext(Context base) { super.attachBaseContext(base); Ui.applyNight(this, base); }
 
@@ -88,7 +88,7 @@ public class CleanupActivity extends Activity {
     }
 
     private TextView button(String label, int textColor, int base, View.OnClickListener on) {
-        TextView t = ui.new Fit(label, 14, textColor, true, 2);       // two buttons in a row: a long name on two lines, not "Оптимизац…"
+        TextView t = ui.new Fit(label, 14, textColor, true, 4);       // two buttons in a row: a long name on two lines, not "Оптимизац…"
         t.setGravity(Gravity.CENTER);
         t.setMinHeight(ui.dp(48));
         t.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10));
@@ -97,11 +97,18 @@ public class CleanupActivity extends Activity {
         return t;
     }
 
-    private CheckBox check() {
-        CheckBox c = new CheckBox(this);
-        c.setButtonTintList(new ColorStateList(new int[][]{{android.R.attr.state_checked}, {}}, new int[]{ui.accent, ui.fgA(0.5f)}));
-        c.setOnCheckedChangeListener((v, on) -> syncButtons());
-        return c;
+    /** A row that is picked by a tap anywhere on it. */
+    private void pickable(LinearLayout r, Ui.Tick t, String name) {
+        r.setBackground(ui.rippleRound(0, 12));
+        r.setContentDescription(name);
+        picked(r, t, false);
+        r.setOnClickListener(v -> { if (!busy) { picked(r, t, !t.on); syncButtons(); } });
+    }
+
+    private void picked(View r, Ui.Tick t, boolean on) {
+        t.set(on);
+        r.setSelected(on);
+        if (Build.VERSION.SDK_INT >= 30) r.setStateDescription(on ? L.t("Включено") : L.t("Выключено"));
     }
 
     private int riskColor(String risk) {
@@ -149,10 +156,10 @@ public class CleanupActivity extends Activity {
         back.setBackground(pressOval(ui.tonal));
         back.setContentDescription(L.t("Назад"));
         header.addView(back);
-        TextView title = ui.new Fit(L.t("Оптимизация ТВ"), 24, ui.fg, true, 1);   // was cut at the edge with no "…" at a large font
+        TextView title = ui.new Fit(L.t("Оптимизация ТВ"), 24, ui.fg, true, 2);   // was cut at the edge with no "…" at a large font
         title.setPadding(ui.dp(10), 0, ui.dp(8), 0);
         header.addView(title, Ui.lpW(1));
-        View refresh = ui.key("refresh", null, 36, false, v -> { if (!busy) load(); });
+        refresh = ui.key("refresh", null, 36, false, v -> { if (!busy) load(); });
         refresh.setBackground(pressOval(ui.tonal));
         refresh.setContentDescription(L.t("Обновить"));
         header.addView(refresh);
@@ -162,7 +169,7 @@ public class CleanupActivity extends Activity {
         status.setPadding(ui.dp(4), 0, ui.dp(4), ui.dp(8));
         root.addView(status);
 
-        ScrollView scroll = new ScrollView(this);
+        ScrollView scroll = ui.new Page();
         scroll.setVerticalScrollBarEnabled(false);
         body = ui.col();
         body.setPadding(0, 0, 0, ui.dp(12));
@@ -170,35 +177,62 @@ public class CleanupActivity extends Activity {
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
         LinearLayout bar = ui.row();
+        final android.content.res.Configuration cf = getResources().getConfiguration();
+        final boolean narrow = cf.screenWidthDp / cf.fontScale < 260;        // large letters: one above the other
+        if (narrow) bar.setOrientation(LinearLayout.VERTICAL);
         bar.setPadding(0, ui.dp(8), 0, ui.dp(12));
         restore = button("", ui.onTonal, ui.tonal, v -> restoreAll());
-        apply = button("", ui.onPrimC, ui.primC, v -> disableSelected());
-        bar.addView(restore, ui.margins(new LinearLayout.LayoutParams(0, -1, 1), 0, 0, 8, 0));   // -1: both as tall as the taller one
-        bar.addView(apply, new LinearLayout.LayoutParams(0, -1, 1.4f));
+        apply = button("", ui.onAccent, ui.accent, v -> disableSelected());
+        if (narrow) {
+            bar.addView(restore, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 8));
+            bar.addView(apply, Ui.lp(-1, -2));
+        } else {
+            bar.addView(restore, ui.margins(new LinearLayout.LayoutParams(0, -1, 1), 0, 0, 8, 0));   // -1: both as tall as the taller one
+            bar.addView(apply, new LinearLayout.LayoutParams(0, -1, 1.4f));
+        }
         root.addView(bar);
         syncButtons();
     }
 
-    private void say(String s, int color) { status.setText(s); status.setTextColor(color); }
+    private void say(String s, int color) { status.setText(s); status.setTextColor(color); status.setVisibility(s.isEmpty() ? View.GONE : View.VISIBLE); }
+
+    /** A card in the list's place: there is no list, or not yet. */
+    private void instead(View card) {
+        say("", ui.mute);
+        body.removeAllViews();
+        body.addView(card, ui.margins(Ui.lp(-1, -2), 0, 4, 0, 0));
+    }
 
     private void syncButtons() {
         int n = 0;
-        for (CheckBox c : boxes.values()) if (c.isChecked()) n++;
-        if (animBox != null && animBox.isChecked()) n++;
+        for (Ui.Tick c : boxes.values()) if (c.on) n++;
+        if (animBox != null && animBox.on) n++;
         int mine = det == null ? 0 : TvCleanup.mine(this, det.key).size() + (TvCleanup.anim(this, det.key).isEmpty() ? 0 : 1);
         apply.setText(L.t("Отключить выбранное") + (n > 0 ? " (" + n + ")" : ""));
         restore.setText(L.t("Вернуть всё") + (mine > 0 ? " (" + mine + ")" : ""));
         apply.setEnabled(!busy && n > 0);
         apply.setAlpha(apply.isEnabled() ? 1f : 0.45f);
-        restore.setEnabled(!busy && mine > 0);
-        restore.setAlpha(restore.isEnabled() ? 1f : 0.45f);
+        restore.setEnabled(!busy);
+        restore.setAlpha(busy ? 0.45f : 1f);
+        restore.setVisibility(mine > 0 ? View.VISIBLE : View.GONE);       // nothing changed yet: nothing to bring back
+        apply.setVisibility(det == null ? View.GONE : View.VISIBLE);
     }
 
     // ================================================================ the TV
 
+    /** "Повторить" when the TV wants its permission: only now does it ask on its screen, so say where to look. */
+    private void again() {
+        boolean asks = InstallActivity.unasked();
+        if (asks) adb.promptNow(host);
+        load();
+        if (asks) instead(ui.state("tv_play", L.t("На ТВ: «Разрешить отладку?» → «Всегда разрешать» → «Разрешить»."), null, null));
+    }
+
     private void load() {
+        if (host == null) { instead(ui.noTv(this)); refresh.setVisibility(View.GONE); return; }
         busy = true;
-        say(L.t("Смотрю, что установлено на ТВ…"), ui.mute);
+        if (body.getChildCount() == 0 || det == null) instead(ui.state("tv_play", L.t("Смотрю, что установлено на ТВ…"), null, null));
+        else say(L.t("Смотрю, что установлено на ТВ…"), ui.mute);
         syncButtons();
         io.execute(() -> {
             TvCleanup.Detection d;
@@ -207,7 +241,7 @@ public class CleanupActivity extends Activity {
                 try (AdbLink link = AdbLink.open(adb, host, port)) { d = TvCleanup.detect(link, host); }
             } catch (Exception e) {
                 d = new TvCleanup.Detection();
-                d.error = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                d.error = InstallActivity.why(e);
             }
             final TvCleanup.Detection got = d;
             h.post(() -> { if (!isFinishing() && !isDestroyed()) show(got); });
@@ -221,28 +255,29 @@ public class CleanupActivity extends Activity {
         body.removeAllViews();
         if (d.error != null) {
             det = null;
-            say(L.t("ТВ не ответил: ") + d.error, ui.redInk);
+            instead(ui.state("tv_play", d.error, L.t("Повторить"), this::again));
             syncButtons();
             return;
         }
         det = d;
         List<String> mine = TvCleanup.mine(this, d.key);
 
-        // the TV, and the warning
+        // the TV, and what to know before touching anything
         LinearLayout top = ui.card();
-        top.setPadding(ui.dp(16), ui.dp(14), ui.dp(16), ui.dp(14));
-        String tv = d.title().isEmpty() ? L.t("Неизвестный ТВ") : d.title();
+        top.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12));
+        LinearLayout who = ui.row();
+        who.addView(ui.disc("tv_play", ui.onTonal, ui.tonal), ui.margins(Ui.lp(ui.dp(40), ui.dp(40)), 0, 0, 12, 0));
+        LinearLayout names = ui.col();
+        names.addView(ui.text(d.title().isEmpty() ? L.t("Неизвестный ТВ") : d.title(), 16, ui.fg, true));
         String os = d.props.get("android");
-        top.addView(ui.text(tv + (os == null || os.isEmpty() ? "" : " · Android " + os), 16, ui.fg, true));
-        StringBuilder vend = new StringBuilder();
-        for (String v : d.vendors) vend.append(vend.length() > 0 ? ", " : "").append(TvCleanup.vendorTitle(v));
-        top.addView(ui.text(L.t("Профили: ") + vend, 13, ui.mute, false));
+        StringBuilder vend = new StringBuilder(os == null || os.isEmpty() ? "" : "Android " + os);
+        for (String v : d.vendors) if (!v.equals("android")) vend.append(vend.length() > 0 ? " · " : "").append(TvCleanup.vendorTitle(v));
+        if (vend.length() > 0) names.addView(ui.text(vend.toString(), 13, ui.mute, false), ui.margins(Ui.lp(-1, -2), 0, 4, 0, 0));
+        who.addView(names, Ui.lpW(1));
+        top.addView(who);
         TextView warn = ui.text(L.t("FlingPort не проверялся на этом ТВ, возможны сбои. Любое изменение отменяет кнопка «Вернуть всё»."), 13, ui.orangeInk, false);
-        warn.setPadding(0, ui.dp(8), 0, 0);
-        top.addView(warn);
-        TextView liability = ui.text(L.t("Все изменения вы вносите на свой риск. FlingPort и его авторы не несут ответственности за последствия любых ваших действий с телевизором, включая сбои в работе и потерю функций."), 13, ui.redInk, false);
-        liability.setPadding(0, ui.dp(6), 0, 0);
-        top.addView(liability);
+        warn.setLineSpacing(0, 1.15f);
+        top.addView(warn, ui.margins(Ui.lp(-1, -2), 0, 12, 0, 0));
         body.addView(top, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 10));
 
         int on = 0;
@@ -254,15 +289,16 @@ public class CleanupActivity extends Activity {
             int color = riskColor(risk);
             boolean expert = risk.equals(TvCleanup.EXPERT);
             LinearLayout card = ui.card();
-            card.setPadding(ui.dp(16), ui.dp(14), ui.dp(12), ui.dp(8));
+            boolean keyed = !risk.equals(TvCleanup.CAUTION);        // a key in the head is tall enough by itself
+            card.setPadding(ui.dp(6), ui.dp(keyed ? 2 : 12), ui.dp(6), ui.dp(6));
             LinearLayout head = ui.row();
+            head.setPadding(ui.dp(8), 0, ui.dp(4), 0);
             String word = risk.equals(TvCleanup.SAFE) ? L.t("Безопасно") : risk.equals(TvCleanup.CAUTION) ? L.t("Осторожно") : L.t("Для опытных");
+            head.addView(ui.icon(risk.equals(TvCleanup.SAFE) ? "shield" : expert ? "gear" : "help", color, 22), ui.margins(Ui.lp(ui.dp(22), ui.dp(22)), 0, 0, 10, 0));
             head.addView(ui.text(word + " · " + group.size(), 16, color, true), Ui.lpW(1));
             final LinearLayout rows = ui.col();
             if (expert) {                                           // folded and red
-                TextView tog = ui.text(expertOpen ? L.t("Скрыть") : L.t("Показать"), 13, ui.onTonal, true);
-                tog.setPadding(ui.dp(14), ui.dp(7), ui.dp(14), ui.dp(7));
-                tog.setBackground(press(ui.tonal, 10));
+                TextView tog = small(expertOpen ? L.t("Скрыть") : L.t("Показать"));
                 tog.setOnClickListener(v -> {
                     expertOpen = !expertOpen;
                     rows.setVisibility(expertOpen ? View.VISIBLE : View.GONE);
@@ -271,12 +307,24 @@ public class CleanupActivity extends Activity {
                 head.addView(tog);
                 rows.setVisibility(expertOpen ? View.VISIBLE : View.GONE);
             }
+            if (risk.equals(TvCleanup.SAFE)) {                      // the whole safe group with one tap; the others one by one
+                TextView all = small(L.t("Все"));
+                all.setOnClickListener(v -> {
+                    if (busy) return;
+                    boolean want = false;
+                    for (TvCleanup.Offer o : group) if (boxes.containsKey(o.pkg)) want |= !boxes.get(o.pkg).on;
+                    for (TvCleanup.Offer o : group) if (boxes.containsKey(o.pkg)) picked((View) boxes.get(o.pkg).getParent(), boxes.get(o.pkg), want);
+                    syncButtons();
+                });
+                head.addView(all);
+            }
             card.addView(head);
             String hint = risk.equals(TvCleanup.SAFE) ? L.t("Реклама, промо, телеметрия и демо-режимы: то, чем вы пользуетесь, продолжит работать.")
                     : risk.equals(TvCleanup.CAUTION) ? L.t("Какая функция пропадёт, сказано в описании.")
                     : L.t("Системные части, на которые опираются некоторые ТВ. Только если понимаете, что делаете.");
-            TextView hv = ui.text(hint, 13, expert ? color : ui.mute, false);
-            hv.setPadding(0, ui.dp(2), ui.dp(4), ui.dp(6));
+            TextView hv = ui.text(hint, 13, ui.mute, false);
+            hv.setLineSpacing(0, 1.15f);
+            hv.setPadding(ui.dp(8), ui.dp(keyed ? 0 : 6), ui.dp(8), ui.dp(6));
             card.addView(hv);
             for (TvCleanup.Offer o : group) rows.addView(row(o, mine.contains(o.pkg)));
             card.addView(rows);
@@ -286,22 +334,25 @@ public class CleanupActivity extends Activity {
         // animations
         Map<String, String> saved = TvCleanup.anim(this, d.key);
         LinearLayout ac = ui.card();
-        ac.setPadding(ui.dp(8), ui.dp(8), ui.dp(12), ui.dp(10));
+        ac.setPadding(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(6));
         LinearLayout ar = ui.row();
-        animBox = check();
-        animBox.setEnabled(saved.isEmpty());
-        ar.addView(animBox);
+        ar.setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8));
+        ar.addView(ui.disc("bolt", ui.onTonal, ui.tonal), ui.margins(Ui.lp(ui.dp(40), ui.dp(40)), 0, 0, 12, 0));
         LinearLayout at = ui.col();
         at.addView(ui.text(L.t("Анимации быстрее (×0,5)"), 15, ui.fg, true));
         StringBuilder now = new StringBuilder();
         String[] words = {L.t("окна"), L.t("переходы"), L.t("анимации")};
         int wi = 0;
         for (String k : TvCleanup.ANIM_KEYS) now.append(now.length() > 0 ? ", " : "").append(words[wi++]).append(' ').append("null".equals(d.anim.get(k)) ? "1" : d.anim.get(k));
-        at.addView(ui.text(L.t("Окна, переходы и анимации интерфейса в два раза короче. Сейчас: ") + now
-                + L.t(". Прежние значения FlingPort запомнит и вернёт кнопкой «Вернуть всё».") + (saved.isEmpty() ? "" : " " + L.t("изменено FlingPort")), 13, ui.mute, false));
-
+        TextView about = ui.text(L.t("Окна, переходы и анимации интерфейса в два раза короче. Сейчас: ") + now
+                + L.t(". Прежние значения FlingPort запомнит и вернёт кнопкой «Вернуть всё»."), 13, ui.mute, false);
+        at.addView(about, ui.margins(Ui.lp(-1, -2), 0, 4, 0, 0));
         ar.addView(at, Ui.lpW(1));
-        ar.setOnClickListener(v -> { if (animBox.isEnabled()) animBox.toggle(); });
+        if (saved.isEmpty()) {
+            animBox = ui.new Tick();
+            ar.addView(animBox, ui.margins(Ui.lp(-2, -2), 10, 0, 0, 0));
+            pickable(ar, animBox, L.t("Анимации быстрее (×0,5)") + ". " + about.getText());
+        } else at.addView(ui.text(L.t("изменено FlingPort"), 12, ui.accentInk, true), ui.margins(Ui.lp(-1, -2), 0, 4, 0, 0));
         ac.addView(ar);
         body.addView(ac, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 10));
 
@@ -310,38 +361,46 @@ public class CleanupActivity extends Activity {
                 + L.t("После обновления прошивки ТВ может включить приложения обратно — отключите их снова."), 12, ui.mute, false);
         note.setPadding(ui.dp(6), 0, ui.dp(6), ui.dp(8));
         body.addView(note);
+        TextView liability = ui.text(L.t("Все изменения вы вносите на свой риск. FlingPort и его авторы не несут ответственности за последствия любых ваших действий с телевизором, включая сбои в работе и потерю функций."), 12, ui.mute, false);
+        liability.setPadding(ui.dp(6), 0, ui.dp(6), ui.dp(8));        // said again, in red, in the question before anything changes
+        body.addView(liability);
 
         say(d.offers.isEmpty() ? L.t("На этом ТВ нет приложений из списков FlingPort — чистить нечего.")
                 : L.f("Найдено на ТВ: %d, из них включено: %d. Ничего не отмечено — выберите сами.", d.offers.size(), on), ui.mute);
         syncButtons();
     }
 
+    private TextView small(String name) {
+        TextView t = ui.text(name, 14, ui.accentInk, true);
+        t.setGravity(Gravity.CENTER);
+        t.setMinHeight(ui.dp(48));
+        t.setMinWidth(ui.dp(48));
+        t.setPadding(ui.dp(12), 0, ui.dp(12), 0);
+        t.setBackground(ui.rippleRound(0, 12));
+        return t;
+    }
+
     private View row(TvCleanup.Offer o, boolean mine) {
         LinearLayout r = ui.row();
-        r.setGravity(Gravity.TOP);
-        r.setPadding(0, ui.dp(6), 0, ui.dp(6));
-        CheckBox c = check();
-        c.setEnabled(!o.disabled);
-        r.addView(c, ui.margins(Ui.lp(-2, -2), -8, -4, 0, 0));
+        r.setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8));
+        ImageView ic;
+        Bitmap b = TvIcons.icon(this, o.pkg);
+        if (b == null) ic = ui.disc("apps", ui.onSurfVar, ui.surfVar);
+        else { ic = new ImageView(this); ic.setImageBitmap(b); }
+        ic.setAlpha(o.disabled ? 0.45f : 1f);
+        r.addView(ic, ui.margins(Ui.lp(ui.dp(40), ui.dp(40)), 0, 0, 12, 0));
         LinearLayout t = ui.col();
-        TextView name = ui.text(o.tweak.name, 15, o.disabled ? ui.mute : ui.fg, true);
-        t.addView(name);
-        TextView pkg = ui.text(o.pkg, 12, ui.mute, false);
-        pkg.setSingleLine(true);
-        pkg.setEllipsize(TextUtils.TruncateAt.MIDDLE);
-        t.addView(pkg);
-        TextView desc = ui.text(o.tweak.desc(), 13, ui.fgA(0.72f), false);
-        desc.setPadding(0, ui.dp(2), 0, 0);
-        t.addView(desc);
-        if (o.disabled) {
-            TextView st = ui.text(mine ? L.t("отключено FlingPort") : L.t("уже отключено"), 12, mine ? ui.accentInk : ui.mute, true);
-            st.setPadding(0, ui.dp(2), 0, 0);
-            t.addView(st);
-        }
+        t.addView(ui.text(o.tweak.name, 15, o.disabled ? ui.mute : ui.fg, true));
+        if (o.tweak.risk.equals(TvCleanup.EXPERT)) t.addView(ui.text(o.pkg, 12, ui.mute, false), ui.margins(Ui.lp(-1, -2), 0, 3, 0, 0));
+        t.addView(ui.text(o.tweak.desc(), 13, ui.fgA(0.72f), false), ui.margins(Ui.lp(-1, -2), 0, 4, 0, 0));
+        if (o.disabled) t.addView(ui.text(mine ? L.t("отключено FlingPort") : L.t("уже отключено"), 12, mine ? ui.accentInk : ui.mute, true),
+                ui.margins(Ui.lp(-1, -2), 0, 4, 0, 0));
         r.addView(t, Ui.lpW(1));
         if (!o.disabled) {
+            Ui.Tick c = ui.new Tick();
+            r.addView(c, ui.margins(Ui.lp(-2, -2), 10, 0, 0, 0));
             boxes.put(o.pkg, c);
-            r.setOnClickListener(v -> c.toggle());
+            pickable(r, c, o.tweak.name + ". " + o.tweak.desc());
         }
         return r;
     }
@@ -354,12 +413,12 @@ public class CleanupActivity extends Activity {
         final List<String> pkgs = new ArrayList<>();
         StringBuilder lines = new StringBuilder();
         int shown = 0;
-        for (Map.Entry<String, CheckBox> e : boxes.entrySet()) {
-            if (!e.getValue().isChecked()) continue;
+        for (Map.Entry<String, Ui.Tick> e : boxes.entrySet()) {
+            if (!e.getValue().on) continue;
             pkgs.add(e.getKey());
             if (shown++ < 12) lines.append("\n• ").append(d.offer(e.getKey()).tweak.name);
         }
-        final boolean anim = animBox != null && animBox.isChecked();
+        final boolean anim = animBox != null && animBox.on;
         if (anim && shown++ < 12) lines.append("\n• ").append(L.t("Анимации быстрее (×0,5)"));
         int total = pkgs.size() + (anim ? 1 : 0);
         if (total == 0) return;

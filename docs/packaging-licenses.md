@@ -88,7 +88,10 @@ publish each package is [packages.md](packages.md).
 
 7. **platform-tools (adb) stays in the Windows setup** — the maintainer's decision (2026-12-20). Only
    `adb.exe`, its two DLLs and `NOTICE.txt` are shipped; `-NoPlatformTools` remains for a build
-   without it.
+   without it. **Since 2026-12-23 the app is ready for that build:** *Connect* fetches adb from Google by itself
+   when there is none and goes on, a PC without internet is told so in plain words, and after an update that took the bundled
+   adb away it is fetched once for people who used ADB (`need_adb`, `adb_after_update` in `fling_tools.py`). A setup built
+   this way has not been tried yet; the default build is unchanged.
 
 ## 2. Per component
 
@@ -123,7 +126,7 @@ publish each package is [packages.md](packages.md).
 ### Linux `.run`
 
 Only `desktop/*.py`, `desktop/mm/` (with its licence texts), `linux/*`, `tv-icons.dex`, `tv-agent.apk`
-(built from `android/tvtool`, `android/tvagent`, MIT), `tv_adb_howto.webp` (from `android/res/raw`) and the four notice files. `install.sh` installs
+(built from `android/tvtool`, `android/tvagent`, MIT), `tv_adb_howto.webp`, `tv_adb_howto_en.webp` (from `android/res/raw`) and the four notice files. `install.sh` installs
 PyQt6, lz4, adb, scrcpy from the user's own distribution or PyPI / the publishers, on the user's
 machine — FlingPort does not redistribute them. Fine for any channel that ships this file.
 

@@ -145,9 +145,9 @@ final class PanelTouchBar: NSObject, NSTouchBarDelegate {
             volume = out
             return out
         case .rewind:
-            return key(id, "gobackward.30", tr("Back \(AppState.seekStep)s"), custom: label) { await s.seek(by: -AppState.seekStep) }
+            return key(id, "gobackward.30", trf("Back {n}s", ["n": "\(AppState.seekStep)"]), custom: label) { await s.seek(by: -AppState.seekStep) }
         case .forward:
-            return key(id, "goforward.30", tr("Forward \(AppState.seekStep)s"), custom: label) { await s.seek(by: AppState.seekStep) }
+            return key(id, "goforward.30", trf("Forward {n}s", ["n": "\(AppState.seekStep)"]), custom: label) { await s.seek(by: AppState.seekStep) }
         case .time:
             let out = slider(id, label, max: max(1, s.status.duration ?? 1)) { v in
                 let now = s.status.elapsed ?? 0

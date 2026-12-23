@@ -109,7 +109,7 @@ public enum YouTubeLounge {
     }
 
     public static func loungeToken(_ data: Data) -> String? {
-        guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+        guard let obj = try? SafeJSON.object(with: data) as? [String: Any],
               let screens = obj["screens"] as? [[String: Any]],
               let token = screens.first?["loungeToken"] as? String, !token.isEmpty else { return nil }
         return token

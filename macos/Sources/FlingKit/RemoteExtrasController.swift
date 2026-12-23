@@ -39,6 +39,9 @@ public final class RemoteExtrasController: ObservableObject {
     private var sleepTV: DeviceInfo?
     private var firedTV: DeviceInfo?
     private var sleepTask: Task<Void, Never>?
+    /// The timer's clock: it runs on while the Mac sleeps and isn't moved by setting the time (the tests' to change).
+    var uptime: () -> TimeInterval = { TimeInterval(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)) / 1e9 }
+    var sleepCheck: TimeInterval = 30
     private var sceneTask: Task<Void, Never>?
     private var deviceSink: AnyCancellable?
 
@@ -88,8 +91,11 @@ public final class RemoteExtrasController: ObservableObject {
         // A Roku's "ready" only says the last request was answered — it may be off since; its
         // "on" is a one-way key, safe to send to a TV that is on.
         if state.isNetTVSelected, let hub = state.netTV, hub.selected?.kind == .roku { hub.powerOn(); return true }
+        let tv = state.selectedDevice
         if state.tvPaired {
-            switch await state.knownTVPower() {
+            let isOn = await state.knownTVPower()
+            guard state.isSameTV(state.selectedDevice, as: tv) else { return false }     // another TV was chosen while it was asked
+            switch isOn {
             case true?: break
             case false?: await state.pressPowerKey()
             case nil: await oneWay(TVKey.wakeUp)
@@ -97,14 +103,18 @@ public final class RemoteExtrasController: ObservableObject {
             return true
         }
         if await state.adbKey?(TVKey.wakeUp) == true { return true }
+        guard state.isSameTV(state.selectedDevice, as: tv) else { return false }
         await state.wakeTV()
         return state.selectedDevice != nil
     }
 
     /// SLEEP / WAKEUP: over ADB when it is connected, else over the remote.
-    private func oneWay(_ code: Int32) async {
-        if await state.adbKey?(code) == true { return }
-        await state.pressTVKey(code)
+    @discardableResult
+    private func oneWay(_ code: Int32) async -> Bool {
+        let tv = state.selectedDevice
+        if await state.adbKey?(code) == true { return true }
+        guard state.isSameTV(state.selectedDevice, as: tv) else { return false }
+        return await state.pressTVKey(code)
     }
 
     @discardableResult
@@ -119,15 +129,19 @@ public final class RemoteExtrasController: ObservableObject {
         if state.isNetTVSelected, let hub = state.netTV { hub.powerOff(); return .sent }
         // Samsung: its power key toggles — never turn on one that already sleeps
         if state.isSamsungSelected, let hub = state.samsung { return await hub.powerOff() ? .sent : .notSent }
+        let tv = state.selectedDevice
         guard state.tvPaired else {
             if await state.adbKey?(TVKey.sleep) == true { return .sent }     // port: ADB obeys SLEEP
+            guard state.isSameTV(state.selectedDevice, as: tv) else { return .notSent }
             state.lastError = "Can't turn the TV off: the remote isn't paired with it."
             return .failed
         }
-        switch await state.knownTVPower() {
+        let isOn = await state.knownTVPower()
+        guard state.isSameTV(state.selectedDevice, as: tv) else { return .notSent }     // never the TV chosen meanwhile
+        switch isOn {
         case false?: break
-        case true?: await state.pressPowerKey()
-        case nil: await oneWay(TVKey.sleep)
+        case true?: return await state.pressPowerKey() ? .sent : .failed
+        case nil: return await oneWay(TVKey.sleep) ? .sent : .failed
         }
         return .sent
     }
@@ -224,8 +238,12 @@ public final class RemoteExtrasController: ObservableObject {
 
     public var sleepMinutesLeft: Int? { sleepDeadline.map { SleepTimerMath.minutesLeft(until: $0) } }
 
-    /// nil cancels. Wall-clock deadline, checked every ≤30 s, so a Mac that slept through it
-    /// still turns the TV off when it wakes.
+    /// How late (the Mac slept) the timer still turns the TV off (PC GRACE_S): nobody wants last night's
+    /// timer to do it in the morning.
+    static let sleepGrace: TimeInterval = 300
+
+    /// nil cancels. Checked every ≤30 s, so a Mac that slept through the end still turns the TV off
+    /// when it wakes, up to `sleepGrace` late.
     /// `quiet`: asked by a mini app, which says itself what went wrong. False: no timer was set.
     @discardableResult
     public func setSleep(minutes: Int?, quiet: Bool = false) -> Bool {
@@ -251,18 +269,31 @@ public final class RemoteExtrasController: ObservableObject {
     /// The timer itself; the tests give it a second.
     func run(for seconds: TimeInterval, tv: DeviceInfo) {
         sleepTask?.cancel()
-        let deadline = Date().addingTimeInterval(seconds)
-        sleepDeadline = deadline
+        let end = uptime() + seconds
+        sleepDeadline = Date().addingTimeInterval(seconds)
         sleepTV = tv
         sleepTask = Task { [weak self] in
             while !Task.isCancelled {
-                let left = deadline.timeIntervalSinceNow
+                guard let left = self.map({ end - $0.uptime() }), let check = self?.sleepCheck else { return }
                 if left <= 0 { break }
-                try? await Task.sleep(nanoseconds: UInt64(min(left, 30) * 1_000_000_000) + 50_000_000)
-                guard !Task.isCancelled else { return }
-                self?.objectWillChange.send()          // the "turns off in N min" line
+                try? await Task.sleep(nanoseconds: UInt64(min(left, check) * 1_000_000_000) + 50_000_000)
+                guard !Task.isCancelled, let self else { return }
+                // the "turns off in N min" line; the time shown follows a clock that was set
+                let due = Date().addingTimeInterval(end - self.uptime())
+                if let shown = self.sleepDeadline, abs(due.timeIntervalSince(shown)) > 2, due > Date() { self.sleepDeadline = due }
+                else { self.objectWillChange.send() }
             }
             guard !Task.isCancelled, let self else { return }
+            let late = self.uptime() - end
+            if late > Self.sleepGrace {
+                self.setSleep(minutes: nil)
+                self.state.lastError = "Sleep timer cancelled: the computer was asleep."
+                return
+            }
+            if late > 2 {                              // just awake: no network yet, and the old link is dead
+                await self.state.settledAfterWaking()
+                guard !Task.isCancelled else { return }
+            }
             self.sleepDeadline = nil
             self.sleepTV = nil
             self.sleepTask = nil

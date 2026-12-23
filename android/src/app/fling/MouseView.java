@@ -79,7 +79,7 @@ final class MouseView extends LinearLayout {
     /** A tap on the pad while it can't work: say why, or try again. */
     private boolean notReady() {
         if (!adb) { listener.error(L.t("Мышь работает через отладку по Wi‑Fi — Настройки → «Первые шаги».")); return true; }
-        if (failed) { cs.retry(); return true; }
+        if (failed) { cs.retryAsking(); return true; }
         return !cs.ready();
     }
 

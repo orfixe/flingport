@@ -202,11 +202,13 @@ public enum ADBParse {
     /// nil on success, else a plain-words reason.
     public static func installFailure(exitCode: Int32, output: String) -> String? {
         if exitCode == 0 && output.contains("Success") { return nil }
-        if let r = output.range(of: #"INSTALL_[A-Z_]+"#, options: .regularExpression) {
-            let code = String(output[r])
-            return installErrors[code] ?? code
-        }
+        if let code = installCode(output) { return installErrors[code] ?? code }
         return lastLine(output) ?? "The TV didn't answer."
+    }
+
+    /// Android's own word for why it didn't install: INSTALL_FAILED_…, INSTALL_PARSE_FAILED_….
+    public static func installCode(_ output: String) -> String? {
+        output.range(of: #"INSTALL_[A-Z_]+"#, options: .regularExpression).map { String(output[$0]) }
     }
 
     /// What `ADBClient.cecCommand` printed → the box's HDMI-CEC volume state.

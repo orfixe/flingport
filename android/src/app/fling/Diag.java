@@ -154,7 +154,8 @@ final class Diag {
         for (String k : new java.util.TreeSet<>(all.keySet())) {
             Object v = all.get(k);
             boolean secret = SECRET_NAME.matcher(k).find();
-            String s = secret ? "<hidden>" : String.valueOf(v);
+            // the links sent to a TV: a report needs only that there are some
+            String s = secret ? "<hidden>" : k.equals("recents") ? "<" + String.valueOf(v).length() + " characters>" : String.valueOf(v);
             if (s.length() > 600) s = s.substring(0, 600) + "…";
             b.append(k).append(" = ").append(s).append('\n');
         }
@@ -221,17 +222,18 @@ final class Diag {
 
     // ---- cleaning
 
-    private static final Pattern SECRET_NAME = Pattern.compile("(?i)(token|secret|passw|key|cookie|auth|pin|cert)");
+    private static final Pattern SECRET_NAME = Pattern.compile("(?i)(token|secret|passw|key|cookie|auth|pin|cert|psk)");
     private static final Pattern[] RULES = {
             Pattern.compile("\\b(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})"),
             Pattern.compile("(?i)\\b(bearer|token)(\\s+|=|:\\s*)[A-Za-z0-9._~+/=-]{8,}"),
-            Pattern.compile("(?i)([?&](?:token|key|sig|signature|auth|access_token|code)=)[^&\\s\"']+"),
+            Pattern.compile("(?i)([?&](?:[\\w.-]*(?:token|key|sig|signature|auth|passw(?:or)?d?|pwd|secret|session|sid|hdnts|policy|credential)|code)=)[^&\\s\"']+"),
+            Pattern.compile("(?i)\\b([a-z][a-z0-9+.-]*://)[^/\\s\"'@]+@"),        // user:password@host
             // TV pairings in messages: client-key (LG), loungeIdToken (YouTube), PSK / passcodes
             Pattern.compile("(?i)(\\b(?:client-key|[a-z]*token|psk|passcode|password|auth_?key)\\b\"?\\s*[:=]\\s*\"?)[^\"&\\s,}]{6,}"),
             Pattern.compile("\\b[\\w.+-]+@[\\w-]+\\.[\\w.-]+\\b"),
             Pattern.compile("\\b((?:[0-9A-Fa-f]{2}[:-]){4})([0-9A-Fa-f]{2}[:-][0-9A-Fa-f]{2})\\b"),
     };
-    private static final String[] REPL = {"<token>", "$1$2<hidden>", "$1<hidden>", "$1<hidden>", "<email>", "xx:xx:xx:xx:$2"};
+    private static final String[] REPL = {"<token>", "$1$2<hidden>", "$1<hidden>", "$1<login>@", "$1<hidden>", "<email>", "xx:xx:xx:xx:$2"};
     private static final Pattern IP = Pattern.compile("\\b(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\b");
 
     static String clean(String s) {

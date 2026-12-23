@@ -34,6 +34,7 @@ struct NetTVAddTests {
     @MainActor @Test func forgetDropsTheTV() {
         let d = UserDefaults(suiteName: "nettv-forget-\(UUID().uuidString)")!
         let hub = NetTVHub(defaults: d)
+        hub.media = MediaTVDriver(defaults: d, logins: MemoryKodiLogins(), locateADB: { nil })
         hub.forget(ip: "192.0.2.20")                     // unknown: nothing happens
         #expect(hub.known.isEmpty)
     }
@@ -65,9 +66,9 @@ struct NetTVAddTests {
     }
 
     @Test func test_this_macs_own_address() {
-        let r = AppState.parseTVAddress("192.168.50.248", own: ["127.0.0.1", "192.168.50.248"])
+        let r = AppState.parseTVAddress("192.168.77.248", own: ["127.0.0.1", "192.168.77.248"])
         #expect(r.ip == nil && r.why == NetTVText.ownAddress)
-        #expect(AppState.parseTVAddress("192.168.50.121", own: ["192.168.50.248"]).ip == "192.168.50.121")
+        #expect(AppState.parseTVAddress("192.168.77.121", own: ["192.168.77.248"]).ip == "192.168.77.121")
     }
 }
 

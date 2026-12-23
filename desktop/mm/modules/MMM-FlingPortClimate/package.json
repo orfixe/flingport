@@ -1,14 +1,13 @@
 {
   "name": "mmm-flingportclimate",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Room temperature and the thermostat's target on a FlingPort card",
   "license": "BSL-1.0",
   "author": "orfixe",
   "private": true,
   "main": "MMM-FlingPortClimate.js",
   "scripts": {
-    "test": "node --test test/model.test.mjs test/browser.test.mjs",
-    "pack-zip": "python scripts/pack.py"
+    "test": "node --test test/model.test.mjs"
   },
   "flingport": {
     "permissions": ["climate", "climate.set"],

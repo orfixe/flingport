@@ -169,10 +169,7 @@ final class WebOs implements TvLink {
     }
 
     private String clientKey(String h) {
-        String k = KeyVault.read(ctx, "", b -> {
-            KeyBook.Tv t = b.at(h);
-            return t == null ? "" : t.lg;
-        });
+        String k = KeyVault.read(ctx, "", b -> b.sendable("lg", h));   // a new address: the TV asks again
         return k.isEmpty() ? null : k;
     }
 
@@ -232,7 +229,7 @@ final class WebOs implements TvLink {
             c.setReadTimeout(2500);
             c.setInstanceFollowRedirects(false);
             String xml;
-            try (InputStream in = c.getInputStream()) { xml = new String(Samsung.readAll(in, 256 * 1024), StandardCharsets.UTF_8); }
+            try (Limit all = new Limit(c::disconnect, 7500); InputStream in = c.getInputStream()) { xml = new String(Samsung.readAll(in, 256 * 1024), StandardCharsets.UTF_8); }
             finally { c.disconnect(); }
             String[] d = WebOsProto.describe(xml, !found[1].isEmpty());
             if (d == null || pingMs(h, 1500) < 0) return null;       // an LG without this remote (not webOS)
@@ -285,7 +282,8 @@ final class WebOs implements TvLink {
         try {
             return new Object[]{Tls.connect(h, TLS_PORT, null, timeoutMs), "1"};
         } catch (Exception e) {
-            if (pinChanged(e)) throw e;
+            // a set that has shown its certificate has the TLS port: its key never goes out in the open again
+            if (pinChanged(e) || Tls.pinned(h, TLS_PORT)) throw e;
             return new Object[]{plain(h, PORT, timeoutMs), ""};
         }
     }
@@ -405,7 +403,7 @@ final class WebOs implements TvLink {
         final String h = host;
         if (m.type.equals("registered")) {
             String k = WebOsProto.clientKey(m);
-            if (!k.isEmpty() && h != null && !k.equals(clientKey(h))) KeyVault.keep(ctx, b -> b.make(h).lg = k);
+            if (!k.isEmpty() && h != null && !k.equals(clientKey(h))) KeyVault.keep(ctx, b -> b.letIn("lg", h, k));
             asking = false;
             ready = true;
             pauseNext = !WebOsProto.stillPaused(h, prefs.getString("lg_paused", null), prefs.getLong("lg_paused_at", 0), System.currentTimeMillis());
@@ -705,7 +703,7 @@ final class WebOs implements TvLink {
         String file = u.getFile().isEmpty() ? "/" : u.getFile();
         if (!file.matches("[\\x21-\\x7e]+")) throw new IOException("bad path");
         Socket s = tls ? Tls.connect(h, port, null, 4000) : plain(h, port, 4000);
-        try {
+        try (Limit all = new Limit(s, 12_000)) {
             s.setSoTimeout(4000);
             OutputStream o = s.getOutputStream();
             o.write(("GET " + file + " HTTP/1.0\r\nHost: " + h + ":" + port + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));

@@ -178,11 +178,10 @@ class KeysPage:
         v.addWidget(S.heading("Ключи"))
         # the vault can't be opened: what happened and the ways out
         self.bad, lay = S.card()
-        lay.addWidget(F.label("Ключи ТВ не открываются", 12.5, F.T.red, QFont.Weight.DemiBold))
+        lay.addWidget(F.label("Ключи ТВ не открываются", 12.5, F.T.red, QFont.Weight.DemiBold, wrap=True))
         self.why = S.note("")
         lay.addWidget(self.why)
-        row = QHBoxLayout()
-        row.setSpacing(8)
+        row = F.SMALL.Flow(8)
         for text, fn in (("Попробовать снова", self._retry), ("Импорт…", self.import_),
                          ("Начать заново…", self._start_over)):
             row.addWidget(S.button(text, fn))
@@ -216,11 +215,10 @@ class KeysPage:
         v.addWidget(box)
         # export / import
         box, lay = S.card()
-        lay.addWidget(F.label("Перенос на другой компьютер или телефон", 12.5, weight=QFont.Weight.DemiBold))
+        lay.addWidget(F.label("Перенос на другой компьютер или телефон", 12.5, weight=QFont.Weight.DemiBold, wrap=True))
         lay.addWidget(S.note("Ключи ТВ и ADB в файле под паролем. Файл и пароль дают доступ к вашим ТВ и всем "
                              "устройствам, где разрешена отладка с этого компьютера."))
-        row = QHBoxLayout()
-        row.setSpacing(8)
+        row = F.SMALL.Flow(8)
         self.exp = S.button("Экспорт…", self.export)
         row.addWidget(self.exp)
         row.addWidget(S.button("Импорт…", self.import_))
@@ -285,15 +283,18 @@ class KeysPage:
         self.said.setStyleSheet(f"color:{self.F.Theme.css(T.red if bad else T.fg_a(0.7))};background:transparent")
         self.said.show()
 
-    def _ask(self, title: str, text: str, action: str) -> bool:
+    def _ask(self, title: str, text: str, action: str, what: str = "") -> bool:
+        """`what`: the thing it is about, by its own name."""
         tr = self.F.tr
-        return self.F.ask(self.win, tr(title), action, tr(text))
+        return self.F.ask(self.win, tr(title), action, (what + "\n\n" if what else "") + tr(text))
 
     def _forget(self, rec):
         if not self._ask("Забыть этот телевизор?",
-                         "Чтобы снова управлять им, придётся связать пульт заново.", "Забыть"):
+                         "Чтобы снова управлять им, придётся связать пульт заново.", "Забыть",
+                         " · ".join(x for x in (rec.get("name"), rec.get("ip")) if x)):
             return
         KV.forget_old(self.F.DATA, self.state.conf, rec)          # before the record is emptied
+        self.F.CF.forget_copy(self.F.CONF)                        # the settings of the last start may hold it too
         KV.VAULT.forget(rec)
         _restart_sessions(self.F, self.state)
         self.refresh()
@@ -347,8 +348,6 @@ class KeysPage:
         self.state.bg(lambda: KV._write(path, KV.export_file(d.passphrase)), done)
 
     def import_(self):
-        if KV.VAULT.error and not self._start_over():
-            return
         path, _ = QFileDialog.getOpenFileName(self.win, self.F.tr("Ключи FlingPort"), P.downloads_dir(),
                                               "FlingPort (*.flingkeys)")
         if path:
@@ -374,6 +373,10 @@ class KeysPage:
         self.state.bg(work, done)
 
     def _merge(self, content: dict):
+        # keys that can't be opened make way only now, with the file read: a cancelled choice of the
+        # file or a wrong passphrase used to leave an empty list
+        if KV.VAULT.error and not self._start_over():
+            return
         replace = False
         clash = KV.VAULT.conflicts(content)
         if clash:

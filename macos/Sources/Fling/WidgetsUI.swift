@@ -30,20 +30,22 @@ enum WidgetGlue {
 
     /// Titles, first settings and hosts of the modules in `samples`.
     static var bundled: [String: BundledWidget] {
-        let ru = Lang.isRussian
-        if let read, read.ru == ru { return read.all }
+        let lang = Lang.current
+        if let read, read.lang == lang { return read.all }
+        let file = resources?.appendingPathComponent("runtime/words/\(lang).json")
+        let words = file.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode([String: String].self, from: $0) } ?? [:]
         var out: [String: BundledWidget] = [:]
         for name in ["catalog.json", "own.json", "own-mac.json"] {
             let file = resources?.appendingPathComponent("modules/" + name)
             let data = file.flatMap { try? Data(contentsOf: $0) }
-            out.merge(BundledWidget.read(catalog: data, language: ru ? "ru" : "en")) { a, _ in a }
+            out.merge(BundledWidget.read(catalog: data, language: lang, words: words)) { a, _ in a }
         }
-        out.merge(BundledWidget.retired(language: ru ? "ru" : "en")) { a, _ in a }      // the catalog's word first
-        read = (ru, out)
+        out.merge(BundledWidget.retired(language: lang, words: words)) { a, _ in a }      // the catalog's word first
+        read = (lang, out)
         return out
     }
     /// The catalogs as read last, for one language: card titles ask at every redraw.
-    private static var read: (ru: Bool, all: [String: BundledWidget])?
+    private static var read: (lang: String, all: [String: BundledWidget])?
 
     static let notNeeded = bundled.mapValues(\.notNeeded)
     static let wifiModule = "MMM-FlingportWiFi"
@@ -127,11 +129,13 @@ enum WidgetGlue {
     /// As on the PC: a mini app of FlingPort's own added before is brought to the version this FlingPort
     /// comes with, at start (WidgetCenter.upgrade). Never one the person changed the name of or took elsewhere.
     private static func upgradeOwn(_ center: WidgetCenter) {
-        for w in center.widgets where BundledWidget.isOwn(w.module) {
-            guard let mine = resources?.appendingPathComponent("modules/" + w.module),
+        for w in center.widgets where w.module != wifiModule {
+            let name = BundledWidget.catalogName(w.module)       // a card from 0.13.4 keeps its name, its files are today's
+            guard BundledWidget.isOwn(name), let mine = resources?.appendingPathComponent("modules/" + name),
                   FileManager.default.fileExists(atPath: mine.path),
-                  let p = try? WidgetPackage.read(folder: mine), p.module.name == w.module else { continue }
-            center.upgrade(p)
+                  let p = try? WidgetPackage.read(folder: mine), p.module.name == name,
+                  let own = name == w.module ? p : try? p.named(w.module) else { continue }
+            center.upgrade(own)
         }
     }
 
@@ -150,7 +154,7 @@ enum WidgetGlue {
         if shown { WidgetCenter.shared.stateChanged() }
     }
 
-    private static func look() -> WidgetLook {
+    static func look() -> WidgetLook {
         var l = WidgetLook()
         l.lang = Lang.current
         l.dark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
@@ -301,7 +305,7 @@ struct WidgetCard: View {
                 Button { WidgetColumn.shared.toggle(widget.id) } label: {
                     HStack(spacing: 6) {
                         WidgetGrip(id: widget.id)
-                        Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold))
+                        Image(systemName: "chevron.forward").font(.system(size: 9, weight: .semibold))
                         Text(WidgetColumn.title(widget.module)).font(.system(size: 11.5, weight: .medium)).lineLimit(1)
                         Spacer(minLength: 0)
                     }
@@ -309,7 +313,7 @@ struct WidgetCard: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help(tr("Unfold"))
+                .help(tr("Unfold")).accessibilityLabel(tr("Unfold") + ": " + WidgetColumn.title(widget.module))
             }
             content
                 .frame(height: collapsed ? 0 : nil).clipped()
@@ -337,13 +341,13 @@ struct WidgetCard: View {
             }
             .onHover { hovering = $0 }
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(widget.module)
+            .accessibilityLabel(WidgetColumn.title(widget.module))
     }
 
     @ViewBuilder private var content: some View {
         if case .stopped(let why) = runner.phase {
             VStack(alignment: .leading, spacing: 6) {
-                Text(widget.module).font(.system(size: 11.5, weight: .semibold)).lineLimit(1)
+                Text(WidgetColumn.title(widget.module)).font(.system(size: 11.5, weight: .semibold)).lineLimit(1)
                     .padding(.trailing, 56)                     // the card's controls
                 Text(tr(why)).font(.system(size: 11)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -430,11 +434,10 @@ struct WidgetSettings: View {
                 if let e = center.error { problem(e) }
             }
             Section {
-                HStack(spacing: 8) {
+                FlowRow {
                     Button(tr("Add a zip…")) { choose(folder: false) }.buttonStyle(.borderedProminent)
                     Button(tr("Add a folder…")) { choose(folder: true) }
                     Button(tr("Find modules…")) { NSWorkspace.shared.open(Self.modulesURL) }
-                    Spacer()
                 }
                 if let e = readError { problem(e) }
                 HStack(spacing: 4) {
@@ -491,15 +494,15 @@ struct WidgetSettings: View {
         let first = center.widgets.first?.id == w.id, last = center.widgets.last?.id == w.id
         return HStack(spacing: 6) {
             VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: title(w)).fontWeight(.medium).lineLimit(1)
+                Text(verbatim: title(w)).fontWeight(.medium).fixedSize(horizontal: false, vertical: true)
                 if w.needsServer { note("Needs a MagicMirror server part, may not work.") }
             }
             Spacer()
             // as the PC: the arrows only where they can move it, their place kept
             Button { center.move(w.id, by: -1) } label: { Image(systemName: "chevron.up") }
-                .buttonStyle(.borderless).help(tr("Up")).opacity(first ? 0 : 1).disabled(first)
+                .buttonStyle(.borderless).help(tr("Up")).accessibilityLabel(tr("Up") + ": " + title(w)).opacity(first ? 0 : 1).disabled(first)
             Button { center.move(w.id, by: 1) } label: { Image(systemName: "chevron.down") }
-                .buttonStyle(.borderless).help(tr("Down")).opacity(last ? 0 : 1).disabled(last)
+                .buttonStyle(.borderless).help(tr("Down")).accessibilityLabel(tr("Down") + ": " + title(w)).opacity(last ? 0 : 1).disabled(last)
             Button(tr("Set up…")) { editing = w }
             Button(tr("Delete")) { removing = w }
             Toggle("", isOn: Binding(get: { w.enabled }, set: { center.setEnabled(w.id, $0) }))
@@ -560,7 +563,7 @@ private struct HostTicks: View {
 }
 
 /// What the module may do, before it is added.
-private struct WidgetApproval: View {
+struct WidgetApproval: View {
     let package: WidgetPackage
     let start: BundledWidget?
     let done: () -> Void
@@ -584,7 +587,7 @@ private struct WidgetApproval: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(String(format: tr(old == nil ? "Add %@?" : "Replace %@?"), module.name)).font(.headline)
+            Text(String(format: tr(old == nil ? "Add %@?" : "Replace %@?"), start == nil ? module.name : WidgetColumn.title(module.name))).font(.headline)
             if module.needsServer {
                 Text(tr("This module has a server part (node_helper.js) for a MagicMirror. FlingPort never runs it, so the module may not work."))
                     .foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
@@ -619,7 +622,7 @@ private struct WidgetApproval: View {
 }
 
 /// The module's config, height and hosts.
-private struct WidgetEditor: View {
+struct WidgetEditor: View {
     let widget: InstalledWidget
     let done: () -> Void
     @State private var text = ""
@@ -647,7 +650,7 @@ private struct WidgetEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(widget.module).font(.headline)
+            Text(WidgetColumn.title(widget.module)).font(.headline)
             Text(tr("Settings of the module (its “config” in MagicMirror²), as JSON:"))
             if loading {
                 ProgressView().controlSize(.small).frame(maxWidth: .infinity).frame(height: 220)

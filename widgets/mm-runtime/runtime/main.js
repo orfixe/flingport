@@ -10,26 +10,43 @@
 const { call, on, look, view, checkContrast } = globalThis.flingportRuntime;
 const VERSION = "2.38.0";
 const POSITION = "top_center";
+// words/<language>.json: English line → the same in that language. A line it lacks is shown in English.
+const LANGUAGES = "ar az be cs de el en es fr hi hu hy id it ja ka kk ko ky nl pl pt ro ru sv th tr uk uz vi zh".split(" ");
+const OWN = /^MMM-FlingPort/i;                       // FlingPort's own mini apps; other modules bring their own words
 const TEXT = {
-	en: {
-		missing: (n) => `${n}: the module's file did not load, or it asks for a newer MagicMirror². Tap to try again`,
-		crash: (n, e) => `${n} stopped: ${e}. Tap to start it again`,
-		bridge: "The mini app could not reach FlingPort. Tap to try again"
-	},
-	ru: {
-		missing: (n) => `${n}: файл модуля не загрузился, или модулю нужен более новый MagicMirror². Нажмите, чтобы повторить`,
-		crash: (n, e) => `${n}: ошибка «${e}». Нажмите, чтобы запустить снова`,
-		bridge: "Мини-приложение не связалось с FlingPort. Нажмите, чтобы повторить"
-	}
+	missing: "{name} did not load. Tap to try again",
+	crash: "{name} stopped: {error}. Tap to start it again",
+	bridge: "The mini app could not reach FlingPort. Tap to try again"
 };
-let lang = /^ru/i.test(navigator.language || "") ? "ru" : "en";
+const known = (code) => {
+	const c = String(code || "").toLowerCase().split(/[-_]/)[0];
+	return LANGUAGES.includes(c) ? c : "en";
+};
+let lang = "en", words = {};
 let modules = [];
 const container = document.querySelector(".container"), region = container.parentElement;
 const errorBox = document.getElementById("flingport-error");
 errorBox.addEventListener("click", () => location.reload());
 
+const say = (line) => (Object.hasOwn(words, line) ? words[line] : line);
+
+async function speak (code) {
+	lang = known(code);
+	document.documentElement.lang = lang;
+	document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+	words = {};
+	if (lang === "en") return;
+	try {
+		const got = await fetch(`runtime/words/${lang}.json`);
+		if (got.ok) words = await got.json();
+	} catch (e) {
+		console.error(e);                                // the page works in English then
+	}
+}
+
 function fail (kind, name, error) {
-	errorBox.textContent = typeof TEXT[lang][kind] === "string" ? TEXT[lang][kind] : TEXT[lang][kind](name, error && error.message || error);
+	const parts = { name, error: error && error.message || error };
+	errorBox.textContent = say(TEXT[kind]).replace(/\{(\w+)\}/g, (all, part) => parts[part] ?? all);
 	errorBox.hidden = false;
 	measure();
 }
@@ -52,7 +69,9 @@ globalThis.vendor = {
 	"suncalc.js": "vendor/suncalc.js",
 	"croner.js": "vendor/croner.umd.js"
 };
-globalThis.translations = { en: "runtime/translations/en.json", ru: "runtime/translations/ru.json" };
+// MagicMirror²'s own words (dates, winds, errors), in the languages it has of FlingPort's
+globalThis.translations = Object.fromEntries("en ar az cs de el es fr hi hu id it ja ko nl pl pt ro ru sv th tr uk zh".split(" ")
+	.map((code) => [code, `runtime/translations/${code}.json`]));
 globalThis.Log = { setLogLevel () {} };
 for (const m of ["debug", "log", "info", "warn", "error", "group", "groupCollapsed", "groupEnd", "time", "timeEnd", "timeStamp"]) {
 	Log[m] = console[m].bind(console);
@@ -263,23 +282,54 @@ async function createDom (module) {
 	notify("DOM_OBJECTS_CREATED");
 }
 
+/** FlingPort's own mini apps have English and Russian of their own; the other languages are laid over the English. */
+function translateOwn (name) {
+	if (!OWN.test(name) || lang === "en") return;
+	const own = Translator.translations[name] || {}, all = {};
+	for (const [key, line] of Object.entries(Translator.translationsFallback[name] || {})) {
+		if (typeof line === "string" && Object.hasOwn(words, line)) all[key] = words[line];
+	}
+	Translator.translations[name] = { ...all, ...own };
+}
+
+/** MMM-WiFiPassword comes unchanged from its author, with its labels in English only. */
+function translateWifi (module) {
+	if (!/^MMM-WiFiPassword$/i.test(module.name)) return;
+	for (const b of container.querySelectorAll("p.network > b, p.password > b")) {
+		const line = b.textContent.replace(/:$/, "");
+		if (say(line) !== line) b.textContent = `${say(line)}:`;
+	}
+}
+
+/** "de" → "de-DE", for modules that hand it to Intl or moment */
+function localeOf (code) {
+	try {
+		const full = new Intl.Locale(code).maximize();
+		return code === "en" ? "en-US" : `${full.language}-${full.region}`;
+	} catch {
+		return "en-US";
+	}
+}
+
 async function start () {
 	let boot;
+	const early = speak(navigator.language);             // until the app says which: an error may come first
 	try {
 		boot = await call("boot");
 	} catch (e) {
 		Log.error(e);
+		await early;
 		return fail("bridge");
 	}
-	lang = boot.lang === "ru" ? "ru" : "en";
-	document.documentElement.lang = lang;
+	await early;
+	if (known(boot.lang) !== lang) await speak(boot.lang);
 	look(boot);
 	fixedHeight = Number(boot.height) || 0;
 	const name = boot.module;
 	const hour12 = lang !== "ru" && new Intl.DateTimeFormat(undefined, { hour: "numeric" }).resolvedOptions().hour12;
 	const entry = { module: name, position: POSITION, config: boot.config || {} };
 	globalThis.config = {
-		address: "localhost", port: 8080, basePath: "/", language: lang, locale: lang === "ru" ? "ru-RU" : "en-US",
+		address: "localhost", port: 8080, basePath: "/", language: lang, locale: localeOf(lang),
 		logLevel: ["INFO", "LOG", "WARN", "ERROR"], timeFormat: hour12 ? 12 : 24, units: "metric", zoom: 1,
 		foreignModulesDir: "modules", modules: [entry]
 	};
@@ -304,11 +354,16 @@ async function start () {
 		await Translator.loadCoreTranslations(lang);
 		await loadFile(data.path + data.file);
 		const module = Module.create(name);
-		if (!module) return fail("missing", name);
+		if (!module) {
+			Log.error(`${name}: the module's file did not load, or it asks for a newer MagicMirror² than ${VERSION}`);
+			return fail("missing", name);
+		}
 		module.setData(data);
 		await module.loadScripts();
+		flingportMendQrCode();
 		await module.loadStyles();
 		await module.loadTranslations();
+		translateOwn(name);
 		// As in MagicMirror², an error in start() is logged and the module is still drawn
 		try {
 			await module.start();
@@ -318,6 +373,7 @@ async function start () {
 		modules = [module];
 		notify("ALL_MODULES_STARTED");
 		await createDom(module);
+		translateWifi(module);
 		watchVisibility(module);
 	} catch (e) {
 		Log.error(e);

@@ -2,48 +2,64 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
   <meta name="color-scheme" content="light dark">
   <title>FlingPort</title>
   <link rel="stylesheet" href="options.css">
 </head>
 <body>
-  <h1><img src="icons/fling-48.png" width="32" height="32" alt=""> <span data-i18n="optionsTitle"></span></h1>
-  <div id="state"></div>
+  <h1><img src="icons/fling-48.png" width="36" height="36" alt=""> <span data-i18n="optionsTitle"></span></h1>
+  <!-- is the app there, and which TV -->
+  <div id="state" class="card" role="status"><span class="dot" aria-hidden="true"></span>
+    <div><div id="stateTitle"></div><div class="hint" id="stateBody" hidden></div></div></div>
 
   <h2 data-i18n="optCasting"></h2>
-  <label class="check"><input type="checkbox" id="askYoutube">
-    <span><span data-i18n="optAskYoutube"></span><span class="hint" data-i18n="optAskYoutubeHint"></span></span></label>
-  <label class="check"><input type="checkbox" id="pauseAfterCast">
-    <span><span data-i18n="optPause"></span><span class="hint" data-i18n="optPauseHint"></span></span></label>
-  <label class="check"><input type="checkbox" id="notify" disabled>
-    <span><span data-i18n="optNotify"></span><span class="hint" data-i18n="optNotifyHint"></span></span></label>
-  <label class="check"><input type="checkbox" id="keepRecent">
-    <span><span data-i18n="optRecent"></span><span class="hint"><span data-i18n="optRecentHint"></span>
-      <button class="linkbtn" id="clearRecent" data-i18n="clearRecent"></button></span></span></label>
+  <section class="card">
+    <label class="row"><span class="text"><span data-i18n="optAskYoutube"></span>
+      <span class="hint" data-i18n="optAskYoutubeHint"></span></span>
+      <input type="checkbox" id="askYoutube"></label>
+    <label class="row"><span class="text"><span data-i18n="optPause"></span>
+      <span class="hint" data-i18n="optPauseHint"></span></span>
+      <input type="checkbox" id="pauseAfterCast"></label>
+    <label class="row"><span class="text"><span data-i18n="optNotify"></span>
+      <span class="hint" data-i18n="optNotifyHint"></span></span>
+      <input type="checkbox" id="notify" disabled></label>
+    <div class="row wrap">
+      <label class="row"><span class="text"><span data-i18n="optRecent"></span>
+        <span class="hint" data-i18n="optRecentHint"></span></span>
+        <input type="checkbox" id="keepRecent"></label>
+      <button class="btn" id="clearRecent" data-i18n="clearRecent"></button>
+    </div>
+  </section>
 
   <h2 data-i18n="optPrivacy"></h2>
-  <label class="check"><input type="checkbox" id="shareTabs">
-    <span><span data-i18n="optShareTabs"></span><span class="hint" data-i18n="optShareTabsHint"></span></span></label>
+  <section class="card">
+    <label class="row"><span class="text"><span data-i18n="optShareTabs"></span>
+      <span class="hint" data-i18n="optShareTabsHint"></span></span>
+      <input type="checkbox" id="shareTabs"></label>
+  </section>
 
   <h2 data-i18n="optShortcuts"></h2>
-  <table id="keys"></table>
-  <button class="btn" id="editKeys" data-i18n="optEditShortcuts"></button>
-  <span class="hint" id="keysHint" hidden></span>
+  <section class="card">
+    <table id="keys"></table>
+    <button class="btn" id="editKeys" data-i18n="optEditShortcuts"></button>
+    <span class="hint" id="keysHint" role="status" hidden></span>
+  </section>
 
   <h2 data-i18n="optConnection"></h2>
-  <div class="field">
-    <label for="port" data-i18n="optPort"></label>
-    <input type="number" id="port" min="1024" max="65535" step="1" inputmode="numeric">
-    <button class="btn" id="check" data-i18n="optCheck"></button>
-    <span class="err" id="portErr" hidden></span>
-  </div>
-  <span class="hint" data-i18n="optPortHint"></span>
-  <p class="hint"><span data-i18n="optExtId"></span> <code id="extId"></code></p>
+  <section class="card">
+    <div class="field">
+      <label for="port" data-i18n="optPort"></label>
+      <input type="number" id="port" min="1024" max="65535" step="1" inputmode="numeric" aria-describedby="portErr portHint">
+      <button class="btn" id="check" data-i18n="optCheck"></button>
+      <span class="err" id="portErr" role="alert" hidden></span>
+    </div>
+    <span class="hint" id="portHint" data-i18n="optPortHint"></span>
+    <p class="hint"><span data-i18n="optExtId"></span> <code id="extId" dir="ltr"></code></p>
+  </section>
 
-  <footer>
-    <p class="hint"><a href="https://github.com/orfixe/flingport" target="_blank" rel="noopener">github.com/orfixe/flingport</a> ·
-      <span data-i18n="credit"></span></p>
-  </footer>
+  <footer class="hint"><a href="https://github.com/orfixe/flingport" target="_blank" rel="noopener" dir="ltr">github.com/orfixe/flingport</a> ·
+    <span data-i18n="credit"></span></footer>
   <script src="options.js"></script>
 </body>
 </html>

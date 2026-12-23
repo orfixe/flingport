@@ -28,15 +28,16 @@ final class Help {
              "• «Кнопки», «Тачпад» или «Мышь». Кнопки громкости телефона меняют громкость ТВ.\n"
            + "• Плитки открывают приложения ТВ; долгое нажатие — изменить.\n"
            + "• «+» в блоке своих кнопок добавляет кнопку: любую клавишу пульта, приложение, свой текст или громкость на нужный уровень. Долгое нажатие на неё — переименовать, сдвинуть, убрать.\n"
-           + "• Карандаш вверху — «Настроить пульт»: порядок блоков, что скрыть, плиток в ряд, размер кнопок. То же — в Настройках → «Вид панели».\n"
+           + "• Карандаш вверху — «Вид панели»: порядок блоков, что скрыть, плиток в ряд, размер кнопок. То же — в Настройках → «Вид панели».\n"
            + "• «Таймер сна» выключит ТВ в выбранное время."},
             {"Видео и файлы",
              "• В YouTube или браузере: «Поделиться» → «На телевизор».\n"
            + "• «Вставить ссылку из буфера» → «Отправить».\n"
-           + "• «Файл с телефона» — фото, видео и музыка, телефон раздаёт их ТВ по Wi‑Fi.\n"
+           + "• «Файл на ТВ» — фото, видео и музыка, телефон раздаёт их ТВ по Wi‑Fi.\n"
            + "• Netflix, Кинопоиск и похожие так не отправить — их видео защищено. Откройте приложение плиткой."},
             {"LIVE — экран ТВ на телефоне",
              "• «● LIVE» вверху. Нужна отладка по Wi‑Fi.\n"
+           + "• По картинке: касание — OK, свайп — стрелки, удержание — «Назад».\n"
            + "• Мышь: касание — щелчок, ведите пальцем — курсор, два пальца — прокрутка.\n"
            + "• Удерживайте значок мыши — скорость курсора и ускорение. По умолчанию быстрый жест уводит курсор дальше, медленный — точнее.\n"
            + "• В углу — пинг до ТВ. Видео YouTube и Netflix может быть чёрным — защита от записи, меню видно.\n"
@@ -52,10 +53,10 @@ final class Help {
             {"Если не работает",
              "• ТВ не нашёлся — «Искать снова» или «+» в списке ТВ.\n"
            + "• ТВ не слушается — Настройки → «Первые шаги».\n"
-           + "• Samsung или LG не слушается — Настройки → «Забыть разрешения».\n"
+           + "• Samsung или LG не слушается — Настройки → «Ключи и разрешения» → «Забыть разрешения».\n"
            + "• Нет LIVE или снимков — не включена отладка по Wi‑Fi или ТВ её не разрешил.\n"
            + "• Чёрный снимок — видео защищено от снимков, не поломка.\n"
-           + "• Настройки → «Отчёт для разработчика» соберёт всё нужное в один файл."}
+           + "• Настройки → «О программе» → «Отчёт для разработчика» соберёт всё нужное в один файл."}
     };
 
     /** English sections, same order as RU. */
@@ -72,15 +73,16 @@ final class Help {
              "• “Buttons”, “Touchpad” or “Mouse”. The phone's volume keys change the TV volume.\n"
            + "• Tiles open the TV's apps; long-press to change them.\n"
            + "• “+” in your own keys block adds a key: any remote key, an app, your text or a set volume level. Long-press it to rename, move or remove.\n"
-           + "• The pencil at the top is “Arrange the remote”: block order, what to hide, tiles per row, key size. The same is in Settings → “Panel layout”.\n"
+           + "• The pencil at the top is “Panel layout”: block order, what to hide, tiles per row, button size. The same is in Settings → “Panel layout”.\n"
            + "• “Sleep timer” turns the TV off at the chosen time."},
             {"Videos and files",
              "• In YouTube or a browser: Share → “Cast to TV”.\n"
            + "• “Paste copied link” → “Cast”.\n"
-           + "• “File from this phone” — photos, videos and music; the phone serves them to the TV over Wi‑Fi.\n"
+           + "• “File to TV” — photos, videos and music; the phone serves them to the TV over Wi‑Fi.\n"
            + "• Netflix and the like can't go this way — their video is protected. Open the app with its tile."},
             {"LIVE — the TV's screen on the phone",
              "• “● LIVE” at the top. Needs Wi‑Fi debugging.\n"
+           + "• On the picture: tap for OK, swipe for the arrows, press and hold for Back.\n"
            + "• Mouse: tap to click, slide a finger to move the cursor, two fingers to scroll.\n"
            + "• Hold the mouse key for cursor speed and acceleration. By default a quick swipe takes the cursor further, a slow one is more precise.\n"
            + "• The corner shows the ping to the TV. YouTube and Netflix video may be black — copy protection; menus show.\n"
@@ -96,10 +98,10 @@ final class Help {
             {"If it doesn't work",
              "• TV not found — “Search again” or “+” in the TV list.\n"
            + "• The TV doesn't respond — Settings → “First steps”.\n"
-           + "• A Samsung or an LG doesn't respond — Settings → “Forget permissions”.\n"
+           + "• A Samsung or an LG doesn't respond — Settings → “Keys and permissions” → “Forget permissions”.\n"
            + "• No LIVE or screenshots — Wi‑Fi debugging is off or the TV didn't allow it.\n"
            + "• Black screenshot — the video is protected from screenshots, not a fault.\n"
-           + "• Settings → “Report for the developer” puts everything needed in one file."}
+           + "• Settings → “About” → “Report for the developer” puts everything needed in one file."}
     };
 
     /** Shows the guide as a scrollable dialog styled like the rest of the app. */

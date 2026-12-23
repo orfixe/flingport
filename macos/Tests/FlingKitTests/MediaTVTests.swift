@@ -451,6 +451,7 @@ struct NetTVSafetyTests {
     @MainActor @Test func liveTypingOnKodiSendsTheWholeField() async throws {
         let d = try #require(UserDefaults(suiteName: "NetTVSafetyTests-\(UUID().uuidString)"))
         let hub = NetTVHub(defaults: d)
+        hub.media = MediaTVDriver(defaults: d, logins: MemoryKodiLogins(), locateADB: { nil })
         let kodi = NetTV(kind: .kodi, ip: "192.0.2.30", name: "Demo Kodi", model: "Kodi 21.1")
         let roku = NetTV(kind: .roku, ip: "192.0.2.60", name: "Demo Roku", model: "Roku")
         hub.remember([kodi, roku])

@@ -29,7 +29,7 @@ extension EnvironmentValues {
     }
 }
 
-/// Settings → Panel.
+/// Settings → Panel: everything is chosen on the panel itself or from pictures (PanelBoard.swift).
 struct PanelLayoutSettings: View {
     @ObservedObject private var store = PanelLayoutStore.shared
 
@@ -37,64 +37,90 @@ struct PanelLayoutSettings: View {
         let lay = store.layout
         Form {
             Section {
-                Picker(tr("Preset"), selection: Binding(get: { lay.preset ?? "" },
-                                                        set: { if !$0.isEmpty { store.layout = PanelLayout.preset($0) } })) {
-                    ForEach(PanelLayout.presetIDs, id: \.self) { id in
-                        Text(tr(PanelLayout.presetNames[id] ?? id)).tag(id)
-                    }
-                    if lay.preset == nil { Text(tr("Your own")).tag("") }
+                PictureChoice(title: tr("Preset"), options: PanelLayout.presetIDs.map { ($0, tr(PanelLayout.presetNames[$0] ?? $0)) },
+                              chosen: lay.preset, pick: { store.layout = .preset($0) }) { LayoutPicture(layout: .preset($0)) }
+            }
+            Section(tr("Blocks")) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Note2("Drag a block to its place, or click it and press ↑ or ↓.")
+                    PanelBoard()
+                    Note2("The ADB and TV-screen blocks, the menu rows and the TV chooser always stay.")
                 }
+            }
+            Section {
                 // port: the remote's tabs, or only the D-pad / Media page without tabs
-                Picker(tr("Remote"), selection: Binding(get: { lay.pad ?? "" },
-                                                        set: { store.layout = lay.withPad($0.isEmpty ? nil : $0) })) {
-                    ForEach(PanelLayout.pads.map { $0 ?? "" }, id: \.self) { id in
-                        Text(tr(PanelLayout.padNames[id] ?? id)).tag(id)
-                    }
+                PictureChoice(title: tr("Remote"), options: PanelLayout.pads.map { ($0 ?? "", tr(PanelLayout.padNames[$0 ?? ""] ?? "")) },
+                              chosen: lay.pad ?? "", pick: { store.layout = lay.withPad($0.isEmpty ? nil : $0) }) { id in
+                    let l = PanelLayout(preset: nil, order: PanelLayout.ids, hidden: [], tiles: 0, keys: "s", pad: id.isEmpty ? nil : id)
+                    Shrunk(scale: 0.62, width: 72) { BlockPicture(id: "modes", layout: l) }
                 }
             }
             Section(tr("Keys")) {
-                // seven words no longer fit one segmented control: a sample of each, four in a row
-                KeyStylePicker(look: store.look) { store.look.style = $0 }
-                Picker(tr("Shape"), selection: Binding(get: { store.look.shape }, set: { store.look.shape = $0 })) {
-                    ForEach(KeyShape.allCases, id: \.self) { Text(tr($0.title)).tag($0) }
+                PictureChoice(title: tr("Appearance"), options: KeyStyle.allCases.map { ($0, tr($0.title)) },
+                              chosen: store.look.style, pick: { store.look.style = $0 }) {
+                    KeySample(look: KeyLook(style: $0, shape: store.look.shape))
                 }
-                .pickerStyle(.segmented)
-            }
-            Section(tr("Blocks")) {
-                ForEach(Array(lay.order.enumerated()), id: \.element) { i, id in
-                    HStack {
-                        Toggle(tr(name(id)), isOn: Binding(get: { lay.shows(id) },
-                                                           set: { _ in store.layout = lay.toggling(id) }))
-                            .toggleStyle(.checkbox)
-                        Spacer()
-                        Button(tr("Up")) { store.layout = lay.moving(id, by: -1) }.disabled(i == 0)
-                        Button(tr("Down")) { store.layout = lay.moving(id, by: 1) }.disabled(i == lay.order.count - 1)
-                    }
+                PictureChoice(title: tr("Shape"), options: KeyShape.allCases.map { ($0, tr($0.title)) },
+                              chosen: store.look.shape, pick: { store.look.shape = $0 }) {
+                    KeySample(look: KeyLook(style: store.look.style, shape: $0))
                 }
-                Note2("The ADB and TV-screen blocks, the menu rows and the TV chooser always stay.")
+                PictureChoice(title: tr("Key size"), options: [("s", tr("Small")), ("m", tr("Medium")), ("l", tr("Large"))],
+                              chosen: lay.keys, pick: { set(\.keys, $0) }) { id in
+                    KeySample(look: store.look, scale: PanelLayout.keyScales[id] ?? 1).frame(height: 32)
+                }
             }
             Section {
-                Picker(tr("Tiles per row"), selection: Binding(get: { lay.tiles }, set: { v in
-                    var l = lay; l.tiles = v; l.preset = nil; store.layout = l.normalized()
-                })) {
-                    ForEach(PanelLayout.tileChoices, id: \.self) { n in Text(n == 0 ? tr("Auto") : "\(n)").tag(n) }
-                }
-                Picker(tr("Key size"), selection: Binding(get: { lay.keys }, set: { v in
-                    var l = lay; l.keys = v; l.preset = nil; store.layout = l.normalized()
-                })) {
-                    Text(tr("Small")).tag("s")
-                    Text(tr("Medium")).tag("m")
-                    Text(tr("Large")).tag("l")
-                }
+                PictureChoice(title: tr("Tiles per row"), options: PanelLayout.tileChoices.map { ($0, $0 == 0 ? tr("Auto") : "\($0)") },
+                              chosen: lay.tiles, minimum: 62, pick: { set(\.tiles, $0) }) { TilesPicture(count: $0 == 0 ? 4 : $0) }
                 Note2("Tile order: right-click a tile in the panel.")
                 Button(tr("Default")) { store.layout = .standard }
-                    .disabled(lay.same(as: .standard))
+                    .disabled(lay.same(as: .standard)).shotSpot("default")
             }
         }
         .formStyle(.grouped)
     }
 
-    private func name(_ id: String) -> String { PanelLayout.blocks.first { $0.id == id }?.name ?? id }
+    private func set<V: Equatable>(_ path: WritableKeyPath<PanelLayout, V>, _ v: V) {
+        var l = store.layout
+        guard l[keyPath: path] != v else { return }        // the same again: the preset stays chosen
+        l[keyPath: path] = v
+        l.preset = nil
+        store.layout = l.normalized()
+    }
+}
+
+/// A key and an OK in a look.
+private struct KeySample: View {
+    let look: KeyLook
+    var scale: CGFloat = 1
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "chevron.up").font(.system(size: 9 * scale, weight: .semibold))
+                .modifier(KeyFace(width: 24 * scale, height: 24 * scale, look: look))
+            Text(verbatim: "OK").font(.system(size: 8.5 * scale, weight: .semibold))
+                .modifier(KeyFace(accented: true, width: 24 * scale, height: 24 * scale, look: look))
+        }
+        .padding(.top, 3)
+    }
+}
+
+/// Two rows of app tiles, so many in a row.
+private struct TilesPicture: View {
+    let count: Int
+
+    var body: some View {
+        VStack(spacing: 3) {
+            ForEach(0..<2, id: \.self) { _ in
+                HStack(spacing: 3) {
+                    ForEach(0..<count, id: \.self) { _ in
+                        RoundedRectangle(cornerRadius: 2.5, style: .continuous).fill(Color.primary.opacity(0.22)).frame(height: 11)
+                    }
+                }
+            }
+        }
+        .frame(width: 48).padding(.top, 3)
+    }
 }
 
 private struct Note2: View {
@@ -125,6 +151,7 @@ enum PinnedRemote {
     }
 
     static func open(state: AppState) {
+        state.remoteIsPinned = { isOpen }
         if let w = window {
             w.makeKeyAndOrderFront(nil)
             return
@@ -137,7 +164,7 @@ enum PinnedRemote {
         w.hidesOnDeactivate = false
         w.becomesKeyOnlyIfNeeded = true
         w.contentViewController = NSHostingController(rootView: PinnedRemoteView(state: state).look())
-        w.minSize = NSSize(width: 260, height: 300)
+        w.minSize = NSSize(width: 272, height: 300)      // the touchpad between its two keys
         if !w.setFrameUsingName("FlingportPinnedRemote") { w.center() }
         w.setFrameAutosaveName("FlingportPinnedRemote")
         setOnTop(UserDefaults.standard.bool(forKey: topKey), w)
@@ -159,7 +186,7 @@ enum PinnedRemote {
     }
 }
 
-private struct PinnedRemoteView: View {
+struct PinnedRemoteView: View {
     @ObservedObject var state: AppState
     @AppStorage(PinnedRemote.topKey) private var onTop = false
 
@@ -170,50 +197,12 @@ private struct PinnedRemoteView: View {
                     .toggleStyle(.checkbox).font(.system(size: 11))
                 Spacer()
                 Text(state.selectedDevice?.name ?? "").font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+                    .help(state.selectedDevice?.name ?? "")
             }
             .padding(.horizontal, 12).padding(.vertical, 6)
             Divider()
             ScrollView { RemoteView(state: state, keyboardHere: false) }
         }
         .frame(minWidth: 290, minHeight: 300)      // the touchpad page needs 287
-    }
-}
-
-/// Settings → Panel layout → Keys: each look as a small sample (a key and an OK in it, in the
-/// chosen shape) with its name, four in a row (desktop fling_layout.StylePicker).
-struct KeyStylePicker: View {
-    let look: KeyLook
-    let pick: (KeyStyle) -> Void
-    @State private var hovered: KeyStyle?
-
-    var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.fixed(78), spacing: 6), count: 4), alignment: .leading, spacing: 6) {
-            ForEach(KeyStyle.allCases, id: \.self) { style in
-                let sample = KeyLook(style: style, shape: look.shape)
-                let chosen = style == look.style
-                Button { pick(style) } label: {
-                    VStack(spacing: 5) {
-                        HStack(spacing: 6) {
-                            Image(systemName: "chevron.up").font(.system(size: 9, weight: .semibold))
-                                .modifier(KeyFace(width: 22, height: 22, look: sample))
-                            Text("OK").font(.system(size: 8, weight: .semibold))
-                                .modifier(KeyFace(accented: true, width: 22, height: 22, look: sample))
-                        }
-                        Text(tr(style.title)).font(.system(size: 10, weight: chosen ? .semibold : .regular))
-                            .lineLimit(1).minimumScaleFactor(0.75)
-                    }
-                    .frame(width: 78, height: 58)
-                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(Color.primary.opacity(hovered == style ? 0.07 : 0.03)))
-                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(chosen ? Color.accentColor : Color.primary.opacity(0.1), lineWidth: chosen ? 2 : 1))
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .onHover { hovered = $0 ? style : (hovered == style ? nil : hovered) }
-                .accessibilityLabel(tr(style.title))
-                .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
-            }
-        }
     }
 }

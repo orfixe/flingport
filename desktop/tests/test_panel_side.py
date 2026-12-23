@@ -80,7 +80,41 @@ class Side(M.PanelTest):
         p.state.conf["compact"] = False
         p.sync()
         self.assertEqual((p._side, self.homes()), ("open", {"side"}))
-        self.assertTrue(p.house.isVisible() and p.b_quick.isVisible())
+        self.assertTrue(p.foot_tools.isVisible())
+
+    def test_the_extension_is_offered_until_told_not_to(self):
+        p, c = self.panel, self.panel.state.conf
+        self.addCleanup(lambda: (c.pop("ext_no", None), p.sync()))
+        self._open()
+        if p.state.tab or c.get("ext_seen") or c.get("hide_tabs"):
+            self.fail("this profile isn't a new one")
+        self.assertTrue(p.i_ext.isVisible() and p.i_tabbox.isVisible() and p.i_ext_no.isVisible())
+        p.i_ext_no.click()
+        p.sync()
+        self.assertTrue(c["ext_no"])
+        self.assertFalse(p.i_ext.isVisible() or p.i_tabbox.isVisible() or p.i_rows.isVisible() or c.get("hide_tabs"))
+        self.assertTrue(p.i_clip.isVisible() and p.i_open.isVisible())
+        with mock.patch.object(p.state, "tab", {"url": "https://example.com/", "title": "Page"}):
+            p.sync()                                         # installed after all: it works at once
+            self.assertTrue(p.i_tabbox.isVisible() and p.i_rows.isVisible())
+        p.sync()
+
+    def test_connection_theme_and_settings_are_in_the_last_row(self):
+        p = self.panel
+        self._open()
+        self.assertFalse(p.setup_row.isVisible() or p.b_quick.isVisible())      # once is enough
+        self.assertTrue(p.dev_name.shown().endswith("▾") and p.switch.isHidden() if p.state.device else p.switch.isVisible())
+        y = {b.mapTo(p, b.rect().center()).y() for b in (p.foot_link, p.foot_theme, p.foot_gear)}
+        self.assertEqual(len(y), 1)
+        for b in (p.foot_link, p.foot_theme, p.foot_gear):
+            self.assertTrue(b.isVisible() and b.toolTip() and b.accessibleName())
+            self.assertLessEqual(b.mapTo(p, b.rect().topRight()).x(), p.width() - 6)
+        with mock.patch.object(F, "open_settings") as f:
+            p.foot_gear.click()
+        f.assert_called_once_with(p)
+        with mock.patch.object(F.QMenu, "exec") as f:
+            p.foot_theme.click()
+        f.assert_called_once()
 
     def test_a_narrow_screen_keeps_one_window(self):
         self.geo = NARROW

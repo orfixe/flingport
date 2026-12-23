@@ -1,0 +1,369 @@
+{
+  "locale": {
+    "message": "el"
+  },
+  "extName": {
+    "message": "FlingPort — μετάδοση στην TV"
+  },
+  "extDesc": {
+    "message": "Μεταδίδει την καρτέλα σε Chromecast / Google TV και ελέγχει την TV. Χρειάζεται την εφαρμογή FlingPort (Windows, macOS, Linux)."
+  },
+  "cmdCastTab": {
+    "message": "Μετάδοση αυτής της καρτέλας στην TV"
+  },
+  "menuCastLink": {
+    "message": "Μετάδοση αυτού του συνδέσμου"
+  },
+  "menuCastMedia": {
+    "message": "Μετάδοση αυτού του βίντεο"
+  },
+  "menuCastPage": {
+    "message": "Μετάδοση αυτής της σελίδας"
+  },
+  "notWebPage": {
+    "message": "Όχι ιστοσελίδα"
+  },
+  "offlineTitle": {
+    "message": "Η εφαρμογή FlingPort δεν εκτελείται"
+  },
+  "offlineBody": {
+    "message": "Αυτή η επέκταση συνεργάζεται με την εφαρμογή FlingPort. Ξεκινήστε το FlingPort σε αυτόν τον υπολογιστή και θα συνδεθεί μόνη της."
+  },
+  "offlineGuide": {
+    "message": "Πώς να εγκαταστήσετε το FlingPort →"
+  },
+  "retry": {
+    "message": "Δοκιμάστε ξανά"
+  },
+  "back30": {
+    "message": "30 δ. πίσω"
+  },
+  "fwd30": {
+    "message": "30 δ. μπροστά"
+  },
+  "playPause": {
+    "message": "Αναπαραγωγή / Παύση (Διάστημα)"
+  },
+  "stop": {
+    "message": "Διακοπή μετάδοσης"
+  },
+  "playing": {
+    "message": "Αναπαραγωγή"
+  },
+  "castTab": {
+    "message": "Μετάδοση αυτής της καρτέλας"
+  },
+  "castTabInstead": {
+    "message": "Μετάδοση αυτής αντί για το τρέχον"
+  },
+  "casting": {
+    "message": "Μετάδοση…"
+  },
+  "resumeAt": {
+    "message": "Συνέχεια στην TV από $1"
+  },
+  "openVideoPage": {
+    "message": "Ανοίξτε μια ιστοσελίδα σε αυτό το πρόγραμμα περιήγησης και δοκιμάστε ξανά."
+  },
+  "needCatt": {
+    "message": "Το FlingPort χρειάζεται το catt — ανοίξτε τον πίνακα του FlingPort."
+  },
+  "pairHint": {
+    "message": "Πρώτα κάντε σύζευξη της TV στο FlingPort."
+  },
+  "openPanel": {
+    "message": "Άνοιγμα του πίνακα FlingPort"
+  },
+  "settings": {
+    "message": "Ρυθμίσεις"
+  },
+  "searching": {
+    "message": "Αναζήτηση συσκευών…"
+  },
+  "noDevice": {
+    "message": "Δεν βρέθηκε συσκευή"
+  },
+  "rescan": {
+    "message": "Νέα αναζήτηση"
+  },
+  "optionsTitle": {
+    "message": "Ρυθμίσεις της επέκτασης FlingPort"
+  },
+  "optShareTabs": {
+    "message": "Να βλέπει το FlingPort ποια καρτέλα είναι ανοιχτή"
+  },
+  "optShareTabsHint": {
+    "message": "Έτσι το «Μετάδοση αυτής της καρτέλας» στον πίνακα και η γενική συντόμευση λειτουργούν με αυτό το πρόγραμμα περιήγησης. Η διεύθυνση πηγαίνει μόνο στην εφαρμογή FlingPort σε αυτόν τον υπολογιστή (127.0.0.1), ποτέ στο διαδίκτυο. Οι καρτέλες ιδιωτικών παραθύρων δεν κοινοποιούνται ποτέ."
+  },
+  "optPause": {
+    "message": "Παύση του βίντεο εδώ μετά τη μετάδοση"
+  },
+  "optPauseHint": {
+    "message": "Για να μην ακούγεται ο ήχος δύο φορές."
+  },
+  "optPort": {
+    "message": "Θύρα της εφαρμογής FlingPort"
+  },
+  "optPortHint": {
+    "message": "Αφήστε το 47613: αν τη θύρα τη χρησιμοποιεί άλλο πρόγραμμα, το FlingPort παίρνει την επόμενη ελεύθερη και η επέκταση τη βρίσκει. Άλλος αριθμός μόνο αν έχει οριστεί το bridge_port στο fling.json."
+  },
+  "optConnected": {
+    "message": "Συνδέθηκε με το FlingPort $1 ($2) · TV: $3"
+  },
+  "credit": {
+    "message": "Το FlingPort είναι μεταφορά του Fling (Damion Rashford, Tatiana)."
+  },
+  "optNotify": {
+    "message": "Ειδοποίηση όταν αλλάζει το βίντεο"
+  },
+  "optNotifyHint": {
+    "message": "Ειδοποίηση από την εφαρμογή FlingPort με τον νέο τίτλο. Είναι ο ίδιος διακόπτης με το «Ειδοποίηση όταν αλλάζει το βίντεο» στον πίνακα του FlingPort."
+  },
+  "cmdCastNow": {
+    "message": "Μετάδοση αυτής της καρτέλας από το τρέχον σημείο"
+  },
+  "cmdPlayPause": {
+    "message": "Αναπαραγωγή / παύση στην TV"
+  },
+  "cmdSeekBack": {
+    "message": "30 δ. πίσω"
+  },
+  "cmdSeekForward": {
+    "message": "30 δ. μπροστά"
+  },
+  "cmdVolUp": {
+    "message": "Αύξηση έντασης της TV"
+  },
+  "cmdVolDown": {
+    "message": "Μείωση έντασης της TV"
+  },
+  "menuCastAudio": {
+    "message": "Μετάδοση αυτού του ήχου"
+  },
+  "menuCastFromHere": {
+    "message": "Μετάδοση από αυτό το σημείο"
+  },
+  "menuTypeOnTv": {
+    "message": "Πληκτρολόγηση «%s» στην TV"
+  },
+  "seekHint": {
+    "message": "Κάντε κλικ για μετάβαση σε αυτό το σημείο"
+  },
+  "prevVideo": {
+    "message": "Προηγούμενο βίντεο (P)"
+  },
+  "nextVideo": {
+    "message": "Επόμενο βίντεο (N)"
+  },
+  "castFromStart": {
+    "message": "Μετάδοση από την αρχή"
+  },
+  "castFrom": {
+    "message": "Μετάδοση της καρτέλας από $1"
+  },
+  "recent": {
+    "message": "Πρόσφατα"
+  },
+  "clear": {
+    "message": "Καθαρισμός"
+  },
+  "optCasting": {
+    "message": "Μετάδοση"
+  },
+  "optPrivacy": {
+    "message": "Απόρρητο"
+  },
+  "optShortcuts": {
+    "message": "Συντομεύσεις πληκτρολογίου"
+  },
+  "optConnection": {
+    "message": "Σύνδεση"
+  },
+  "optEditShortcuts": {
+    "message": "Αλλαγή συντομεύσεων…"
+  },
+  "optNoShortcut": {
+    "message": "δεν έχει οριστεί"
+  },
+  "optShortcutsFirefox": {
+    "message": "Ανοίξτε το about:addons, κάντε κλικ στο γρανάζι και επιλέξτε «Διαχείριση συντομεύσεων επεκτάσεων»."
+  },
+  "optShortcutsManual": {
+    "message": "Ανοίξτε τη σελίδα επεκτάσεων του προγράμματος περιήγησης και βρείτε τις «Συντομεύσεις πληκτρολογίου»."
+  },
+  "optCheck": {
+    "message": "Αποθήκευση και έλεγχος"
+  },
+  "optPortBad": {
+    "message": "Πληκτρολογήστε έναν αριθμό από 1024 έως 65535."
+  },
+  "optRecent": {
+    "message": "Απομνημόνευση πρόσφατων μεταδόσεων"
+  },
+  "optRecentHint": {
+    "message": "Εμφανίζονται κάτω από το κουμπί FlingPort του προγράμματος περιήγησης, μαζί με όσα μετέδωσε το ίδιο το FlingPort από αυτόν τον υπολογιστή. Όταν είναι ανενεργό, οι μεταδόσεις από εδώ δεν απομνημονεύονται. Τίποτα από ιδιωτικά παράθυρα δεν αποθηκεύεται. Το «Εκκαθάριση τώρα» αδειάζει και τη λίστα του FlingPort."
+  },
+  "clearRecent": {
+    "message": "Εκκαθάριση τώρα"
+  },
+  "clearSure": {
+    "message": "Πατήστε ξανά για εκκαθάριση"
+  },
+  "cleared": {
+    "message": "Έγινε εκκαθάριση"
+  },
+  "optExtId": {
+    "message": "Αναγνωριστικό επέκτασης (για το bridge_extension_ids στο fling.json):"
+  },
+  "ytTo": {
+    "message": "Σε:"
+  },
+  "ytCast": {
+    "message": "Μετάδοση στην TV"
+  },
+  "ytLater": {
+    "message": "Όχι τώρα"
+  },
+  "ytNever": {
+    "message": "Να μην ερωτηθώ ξανά"
+  },
+  "ytOffer": {
+    "message": "Πρόταση για μετάδοση βίντεο YouTube στην TV"
+  },
+  "ytOfferOn": {
+    "message": "Ενεργοποίηση"
+  },
+  "optAskYoutube": {
+    "message": "Πρόταση για μετάδοση βίντεο YouTube στην TV"
+  },
+  "optAskYoutubeHint": {
+    "message": "Στις σελίδες βίντεο του YouTube εμφανίζεται μια μικρή κάρτα «Μετάδοση στην TV;» με επιλογή συσκευής. Χρειάζεται πρόσβαση στο youtube.com — το πρόγραμμα περιήγησης ρωτά μία φορά· οι διευθύνσεις των σελίδων πηγαίνουν μόνο στο FlingPort σε αυτόν τον υπολογιστή."
+  },
+  "pickTv": {
+    "message": "Δεν επιλέχθηκε TV — επιλέξτε μία επάνω."
+  },
+  "embeddedVideo": {
+    "message": "Βίντεο από $HOST$ σε αυτή τη σελίδα",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "noTvHint": {
+    "message": "Δεν βρέθηκε ακόμα TV — βεβαιωθείτε ότι είναι ανοιχτή και στο ίδιο δίκτυο και πατήστε «Νέα αναζήτηση»."
+  },
+  "volumeAria": {
+    "message": "Ένταση"
+  },
+  "deviceAria": {
+    "message": "TV"
+  },
+  "queueAdd": {
+    "message": "Προσθήκη στην ουρά"
+  },
+  "queue": {
+    "message": "Ουρά"
+  },
+  "queuePlay": {
+    "message": "Αναπαραγωγή της ουράς"
+  },
+  "queueNow": {
+    "message": "Τώρα"
+  },
+  "queueMore": {
+    "message": "…και $1 ακόμα"
+  },
+  "queueUp": {
+    "message": "Πιο πάνω"
+  },
+  "queueDown": {
+    "message": "Πιο κάτω"
+  },
+  "queueRemove": {
+    "message": "Αφαίρεση από την ουρά"
+  },
+  "queueItemPlay": {
+    "message": "Αναπαραγωγή τώρα"
+  },
+  "menuQueuePage": {
+    "message": "Προσθήκη αυτής της σελίδας στην ουρά"
+  },
+  "menuQueueLink": {
+    "message": "Προσθήκη αυτού του συνδέσμου στην ουρά"
+  },
+  "menuQueueMedia": {
+    "message": "Προσθήκη αυτού του βίντεο ή ήχου στην ουρά"
+  },
+  "videosHere": {
+    "message": "Βίντεο σε αυτή τη σελίδα"
+  },
+  "videoNo": {
+    "message": "Βίντεο $1"
+  },
+  "fileOnPc": {
+    "message": "Αρχείο σε αυτόν τον υπολογιστή"
+  },
+  "busyTitle": {
+    "message": "Το FlingPort δεν απαντά"
+  },
+  "busyBody": {
+    "message": "Εκτελείται σε αυτόν τον υπολογιστή, αλλά είναι απασχολημένο. Περιμένετε λίγο. Αν συνεχιστεί, επανεκκινήστε το FlingPort."
+  },
+  "tvSilent": {
+    "message": "Η συσκευή «$NAME$» δεν απαντά.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "tvSilentShort": {
+    "message": "δεν απαντά"
+  },
+  "why_no_network": {
+    "message": "Αυτός ο υπολογιστής δεν είναι στο οικιακό δίκτυο. Ενεργοποιήστε το Wi-Fi ή συνδέστε το καλώδιο."
+  },
+  "why_other_network": {
+    "message": "Η τηλεόραση φαίνεται να είναι σε άλλο δίκτυο. Συνδέστε υπολογιστή και τηλεόραση στον ίδιο δρομολογητή."
+  },
+  "why_vpn": {
+    "message": "Ένα VPN καταλαμβάνει το οικιακό δίκτυο. Επιτρέψτε σε αυτό την πρόσβαση στο τοπικό δίκτυο ή κλείστε το."
+  },
+  "why_vpn_or_off": {
+    "message": "Η τηλεόραση είναι κλειστή ή την εμποδίζει ένα VPN. Ελέγξτε την τηλεόραση και μετά επιτρέψτε στο VPN την πρόσβαση στο τοπικό δίκτυο."
+  },
+  "why_off": {
+    "message": "Το δίκτυο του υπολογιστή είναι εντάξει. Η τηλεόραση μάλλον είναι κλειστή ή έχασε τη σύνδεσή της."
+  },
+  "needNewApp": {
+    "message": "Αυτό το FlingPort είναι παλαιότερο από την επέκταση. Ενημερώστε το για να έχετε την ουρά και την κοινή λίστα πρόσφατων."
+  },
+  "needNewExt": {
+    "message": "Η επέκταση είναι παλαιότερη από το FlingPort. Επανεκκινήστε την· αν η γραμμή παραμείνει, ενημερώστε την στο πρόγραμμα περιήγησης."
+  },
+  "restartExt": {
+    "message": "Επανεκκίνηση"
+  },
+  "errQueueFull": {
+    "message": "Η ουρά είναι γεμάτη."
+  },
+  "errGone": {
+    "message": "Η λίστα μόλις άλλαξε. Δοκιμάστε ξανά."
+  },
+  "errNoQueue": {
+    "message": "Αυτή η TV δεν μπορεί να αναπαράγει ουρά."
+  },
+  "errNotAllowed": {
+    "message": "Το FlingPort ρωτά στην οθόνη του υπολογιστή αν θα επιτρέψετε αυτή την επέκταση. Πατήστε εκεί «Να επιτρέπεται»."
+  },
+  "notAllowedTitle": {
+    "message": "Επιτρέψτε αυτή την επέκταση"
+  },
+  "noTv": {
+    "message": "Δεν επιλέχθηκε TV"
+  },
+  "ytAsk": {
+    "message": "Μετάδοση στην TV;"
+  }
+}

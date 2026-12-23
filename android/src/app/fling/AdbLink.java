@@ -21,7 +21,8 @@ import java.util.concurrent.TimeUnit;
  *  `sync:` for the upload, `localabstract:scrcpy_<scid>` for video and control).
  *  A reader thread dispatches packets by stream id; each stream has one write in flight, as
  *  the ADB protocol requires (WRTE → wait for OKAY). Incoming data is acknowledged at once,
- *  so the TV never waits for us: the video is read as fast as it arrives. */
+ *  so the TV never waits for us: the video is read as fast as it arrives. Only when MAX_UNREAD of
+ *  a stream lie here unread (a file going to a slow memory) does the TV wait. */
 final class AdbLink implements AutoCloseable {
     private final Adb.Session s;
     private final Map<Integer, Stream> streams = new ConcurrentHashMap<>();
@@ -55,8 +56,7 @@ final class AdbLink implements AutoCloseable {
                     else if (late.remove(m.a1)) write(Adb.CLSE, m.a1, m.a0, null);   // opened after all: nobody reads it
                 } else if (m.cmd == Adb.WRTE) {
                     if (st != null) {
-                        st.data(m.data);
-                        write(Adb.OKAY, m.a1, m.a0, null);
+                        if (st.data(m.data)) write(Adb.OKAY, m.a1, m.a0, null);
                     } else write(Adb.CLSE, m.a1, m.a0, null);   // a stream we no longer know
                 } else if (m.cmd == Adb.CLSE) {
                     if (st != null) st.closedByPeer();
@@ -71,8 +71,14 @@ final class AdbLink implements AutoCloseable {
 
     private synchronized void write(int cmd, int a0, int a1, byte[] data) throws IOException {
         if (closed) throw failure != null ? failure : new IOException("ADB connection closed");
-        Adb.send(s.out, cmd, a0, a1, data);
+        if (data == null || data.length < 4096) { Adb.send(s.out, cmd, a0, a1, data); return; }   // fits in the socket's buffer
+        try (Limit all = new Limit(s.sock, writeMs)) {
+            try { Adb.send(s.out, cmd, a0, a1, data); } catch (IOException e) { throw all.why(e); }
+        }
     }
+
+    /** One packet to a TV that stopped reading: it would wait for ever, and every other stream behind it. (Not final: the check's is shorter.) */
+    static long writeMs = 60_000;
 
     /** Opens a service ("shell:…", "sync:", "localabstract:…"). Throws if the TV refuses it
      *  (for a local socket: nothing listens there yet). */
@@ -104,6 +110,7 @@ final class AdbLink implements AutoCloseable {
     // ------------------------------------------------------------ one stream
 
     private static final byte[] EOF = new byte[0];
+    private static final int MAX_UNREAD = 8 << 20;
 
     final class Stream implements AutoCloseable {
         final int local;
@@ -112,6 +119,7 @@ final class AdbLink implements AutoCloseable {
         private final LinkedBlockingQueue<byte[]> queue = new LinkedBlockingQueue<>();
         private byte[] cur;
         private int pos;
+        private volatile long until;                               // nanoTime; 0: a read waits for ever (LIVE: a still picture)
         private volatile boolean done;
 
         Stream(int local) { this.local = local; }
@@ -121,7 +129,31 @@ final class AdbLink implements AutoCloseable {
             canWrite.release();   // the first OKAY opens the stream, each later one acknowledges a WRTE
         }
 
-        void data(byte[] d) { if (d.length > 0) queue.add(d); }
+        /** What is read from now on must be there within `ms`. */
+        void within(long ms) { long t = System.nanoTime() + ms * 1_000_000; until = t == 0 ? 1 : t; }
+
+        private final Object room = new Object();
+        private int unread;                                        // bytes in `queue`; with `room`
+        private boolean owed;                                      // the TV waits for its OKAY; with `room`
+
+        /** True: tell the TV to go on. */
+        boolean data(byte[] d) throws IOException {
+            if (d.length > 0) queue.add(d);
+            synchronized (room) {
+                unread += d.length;
+                if (unread > 4 * MAX_UNREAD) throw new IOException("the TV sends without waiting");
+                return !(owed = unread > MAX_UNREAD);
+            }
+        }
+
+        private void taken(int n) {
+            synchronized (room) {
+                unread -= n;
+                if (!owed || unread > MAX_UNREAD / 2) return;
+                owed = false;
+            }
+            try { AdbLink.this.write(Adb.OKAY, local, remote, null); } catch (IOException ignored) {}   // the link is gone: the next read says so
+        }
 
         void closedByPeer() {
             if (done) return;
@@ -142,9 +174,12 @@ final class AdbLink implements AutoCloseable {
                 if (len == 0) return 0;
                 try {
                     if (cur == null || pos >= cur.length) {
-                        cur = queue.take();
+                        long end = until;
+                        cur = end == 0 ? queue.take() : queue.poll(Math.max(0, end - System.nanoTime()), TimeUnit.NANOSECONDS);
                         pos = 0;
+                        if (cur == null) throw new java.net.SocketTimeoutException("no answer from the TV");
                         if (cur == EOF) { queue.add(EOF); cur = null; return -1; }
+                        taken(cur.length);
                     }
                 } catch (InterruptedException e) { throw new InterruptedIOException(); }
                 int n = Math.min(len, cur.length - pos);
@@ -195,13 +230,24 @@ final class AdbLink implements AutoCloseable {
 
     // ------------------------------------------------------------ helpers
 
-    /** Runs a shell command to its end and returns the output (small outputs only). */
+    /** A command that hangs on the TV ends here: a safety net, far above what a slow TV needs. Installing
+     *  a big app takes minutes. (Not final: the check's is shorter.) */
+    static long hungMs = 60_000;
+    private static final long INSTALL_MS = 15 * 60_000, SYNC_MS = 120_000;
+    private static final int MAX_OUTPUT = 32 << 20;
+
+    /** Runs a shell command to its end and returns the output (small outputs only). timeoutMs: for the TV
+     *  to start it. */
     String shell(String command, long timeoutMs) throws IOException {
         Stream st = open("shell:" + command, timeoutMs);
         try {
+            st.within(command.startsWith("pm install") ? INSTALL_MS : Math.max(hungMs, timeoutMs));
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] b = new byte[8192];
-            for (int n; (n = st.in.read(b, 0, b.length)) > 0; ) out.write(b, 0, n);
+            for (int n; (n = st.in.read(b, 0, b.length)) > 0; ) {
+                out.write(b, 0, n);
+                if (out.size() > MAX_OUTPUT) throw new IOException("the TV's answer is too long");
+            }
             if (closed) throw failure != null ? failure : new IOException("ADB connection closed");   // cut off, not finished
             return out.toString("UTF-8");
         } finally {
@@ -223,6 +269,7 @@ final class AdbLink implements AutoCloseable {
             }
             st.write(syncHeader("DONE", (int) (System.currentTimeMillis() / 1000)));
             byte[] r = new byte[8];
+            st.within(SYNC_MS);
             st.readFully(r);
             String id = new String(r, 0, 4, StandardCharsets.US_ASCII);
             if (!id.equals("OKAY")) {
@@ -249,6 +296,7 @@ final class AdbLink implements AutoCloseable {
             st.write(syncHeader("STAT", path.length));
             st.write(path);
             byte[] stat = new byte[16];
+            st.within(SYNC_MS);
             st.readFully(stat);
             ByteBuffer sb = ByteBuffer.wrap(stat).order(ByteOrder.LITTLE_ENDIAN);
             long total = sb.getInt(8) & 0xFFFFFFFFL;
@@ -258,6 +306,7 @@ final class AdbLink implements AutoCloseable {
             byte[] h = new byte[8], buf = new byte[65536];
             long done = 0;
             while (true) {
+                st.within(SYNC_MS);
                 st.readFully(h);
                 String id = new String(h, 0, 4, StandardCharsets.US_ASCII);
                 int len = ByteBuffer.wrap(h, 4, 4).order(ByteOrder.LITTLE_ENDIAN).getInt();
@@ -314,6 +363,7 @@ final class AdbLink implements AutoCloseable {
             }
             st.write(syncHeader("DONE", (int) (System.currentTimeMillis() / 1000)));
             byte[] r = new byte[8];
+            st.within(SYNC_MS);
             st.readFully(r);
             String id = new String(r, 0, 4, StandardCharsets.US_ASCII);
             if (!id.equals("OKAY")) {

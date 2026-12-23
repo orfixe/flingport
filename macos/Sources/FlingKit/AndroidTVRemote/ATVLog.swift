@@ -41,8 +41,12 @@ public final class ATVLog: @unchecked Sendable {
         return f
     }()
 
-    public init(fileURL: URL) {
+    /// Port: never over 1 MB; the one before it is kept as Fling.log.1 (as guard.log).
+    private let maxBytes: UInt64
+
+    public init(fileURL: URL, maxBytes: UInt64 = 1 << 20) {
         self.fileURL = fileURL
+        self.maxBytes = maxBytes
     }
 
     /// `2026-08-29T12:34:56.789Z [tag] message` — one line per call. Logging
@@ -59,7 +63,15 @@ public final class ATVLog: @unchecked Sendable {
         let line = "\(timestamp.string(from: Date())) [\(tag)] \(message)\n"
         // Seek every line: other processes (or a second client) may have
         // appended since ours.
-        _ = try? handle?.seekToEnd()
+        let size = (try? handle?.seekToEnd()) ?? 0
+        if size > maxBytes {
+            let old = fileURL.appendingPathExtension("1"), fm = FileManager.default
+            try? handle?.close()
+            try? fm.removeItem(at: old)
+            try? fm.moveItem(at: fileURL, to: old)
+            handle = openHandle()
+            if handle == nil { openFailed = true; return }
+        }
         try? handle?.write(contentsOf: Data(line.utf8))
     }
 

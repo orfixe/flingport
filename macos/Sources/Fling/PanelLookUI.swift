@@ -287,12 +287,13 @@ struct GlidingProgress: View {
                 HStack {
                     Text(Self.clock(at))
                     Spacer()
-                    if let d = status.duration, d > (at ?? 0) { Text("−" + Self.clock(d - (at ?? 0))) }
+                    if let d = status.duration, d > (at ?? 0) { Text(RightToLeft.kept("−" + Self.clock(d - (at ?? 0)))) }
                 }
                 .font(.system(size: 10.5).monospacedDigit())
                 .foregroundStyle(.secondary)
             }
         }
+        .environment(\.layoutDirection, .leftToRight)                // as the keys under it
         .onChange(of: status, initial: true) { _, _ in reportedAt = Date() }
     }
 

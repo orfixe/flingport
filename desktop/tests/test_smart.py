@@ -73,6 +73,26 @@ class Link(Base):
         self.assertEqual(self.told, [])
         self.assertEqual(self.timers, [])
 
+    def test_a_tv_chosen_during_a_check_is_checked_right_after(self):
+        """Its own check was skipped, one was running; the running one didn't know it."""
+        jobs, later = [], []
+        self.now = {A_IP: True, B_IP: True, "192.0.2.30": True}
+        self.s.bg = lambda fn, done=None: jobs.append((fn, done))
+        with mock.patch.object(A.QTimer, "singleShot", staticmethod(lambda ms, f: later.append(f))), \
+                mock.patch.object(A.State, "check_online", CHECK_ONLINE):
+            self.s.check_online(force=True)
+            self.s.device = {"ip": "192.0.2.30", "name": "Kitchen", "model": "Demo C"}
+            self.s.check_online(force=True)
+            self.assertEqual(len(jobs), 1)
+            for _ in range(2):
+                fn, done = jobs.pop(0)
+                done(fn(), None)
+                for f in later:
+                    f()
+                later.clear()
+        self.assertIs(self.s.online.get("192.0.2.30"), True)
+        self.assertEqual(jobs, [])                               # and no check after check
+
     def test_woken_tv_is_online_at_once(self):
         for x in (True, False, False):
             self.check(x)

@@ -20,14 +20,28 @@ final class WebOSSession {
     /// MACs and model the TV told about itself (for Wake-on-LAN later).
     var onInfo: (([String], String) -> Void)?
 
-    private let keys: (String) -> String?
-    private let saveKey: (String, String) -> Void
+    private let keys: (String) -> KeptTVKey
+    private let accepted: (_ id: String, _ key: String, _ pin: String, _ sent: Bool) -> Void
+    private let mayAsk: Bool
+    /// A key is kept for this TV, but not sent to where it is now: why it asks again (`TVKeyText.again`).
+    private(set) var heldBack = false
+    private var sentKey = false
+    private var quiet = false
+    private var asked: Set<String> = []
     private var task: TVSocket?
     private var pointer: TVSocket?
     private var generation = 0
     private var triedPlain = false
     private var seq = 0
-    private var pendingButton: (String, Date)?
+    /// One button given: `on` is the socket it went to (nil while it waits for one); `over`: it goes nowhere any more.
+    @MainActor final class Press {
+        let name: String
+        let at = Date()
+        fileprivate(set) var on: TVSocket?
+        fileprivate(set) var over = false
+        init(_ name: String) { self.name = name }
+    }
+    private var pendingButton: Press?
     /// Requests made while the link is down, in order: they go once it is up, or are dropped with it.
     private struct Pending {
         let uri: String
@@ -46,18 +60,29 @@ final class WebOSSession {
     private let tlsPort: Int
     private let plainPort: Int
 
-    /// `keys(tvID)` / `saveKey(tvID, key)`: the client keys, kept by the hub.
+    /// `keys(tvID)`: the client key as it may be sent to the TV, kept by the hub. `accepted`: the TV let this Mac in
+    /// and gave `key` ("": none), showed the certificate `pin`; `sent`: it was sent the key kept for it.
+    /// `mayAsk` false: a TV that would ask "Allow?" isn't spoken to.
     /// The ports are the tests' to change.
     init(tlsPort: Int = 3001, plainPort: Int = 3000,
-         keys: @escaping (String) -> String?, saveKey: @escaping (String, String) -> Void) {
+         mayAsk: Bool = true, keys: @escaping (String) -> KeptTVKey,
+         accepted: @escaping (_ id: String, _ key: String, _ pin: String, _ sent: Bool) -> Void) {
+        self.mayAsk = mayAsk
         self.tlsPort = tlsPort
         self.plainPort = plainPort
         self.keys = keys
-        self.saveKey = saveKey
+        self.accepted = accepted
     }
 
-    func connect(host: String, keyID: String, plain: Bool = false) {
+    /// `quiet`: the app connects by itself; a TV with another certificate than before is made to ask once only.
+    /// `ask`: without the key kept for this TV, so that the TV itself asks.
+    func connect(host: String, keyID: String, plain: Bool = false, quiet: Bool = false, ask: Bool = false) {
         shut()
+        let kept = keys(keyID)
+        let key = ask ? nil : kept.key.flatMap { $0.isEmpty ? nil : $0 }
+        self.quiet = quiet
+        heldBack = ask || kept.heldBack
+        sentKey = key != nil
         if self.host != host { dropPending() }               // what waits is for the TV before
         self.host = host
         self.keyID = keyID
@@ -66,12 +91,13 @@ final class WebOSSession {
         let gen = generation
         let url = URL(string: plain ? "ws://\(host):\(plainPort)/" : "wss://\(host):\(tlsPort)/")!
         // port: through the Mac's own card when a VPN is up, else as before (TVSocket.swift)
-        let t = TVSocket(url: url, host: host)
+        guard key != nil || mayAsk else { state = .error; return }
+        let t = TVSocket(url: url, host: host, pin: key == nil ? "" : kept.pin)
         task = t
         state = .connecting
         t.resume()
         receive(t, gen: gen)
-        t.send(NetTVProto.webosRegister(id: "reg", clientKey: keys(keyID)))
+        t.send(NetTVProto.webosRegister(id: "reg", clientKey: key))
         timer = Task { [weak self] in
             try? await Task.sleep(for: .seconds(8))          // nothing at all: not waiting for a person
             guard !Task.isCancelled, let self, gen == self.generation, self.state == .connecting else { return }
@@ -88,6 +114,7 @@ final class WebOSSession {
     private func dropPending() {
         let left = pending
         pending = []
+        pendingButton?.over = true
         pendingButton = nil
         left.forEach { $0.sent?(false) }
     }
@@ -103,8 +130,16 @@ final class WebOSSession {
     }
 
     private func failed() {
-        if state == .connecting, !triedPlain, let host {
-            connect(host: host, keyID: keyID, plain: true)    // a set without TLS
+        if state == .connecting, let host, let task, task.otherCertificate {
+            // a new certificate, or somebody else at the TV's address: the key stays here
+            ATVLog.shared.log("webos", "\(host) shows another certificate: the key wasn't sent")
+            if mayAsk, !quiet || !asked.contains(host) {
+                asked.insert(host)
+                connect(host: host, keyID: keyID, quiet: quiet, ask: true)
+                return
+            }
+        } else if state == .connecting, !triedPlain, let host, !keys(keyID).pinned {
+            connect(host: host, keyID: keyID, plain: true, quiet: quiet)    // a set without TLS
             return
         }
         let s: State = state == .denied ? .denied : .error
@@ -130,7 +165,8 @@ final class WebOSSession {
         switch m.type {
         case "registered":
             let k = NetTVProto.webosClientKey(m)
-            if !k.isEmpty { saveKey(keyID, k) }
+            if let host { asked.remove(host) }
+            accepted(keyID, k, task?.seenPin ?? "", sentKey)
             timer?.cancel(); timer = nil
             pauseNext = true
             state = .ready
@@ -190,13 +226,15 @@ final class WebOSSession {
     private func openPointer(_ path: String) {
         guard let u = NetTVProto.webosSocket(path), let host, task != nil else { return }
         guard let url = URL(string: "\(u.tls ? "wss" : "ws")://\(host):\(u.port)\(u.path)") else { return }
-        pointer?.cancel()
+        guard pointer == nil else { return }                 // asked twice: the first one may be carrying a button
         let p = TVSocket(url: url, host: host)
         pointer = p
         p.resume()
         drain(p)
-        if let pb = pendingButton, Date().timeIntervalSince(pb.1) < 4 { p.send(NetTVProto.webosButton(pb.0)) }
-        pendingButton = nil
+        if let press = pendingButton {
+            pendingButton = nil
+            if Date().timeIntervalSince(press.at) < 4 { put(press, on: p) } else { press.over = true }
+        }
     }
 
     private func drain(_ p: TVSocket) {
@@ -253,17 +291,70 @@ final class WebOSSession {
         off.sent?(true)                                      // off either way
     }
 
-    func button(_ name: String) {
-        guard state == .ready else { pendingButton = (name, Date()); return }
-        guard let p = pointer else { pendingButton = (name, Date()); askPointer(); return }
-        p.send(NetTVProto.webosButton(name)) { [weak self] err in
+    @discardableResult func button(_ name: String) -> Press {
+        let press = Press(name)
+        if state == .ready, let p = pointer { put(press, on: p) } else {
+            hold(press)
+            if state == .ready { askPointer() }
+        }
+        return press
+    }
+
+    /// Only the newest button waits for the link.
+    private func hold(_ press: Press) {
+        pendingButton?.over = true
+        press.on = nil
+        pendingButton = press
+    }
+
+    private func put(_ press: Press, on p: TVSocket) {
+        press.on = p
+        p.send(NetTVProto.webosButton(press.name)) { [weak self] err in
             guard err != nil else { return }
             Task { @MainActor in
                 guard let self else { return }
                 if self.pointer === p { self.pointer = nil }
-                self.pendingButton = (name, Date())
+                guard !press.over, press.on === p else { return }
+                self.hold(press)                             // as old as it was: it still goes within its 4 s only
                 self.askPointer()
             }
         }
+    }
+
+    /// Has the TV read this button? Waits until `end` for the link and for the TV's answer; one that
+    /// hasn't gone by then is dropped: it must not come after "not sent".
+    func arrived(_ press: Press, until end: ContinuousClock.Instant) async -> Bool {
+        let asked = host
+        defer {
+            press.over = true
+            if pendingButton === press { pendingButton = nil }
+        }
+        while host == asked, !press.over, [.connecting, .waiting, .ready].contains(state) {
+            let went = press.on
+            if let s = went, s.route != nil, await s.arrived(within: KeyWent.seconds(to: end)) ?? true { return true }
+            if state == .ready, pendingButton === press, pointer == nil { askPointer() }
+            guard ContinuousClock.now < end, !Task.isCancelled else { return false }
+            let answered = went?.route != nil
+            try? await Task.sleep(for: .milliseconds(30))
+            // it went out and the socket closed on it: it may have arrived, so it isn't sent twice
+            if answered, press.on === went { return false }
+        }
+        return false
+    }
+
+    /// The same for the request `uri` given at `since`.
+    func arrived(uri: String, since: Date, until end: ContinuousClock.Instant) async -> Bool {
+        let asked = host
+        while true {
+            if state == .ready, let s = task, s.route != nil {
+                if await s.arrived(within: KeyWent.seconds(to: end)) ?? true { return true }
+                break
+            }
+            guard host == asked, [.connecting, .waiting, .ready].contains(state), ContinuousClock.now < end, !Task.isCancelled else { break }
+            try? await Task.sleep(for: .milliseconds(30))
+        }
+        // its own one only: the same key may have been pressed in the panel since
+        if let i = pending.firstIndex(where: { $0.uri == uri && $0.at >= since }) { pending.remove(at: i).sent?(false) }
+        return false
     }
 }

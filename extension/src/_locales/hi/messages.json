@@ -1,0 +1,369 @@
+{
+  "locale": {
+    "message": "hi"
+  },
+  "extName": {
+    "message": "FlingPort — टीवी पर कास्ट करें"
+  },
+  "extDesc": {
+    "message": "यह टैब Chromecast / Google TV पर कास्ट करता है और टीवी नियंत्रित करता है। FlingPort ऐप चाहिए (Windows, macOS, Linux)।"
+  },
+  "cmdCastTab": {
+    "message": "यह टैब टीवी पर कास्ट करें"
+  },
+  "menuCastLink": {
+    "message": "यह लिंक कास्ट करें"
+  },
+  "menuCastMedia": {
+    "message": "यह वीडियो कास्ट करें"
+  },
+  "menuCastPage": {
+    "message": "यह पेज कास्ट करें"
+  },
+  "notWebPage": {
+    "message": "वेब पेज नहीं"
+  },
+  "offlineTitle": {
+    "message": "FlingPort ऐप नहीं चल रहा"
+  },
+  "offlineBody": {
+    "message": "यह एक्सटेंशन FlingPort ऐप के साथ काम करता है। इस कंप्यूटर पर FlingPort शुरू करें, यह अपने आप जुड़ जाएगा।"
+  },
+  "offlineGuide": {
+    "message": "FlingPort कैसे इंस्टॉल करें →"
+  },
+  "retry": {
+    "message": "फिर कोशिश करें"
+  },
+  "back30": {
+    "message": "30 से॰ पीछे"
+  },
+  "fwd30": {
+    "message": "30 से॰ आगे"
+  },
+  "playPause": {
+    "message": "चलाएँ / रोकें (स्पेस)"
+  },
+  "stop": {
+    "message": "कास्ट रोकें"
+  },
+  "playing": {
+    "message": "चल रहा है"
+  },
+  "castTab": {
+    "message": "यह टैब कास्ट करें"
+  },
+  "castTabInstead": {
+    "message": "इसकी जगह यह टैब कास्ट करें"
+  },
+  "casting": {
+    "message": "कास्ट हो रहा है…"
+  },
+  "resumeAt": {
+    "message": "टीवी पर $1 से फिर शुरू करें"
+  },
+  "openVideoPage": {
+    "message": "इस ब्राउज़र में कोई वेब पेज खोलें, फिर कोशिश करें।"
+  },
+  "needCatt": {
+    "message": "FlingPort को catt चाहिए — FlingPort पैनल खोलें।"
+  },
+  "pairHint": {
+    "message": "पहले FlingPort में टीवी पेयर करें।"
+  },
+  "openPanel": {
+    "message": "FlingPort पैनल खोलें"
+  },
+  "settings": {
+    "message": "सेटिंग्स"
+  },
+  "searching": {
+    "message": "डिवाइस खोजे जा रहे हैं…"
+  },
+  "noDevice": {
+    "message": "कोई डिवाइस नहीं मिला"
+  },
+  "rescan": {
+    "message": "फिर खोजें"
+  },
+  "optionsTitle": {
+    "message": "FlingPort एक्सटेंशन की सेटिंग्स"
+  },
+  "optShareTabs": {
+    "message": "FlingPort को देखने दें कि कौन-सा टैब खुला है"
+  },
+  "optShareTabsHint": {
+    "message": "इससे पैनल का “यह टैब कास्ट करें” और पूरे सिस्टम का शॉर्टकट इस ब्राउज़र के साथ काम करते हैं। पता सिर्फ़ इस कंप्यूटर के FlingPort ऐप (127.0.0.1) को जाता है, इंटरनेट पर कभी नहीं। निजी विंडो के टैब कभी साझा नहीं होते।"
+  },
+  "optPause": {
+    "message": "कास्ट करने के बाद यहाँ वीडियो रोकें"
+  },
+  "optPauseHint": {
+    "message": "ताकि आवाज़ दो बार न सुनाई दे।"
+  },
+  "optPort": {
+    "message": "FlingPort ऐप का पोर्ट"
+  },
+  "optPortHint": {
+    "message": "47613 ही रहने दें: अगर वह पोर्ट किसी और प्रोग्राम के पास है, तो FlingPort अगला खाली पोर्ट लेता है और एक्सटेंशन उसे ढूँढ लेता है। दूसरा नंबर तभी, जब fling.json में bridge_port सेट हो।"
+  },
+  "optConnected": {
+    "message": "FlingPort $1 ($2) से जुड़ा है · टीवी: $3"
+  },
+  "credit": {
+    "message": "FlingPort, Fling का पोर्ट है (Damion Rashford, Tatiana)।"
+  },
+  "optNotify": {
+    "message": "वीडियो बदलने पर सूचित करें"
+  },
+  "optNotifyHint": {
+    "message": "FlingPort ऐप से नए शीर्षक की सूचना। यह FlingPort पैनल के “वीडियो बदलने पर सूचित करें” वाला ही स्विच है।"
+  },
+  "cmdCastNow": {
+    "message": "यह टैब मौजूदा पल से कास्ट करें"
+  },
+  "cmdPlayPause": {
+    "message": "टीवी पर चलाएँ / रोकें"
+  },
+  "cmdSeekBack": {
+    "message": "30 से॰ पीछे"
+  },
+  "cmdSeekForward": {
+    "message": "30 से॰ आगे"
+  },
+  "cmdVolUp": {
+    "message": "टीवी की आवाज़ बढ़ाएँ"
+  },
+  "cmdVolDown": {
+    "message": "टीवी की आवाज़ घटाएँ"
+  },
+  "menuCastAudio": {
+    "message": "यह ऑडियो कास्ट करें"
+  },
+  "menuCastFromHere": {
+    "message": "इस पल से कास्ट करें"
+  },
+  "menuTypeOnTv": {
+    "message": "टीवी पर “%s” टाइप करें"
+  },
+  "seekHint": {
+    "message": "इस जगह पर जाने के लिए क्लिक करें"
+  },
+  "prevVideo": {
+    "message": "पिछला वीडियो (P)"
+  },
+  "nextVideo": {
+    "message": "अगला वीडियो (N)"
+  },
+  "castFromStart": {
+    "message": "शुरू से कास्ट करें"
+  },
+  "castFrom": {
+    "message": "यह टैब $1 से कास्ट करें"
+  },
+  "recent": {
+    "message": "हाल के"
+  },
+  "clear": {
+    "message": "साफ़ करें"
+  },
+  "optCasting": {
+    "message": "कास्टिंग"
+  },
+  "optPrivacy": {
+    "message": "निजता"
+  },
+  "optShortcuts": {
+    "message": "कीबोर्ड शॉर्टकट"
+  },
+  "optConnection": {
+    "message": "कनेक्शन"
+  },
+  "optEditShortcuts": {
+    "message": "शॉर्टकट बदलें…"
+  },
+  "optNoShortcut": {
+    "message": "सेट नहीं"
+  },
+  "optShortcutsFirefox": {
+    "message": "about:addons खोलें, गियर आइकन पर क्लिक करें और “एक्सटेंशन शॉर्टकट प्रबंधित करें” चुनें।"
+  },
+  "optShortcutsManual": {
+    "message": "अपने ब्राउज़र का एक्सटेंशन पेज खोलें और “कीबोर्ड शॉर्टकट” ढूँढें।"
+  },
+  "optCheck": {
+    "message": "सहेजें और जाँचें"
+  },
+  "optPortBad": {
+    "message": "1024 से 65535 तक की संख्या डालें।"
+  },
+  "optRecent": {
+    "message": "हाल के कास्ट याद रखें"
+  },
+  "optRecentHint": {
+    "message": "ये ब्राउज़र के FlingPort बटन के नीचे दिखते हैं, उनके साथ जो FlingPort ने ख़ुद इस कंप्यूटर से कास्ट किए। बंद होने पर इस ब्राउज़र के कास्ट याद नहीं रखे जाते। निजी विंडो से कुछ भी सहेजा नहीं जाता। “अभी साफ़ करें” FlingPort की सूची भी खाली करता है।"
+  },
+  "clearRecent": {
+    "message": "अभी साफ़ करें"
+  },
+  "clearSure": {
+    "message": "साफ़ करने के लिए फिर दबाएँ"
+  },
+  "cleared": {
+    "message": "साफ़ हो गया"
+  },
+  "optExtId": {
+    "message": "एक्सटेंशन ID (fling.json में bridge_extension_ids के लिए):"
+  },
+  "ytTo": {
+    "message": "डिवाइस:"
+  },
+  "ytCast": {
+    "message": "टीवी पर कास्ट करें"
+  },
+  "ytLater": {
+    "message": "अभी नहीं"
+  },
+  "ytNever": {
+    "message": "फिर न पूछें"
+  },
+  "ytOffer": {
+    "message": "YouTube वीडियो टीवी पर कास्ट करने का सुझाव दें"
+  },
+  "ytOfferOn": {
+    "message": "चालू करें"
+  },
+  "optAskYoutube": {
+    "message": "YouTube वीडियो टीवी पर कास्ट करने का सुझाव दें"
+  },
+  "optAskYoutubeHint": {
+    "message": "YouTube के वीडियो पेजों पर डिवाइस चुनने वाला छोटा “टीवी पर कास्ट करें?” कार्ड दिखता है। youtube.com की अनुमति चाहिए — ब्राउज़र एक बार पूछता है; पेज के पते सिर्फ़ इस कंप्यूटर के FlingPort को जाते हैं।"
+  },
+  "pickTv": {
+    "message": "कोई टीवी नहीं चुना — ऊपर से चुनें।"
+  },
+  "embeddedVideo": {
+    "message": "इस पेज पर $HOST$ का वीडियो",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "noTvHint": {
+    "message": "अभी कोई टीवी नहीं मिला — देखें कि वह चालू है और उसी नेटवर्क पर है, फिर “फिर खोजें” दबाएँ।"
+  },
+  "volumeAria": {
+    "message": "वॉल्यूम"
+  },
+  "deviceAria": {
+    "message": "टीवी"
+  },
+  "queueAdd": {
+    "message": "कतार में जोड़ें"
+  },
+  "queue": {
+    "message": "कतार"
+  },
+  "queuePlay": {
+    "message": "कतार चलाएँ"
+  },
+  "queueNow": {
+    "message": "अभी"
+  },
+  "queueMore": {
+    "message": "…और $1"
+  },
+  "queueUp": {
+    "message": "ऊपर करें"
+  },
+  "queueDown": {
+    "message": "नीचे करें"
+  },
+  "queueRemove": {
+    "message": "कतार से हटाएँ"
+  },
+  "queueItemPlay": {
+    "message": "अभी चलाएँ"
+  },
+  "menuQueuePage": {
+    "message": "यह पेज कतार में जोड़ें"
+  },
+  "menuQueueLink": {
+    "message": "यह लिंक कतार में जोड़ें"
+  },
+  "menuQueueMedia": {
+    "message": "यह वीडियो या ऑडियो कतार में जोड़ें"
+  },
+  "videosHere": {
+    "message": "इस पेज के वीडियो"
+  },
+  "videoNo": {
+    "message": "वीडियो $1"
+  },
+  "fileOnPc": {
+    "message": "इस कंप्यूटर की फ़ाइल"
+  },
+  "busyTitle": {
+    "message": "FlingPort जवाब नहीं दे रहा"
+  },
+  "busyBody": {
+    "message": "यह इस कंप्यूटर पर चल रहा है पर व्यस्त है। थोड़ा रुकें। अगर ऐसा ही रहे, तो FlingPort फिर से शुरू करें।"
+  },
+  "tvSilent": {
+    "message": "“$NAME$” जवाब नहीं दे रहा।",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "tvSilentShort": {
+    "message": "जवाब नहीं दे रहा"
+  },
+  "why_no_network": {
+    "message": "यह कंप्यूटर घर के नेटवर्क पर नहीं है। Wi-Fi चालू करें या केबल लगाएँ।"
+  },
+  "why_other_network": {
+    "message": "लगता है टीवी किसी दूसरे नेटवर्क पर है। कंप्यूटर और टीवी को एक ही राउटर से जोड़ें।"
+  },
+  "why_vpn": {
+    "message": "VPN घर के नेटवर्क पर कब्ज़ा कर रहा है। उसमें लोकल नेटवर्क की अनुमति दें या उसे बंद करें।"
+  },
+  "why_vpn_or_off": {
+    "message": "टीवी बंद है या VPN बीच में आ रहा है। टीवी जाँचें, फिर VPN में लोकल नेटवर्क की अनुमति दें।"
+  },
+  "why_off": {
+    "message": "कंप्यूटर का नेटवर्क ठीक है। शायद टीवी बंद है या उसका कनेक्शन टूट गया है।"
+  },
+  "needNewApp": {
+    "message": "यह FlingPort एक्सटेंशन से पुराना है। कतार और हाल की साझा सूची के लिए FlingPort अपडेट करें।"
+  },
+  "needNewExt": {
+    "message": "एक्सटेंशन FlingPort से पुराना है। इसे फिर से शुरू करें; यह पंक्ति बनी रहे तो इसे ब्राउज़र में अपडेट करें।"
+  },
+  "restartExt": {
+    "message": "फिर से शुरू करें"
+  },
+  "errQueueFull": {
+    "message": "कतार भर गई है।"
+  },
+  "errGone": {
+    "message": "सूची अभी-अभी बदली है। फिर कोशिश करें।"
+  },
+  "errNoQueue": {
+    "message": "यह टीवी कतार नहीं चला सकता।"
+  },
+  "errNotAllowed": {
+    "message": "FlingPort कंप्यूटर की स्क्रीन पर पूछ रहा है कि इस एक्सटेंशन को अनुमति दें या नहीं। वहाँ “अनुमति दें” दबाएँ।"
+  },
+  "notAllowedTitle": {
+    "message": "इस एक्सटेंशन को अनुमति दें"
+  },
+  "noTv": {
+    "message": "कोई टीवी नहीं चुना"
+  },
+  "ytAsk": {
+    "message": "टीवी पर कास्ट करें?"
+  }
+}

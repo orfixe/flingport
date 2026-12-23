@@ -5,10 +5,10 @@
 # Puts FlingPort's own files for a Linux package into a folder: used by linux/deb/build-deb.sh,
 # linux/make-appimage.sh and the AUR PKGBUILD. The same set as the .run (make-run.sh):
 #   DIR/app/       desktop/*.py (comments stripped), bt_remote.py, mm/, tv-icons.dex, tv-agent.apk,
-#                  tv_adb_howto.webp (from android/res/raw)
+#                  tv_adb_howto.webp, tv_adb_howto_en.webp (from android/res/raw)
 #                  extension/ (the browser extension: chrome/ for "Load unpacked", the Firefox zip)
 #   DIR/bin/       fling, fling-tui (the launchers; a package points them at its app and Python)
-#   DIR/share/     icons (64, 128 px), flingport.desktop + flingport-cast-tab.desktop, the AppStream metainfo
+#   DIR/share/     icons (16 to 128 and 512 px), flingport.desktop + flingport-cast-tab.desktop, the AppStream metainfo
 #   DIR/doc/       LICENSE, NOTICE, CREDITS.md, THIRD-PARTY-NOTICES.md
 #   stage-app.sh DIR
 # tv-icons.dex and tv-agent.apk come from android/assets (committed release builds of
@@ -35,7 +35,7 @@ cp "$REPO/linux/bt_remote.py" "$DIR/app/"
 rm -rf "$DIR/app/mm"
 cp -r "$REPO/desktop/mm" "$DIR/app/mm"
 cp "$REPO/android/assets/tv-icons.dex" "$REPO/android/assets/tv-agent.apk" \
-   "$REPO/android/res/raw/tv_adb_howto.webp" "$DIR/app/"
+   "$REPO"/android/res/raw/tv_adb_howto{,_en}.webp "$DIR/app/"
 # the browser extension, as in the .run: the folder for "Load unpacked" and the Firefox zip
 "$PY" "$REPO/extension/build.py" chrome firefox >/dev/null
 rm -rf "$DIR/app/extension"
@@ -43,8 +43,11 @@ mkdir -p "$DIR/app/extension"
 cp -r "$REPO/extension/dist/chrome" "$DIR/app/extension/"
 cp "$REPO"/extension/dist/fling-firefox-*.zip "$DIR/app/extension/"
 cp "$REPO/linux/fling" "$REPO/linux/fling-tui" "$DIR/bin/"
-cp "$REPO/docs/screenshots/logo.png" "$DIR/share/flingport-64.png"
-cp "$REPO/extension/src/icons/fling-128.png" "$DIR/share/flingport-128.png"
+# icons/ is a hicolor tree: a package copies it to /usr/share/icons
+for n in 16 32 48 64 96 128 512; do
+    f="$REPO/extension/src/icons/fling-$n.png"; [[ $n != 512 ]] || f="$REPO/docs/screenshots/logo.png"
+    install -D -m 644 "$f" "$DIR/share/icons/hicolor/${n}x$n/apps/flingport.png"
+done
 cp "$REPO/linux/io.github.orfixe.flingport.metainfo.xml" "$REPO"/linux/flingport{,-cast-tab}.desktop "$DIR/share/"
 cp "$REPO"/{LICENSE,NOTICE,CREDITS.md,THIRD-PARTY-NOTICES.md} "$DIR/doc/"
 

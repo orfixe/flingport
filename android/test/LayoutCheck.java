@@ -100,6 +100,35 @@ public final class LayoutCheck {
         check("a preset: nothing to ask", !new RemoteLayout().byHand() && !RemoteLayout.preset("compact").byHand() && !h.byHand());
         o.setHidden("link", false);
         check("link shown again", !o.hides("link"));
+        for (String id : RemoteLayout.HIDABLE) {                       // the board's minus, a restart, "Add"
+            RemoteLayout b = RemoteLayout.preset("compact"), was = b.copy();
+            boolean hid = b.hides(id);
+            b.setHidden(id, !hid);
+            b = RemoteLayout.parse(b.toString());
+            check(id + ": kept over a restart", b.hides(id) != hid && b.preset.equals("custom") && b.visible().contains(id) == hid);
+            b.setHidden(id, hid);
+            check(id + ": back in its old place", b.same(was) && b.visible().equals(was.visible()) && b.preset.equals("compact"));
+        }
+
+        // dragged on the picture of the remote: only what is shown moves, a hidden block keeps its place
+        RemoteLayout d2 = new RemoteLayout();
+        d2.setHidden("modes", true);
+        java.util.List<String> seen = d2.visible();
+        check("the link card is last", seen.size() == 8 && seen.get(7).equals("link") && !seen.contains("modes"));
+        seen.remove("volume"); seen.add(0, "volume");
+        d2.arrange(seen);
+        check("volume first, modes second as before", d2.order.get(0).equals("volume") && d2.order.get(1).equals("modes")
+                && d2.order.get(2).equals("apps") && d2.visible().equals(seen) && d2.preset.equals("custom"));
+        seen.remove("link"); seen.add(0, "link");
+        d2.arrange(seen);
+        check("link above", d2.linkAbove && d2.visible().equals(seen) && RemoteLayout.parse(d2.toString()).visible().equals(seen));
+        String kept = d2.toString();
+        d2.arrange(java.util.Arrays.asList("link", "volume", "apps"));
+        check("an incomplete order changes nothing", d2.toString().equals(kept));
+        RemoteLayout only = new RemoteLayout();
+        for (String id : RemoteLayout.BLOCKS) only.setHidden(id, true);
+        only.arrange(only.visible());
+        check("the link card alone", only.visible().size() == 1 && only.order.equals(RemoteLayout.BLOCKS));
 
         System.out.println(checks + " checks, " + failures + " failed");
         if (failures > 0) System.exit(1);

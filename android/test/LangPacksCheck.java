@@ -112,13 +112,14 @@ public final class LangPacksCheck {
         check("speech: Russian chosen", "ru-RU".equals(LangPacks.speechTag("ru", "et-EE")));
         check("speech: English chosen", "en-US".equals(LangPacks.speechTag("en", "ru-RU")));
         check("speech: nothing saved is the phone's own", "fi-FI".equals(LangPacks.speechTag(null, "fi-FI")));
-        // the first run: the detected language is the chosen row; tapping it saves nothing
-        check("first run: the detected row saves nothing", LangPacks.firstRunChoice("auto", "ru", "ru") == null
-                && LangPacks.firstRunChoice(null, "kk", "kk") == null && LangPacks.firstRunChoice("", "en", "en") == null);
-        check("first run: another row saves its code", "de".equals(LangPacks.firstRunChoice("auto", "ru", "de"))
-                && "kk".equals(LangPacks.firstRunChoice("auto", "en", "kk")));
-        check("first run: a language chosen before is kept as a code", "ru".equals(LangPacks.firstRunChoice("ru", "ru", "ru")));
-        check("first run: an unknown phone language shows English, saves nothing", LangPacks.firstRunChoice("auto", sys.apply("et-EE"), "en") == null);
+        // the first run: "As in the system" is the chosen row and saves nothing, a language's row its code
+        check("first run: as in the system saves nothing", LangPacks.firstRunChoice("auto", "auto") == null
+                && LangPacks.firstRunChoice(null, "auto") == null && LangPacks.firstRunChoice("", "auto") == null);
+        check("first run: a language's row saves its code, the phone's own too", "de".equals(LangPacks.firstRunChoice("auto", "de"))
+                && "ru".equals(LangPacks.firstRunChoice(null, "ru")));
+        check("first run: a language chosen before, then as in the system", "auto".equals(LangPacks.firstRunChoice("ru", "auto"))
+                && "ru".equals(LangPacks.firstRunChoice("ru", "ru")));
+        check("only a chosen language stops following the phone", LangPacks.follows(null) && LangPacks.follows("auto") && !LangPacks.follows("en"));
         check("en and ru stay built-in", LangPacks.supported("en") && LangPacks.supported("ru"));
         check("German is supported", LangPacks.supported("de"));
         check("unknown is not supported", !LangPacks.supported("xx"));
@@ -140,7 +141,7 @@ public final class LangPacksCheck {
 
         Path ljava = Path.of("src/app/fling/L.java");
         check("L.java is readable", Files.isRegularFile(ljava));
-        String src = Files.readString(ljava, StandardCharsets.UTF_8);
+        String src = Files.readString(ljava, StandardCharsets.UTF_8).replaceAll("\"\\s*\\+\\s*\"", "");     // a phrase over several lines is one
         Set<String> russian = new HashSet<>();
         Set<String> english = new HashSet<>();
         Matcher em = E.matcher(src);

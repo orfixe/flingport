@@ -91,11 +91,14 @@ public class RemoteWidget extends AppWidgetProvider {
     private static final int LOOK_MS = 1500;
     /** The app's whole list of a TV's tiles is kept for the widgets up to this many. */
     private static final int APPS_KEPT = 24;
-    private static final int[][] KEYS = {
-            {R.id.w_power, Atv.POWER}, {R.id.w_left, Atv.LEFT}, {R.id.w_up, Atv.UP}, {R.id.w_ok, Atv.OK},
-            {R.id.w_down, Atv.DOWN}, {R.id.w_right, Atv.RIGHT}, {R.id.w_back, Atv.BACK}, {R.id.w_home, Atv.HOME},
-            {R.id.w_voldown, Atv.VOL_DOWN}, {R.id.w_play, Atv.PLAY_PAUSE}, {R.id.w_volup, Atv.VOL_UP},
-            {R.id.w_rew, Atv.REWIND}, {R.id.w_fwd, Atv.FFWD}};
+    private static final int[][] KEYS = {                       // the view, its key, its icon
+            {R.id.w_power, Atv.POWER, R.drawable.ic_w_power}, {R.id.w_left, Atv.LEFT, R.drawable.ic_w_left},
+            {R.id.w_up, Atv.UP, R.drawable.ic_w_up}, {R.id.w_ok, Atv.OK, R.drawable.ic_w_ok},
+            {R.id.w_down, Atv.DOWN, R.drawable.ic_w_down}, {R.id.w_right, Atv.RIGHT, R.drawable.ic_w_right},
+            {R.id.w_back, Atv.BACK, R.drawable.ic_w_back}, {R.id.w_home, Atv.HOME, R.drawable.ic_w_home},
+            {R.id.w_voldown, Atv.VOL_DOWN, R.drawable.ic_w_voldown}, {R.id.w_play, Atv.PLAY_PAUSE, R.drawable.ic_w_play},
+            {R.id.w_volup, Atv.VOL_UP, R.drawable.ic_w_volup}, {R.id.w_rew, Atv.REWIND, R.drawable.ic_w_rew},
+            {R.id.w_fwd, Atv.FFWD, R.drawable.ic_w_fwd}};
 
     /** FlingPort is on screen: it holds the remote session, so the keys of the widgets for its TV go through it. */
     static volatile Atv foregroundAtv;
@@ -114,16 +117,53 @@ public class RemoteWidget extends AppWidgetProvider {
         if (appCtx != null) refresh(appCtx);                          // the name is back in place of "didn't go"
     };
 
+    /** A key that didn't go shows "!" in its place for this long, ms, on a widget with no line of text. */
+    private static final long FAIL_MS = 2000;
+    /** {widget, key} of the tap this thread is at work for; key 0: a tile or the status. */
+    private static final ThreadLocal<int[]> tapOf = new ThreadLocal<>();
+
+    private static final List<android.widget.Toast> told = new ArrayList<>();      // main thread
+
     /** The key didn't go: say why where the name is, and in the log. */
-    private static void say(Context app, String host, String why) {
+    private static void say(Context app, String host, String why) { say(app, host, why, null); }
+
+    /** whole: more than the status line has room for, said by a message whichever widget it was; null:
+     *  a message only when the widget tapped has no such line. */
+    private static void say(Context app, String host, String why, String whole) {
         Diag.log("widget", "not sent: " + why);
         SharedPreferences.Editor e = prefs(app).edit();
         passing(app, e, host, why, SAY_MS);
+        final int[] tap = tapOf.get();
+        final boolean line = tap == null || tap[0] == 0 || line(app, tap[0]);
+        if (!line && tap[1] != 0) {
+            e.putString("w_fail", WidgetState.fail(tap[0], tap[1], System.currentTimeMillis()));
+            main.postDelayed(() -> refresh(app), FAIL_MS + 100);
+        }
         e.apply();
         refresh(app);
-        if (!named(app)) main.post(() -> android.widget.Toast.makeText(app, why, android.widget.Toast.LENGTH_SHORT).show());
+        final String text = whole != null ? whole : line ? null : why;      // Android 13+: seen only with notifications allowed, the "!" always
+        if (text != null) main.post(() -> {
+            for (android.widget.Toast t : told) t.cancel();            // the next tap's message, not a queue of the same
+            told.clear();
+            for (String part : WidgetState.toasts(text)) {
+                android.widget.Toast t = android.widget.Toast.makeText(app, part,
+                        part.length() > 30 ? android.widget.Toast.LENGTH_LONG : android.widget.Toast.LENGTH_SHORT);
+                told.add(t);
+                t.show();
+            }
+        });
         main.removeCallbacks(close);
         main.postDelayed(close, SAY_MS + 500);
+    }
+
+    /** The TV doesn't answer: "Не отвечает" where the name is. When it is the phone's network, a message
+     *  says so and what to do; else one names the TV, if the widget itself has no line for it. */
+    private static void away(Context app, String host) {
+        String why = Lan.why(host), name = savedTvs(app).get(host);
+        boolean net = why != null && !why.equals(L.t(Lan.TV_OFF));
+        int[] tap = tapOf.get();
+        boolean line = tap == null || tap[0] == 0 || line(app, tap[0]);
+        say(app, host, L.t("Не отвечает"), net ? why : line ? null : L.f("%s не отвечает", name == null ? L.t("ТВ") : name));
     }
 
     /** The press shows at once, in the status line; the TV's own answer (on, off, the level) comes after it. */
@@ -179,6 +219,12 @@ public class RemoteWidget extends AppWidgetProvider {
         return out;
     }
 
+    /** Which of the widgets this receiver is, or -1. */
+    static int kindOf(ComponentName who) {
+        for (int k = 0; k < ALL.length; k++) if (ALL[k].getName().equals(who.getClassName())) return k;
+        return -1;
+    }
+
     /** Which of the widgets this one is, or -1: not ours, or not placed. */
     static int kindOf(Context c, int id) {
         try {
@@ -190,6 +236,7 @@ public class RemoteWidget extends AppWidgetProvider {
     }
 
     static int layoutOf(int kind) { return LAYOUTS[kind]; }
+    static boolean has(int kind) { return kind >= 0 && kind < LAYOUTS.length; }
 
     private static int kind(int layout) {
         for (int k = 0; k < LAYOUTS.length; k++) if (LAYOUTS[k] == layout) return k;
@@ -320,14 +367,30 @@ public class RemoteWidget extends AppWidgetProvider {
         }
     }
 
-    /** A widget with the TV's name is placed: the reason shows there. The others have no line of text. */
-    private static boolean named(Context c) {
-        try {
-            AppWidgetManager m = AppWidgetManager.getInstance(c);
-            for (Class<?> k : new Class<?>[]{RemoteWidget.class, Strip.class, Pad.class, Media.class})
-                if (m.getAppWidgetIds(new ComponentName(c, k)).length > 0) return true;
-            return false;
-        } catch (Exception e) { return true; }
+    /** Does this widget, at the size it has, show the status line (where the reason is said)? */
+    private static boolean line(Context c, int id) {
+        int kind = kindOf(c, id);
+        if (kind < 0) return true;
+        Bundle o = AppWidgetManager.getInstance(c).getAppWidgetOptions(id);
+        boolean flat = c.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;   // as views() has the two
+        int w = o == null ? 0 : o.getInt(flat ? AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH : AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH);
+        int h = o == null ? 0 : o.getInt(flat ? AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT : AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT);
+        return statusFits(shape(LAYOUTS[kind], w, h), w, h, c.getResources().getConfiguration().fontScale);
+    }
+
+    /** The layout a widget takes in the room it has. */
+    private static int shape(int layout, int w, int h) {
+        if (layout != R.layout.widget_remote && layout != R.layout.widget_strip) return layout;
+        if (WidgetState.strip(layout == R.layout.widget_strip, h)) return R.layout.widget_strip;
+        return WidgetState.narrow(w) ? R.layout.widget_square : R.layout.widget_remote;
+    }
+
+    /** Is there room for the status line? Four layouts have one at all. */
+    private static boolean statusFits(int layout, int w, int h, float font) {
+        if (layout == R.layout.widget_strip) return !(h > 0 && h < 60 * font) && !(w > 0 && w < 220);
+        if (layout == R.layout.widget_pad) return !(h > 0 && h < 200);
+        if (layout == R.layout.widget_media) return !(h > 0 && h < 112);
+        return layout == R.layout.widget_remote;
     }
 
     private static boolean placed(Context c) {
@@ -532,6 +595,12 @@ public class RemoteWidget extends AppWidgetProvider {
         return i;
     }
 
+    /** The widget a tap came from, or 0. */
+    private static int widgetOf(Intent i) {
+        try { return i.getData() == null ? 0 : Integer.parseInt(i.getData().getSchemeSpecificPart()); }
+        catch (NumberFormatException e) { return 0; }
+    }
+
     private static final int PI = PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT;
 
     /** w, h: the room the launcher gives, dp (0: unknown). A tall widget squeezed into one row becomes
@@ -539,10 +608,7 @@ public class RemoteWidget extends AppWidgetProvider {
      *  f: how this widget is set up; id: its number (0: a picture, -1: the setup screen's own). */
     static RemoteViews views(Context c, int layout, int w, int h, Shown s, WidgetPrefs f, int id) {
         final int kind = kind(layout);                                // what was placed, whatever shape it takes below
-        if (layout == R.layout.widget_remote || layout == R.layout.widget_strip) {
-            if (WidgetState.strip(layout == R.layout.widget_strip, h)) layout = R.layout.widget_strip;
-            else layout = WidgetState.narrow(w) ? R.layout.widget_square : R.layout.widget_remote;
-        }
+        layout = shape(layout, w, h);
         final String host = s.gone ? null : s.host;
         final String pin = f.pinned() ? s.host : null;
         final String st = s.status(c, f.showLink, f.showApp);
@@ -551,7 +617,7 @@ public class RemoteWidget extends AppWidgetProvider {
         {                                                             // a view this layout doesn't have is skipped
             v.setTextViewText(R.id.w_name, s.name);
             v.setTextViewText(R.id.w_status, st);
-            v.setTextViewText(R.id.w_volnum, s.level());
+            v.setTextViewText(R.id.w_volnum, number(s, layout, w));
             final int dot = s.dot == WidgetState.ONLINE && s.power == 0 ? WidgetState.UNKNOWN : s.dot;      // on standby: there, but not lit
             v.setInt(R.id.w_dot, "setColorFilter", c.getColor(dot == WidgetState.ONLINE ? R.color.widget_on
                     : dot == WidgetState.OFFLINE ? R.color.widget_off : R.color.widget_unknown));
@@ -564,13 +630,10 @@ public class RemoteWidget extends AppWidgetProvider {
             boolean compact = w > 0 && w < 150;
             int sp = compact ? 12 : layout == R.layout.widget_square ? 14 : 16;
             v.setTextViewTextSize(R.id.w_volnum, android.util.TypedValue.COMPLEX_UNIT_SP, sp);
-            if (compact && !s.silent() && !s.muted) v.setTextViewText(R.id.w_volnum, WidgetState.percent(s.vol, s.max) + "%");
         }
         if (layout == R.layout.widget_apps)
             for (int[] tile : TILES) v.setViewVisibility(tile[2], f.compact || h > 0 && h < 62 ? View.GONE : View.VISIBLE);
-        boolean hideStatus = low || tight || st.isEmpty()
-                || layout == R.layout.widget_pad && h > 0 && h < 200
-                || layout == R.layout.widget_media && h > 0 && h < 112;
+        boolean hideStatus = st.isEmpty() || !statusFits(layout, w, h, c.getResources().getConfiguration().fontScale);
         boolean level = f.showVol || !WidgetPrefs.has(kind, WidgetPrefs.O_VOL);     // the volume widgets are their level
         v.setViewVisibility(R.id.w_status, hideStatus ? View.GONE : View.VISIBLE);
         v.setViewVisibility(R.id.w_dot, hideStatus || !f.showLink && !s.gone ? View.GONE : View.VISIBLE);
@@ -580,8 +643,8 @@ public class RemoteWidget extends AppWidgetProvider {
             v.setViewVisibility(R.id.w_volnum, low || tight || !level ? View.GONE : View.VISIBLE);
             v.setViewVisibility(R.id.w_name, tight || !f.showName ? View.GONE : View.VISIBLE);
         } else {
-            if (!level) v.setViewVisibility(R.id.w_volnum, View.GONE);
-            if (!f.showName) v.setViewVisibility(R.id.w_name, View.GONE);
+            v.setViewVisibility(R.id.w_volnum, level ? View.VISIBLE : View.GONE);
+            v.setViewVisibility(R.id.w_name, f.showName ? View.VISIBLE : View.GONE);
         }
         if (f.compact) {                                              // denser: no labels (above), smaller words
             v.setTextViewTextSize(R.id.w_name, android.util.TypedValue.COMPLEX_UNIT_SP, strip ? 12 : 15);
@@ -594,20 +657,20 @@ public class RemoteWidget extends AppWidgetProvider {
         // it plays, so the icon is the one for both.
         final int slot = !WidgetPrefs.has(kind, WidgetPrefs.O_SLOT) || f.slot.equals("play") ? Atv.PLAY_PAUSE
                 : f.slot.equals("mute") ? Atv.MUTE : Atv.HOME;
-        if (slot != Atv.PLAY_PAUSE) v.setImageViewResource(R.id.w_play, slot == Atv.MUTE ? R.drawable.ic_w_mute : R.drawable.ic_w_home);
-        if (!f.power && WidgetPrefs.has(kind, WidgetPrefs.O_POWER)) {
-            v.setViewVisibility(R.id.w_power, View.GONE);
-            if (Build.VERSION.SDK_INT >= 31 && layout == R.layout.widget_remote)       // the key beside it ends the row now
-                v.setViewLayoutMargin(R.id.w_play, RemoteViews.MARGIN_END, 0, android.util.TypedValue.COMPLEX_UNIT_DIP);
+        // the launcher puts these views over the last ones: what an earlier state changed must be said again
+        final boolean power = f.power || !WidgetPrefs.has(kind, WidgetPrefs.O_POWER);
+        v.setViewVisibility(R.id.w_power, power ? View.VISIBLE : View.GONE);
+        if (Build.VERSION.SDK_INT >= 31 && layout == R.layout.widget_remote)           // without it the key beside it ends the row
+            v.setViewLayoutMargin(R.id.w_play, RemoteViews.MARGIN_END, power ? 8 : 0, android.util.TypedValue.COMPLEX_UNIT_DIP);
+        if (kind == WidgetPrefs.MEDIA) {
+            v.setViewVisibility(R.id.w_rew, f.seek ? View.VISIBLE : View.GONE);
+            v.setViewVisibility(R.id.w_fwd, f.seek ? View.VISIBLE : View.GONE);
         }
-        if (!f.seek && kind == WidgetPrefs.MEDIA) {
-            v.setViewVisibility(R.id.w_rew, View.GONE);
-            v.setViewVisibility(R.id.w_fwd, View.GONE);
+        if (kind == WidgetPrefs.PAD) {                                // hidden, their places stay: the cross keeps its shape
+            v.setViewVisibility(R.id.w_back, f.nav ? View.VISIBLE : View.INVISIBLE);
+            v.setViewVisibility(R.id.w_home, f.nav ? View.VISIBLE : View.INVISIBLE);
         }
-        if (!f.nav && kind == WidgetPrefs.PAD) {                      // their places stay: the cross keeps its shape
-            v.setViewVisibility(R.id.w_back, View.INVISIBLE);
-            v.setViewVisibility(R.id.w_home, View.INVISIBLE);
-        }
+        if (w > 0 && h > 0) words(c, v, layout, w, h, s, f, !hideStatus, level && !(strip && (low || tight)), strip && WidgetState.stripPlay(w));
         PendingIntent open = s.gone ? PendingIntent.getActivity(c, 3,                    // its TV is gone: a tap asks which one now
                 new Intent(c, WidgetConfigActivity.class).setData(android.net.Uri.parse("fling-widget:" + id))
                         .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PI)
@@ -616,10 +679,12 @@ public class RemoteWidget extends AppWidgetProvider {
         PendingIntent look = host == null ? open : PendingIntent.getBroadcast(c, 1,     // a tap on the status: look now
                 tap(c, A_LOOK, id, pin).putExtra("asked", true), PI);
         if (layout == R.layout.widget_volume || layout == R.layout.widget_square) {     // the number is the only text there
-            if (s.silent()) v.setTextViewText(R.id.w_volnum, "—");
+            String loud = number(s, layout, w);
+            v.setContentDescription(R.id.w_volnum, host == null ? s.name : !s.silent() ? L.t("Громкость") + ": " + loud
+                    : L.f("%s. Нажмите, чтобы проверить связь с этим ТВ.", st.isEmpty() ? s.name : st));
             v.setOnClickPendingIntent(R.id.w_volnum, look);
         }
-        if (layout == R.layout.widget_apps) tiles(c, v, s, open, f, id, pin);
+        if (layout == R.layout.widget_apps) tiles(c, v, s, open, f, id, pin, w, h);
         v.setOnClickPendingIntent(android.R.id.background, open);
         v.setOnClickPendingIntent(R.id.w_name, open);
         v.setOnClickPendingIntent(R.id.w_status, look);
@@ -637,14 +702,118 @@ public class RemoteWidget extends AppWidgetProvider {
                 v.setContentDescription(R.id.w_name, s.name);
             }
         }
+        final int failed = id > 0 ? WidgetState.failed(prefs(c).getString("w_fail", null), id, System.currentTimeMillis(), FAIL_MS) : 0;
         boolean ours = Guard.genuine(c);                              // a repacked copy sends nothing, as in the app
         for (int[] key : KEYS) {
             final int code = key[0] == R.id.w_play ? slot : key[1];
             v.setContentDescription(key[0], says(code));
+            v.setImageViewResource(key[0], code == failed ? R.drawable.ic_w_fail : code == key[1] ? key[2]
+                    : code == Atv.MUTE ? R.drawable.ic_w_mute : R.drawable.ic_w_home);
             v.setOnClickPendingIntent(key[0], host == null || !ours ? open : PendingIntent.getBroadcast(c, 100 + code,
                     tap(c, A_KEY, id, pin).putExtra("code", code), PI));
         }
         return v;
+    }
+
+    /** The level in words. The volume widgets have no other text: there "?" says it isn't known (not a dash:
+     *  between "−" and "+" it would be one more sign); a TV that is off has none to tell. */
+    private static String number(Shown s, int layout, int w) {
+        if (layout != R.layout.widget_volume && layout != R.layout.widget_square) return s.level();
+        if (s.silent()) return s.power == 0 && s.dot == WidgetState.ONLINE ? "" : "?";
+        return s.muted || w <= 0 || w >= 150 ? s.level() : WidgetState.percent(s.vol, s.max) + "%";
+    }
+
+    private static void size(RemoteViews v, int id, float dp, int lines) {
+        v.setTextViewTextSize(id, android.util.TypedValue.COMPLEX_UNIT_DIP, dp);
+        v.setInt(id, "setMaxLines", lines);
+    }
+
+    /** Every word whole in the room it has at this size: smaller letters, a second line, and last what can be
+     *  spared goes. The rooms are the layouts' own numbers (res/layout/widget_*.xml), dp. */
+    private static void words(Context c, RemoteViews v, int layout, int w, int h, Shown s, WidgetPrefs f, boolean status, boolean num, boolean play) {
+        final float font = c.getResources().getConfiguration().fontScale;
+        final String level = number(s, layout, w);
+        String st = status ? s.status(c, f.showLink, f.showApp) : "";
+        final boolean bar = !s.silent();
+        if (layout == R.layout.widget_volume || layout == R.layout.widget_square) {
+            boolean square = layout == R.layout.widget_square;
+            float room = (w - (square ? 16 : 14)) * 1.25f / 3.25f - 1, tall = (square ? (h - 24) / 2f : h - 14) - (bar ? 12 : 1);
+            int lines = s.muted ? 2 : 1;
+            size(v, R.id.w_volnum, WidgetText.size(c, level, true, lines, room, tall, (w < 150 ? 12 : square ? 14 : 16) * font), lines);
+            return;
+        }
+        float col, row, gap = 5, most = f.compact ? 15 : 18, second = f.compact ? 12 : 14, beside = 14;      // beside: the dot
+        if (layout == R.layout.widget_strip) {
+            col = w - 14 - 48 - 8 - 96 - (play ? 48 : 0);
+            row = h - 14;
+            gap = bar ? 12 : 1;
+            most = f.compact ? 12 : 14;
+            second = f.compact ? 11 : 12;
+            beside = 11;
+        } else if (layout == R.layout.widget_remote) {
+            col = w - 16 - 116 - 18;
+            row = (h - 24) / 2f;
+            float mid = w - 16 - 104, high = row - (bar ? 15 : 1);
+            float n = WidgetText.size(c, level, true, 1, mid * 0.6f, high, 16 * font);
+            size(v, R.id.w_volnum, n, 1);
+            String label = L.t("Громкость");
+            float left = mid - WidgetText.width(c, level, true, n) - 6;
+            if (WidgetText.fits(c, label, false, 1, left, high, 9)) size(v, R.id.w_vollabel, WidgetText.size(c, label, false, 1, left, high, 13 * font), 1);
+            else v.setViewVisibility(R.id.w_vollabel, View.GONE);
+            num = false;                                              // it isn't in the row with the name
+        } else if (layout == R.layout.widget_media) {
+            col = w - 16 - 18;
+            row = (h - 22) * 0.8f / 1.8f;
+            if (num && !level.isEmpty()) {
+                float n = WidgetText.size(c, level, true, 2, col * 0.4f, row, 16 * font);
+                size(v, R.id.w_volnum, n, 2);
+                v.setInt(R.id.w_volnum, "setMaxWidth", Math.round(col * 0.4f * c.getResources().getDisplayMetrics().density));
+                col -= Math.min(col * 0.4f, WidgetText.width(c, level, true, n)) + 10;
+            }
+            num = false;
+        } else if (layout == R.layout.widget_pad) {
+            col = w - 16 - 64 - 18;
+            row = (h - 24) * 0.9f / 3.9f;
+        } else return;
+        if (level.isEmpty()) v.setViewVisibility(R.id.w_volnum, View.GONE);         // its margins with it
+        num &= !level.isEmpty();
+        if (num && row - gap < 28) {                                 // no room for a second line of letters one can read
+            num = false;
+            v.setViewVisibility(R.id.w_volnum, View.GONE);
+        }
+        final boolean outside = s.line == null && s.dot == WidgetState.ONLINE;      // an app's name: may end with "…"
+        boolean name = f.showName;
+        boolean two = num || !st.isEmpty();
+        float top = two ? (row - gap) * 0.56f : row - gap;            // the empty second row keeps its margin
+        final float free = col - beside - (num ? WidgetText.width(c, level, true, 9) + 6 : 0);
+        if (!st.isEmpty() && (outside ? free < 48 && !WidgetText.fits(c, st, false, 1, free, 99, 10)
+                : !WidgetText.fits(c, st, false, 2, free, row - gap - (name ? top : 0), 9))) {
+            if (s.line != null) name = false;                         // what to do about the TV matters more than its name
+            else st = "";                                             // the dot says it
+            v.setViewVisibility(R.id.w_name, name ? View.VISIBLE : View.GONE);
+            v.setViewVisibility(R.id.w_status, st.isEmpty() ? View.GONE : View.VISIBLE);
+            two = num || !st.isEmpty();
+            if (!two) top = row - gap - 8;                            // the dot stays under the name
+        }
+        if (name) {
+            // a TV's own name may end with "…"; FlingPort's own words may not
+            final boolean own = s.host == null || s.name.equals(L.t("ТВ"));
+            final int lines = own ? 2 : 1;
+            float n = WidgetText.size(c, s.name, true, lines, own ? col : 1000, top, most * font);
+            if (!own) n = Math.max(Math.min(n, 13), WidgetText.size(c, s.name, true, 1, col, top, n));
+            size(v, R.id.w_name, n, lines);
+        } else top = 0;
+        if (!two) return;
+        float under = row - gap - top, across = col - (st.isEmpty() ? 0 : beside);
+        if (num) {
+            float n = WidgetText.size(c, level, true, 1, st.isEmpty() ? col - beside - 6 : across * 0.45f, under, second * font);
+            size(v, R.id.w_volnum, n, 1);
+            across -= WidgetText.width(c, level, true, n) + 6;
+        }
+        if (!st.isEmpty()) {
+            float n = WidgetText.size(c, st, false, outside ? 1 : 2, across, under, second * font);
+            size(v, R.id.w_status, outside ? Math.max(n, Math.min(second * font, 10)) : n, outside ? 1 : 2);
+        }
     }
 
     /** The tiles of a TV as the app last showed them (MainActivity.buildApps): the app's own TV's
@@ -699,8 +868,17 @@ public class RemoteWidget extends AppWidgetProvider {
         } catch (org.json.JSONException ignored) {}
     }
 
-    private static void tiles(Context c, RemoteViews v, Shown s, PendingIntent open, WidgetPrefs f, int id, String pin) {
-        v.setTextViewText(R.id.w_empty, s.gone ? s.line : L.t("Приложения появятся, когда вы откроете FlingPort"));
+    private static void tiles(Context c, RemoteViews v, Shown s, PendingIntent open, WidgetPrefs f, int id, String pin, int w, int h) {
+        // a small widget has no room for the sentence: the shortest that says what to do
+        String wait = L.t("Список приложений появится после связи с ТВ.");
+        String[] say = s.gone ? new String[]{s.line} : s.host == null ? new String[]{L.t("Выберите ТВ")}
+                : s.dot == WidgetState.OFFLINE ? new String[]{L.t("ТВ не отвечает.") + " " + wait, L.t("ТВ не отвечает")}
+                : new String[]{wait, L.t("Откройте FlingPort")};
+        float ew = w <= 0 ? 236 : w - 30, eh = h <= 0 ? 34 : h - 20, scale = c.getResources().getConfiguration().fontScale;
+        String line = say[say.length - 1];
+        for (int i = say.length - 1; i >= 0; i--) if (WidgetText.fits(c, say[i], false, 4, ew, eh, 10)) line = say[i];
+        v.setTextViewText(R.id.w_empty, line);
+        size(v, R.id.w_empty, WidgetText.size(c, line, false, 4, ew, eh, 14 * scale), 4);
         v.setViewVisibility(R.id.w_empty, s.tiles.isEmpty() ? android.view.View.VISIBLE : android.view.View.GONE);
         v.setOnClickPendingIntent(R.id.w_empty, open);
         String mode = f.theme.equals("app") ? Ui.theme(c) : f.theme;
@@ -719,6 +897,7 @@ public class RemoteWidget extends AppWidgetProvider {
             }
             v.setImageViewBitmap(TILES[i][1], b != null ? b : letter(colors, t[0]));
             v.setTextViewText(TILES[i][2], t[0]);
+            if (w > 0) size(v, TILES[i][2], Math.max(8, WidgetText.size(c, t[0], false, 1, (w - 16f) / Math.min(TILES.length, s.tiles.size()) - 9, 40, 11 * scale)), 1);
             v.setContentDescription(TILES[i][0], t[0]);
             // the app's tiles: by their place, as ever; this widget's own apps: the app itself goes with the tap
             Intent go = f.apps.isEmpty() ? tap(c, A_APP, id, pin).putExtra("tile", i) : tap(c, A_OPEN, id, pin).putExtra("app", t);
@@ -925,13 +1104,15 @@ public class RemoteWidget extends AppWidgetProvider {
         if (A_KEY.equals(a)) pressed(app, host, code);
         final android.content.BroadcastReceiver.PendingResult done = r.goAsync();                         // the network is never touched on the main thread
         final long at = SystemClock.elapsedRealtime();
+        final int[] tap = {widgetOf(i), code};
         new Thread(() -> {
+            tapOf.set(tap);
             try {
                 if (A_KEY.equals(a)) press(app, host, code, at);
                 else if (tiles != null) start(app, host, tiles.get(tile), at);
                 else if (open != null) start(app, host, open, at);
                 else if (alarm) lookAll(app, all, at);
-                else look(app, host, true);
+                else look(app, host, true, true);
             } catch (Exception e) {
                 Diag.log("widget", a + ": " + e);
             } finally {
@@ -946,19 +1127,24 @@ public class RemoteWidget extends AppWidgetProvider {
         for (String h : hosts) {
             long spent = SystemClock.elapsedRealtime() - from;
             if (spent > 6500) { Diag.log("widget", "no time left to look for " + h); break; }
-            look(app, h, spent < 2500);
+            look(app, h, spent < 2500, false);
         }
     }
 
-    /** whole: also ask it what is on and how loud (up to 5 s more); else only whether it is there. */
-    private static synchronized void look(Context app, String host, boolean whole) throws InterruptedException {
+    /** whole: also ask it what is on and how loud (up to 5 s more); else only whether it is there.
+     *  asked: the person tapped for it and is told why there is no answer. */
+    private static synchronized void look(Context app, String host, boolean whole, boolean asked) throws InterruptedException {
         if (new IrRemote(app).handles(host)) return;                  // IR: no network, nothing to look for
-        if (!lan(app)) { refresh(app); return; }
+        if (!lan(app)) {
+            if (asked) say(app, host, L.t("Нет Wi-Fi"), L.t(Lan.NO_WIFI)); else refresh(app);
+            return;
+        }
         Atv fg = foregroundAtv;                       // FlingPort is on screen with this TV: it tells by itself (learn)
         if (fg != null && ofApp(app, host)) { mark(app, host, there(fg.links, host)); return; }
         final Atv s = session(app, host);
         boolean on = there(s.links, host);
         mark(app, host, on);
+        if (!on && asked) away(app, host);
         if (!on || !whole) return;
         final long from = SystemClock.elapsedRealtime();
         String tv = behind(app, host, true);
@@ -1013,7 +1199,7 @@ public class RemoteWidget extends AppWidgetProvider {
         long now = SystemClock.elapsedRealtime();
         boolean ok = tva.step(tv, code);
         Diag.log("widget", "key " + code + " to the TV behind it" + (ok ? "" : ": no answer") + ", " + (SystemClock.elapsedRealtime() - now) + " ms");
-        if (!ok) { say(app, host, L.t("Не отвечает")); return true; }
+        if (!ok) { away(app, host); return true; }
         learnBehind(app, host, tv);
         sent(app, code);
         return true;
@@ -1096,7 +1282,7 @@ public class RemoteWidget extends AppWidgetProvider {
         }
         Atv fg = foregroundAtv;                       // FlingPort is on screen with this TV: its own session
         if (fg != null && ofApp(app, host)) { fg.key(host, code); return; }   // the app says "sent" itself; another TV: the widget's own session
-        if (!lan(app)) { say(app, host, L.t("Нет Wi-Fi")); return; }  // mobile data only: the TV can't be there
+        if (!lan(app)) { say(app, host, L.t("Нет Wi-Fi"), L.t(Lan.NO_WIFI)); return; }  // mobile data only: the TV can't be there
         if (volumeBehind(app, host, code)) return;
         final long now = SystemClock.elapsedRealtime();
         final Long last;
@@ -1112,7 +1298,7 @@ public class RemoteWidget extends AppWidgetProvider {
                     off.wake(host);
                     say(app, host, L.t("Включаю…"));
                     Thread.sleep(1000);
-                } else say(app, host, L.t("Не отвечает"));
+                } else away(app, host);
                 return;
             }
         }
@@ -1151,11 +1337,11 @@ public class RemoteWidget extends AppWidgetProvider {
      *  debugging if this TV already allowed the phone; an app's own link over the paired remote. */
     private static synchronized void start(Context app, String host, String[] tile, long at) throws Exception {
         if (WidgetState.late(at, SystemClock.elapsedRealtime())) return;
-        if (!lan(app)) { say(app, host, L.t("Нет Wi-Fi")); return; }
+        if (!lan(app)) { say(app, host, L.t("Нет Wi-Fi"), L.t(Lan.NO_WIFI)); return; }
         final Atv s = session(app, host);
         boolean on = there(s.links, host);
         mark(app, host, on);
-        if (!on) { say(app, host, L.t("Не отвечает")); return; }
+        if (!on) { away(app, host); return; }
         final String link = tile[1], pkg = tile[2];
         boolean left = false;
         String how = "link";
@@ -1167,7 +1353,7 @@ public class RemoteWidget extends AppWidgetProvider {
             if (pkg.matches("[A-Za-z][\\w]*(\\.[\\w]+)+")) try {
                 how = "adb";
                 if (adb == null) adb = new Adb(app);
-                String out = adb.shellQuiet(host, MainActivity.launchCommand(pkg));
+                String out = adb.shellQuiet(host, TvApps.launchCommand(pkg));
                 left = out != null && out.contains("Starting:") && !out.contains("Error");
             } catch (Exception e) { Diag.log("widget", "adb: " + e); }
             if (!left && s.paired(host) && WidgetState.ownLink(link)) {

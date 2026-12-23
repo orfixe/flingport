@@ -1,5 +1,8 @@
 *.sh text eol=lf
 linux/fling text eol=lf
+linux/fling-tui text eol=lf
+linux/*.desktop text eol=lf
 linux/deb/* text eol=lf
 linux/appimage/AppRun text eol=lf
 linux/aur/PKGBUILD text eol=lf
+desktop/tests/data/ytdlp-* -text

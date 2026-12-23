@@ -10,6 +10,7 @@
 #   fling quit       exit
 #   fling help       how-to-use guide
 #   fling tui ...    terminal controller (fling-tui)
+#   fling uninstall  remove FlingPort from this computer (your settings stay)
 #
 # linux/install.sh puts this in ~/.local/bin with the app in ~/.local/share/fling. A system package or
 # an AppImage starts it with FLING_APP_DIR / FLING_PYTHON pointing at its own copy, and FLING_LAUNCHER
@@ -27,10 +28,31 @@ case "${1:-}" in
        exec "$tui" "$@" ;;
   live-diagnose)               # it measures the Windows app's own LIVE window
        echo "fling: LIVE diagnostics is only in Flingport for Windows." >&2; exit 1 ;;
+  uninstall)
+       # a package is removed the way it was installed; this script removes linux/install.sh's copy only
+       if [[ -n ${FLING_APP_DIR:-} ]]; then
+           if [[ -n ${APPIMAGE:-} ]]; then echo "This FlingPort is one file. To remove it, delete $APPIMAGE" >&2
+           else echo "Remove this FlingPort with the package manager that installed it, for example: sudo apt remove flingport" >&2; fi
+           exit 1
+       fi
+       [[ -f $APP_DIR/uninstall.sh ]] || { echo "Run the installer with --uninstall: bash Flingport-Setup-*-linux.run --uninstall" >&2; exit 1; }
+       exec bash "$APP_DIR/uninstall.sh" --uninstall ;;
   -h|--help) sed -n "s/^#   fling/fling/p" "$SELF"; exit ;;
 esac
 LOG="$HOME/.cache/fling"          # the app's own log folder (fling_platform.CACHE)
-mkdir -p "$LOG"
+( umask 077; mkdir -p "$LOG" )
+# A system upgrade that brings a newer Python (3.13 → 3.14) leaves FlingPort's own parts behind in the old
+# one's folder: it ended right after the click, with the reason only in the log
+if [[ -z ${FLING_PYTHON:-} ]]; then
+    real="$(readlink -f "$PY")"; name="$(basename "$real")"
+    if [[ ! -x $real || ( $name == python3.* && ! -d ${PY%/bin/python}/lib/$name ) ]]; then
+        why="This computer's Python was updated, and FlingPort has to be set up for it again. Run the FlingPort installer once more: https://github.com/orfixe/flingport/releases/latest  Your settings stay."
+        [[ -x $PY || -L $PY ]] || why="FlingPort is not installed completely. Run the FlingPort installer once more: https://github.com/orfixe/flingport/releases/latest"
+        echo "$why" >&2
+        [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]] && command -v notify-send >/dev/null && notify-send -a FlingPort "FlingPort" "$why"
+        exit 1
+    fi
+fi
 # FLING_FOREGROUND (the AppImage): Python stays this process, the image is unmounted when it ends
 [[ -n ${FLING_FOREGROUND:-} ]] && exec "$PY" "$APP" "${1:-show}" "${@:2}" >>"$LOG/app.log" 2>&1
 # first instance stays in background; later calls just pass the command on

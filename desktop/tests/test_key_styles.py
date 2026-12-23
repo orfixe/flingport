@@ -100,12 +100,11 @@ class StylePickerTest(M.Base):
         F.save_conf = lambda c: saved.append(dict(c))
         try:
             pick = page.style
-            self.assertIsInstance(pick, LY.StylePicker)
             i = list(LY.STYLES).index("glass")
             from PyQt6.QtCore import Qt
             from PyQt6.QtTest import QTest
             page.show()
-            QTest.mouseClick(pick, Qt.MouseButton.LeftButton, pos=pick._rect(i).center().toPoint())
+            QTest.mouseClick(pick.b[i], Qt.MouseButton.LeftButton)
             self.assertEqual(F.T.key_style, "glass")
             self.assertEqual(saved[-1].get("keys_style"), "glass")
             page.default()

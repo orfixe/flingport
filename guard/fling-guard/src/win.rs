@@ -176,6 +176,19 @@ fn file_key(path: &str) -> Option<(u64, std::time::SystemTime)> {
     Some((md.len(), md.modified().ok()?))
 }
 
+/// The setup's SHA-256 in a release's list. A release calls it `Flingport-Setup-<v>.exe`; the updater
+/// keeps it as `Fling-Setup-<v>.exe`. Guards up to 0.13.6 looked only for that second name and stopped
+/// the update, so windows/release.ps1 writes both names into the list.
+fn listed_setup(sums: &str, v: &str) -> Option<String> {
+    ["Flingport-Setup-", "Fling-Setup-"].iter().find_map(|start| {
+        let name = format!("{start}{v}.exe");
+        sums.lines().find_map(|l| {
+            let (h, f) = l.split_once("  ")?;
+            f.trim().trim_start_matches('*').eq_ignore_ascii_case(&name).then(|| h.trim().to_lowercase())
+        })
+    })
+}
+
 struct Rules {
     install: String,          // normalised install folder + "\"
     list: Option<Manifest>,   // the signed list (None: a build from source)
@@ -222,7 +235,8 @@ impl Rules {
     }
 
     /// The update setup Flingport's updater runs: `Fling-Setup-<v>.exe` in the updates folder whose
-    /// SHA-256 is in the SHA256SUMS.txt beside it, that list signed with the release key as a
+    /// SHA-256 is in the SHA256SUMS.txt beside it (under the name it has in the release, listed_setup),
+    /// that list signed with the release key as a
     /// release (trusted comment "fling-release version=<v>"). Returns <v>. Nobody can make such a
     /// pair without the release key — the same check fling_update did before it downloaded.
     fn verified_update(&mut self, path: &str) -> Option<String> {
@@ -239,10 +253,7 @@ impl Rules {
         if name != format!("fling-setup-{}.exe", v.to_lowercase()) {
             return None;                        // the list is for another version
         }
-        let want = String::from_utf8_lossy(&sums).lines().find_map(|l| {
-            let (h, f) = l.split_once("  ")?;
-            f.trim().trim_start_matches('*').eq_ignore_ascii_case(&name).then(|| h.trim().to_lowercase())
-        })?;
+        let want = listed_setup(&String::from_utf8_lossy(&sums), &v)?;
         (self.hash(path)? == want).then_some(v)
     }
 
@@ -582,4 +593,21 @@ fn tampered(main: HANDLE, job: Option<HANDLE>, lines: &[String]) -> i32 {
 /// FLING_GUARD_QUIET=1: log only, no message boxes (automated tests).
 fn quiet() -> bool {
     std::env::var_os("FLING_GUARD_QUIET").is_some()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::listed_setup;
+
+    #[test]
+    fn the_setup_is_found_under_either_name() {
+        let line = |h: &str, n: &str| format!("{}  {n}\n", h.repeat(64));
+        let new = line("A", "Flingport-Setup-1.0.0.exe");
+        let old = line("b", "Fling-Setup-1.0.0.exe");
+        assert_eq!(listed_setup(&new, "1.0.0"), Some("a".repeat(64)));
+        assert_eq!(listed_setup(&old, "1.0.0"), Some("b".repeat(64)));
+        assert_eq!(listed_setup(&(old + &new), "1.0.0"), Some("a".repeat(64)));
+        assert_eq!(listed_setup(&new, "1.0"), None);
+        assert_eq!(listed_setup(&line("c", "Flingport-Setup-1.0.0-linux.run"), "1.0.0"), None);
+    }
 }

@@ -37,12 +37,14 @@ struct PanelView: View {
         } else {
             main
                 // port: as wide as the keys (Settings → Panel layout → Key size), PanelGeometry
-                .frame(width: mini ? MiniPanel.width : PanelGeometry.mainWidth(keys: layoutStore.layout.keys, side: widgetColumn))
+                .frame(width: mini ? MiniPanel.width : width)
                 .onChange(of: widgetColumn, initial: true) { _, on in SideWindowWant.shared.wanted = on }
                 // Probing spawns osascript per browser — never on the main actor.
                 .task { await recheckPermissions() }
         }
     }
+
+    private var width: CGFloat { PanelGeometry.mainWidth(keys: layoutStore.layout.keys, side: widgetColumn) }
 
     /// The column with widgets and what plays on the TV; "Hide the widget column" puts the latter
     /// back on the remote's page.
@@ -98,7 +100,7 @@ struct PanelView: View {
                 } else if let step = firstRun.step, !step.isTour {
                     FirstRunView(state: state, step: step)   // port: welcome, the TV, pairing (FirstRunUI.swift)
                     // the step says "add it by IP at the panel's foot": the foot is there
-                    if step == .chooseTV { Separator(); DeviceFooter(state: state) }
+                    if step == .chooseTV { Separator(); DeviceFooter(state: state, icons: false) }
                 } else if mini {
                     MiniPanelView(state: state) { miniWanted = false }
                 } else {
@@ -116,12 +118,13 @@ struct PanelView: View {
                     if state.isNetTVSelected { NetTVRows(state: state) }       // port: LG / Roku / Philips / Panasonic
                     TVStatusLine(state: state)    // port: the error with its fix in place (TVStatusUI.swift)
                     Separator()
-                    DeviceFooter(state: state)    // always the last row
+                    DeviceFooter(state: state, width: width)    // always the last row
                 }
             } else {
                 OnboardingView(missing: missingGrants) { await recheckPermissions() }
             }
         }
+        .accessibilityHidden(firstRun.step?.isTour == true)      // under the tour, as for the mouse
         // port: the tour dims the panel and lights the part it talks about (FirstRunUI.swift)
         .overlayPreferenceValue(TourSpots.self) { spots in TourOverlay(state: state, spots: spots) }
     }
@@ -194,7 +197,7 @@ struct PanelView: View {
                 Text(state.tab?.title.nilIfEmpty ?? tr("No page open"))
                     .font(.system(size: 12.5, weight: .semibold))
                     .lineSpacing(1)
-                    .lineLimit(2)
+                    .lineLimit(2).help(state.tab?.title ?? "")
                 HStack(spacing: 4) {
                     Text(host).foregroundStyle(.secondary)
                     Text(tr("·")).foregroundStyle(.secondary)
@@ -223,7 +226,8 @@ struct PanelView: View {
             if let reason {
                 inlineWhy(reason)
             } else if let browser = state.probeHint {
-                Text(tr("Turn on \(browser.displayName) ▸ Develop ▸ Allow JavaScript from Apple Events to resume videos where you left off."))
+                Text(trf("Turn on {browser} ▸ Develop ▸ Allow JavaScript from Apple Events to resume videos where you left off.",
+                         ["browser": browser.displayName]))
                     .font(.system(size: 10)).foregroundStyle(.tertiary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 14).padding(.bottom, 6)
@@ -258,6 +262,7 @@ struct PanelView: View {
                 Text(state.status.title ?? tr("Playing"))
                     .font(.system(size: 12.5, weight: .semibold)).lineLimit(2)
                     .truncationMode(.tail).fixedSize(horizontal: false, vertical: true)   // port: 2 lines, "…"
+                    .help(state.status.title ?? "")
                 Text(host).font(.system(size: 11)).foregroundStyle(.secondary)
             }
             .padding(.horizontal, 14).padding(.top, 10)

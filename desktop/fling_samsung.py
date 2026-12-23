@@ -41,17 +41,20 @@ import socket
 import subprocess
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from PyQt6.QtCore import QObject, QTimer, QUrl, pyqtSignal
 
+import fling_firewall as FW           # is Windows keeping the TV from the files?
 import fling_finder as FF            # the search itself
 import fling_keepawake as KA
 import fling_keys as KV              # the key vault: Samsung tokens, LG keys
 import fling_nettv as NT            # LG, Roku, Philips, Panasonic: their own network remotes
 import fling_platform as P
+import fling_tvtrust as TR           # where a kept key may be sent
 
 F = None          # fling_app, set by fling_app right after the import
 
@@ -64,6 +67,8 @@ HELD_S = 4.0          # a key / text pressed while the remote's link was down go
 BROWSER_APP = "org.tizen.browser"
 
 NO_KEY = "На этом ТВ нет такой кнопки"
+ONLY_ANDROID = "Это работает только на Android TV."
+REFUSED = "ТВ отклонил команду"
 # A Samsung that doesn't say whether it is on (no PowerState in its description: UE50NU7002) goes
 # on answering for a while after it was turned off, and takes the remote's link: seen from 10 to
 # 95 s after the key, nothing by 136 s. To FlingPort it looked on. For this long after FlingPort's
@@ -72,6 +77,8 @@ OFF_WINDOW_S = 120
 SAYS_POWER: dict[str, bool] = {}    # address → its description tells PowerState (device_info)
 NO_ANSWER = "ТВ не отвечает — он выключен или в другой сети."
 VPN_IN_THE_WAY = "VPN не пускает в домашнюю сеть. Разрешите в нём доступ к локальной сети."     # fling_devices' text
+# why a TV that was paired asks again (fling_tvtrust)
+AGAIN = "У ТВ новый адрес или новый сертификат. Разрешите подключение на его экране ещё раз."
 PHRASES = [
     ("FlingPort — Smart View", "FlingPort — Smart View"),
     ("Smart View…", "Smart View…"),
@@ -135,8 +142,10 @@ PHRASES = [
     ("Samsung · ТВ не отвечает", "Samsung · the TV doesn't answer"),
     (" · ТВ не отвечает", " · the TV doesn't answer"),
     ("Подтвердите на экране ТВ", "Confirm on the TV screen"),
+    (AGAIN, "The TV has a new address or a new certificate. Allow the connection on its screen once more."),
     ("ТВ не разрешил подключение", "The TV didn't allow the connection"),
-    ("ТВ отклонил команду", "The TV refused the command"),
+    (REFUSED, "The TV refused the command"),
+    (ONLY_ANDROID, "This works only on Android TV."),
     ("Этот ТВ не принимает текст", "This TV doesn't take text"),
     ("Этот ТВ не открывает ссылки", "This TV doesn't open links"),
     ("Этот ТВ не принимает файлы", "This TV doesn't take files"),
@@ -557,11 +566,20 @@ def stop_mirror_linux(unit: str) -> None:
 
 # ---- the remote (WebSocket)
 
+def always_checked(ws) -> None:
+    """No authority vouches for a TV: without a list of them every certificate comes to sslErrors."""
+    c = ws.sslConfiguration()
+    c.setCaCertificates([])
+    ws.setSslConfiguration(c)
+
+
+
 class SamsungRemote(QObject):
     """One WebSocket to the TV's remote-control channel. States: off, connecting, waiting
     (the TV shows "Allow?"), ready, denied, error."""
     state_changed = pyqtSignal(str)
     apps_changed = pyqtSignal(list)
+    said = pyqtSignal(str)                      # the TV refused what was sent
 
     def __init__(self, tokens: dict, save_tokens):
         super().__init__()
@@ -573,29 +591,45 @@ class SamsungRemote(QObject):
         self.tokens = tokens
         self._save_tokens = save_tokens
         self._tried_plain = False
+        self._ask = self._changed = False
+        self.again = False               # paired before, but its key isn't sent to where it is now
+        self._heartbeat = QTimer(self)
+        self._heartbeat.setInterval(5000)
+        self._heartbeat.timeout.connect(self._probe)
+        self._pending_pings = None
         self._wait_timer = QTimer(self)
         self._wait_timer.setSingleShot(True)
         self._wait_timer.timeout.connect(self._on_wait)
 
     def _set(self, st: str):
         if st != self.state:
+            if st == "ready":
+                self._heartbeat.start()
+            else:
+                self._heartbeat.stop()
+                self._pending_pings = None
             self.state = st
             self.state_changed.emit(st)
 
-    def connect_to(self, tv: dict, plain: bool = False):
+    def connect_to(self, tv: dict, plain: bool = False, ask: bool = False):
+        """`ask`: without the key kept for this TV, so that the TV itself asks (fling_tvtrust)."""
         self.close()
         self.tv = tv
+        self._ask, self._changed = ask, False
         self._tried_plain = plain
         name = base64.b64encode(P.CLIENT_NAME.encode()).decode()
         q = {"name": name}
-        tok = KV.fetch(self.tokens, tv)
+        tok = None if ask or plain else KV.fetch(self.tokens, tv)
+        self.again = not tok and KV.knows(self.tokens, tv)
         if tok:
             q["token"] = tok
+        want = KV.pin(self.tokens, tv) if tok else ""
         scheme, port = ("ws", WS_PORT) if plain else ("wss", WS_PORT_TLS)
         url = f"{scheme}://{tv['ip']}:{port}{CHANNEL}?{urllib.parse.urlencode(q)}"
         ws = self._QWebSocket("", parent=self)
-        ws.sslErrors.connect(lambda _errs, w=ws: w.ignoreSslErrors())   # the TV's cert is self-signed
-        ws.connected.connect(self._on_open)
+        always_checked(ws)
+        ws.sslErrors.connect(lambda _errs, w=ws: self._on_certificate(w, want))
+        ws.pong.connect(self._on_pong)
         ws.disconnected.connect(self._on_closed)
         ws.textMessageReceived.connect(self._on_message)
         err = getattr(ws, "errorOccurred", None) or getattr(ws, "error", None)
@@ -608,6 +642,15 @@ class SamsungRemote(QObject):
         # (a token) asks nothing — it is only slow (seen > 4 s while a video plays): wait longer
         # instead of telling the user to press Allow.
         self._wait_timer.start(15000 if tok else 4000)
+
+    def _on_certificate(self, ws, want: str):
+        """The TV's certificate is self-signed: taken as it is, unless this address showed another one when
+        the TV took its key. The key is part of the request that comes next, so the connection ends here."""
+        if want and TR.qt_pin(ws) != want:
+            print("smartview: the TV's certificate is another one, its key isn't sent", flush=True)
+            self._changed = True
+            return
+        ws.ignoreSslErrors()
 
     def close(self):
         self._wait_timer.stop()
@@ -626,11 +669,14 @@ class SamsungRemote(QObject):
         # A TV with the TLS port (or one that already gave FlingPort a token) must stay on TLS: the
         # plain port 8001 carries no token, so falling back there on a slow answer (a video
         # playing) put a new "Allow?" on the TV every time. Retry TLS once instead.
-        tls_tv = bool(tv and (tv.get("tls") or KV.fetch(self.tokens, tv)))
+        if tv and self._changed:                       # another certificate at its address: the TV has to ask
+            self.connect_to(tv, ask=True)
+            return
+        tls_tv = bool(tv and (tv.get("tls") or KV.knows(self.tokens, tv)))
         if tv and tls_tv:
             if not getattr(self, "_tls_retry", False):
                 self._tls_retry = True
-                self.connect_to(tv)
+                self.connect_to(tv, ask=self._ask)
                 return
             self._tls_retry = False
             self._set("error")
@@ -653,8 +699,21 @@ class SamsungRemote(QObject):
         elif self.state == "waiting":
             self._set("error")
 
-    def _on_open(self):
-        pass                               # the TV speaks first: ms.channel.connect or unauthorized
+    def _on_pong(self, elapsed, payload):
+        if self.sender() is self.ws and self.state == "ready":
+            self._pending_pings = 0
+
+    def _probe(self):
+        if self.ws is None or self.state != "ready":
+            return
+        # Some sets never reply to ping. Only enforce a timeout after the first pong.
+        # Count actual probes so a suspended computer gets a chance to hear back.
+        if self._pending_pings is not None:
+            if self._pending_pings >= 3:
+                self.close()
+                return
+            self._pending_pings += 1
+        self.ws.ping()
 
     def _on_closed(self):
         if self.state == "connecting":
@@ -664,8 +723,12 @@ class SamsungRemote(QObject):
             self._set("error" if self.state != "ready" else "off")
 
     def _on_message(self, text: str):
+        if self.sender() is not self.ws:
+            return
+        if self._pending_pings is not None:
+            self._pending_pings = 0
         try:
-            msg = json.loads(text)
+            msg = NT.loads(text)
         except ValueError:
             return
         ev = msg.get("event", "")
@@ -673,9 +736,12 @@ class SamsungRemote(QObject):
         if ev == "ms.channel.connect":
             self._wait_timer.stop()
             tok = data.get("token") if isinstance(data, dict) else None
+            pin = "" if self._tried_plain else TR.qt_pin(self.ws)
             if tok and self.tv:
-                KV.put(self.tokens, self.tv, str(tok))
+                KV.put(self.tokens, self.tv, str(tok), pin)
                 self._save_tokens()
+            elif self.tv and not self.again:
+                KV.good(self.tokens, self.tv, pin)
             self._tls_retry = False
             self._set("ready")
             self.request_apps()
@@ -684,6 +750,11 @@ class SamsungRemote(QObject):
             self._set("denied")
         elif ev == "ms.channel.timeOut":
             self._set("error")
+        elif ev == "ms.error" and self.state == "ready":
+            # the link is up and the TV takes no keys over it (sets of 2014–2015 answer
+            # "unrecognized method value : ms.remote.control"): every press did nothing, without a word
+            print("samsung: refused:", str(data.get("message") if isinstance(data, dict) else data)[:120], flush=True)
+            self.said.emit(REFUSED)
         elif ev == "ed.installedApp.get":
             apps = []
             for a in (data.get("data") if isinstance(data, dict) else None) or []:
@@ -762,7 +833,7 @@ def soap(control: str, action: str, args: str = "") -> str:
     req = urllib.request.Request(control, data=body, method="POST", headers={
         "Content-Type": 'text/xml; charset="utf-8"', "SOAPAction": f'"{_AVT}#{action}"'})
     with NT.lan_open(req, 8) as r:
-        return r.read().decode(errors="replace")
+        return r.read(1 << 20).decode(errors="replace")
 
 
 def _didl(url: str, title: str, mime: str) -> str:
@@ -778,6 +849,9 @@ def _didl(url: str, title: str, mime: str) -> str:
             '</item></DIDL-Lite>')
 
 
+PLAY_WAIT = 6          # seconds a TV may go on saying "not yet" (UPnP error 701)
+
+
 def play_url(control: str, url: str, title: str, mime: str) -> None:
     try:
         soap(control, "Stop")
@@ -786,7 +860,16 @@ def play_url(control: str, url: str, title: str, mime: str) -> None:
     soap(control, "SetAVTransportURI",
          f"<CurrentURI>{html.escape(url)}</CurrentURI>"
          f"<CurrentURIMetaData>{html.escape(_didl(url, title, mime))}</CurrentURIMetaData>")
-    soap(control, "Play", "<Speed>1</Speed>")
+    end = time.monotonic() + PLAY_WAIT
+    while True:
+        try:
+            soap(control, "Play", "<Speed>1</Speed>")
+            return
+        except urllib.error.HTTPError as e:
+            # 701, "transition not available": the TV is still opening the file and will take it in a moment
+            if b"<errorCode>701<" not in e.read(1 << 16) or time.monotonic() >= end:
+                raise
+        time.sleep(0.5)
 
 
 def local_ip_for(ip: str) -> str:
@@ -810,9 +893,10 @@ class FileServer:
         self.path = ""
         self.token = ""
         self.client = ""
+        self.fetched = False                   # the TV has asked for the file shared last
 
     def share(self, path: str, tv_ip: str) -> str:
-        self.path, self.client = path, tv_ip
+        self.path, self.client, self.fetched = path, tv_ip, False
         self.token = secrets.token_urlsafe(12)
         if self.httpd is None:
             outer = self
@@ -839,6 +923,7 @@ class FileServer:
                 def _serve(self, head: bool):
                     if not self._ok():
                         return
+                    outer.fetched = True
                     try:
                         size = os.path.getsize(outer.path)
                     except OSError:
@@ -942,6 +1027,12 @@ def is_miracast(d) -> bool:
     return bool(d) and d.get("kind") == "miracast"
 
 
+def no_adb(d) -> bool:
+    """A TV that has no debugging (ADB) at all, so "connect ADB" would send the person looking for
+    nothing. Kodi and a DLNA player may be programs on an Android TV box: there it can be on."""
+    return is_sv(d) and d.get("kind") not in ("kodi", "dlna")
+
+
 # Android key codes (what the panel's remote sends) → Samsung remote keys
 ANDROID_KEYS = {
     19: "KEY_UP", 20: "KEY_DOWN", 21: "KEY_LEFT", 22: "KEY_RIGHT", 23: "KEY_ENTER", 66: "KEY_ENTER",
@@ -1009,6 +1100,7 @@ class Hub(QObject):
             r.said.connect(self._say)
         self.samsung.state_changed.connect(self._on_remote)
         self.samsung.apps_changed.connect(self._on_apps)
+        self.samsung.said.connect(self._say)
         self.apps: list[tuple] = []
         self._apps_of = None                      # the TV `apps` came from
         self.dlna_loc: dict[str, str] = {}
@@ -1070,6 +1162,13 @@ class Hub(QObject):
         if r is not None:
             return r.state == "ready"
         return bool(d) and d.get("kind") == "samsung" and self.samsung.state == "ready"
+
+    def keys_busy(self) -> bool:
+        """Keys pressed before have not reached the TV yet: its link is down (they wait for it) or
+        its remote sends them one by one and is behind."""
+        r = self.remote
+        jobs = getattr(r, "_q", None)
+        return r.state != "ready" or bool(getattr(r, "_pending", None)) or bool(jobs is not None and jobs.qsize())
 
     def status_text(self) -> str:
         d = self.device
@@ -1168,7 +1267,7 @@ class Hub(QObject):
             self._send_held()
         elif st == "waiting":
             self._asked.add(self.device.get("ip"))
-            self._say("Подтвердите на экране ТВ")
+            self._say(AGAIN if getattr(r, "again", False) is True else "Подтвердите на экране ТВ")
         elif st == "denied":
             self._say("ТВ не разрешил подключение")
         elif st == "error" and not getattr(self, "_quiet", False):
@@ -1198,7 +1297,7 @@ class Hub(QObject):
             self._send_held()
         elif st == "waiting":
             self._asked.add(self.device.get("ip"))
-            self._say("Нажмите «Разрешить» на экране ТВ")
+            self._say(AGAIN if getattr(self.samsung, "again", False) is True else "Нажмите «Разрешить» на экране ТВ")
         elif st == "denied":
             self._say("ТВ не разрешил подключение. Разрешите Fling на ТВ: Общие → Диспетчер внешних устройств → "
                       "Диспетчер подключения устройств.")
@@ -1314,6 +1413,19 @@ class Hub(QObject):
                 self.cast_url(value)
             else:
                 self.text(value)
+
+    def no_link(self, kind: str) -> str | None:
+        """Why this TV can't take the open tab, before it is sent; None when it can (or may).
+        `kind`: fling_app.classify's."""
+        d = self.device
+        if is_miracast(d):
+            return "Этот ТВ не открывает ссылки"
+        r = self._net()
+        if r is None or kind == "none":
+            return None
+        if kind == "direct":
+            return "Этот ТВ не принимает файлы" if d["kind"] == "philips" else None
+        return None if d["kind"] in ("webos", "roku", "kodi") else "Этот ТВ не открывает ссылки"
 
     def tv_apps(self) -> list[tuple[str, str]]:
         """(name, tile link) of the apps the Samsung says it has, by name; [] until it answers."""
@@ -1593,11 +1705,26 @@ class Hub(QObject):
                       else "На Samsung можно отправить видео, музыку или фото.")
             return
         path = files[0]
-        url = self.server.share(path, d["ip"])
+        try:
+            url = self.server.share(path, d["ip"])
+        except OSError as e:                              # no network at all: there is no way to the TV
+            print("samsung: no way to the TV:", e, flush=True)
+            self._say("Нет сети. Подключите компьютер к Wi‑Fi или кабелем к роутеру.")
+            return
+        token = self.server.token
+        _later(10_000, lambda: self._walled(token))
         if r is not None:
             self._play_net(r, url, os.path.basename(path), mimetypes.guess_type(path)[0] or "video/mp4")
             return
         self._dlna(url, os.path.basename(path), mimetypes.guess_type(path)[0] or "video/mp4")
+
+    def _walled(self, token: str):
+        """The TV took the order but never came for the file: is this computer's firewall in the way?"""
+        if self.server.token == token and self.server.path and not self.server.fetched:
+            wall = FW.text(FW.check(failed=True), F.tr, getattr(self.server, "client", ""))
+            if wall:
+                self._say(wall)
+                F.notify_send(F.NT.failed(wall))
 
     def _play_net(self, r, url, title, mime):
         """A file or a stream in the TV's own player (LG, Roku, Panasonic)."""

@@ -210,7 +210,7 @@ final class DeskRemotes: ObservableObject {
         var went = true
         if volume { await state.stepMainVolume(action == "vol_up" ? 1 : -1) }
         else if casts { await state.togglePlayPause() }
-        else if let code = PortServices.keys[action] { went = await state.pressTVKey(code) }
+        else if let code = PortServices.keys[action] { went = await state.pressTVKey(code, confirmed: true) }
         guard went else {
             let why: DeskRemote.Failure = !state.hasNetwork ? .noNetwork
                 : state.onlineLook(tv.ip)?.online == false ? .away : .notSent

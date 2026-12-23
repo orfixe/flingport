@@ -11,10 +11,8 @@ contacted on purpose (they don't exist), and the gateway is shown on a demo tail
 Shots are taken at device pixel ratio 2. FLING_SHOT_THEME=light gives the light theme (the KDE shot:
 run it on Linux with QT_QPA_PLATFORMTHEME=kde). The README's panel, with its second window:
     FLING_SHOT_STAGE=1 FLING_SHOT_BOTH=1 python docs/screenshots/shoot.py panel
-Windows taller than the screen are cut to it (at 2x, a 1080p screen): shoot settings, tv-chooser and
-catalog on a big virtual screen, QT_QPA_FONTDIR=C:\Windows\Fonts and
-QT_QPA_PLATFORM=offscreen:configfile=\path\screen.json (a drive-less path: the colon would split it), with
-    {"screens": [{"name": "shot", "x": 0, "y": 0, "width": 3840, "height": 2400, "logicalDpi": 96, "dpr": 1}]}
+All the README's pictures at once: retake.py. On Windows the shots are drawn on a big virtual screen
+(offscreen Qt), so no window appears and nothing depends on the real one; FLING_SHOT_REAL=1 uses the real screen.
 FLING_SHOT_WIDGETS=<folder of shoot_widgets.py's pictures> puts those widgets on the cards (as pictures:
 offscreen Qt has no web view); FLING_SHOT_WIDGET_ORDER=a,b orders them. With FLING_SHOT_BOTH=1 the
 places of the two windows, the corner's button and the widgets go to panel-windows-<lang>.json.
@@ -125,6 +123,7 @@ def child(lang: str, shots: list[str]):
     if os.environ.get("FLING_SHOT_STAGE") == "1":   # the README panel: a tab, a paired remote, a box in a TV
         state.atv.paired = lambda host: True
         state.adb_ok = lambda: True
+        state.catt_ok = True                        # not the first setup, whatever this computer has installed
         state.conf["ext_seen"] = True
         state.conf["tv_helper"] = "yes" if os.environ.get("FLING_SHOT_ICONS") else "no"
         tab = {"title": "Big Buck Bunny", "url": "https://vimeo.com/1084537"}
@@ -215,7 +214,7 @@ def child(lang: str, shots: list[str]):
 
     outdir = os.environ.get("FLING_SHOT_DIR") or HERE
     out = lambda name: os.path.join(outdir, f"{name}-{lang}.png")
-    queue = list(shots)
+    queue, failed = list(shots), []
 
     def both():
         """The panel and its second window in one picture, as they stand on the screen."""
@@ -364,6 +363,9 @@ def child(lang: str, shots: list[str]):
                 QObject.__init__(t)
                 t.state, t.panel = state, panel
                 t.menu = QMenu()
+                look = t.menu.palette()                    # offscreen Qt knows no dark palette: the keys' icons were black
+                look.setColor(t.menu.foregroundRole(), A.T.fg)
+                t.menu.setPalette(look)
                 type(state).panel = property(lambda self: "casting")   # a video Flingport sent plays: its keys show
                 t.build_menu()
                 t.menu.popup(panel.screen().availableGeometry().center())
@@ -373,11 +375,12 @@ def child(lang: str, shots: list[str]):
             import traceback
             traceback.print_exc()
             print("failed", name, e, flush=True)
+            failed.append(name)
         step()
 
     QTimer.singleShot(500, step)
     app.exec()
-    os._exit(0)
+    os._exit(1 if failed else 0)
 
 
 def widget_drag(app, panel, out, step):
@@ -541,8 +544,19 @@ def main():
                         json.dump({p: ICON_APPS[p] for p in have}, f)
             cap = os.environ.get("FLING_SHOT_CAP")       # a low screen: the panel no taller than this
             env = dict(os.environ, **({"FLING_PANEL_CAP": cap} if cap else {"FLING_PANEL_NO_CAP": "1"}), APPDATA=roam, LOCALAPPDATA=local, HOME=tmp, XDG_CONFIG_HOME=tmp)
-            subprocess.run([sys.executable, os.path.abspath(__file__), "--child", lang, *shots],
-                           env=env, cwd=DESKTOP, timeout=180)
+            env.pop("FLING_PROFILE", None)               # it would win over the folders above
+            env["PYTHONIOENCODING"] = "utf-8"
+            if sys.platform == "win32" and os.environ.get("FLING_SHOT_REAL") != "1" or os.environ.get("QT_QPA_PLATFORM") == "offscreen":
+                with open(os.path.join(tmp, "screen.json"), "w") as f:       # read from the cwd: a path's colon would split it
+                    json.dump({"screens": [{"name": "shot", "x": 0, "y": 0, "width": 3840, "height": 2400,
+                                            "logicalDpi": 96, "logicalBaseDpi": 96, "dpr": 1}]}, f)
+                env["QT_QPA_PLATFORM"] = "offscreen:configfile=screen.json"
+                if sys.platform == "win32":
+                    env["QT_QPA_FONTDIR"] = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts")
+            r = subprocess.run([sys.executable, os.path.abspath(__file__), "--child", lang, *shots],
+                               env=env, cwd=tmp, timeout=180)
+            if r.returncode:
+                sys.exit(f"shoot.py {lang} {' '.join(shots)}: exit code {r.returncode}")
 
 
 if __name__ == "__main__":

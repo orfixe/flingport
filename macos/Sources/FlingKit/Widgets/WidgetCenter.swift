@@ -23,6 +23,7 @@ public final class WidgetCenter: ObservableObject {
     private var providers: [String: WidgetProvider] = [:]
     private var active: [String: Bool] = [:]
     private var visible = false
+    var shippedUnderOldName = BundledWidget.shippedUnderOldName         // tests have their own
 
     public init(library: WidgetLibrary) {
         self.library = library
@@ -135,16 +136,23 @@ public final class WidgetCenter: ObservableObject {
         return ok
     }
 
-    /// FlingPort's own module in a newer version than the one added before: its files are replaced; its
+    /// FlingPort's own module in a newer version than the one added before (isUpdate): its files are replaced; its
     /// settings, place, approved hosts and permissions stay, and it gets no new permission. False: left as it was.
     @discardableResult
     public func upgrade(_ p: WidgetPackage) -> Bool {
         let name = p.module.name
-        guard let old = widgets.first(where: { $0.id == name }), BundledWidget.isNewer(p.module.version, than: old.version) else { return false }
+        guard let old = widgets.first(where: { $0.id == name }), isUpdate(p, of: old) else { return false }
         runners.removeValue(forKey: name)?.shutDown()
         let ok = save(name, reload: false) { try library.install(p, hosts: old.hosts, upgrade: true) }
         if !ok { changed(name, reload: false) }
         return ok
+    }
+
+    /// A higher version. Under a name from 0.13.4 only in place of files nobody changed, as on the PC.
+    private func isUpdate(_ p: WidgetPackage, of old: InstalledWidget) -> Bool {
+        guard BundledWidget.isNewer(p.module.version, than: old.version) else { return false }
+        guard BundledWidget.catalogName(old.module) != old.module, old.version == BundledWidget.oldNameVersion else { return true }
+        return (try? WidgetPackage.read(folder: library.files(old.module))).map { shippedUnderOldName.contains($0.digest) } ?? false
     }
 
     public func setEnabled(_ id: String, _ on: Bool) { save(id, reload: false) { try library.setEnabled(id, on) } }

@@ -53,7 +53,7 @@ in the normal TV chooser next to Chromecast and Google TV.
 
 | Problem | What to do |
 |---|---|
-| The TV isn't in the list | Turn it on and press **Select** → *Search again*. On a hotel network only Wi‑Fi Direct works: make sure Wi‑Fi is on on the computer. |
+| The TV isn't in the list | Turn it on, click the TV's name in the panel's last row (or **Select TV**) and press *Search again*. On a hotel network only Wi‑Fi Direct works: make sure Wi‑Fi is on on the computer. |
 | "Press Allow on the TV screen" stays | Look at the TV: it shows a prompt for *Fling*. If you pressed *Deny*: *Settings → General → External Device Manager → Device Connection Manager* → allow Fling. |
 | The picture on the TV is stretched | Press Win+P → *Second screen only* or *Extend*. In *Duplicate*, Windows sends the laptop's aspect ratio (often 16:10) and the TV stretches it. |
 | Windows' Cast panel opens but nothing is chosen | Pick the TV in it by hand; FlingPort then fixes the resolution anyway. |
@@ -77,9 +77,9 @@ Google TV / Android TV, Chromecast, Samsung — each labelled with its kind.
   A Samsung TV FlingPort has seen stays in the list when it's off. The list is filled on the first
   search, like Chromecasts (the Cast engine, catt, must be installed for the panel to open).
 - **The remote:** the same WebSocket as on Windows (8002, 8001 on older sets). The first time,
-  press **Set Up TV Power…** in the panel (or just select the TV): the TV asks whether to
-  allow *Fling (Mac)*; press **Allow**. The token is kept in the app's settings (UserDefaults),
-  not the keychain, so a new build doesn't ask again.
+  select the TV: it asks whether to
+  allow *Fling (Mac)*; choose **Allow**. The token is kept in FlingPort's key file, readable only by
+  you, not in the Keychain, so a new build doesn't ask again.
 - **Mirroring:** macOS has no Miracast, so FlingPort doesn't pretend to. Samsung TVs from 2018 on
   take **AirPlay**, and that is macOS's own screen mirroring: *Mirror screen (AirPlay)…* in the
   panel opens System Settings ▸ Displays (press **+** and pick the TV under AirPlay), or use

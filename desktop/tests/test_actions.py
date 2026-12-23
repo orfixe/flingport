@@ -50,7 +50,7 @@ class Actions(M.PanelTest):
             self.assertEqual(a["body"], {"action": a["id"]})
             self.assertTrue(a["ru"] and a["en"], a)
             self.assertNotIn("ТВ", a["ru"])
-        self.assertEqual({i for i, a in by.items() if a.get("notable")}, {"power", "tv_on", "tv_off"})
+        self.assertEqual({i for i, a in by.items() if a.get("notable")}, {"power", "tv_on", "tv_off", "group_off"})
         self.assertEqual(by["volume_step"]["param"], {"name": "delta", "type": "int", "min": -10, "max": 10})
         self.assertEqual(by["scene"]["param"]["values"], [])          # none saved: the action stays
         for hidden in ("text", "cast", "select_device", "install-apk", "adb"):

@@ -6,4 +6,6 @@ Comment[ru]=Трансляция на Chromecast / Google TV и пульт те�
 Exec=flingport
 Icon=flingport
 Categories=AudioVideo;Video;
+Keywords=TV;cast;Chromecast;remote;ТВ;телевизор;пульт;
 StartupNotify=false
+StartupWMClass=Fling

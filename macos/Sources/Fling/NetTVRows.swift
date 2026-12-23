@@ -14,12 +14,7 @@ struct NetTVRows: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             if let line = state.netTVStatus {
-                HStack(spacing: 6) {
-                    Image(systemName: state.tvPaired ? "dot.radiowaves.left.and.right" : "wifi.exclamationmark")
-                        .font(.system(size: 10))
-                    Text(tr(line)).lineLimit(2)
-                }
-                .font(.system(size: 10.5)).foregroundStyle(.secondary)
+                TVStateRow(text: line, paired: state.tvPaired)
             }
             if let hint = state.netTVHint {                 // where this brand allows a remote
                 Text(tr(hint))

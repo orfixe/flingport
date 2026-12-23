@@ -40,8 +40,10 @@ import threading
 import time
 import zlib
 
+import fling_conf as CF
 import fling_keyfile as KF
 from fling_keyfile import norm_mac
+import fling_tvtrust as TR
 
 KINDS = {"atv": None, "samsung": "token", "lg": "client_key"}      # secret → its one field (atv: several)
 _TOGETHER = 120.0        # s: ids seen this close together belong to the same TV
@@ -165,6 +167,7 @@ class Vault:
         self.tvs: list[dict] = []
         self.migrated = False
         self.error: str | None = None       # "locked" | "damaged" | "newer": the file stays, nothing is written over it
+        self._old: list[tuple] = []         # (record, kind) kept by a version that didn't remember where a key works
         self._seen: dict[str, dict] = {}    # ip → {id name: (value, when)}: what the network says in this run
         self.load()
 
@@ -175,8 +178,7 @@ class Vault:
             if not self.path:
                 return True
             try:
-                with open(self.path, "rb") as f:
-                    raw = f.read()
+                raw = CF.read_held(self.path)
             except FileNotFoundError:
                 return True
             except OSError as e:
@@ -199,6 +201,9 @@ class Vault:
                 tvs = KF.clean(content)["tvs"]
             except (ValueError, KF.KeyFileError) as e:
                 return self._bad("damaged", type(e).__name__)
+            self._old = [(r, k) for r in tvs for k in TR.KINDS if k in r and k not in r.get("at", {})]
+            for r in tvs:
+                TR.settle(r)
             self.tvs, self.migrated = tvs, bool(content.get("migrated"))
             return True
 
@@ -293,7 +298,23 @@ class Vault:
             r = self.find(kind, ip, ids)
             return dict(r[kind]) if r else None
 
-    def put(self, kind: str, value: dict, ip: str = "", ids: dict | None = None, name: str = "") -> bool:
+    def sendable(self, kind: str, ip: str, ids: dict | None = None) -> tuple[dict, str] | None:
+        """(secret, pin) when this TV's key may be sent to `ip` (fling_tvtrust). `find` only knows whose
+        key it is, by what the device says about itself."""
+        with self.lock:
+            r = self.find(kind, ip, ids)
+            at = TR.row(r, kind, ip)
+            return (dict(r[kind]), at["pin"]) if at else None
+
+    def good(self, kind: str, ip: str, ids: dict | None, pin: str) -> None:
+        """The TV took the key we have: its certificate is remembered."""
+        with self.lock:
+            r = self.find(kind, ip, ids)
+            if TR.row(r, kind, ip) and TR.good(r, kind, ip, pin):
+                self.save()
+
+    def put(self, kind: str, value: dict, ip: str = "", ids: dict | None = None, name: str = "",
+            pin: str = "") -> bool:
         """A TV let us in with this secret: keep it, and who and where the TV is. False: not saved."""
         with self.lock:
             if self.error:
@@ -308,6 +329,8 @@ class Vault:
             if r.get(kind) != value:
                 r[kind] = dict(value)
                 changed = True
+            if kind in TR.KINDS:
+                changed |= TR.good(r, kind, ip, pin)
             for x in self.tvs:                            # one address, one TV
                 if x is not r and ip and x.get("ip") == ip and same_tv(x["ids"], r["ids"]) is False:
                     del x["ip"]
@@ -326,6 +349,7 @@ class Vault:
         with self.lock:
             for k in kinds:
                 rec.pop(k, None)
+            TR.settle(rec)
             if not any(k in rec for k in KINDS):
                 self.tvs = [r for r in self.tvs if r is not rec]
             self.save()
@@ -339,6 +363,24 @@ class Vault:
                     r["name"] = str(names[r["ip"]])
 
     # ---- what older versions kept: copied once, left where it is
+    def last_used(self, conf: dict) -> None:
+        """Up to 0.13 a Samsung found by its MAC at a new address got its key there and said nothing new, so the
+        record kept the first address. Where such a TV was used last the settings know: that address counts,
+        once, or the update would make a TV that hasn't moved since ask again."""
+        with self.lock:
+            old, self._old = self._old, []
+            if not old:
+                return
+            sam = conf.get("samsung") if isinstance(conf.get("samsung"), dict) else {}
+            known = [d for lst in ([conf.get("device")], conf.get("devices"), sam.get("tvs"), conf.get("manual"))
+                     if isinstance(lst, list) for d in lst if isinstance(d, dict)]
+            for r, kind in old:
+                mac = norm_mac(r["ids"].get("mac"))
+                ip = next((d["ip"] for d in known if mac and norm_mac(d.get("mac")) == mac and isinstance(d.get("ip"), str)
+                           and d.get("kind") in (None, "", "webos" if kind == "lg" else kind)), "")
+                TR.good(r, kind, ip, "")
+            self.save()                                   # from now on a new address needs the TV's own "Allow"
+
     def migrate(self, data: str, conf: dict) -> int:
         """DATA/atv/<ip>/ and fling.json's Samsung tokens and LG keys → records. Returns how many."""
         with self.lock:
@@ -375,6 +417,7 @@ class Vault:
             for r in new:
                 if not r.get("name"):
                     r.pop("name", None)
+                TR.settle(r)
             self.tvs += new
             self.migrated = True
             if not self.save():
@@ -419,7 +462,8 @@ class Vault:
             if self.error:
                 raise OSError("the vault is not open")
             before, n = copy.deepcopy(self.tvs), 0
-            for t in content["tvs"]:
+            for t in copy.deepcopy(content["tvs"]):
+                TR.settle(t)
                 r = self._match(t)
                 if r is None:
                     r = {"ids": {}}
@@ -437,6 +481,10 @@ class Vault:
                     if k == "atv" and k in r and r[k]["cert"] == t[k]["cert"] and not t[k]["paired"]:
                         continue                          # the same certificate, and ours is known to work
                     r[k] = dict(t[k])
+                    if k in TR.KINDS:                     # where it worked, unless another TV lives there here
+                        taken = {x.get("ip") for x in self.tvs if x is not r}
+                        r.setdefault("at", {})[k] = \
+                            [a for a in t["at"][k] if a["ip"] not in taken] or r.get("at", {}).get(k, [])
                     n += 1
             if not self.save():
                 self.tvs = before
@@ -505,21 +553,36 @@ class Store:
     def __init__(self, vault: Vault, kind: str):
         self.vault, self.kind, self.field = vault, kind, KINDS[kind]
 
+    def _of(self, tv: dict) -> tuple[str, dict | None]:
+        mac = norm_mac(tv.get("mac"))
+        return tv.get("ip") or "", {"mac": mac} if mac else None
+
     def _get(self, ip: str, mac: str) -> str | None:
         s = self.vault.secret(self.kind, ip, {"mac": mac} if mac else None)
         return s[self.field] if s else None
 
     def get(self, key, default=None):
+        """What is kept, not what may be sent: that is fetch()."""
         mac = norm_mac(key) if ":" in (key or "") else ""
         return self._get("" if mac else key or "", mac) or default
 
     def fetch(self, tv: dict) -> str | None:
-        return self._get(tv.get("ip") or "", norm_mac(tv.get("mac")))
+        s = self.vault.sendable(self.kind, *self._of(tv))
+        return s[0][self.field] if s else None
 
-    def put(self, tv: dict, value: str) -> None:
-        mac = norm_mac(tv.get("mac"))
-        self.vault.put(self.kind, {self.field: value}, tv.get("ip") or "", {"mac": mac} if mac else None,
-                       tv.get("name") or "")
+    def pin(self, tv: dict) -> str:
+        s = self.vault.sendable(self.kind, *self._of(tv))
+        return s[1] if s else ""
+
+    def knows(self, tv: dict) -> bool:
+        return self.vault.find(self.kind, *self._of(tv)) is not None
+
+    def good(self, tv: dict, pin: str) -> None:
+        self.vault.good(self.kind, *self._of(tv), pin)
+
+    def put(self, tv: dict, value: str, pin: str = "") -> None:
+        ip, ids = self._of(tv)
+        self.vault.put(self.kind, {self.field: value}, ip, ids, tv.get("name") or "", pin)
 
     def __iter__(self):
         with self.vault.lock:
@@ -533,18 +596,34 @@ class Store:
 
 
 def fetch(store_, tv: dict) -> str | None:
-    """This TV's secret. `store_`: a Store, or the plain dict of the settings."""
+    """This TV's secret, if it may be sent to where the TV is now (fling_tvtrust). `store_`: a Store, or
+    the plain dict of the settings."""
     if isinstance(store_, Store):
         return store_.fetch(tv)
     v = store_.get(tv.get("mac") or "") or store_.get(tv.get("ip") or "")
     return str(v) if v else None
 
 
-def put(store_, tv: dict, value: str) -> None:
+def put(store_, tv: dict, value: str, pin: str = "") -> None:
     if isinstance(store_, Store):
-        store_.put(tv, value)
+        store_.put(tv, value, pin)
     else:
         store_[tv.get("mac") or tv["ip"]] = value
+
+
+def knows(store_, tv: dict) -> bool:
+    """This TV (as it calls itself) was paired once, here or at another address."""
+    return store_.knows(tv) if isinstance(store_, Store) else bool(fetch(store_, tv))
+
+
+def pin(store_, tv: dict) -> str:
+    """The certificate the TV must show before it gets its key; "": none seen yet."""
+    return store_.pin(tv) if isinstance(store_, Store) else ""
+
+
+def good(store_, tv: dict, pin_: str) -> None:
+    if isinstance(store_, Store):
+        store_.good(tv, pin_)
 
 
 VAULT = Vault(None)                                       # open_vault() replaces it when the app starts
@@ -726,6 +805,7 @@ def open_vault(data: str, conf: dict, shared: str | None = None) -> Vault:
     folder = os.path.join(data, "keys")
     VAULT = Vault(folder)
     VAULT.migrate(data, conf)
+    VAULT.last_used(conf)
     ADB = AdbKeys(os.path.join(folder, "adb"), shared)
     ADB.capture()
     return VAULT

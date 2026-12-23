@@ -513,7 +513,7 @@ public enum SceneStore {
 
     /// Scene by scene: one that doesn't decode is left out of the list and kept as it was stored.
     static func read(_ data: Data?) -> (scenes: [TVScene], unread: [Data]) {
-        guard let data, let stored = (try? JSONSerialization.jsonObject(with: data)) as? [Any] else {
+        guard let data, let stored = (try? SafeJSON.object(with: data)) as? [Any] else {
             return ([], [])
         }
         let decoder = JSONDecoder()

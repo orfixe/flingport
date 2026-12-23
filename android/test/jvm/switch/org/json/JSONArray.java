@@ -18,6 +18,11 @@ public class JSONArray {
     }
 
     public int length() { return a.size(); }
+    public String optString(int i) { Object v = i < a.size() ? a.get(i) : null; return v == null ? "" : String.valueOf(v); }
+    public JSONArray optJSONArray(int i) {
+        Object v = i < a.size() ? JSONObject.wrap(a.get(i)) : null;
+        return v instanceof JSONArray ? (JSONArray) v : null;
+    }
     public JSONArray put(Object v) { a.add(v); return this; }
     public JSONObject optJSONObject(int i) {
         Object v = i < a.size() ? JSONObject.wrap(a.get(i)) : null;

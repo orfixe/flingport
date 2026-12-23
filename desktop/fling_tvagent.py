@@ -29,7 +29,8 @@ PKG = "app.fling.tv"
 APK = "tv-agent.apk"
 URI = "content://app.fling.tv.state/health"
 SERVICE = PKG + "/.AgentService"
-VERSION_CODE = 8                    # android/tvagent/AndroidManifest.xml versionCode
+MAX_LINE = 1 << 20                  # far above what an agent says: an endless line must not fill the memory
+VERSION_CODE = 9                    # android/tvagent/AndroidManifest.xml versionCode
 
 # Packages whose video plane blanks LIVE / screencap (Widevine / secure buffers). SmartTube omitted.
 _SECURE_PKGS = frozenset({
@@ -167,19 +168,38 @@ def installed_code(adb, ip: str) -> int:
     return int(m[1]) if m else 0
 
 
+_refused: dict = {}                 # ip → when the TV last said yes or no (Play Protect, no room) to the APK, monotonic
+ASK_AGAIN = 24 * 3600
+_LOST = re.compile(r"device (offline|unauthorized|still|'.*' not found)|no devices|error: closed|protocol fault|failed to connect|connection reset|broken pipe|timed? ?out", re.I)
+
+
+def wants_install(adb, ip: str) -> bool:
+    """The TV has no agent or an older one, and didn't refuse this one within a day: a TV that says no
+    isn't sent it, nor the person told about it, each time it wakes. An older agent goes on working."""
+    if installed_code(adb, ip) >= VERSION_CODE:
+        return False
+    at = _refused.get(ip)
+    return at is None or time.monotonic() - at > ASK_AGAIN
+
+
 def ensure(adb, ip: str, sdk: int | None = None) -> str:
     """Install (or update) Fling Agent, grant what it needs, start it. "ok", or why not.
     `adb(ip, args, timeout)` → CompletedProcess (fling_app.adb_cmd)."""
     apk = apk_path()
     if not apk:
         return "no-apk"
-    if installed_code(adb, ip) < VERSION_CODE:
+    if wants_install(adb, ip):
+        _refused[ip] = time.monotonic()         # before it: a question on the TV nobody answers ends in a timeout.
+        # After a "Success" too: an APK older than VERSION_CODE would come again and again
         r = adb(ip, ["install", "-r", apk], 120)
         out = (r.stdout or "") + (r.stderr or "")
-        if "INSTALL_FAILED_UPDATE_INCOMPATIBLE" in out or "signatures do not match" in out:   # signed by someone else
+        if "INSTALL_FAILED_UPDATE_INCOMPATIBLE" in out:     # signed by someone else; any other refusal leaves the old one alone
             adb(ip, ["uninstall", PKG], 30)
             r = adb(ip, ["install", apk], 120)
             out = (r.stdout or "") + (r.stderr or "")
+            print(f"agent: {ip} another key: taken off, " + ("put on anew" if "Success" in out else f"NOT put on again: {out.strip()[-200:]}"), flush=True)
+        if not out.strip() or _LOST.search(out):        # a lost connection, not the TV's word: next time again
+            _refused.pop(ip, None)
         if "Success" not in out:
             m = re.search(r"(INSTALL_[A-Z_]+|Failure \[[^\]]+\])", out)
             return m[1] if m else (out.strip()[-120:] or "install failed")
@@ -411,7 +431,7 @@ class AgentLink:
             s = socket.create_connection(("127.0.0.1", self.port), timeout=timeout)
             s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
             f = s.makefile("rb")
-            hello = json.loads(f.readline().decode("utf-8") or "{}")     # an old agent: adb closes at once
+            hello = json.loads(f.readline(MAX_LINE).decode("utf-8") or "{}")     # an old agent: adb closes at once
             if hello.get("ev") != "hello" or int(hello.get("proto") or 0) < 1:
                 s.close()
                 self.close()
@@ -441,10 +461,12 @@ class AgentLink:
     def _read(self, s, f):
         import json
         try:
-            for raw in f:
+            while raw := f.readline(MAX_LINE):          # a longer line comes in pieces that are no JSON
                 try:
                     msg = json.loads(raw.decode("utf-8"))
-                except ValueError:
+                except (ValueError, RecursionError):        # not JSON, or brackets in brackets without end
+                    continue
+                if not isinstance(msg, dict):
                     continue
                 if "ev" in msg and "id" not in msg:
                     cb = self.on_event

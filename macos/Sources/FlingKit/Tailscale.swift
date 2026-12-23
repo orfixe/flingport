@@ -195,7 +195,7 @@ public enum TailscaleParseError: Error, Equatable { case notJSON(String) }
 
 public enum TailscaleStatusParser {
     public static func parse(_ data: Data) throws -> TailnetStatus {
-        guard let js = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+        guard let js = (try? SafeJSON.object(with: data)) as? [String: Any] else {
             let text = String(data: data, encoding: .utf8) ?? ""
             throw TailscaleParseError.notJSON(String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200)))
         }

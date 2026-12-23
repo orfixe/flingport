@@ -25,18 +25,43 @@ public final class TVHelper: ObservableObject {
     /// A line for the panel (English; the panel translates).
     public var onMessage: ((String) -> Void)?
 
+    /// The TV is being watched from here (LIVE, a cast): no install now.
+    public var watching: (() -> Bool)?
+    var now: () -> Date = Date.init
+    var agentPause: Duration = .seconds(600)
+    private var agentLater: Task<Void, Never>?
+
     private let adb: ADBController
     private let defaults: UserDefaults
     private let resource: (String, String) -> String?
     private var links: [String: TVAgentLink] = [:]
     private var ensured: Set<String> = []
+    /// The TVs being set up right now.
+    private var settingUp: Set<String> = []
+    /// Of these, the ones the person asked for meanwhile.
+    private var askedMeanwhile: Set<String> = []
     private var listed: [String: [String]] = [:]
     /// When a TV's agent last gave no answer; its link is tried again a minute later.
     private var silentAt: [String: Date] = [:]
     static let silentRetry: TimeInterval = 60
+    /// The tiles' apps as told last.
+    private var wanted: [String] = []
+    private var again = false
+    /// Apps a TV was asked for and has no icon of.
+    private var noIcon: [String: Set<String>] = [:]
+    private var retry: Task<Void, Never>?
+    private var tries = 0
+    private let pauses: [Duration]
+    static let standardPauses: [Duration] = [.seconds(15), .seconds(60), .seconds(300), .seconds(900)]
 
-    public init(adb: ADBController, defaults: UserDefaults = .standard, icons: TVIconStore = .standard,
-                resource: @escaping (String, String) -> String? = { Bundle.main.path(forResource: $0, ofType: $1) }) {
+    public convenience init(adb: ADBController, defaults: UserDefaults = .standard, icons: TVIconStore = .standard,
+                            resource: @escaping (String, String) -> String? = { Bundle.main.path(forResource: $0, ofType: $1) }) {
+        self.init(adb: adb, defaults: defaults, icons: icons, resource: resource, pauses: Self.standardPauses)
+    }
+
+    init(adb: ADBController, defaults: UserDefaults, icons: TVIconStore, resource: @escaping (String, String) -> String?,
+         pauses: [Duration]) {
+        self.pauses = pauses
         self.adb = adb
         self.defaults = defaults
         self.icons = icons
@@ -44,67 +69,196 @@ public final class TVHelper: ObservableObject {
         self.consent = defaults.string(forKey: Self.consentKey).flatMap(Consent.init(rawValue:))
     }
 
-    public func setConsent(_ yes: Bool, favorites: [String] = []) {
+    public func setConsent(_ yes: Bool, favorites: [String] = [], asked: Bool = false) {
         consent = yes ? .yes : .no
         defaults.set(consent?.rawValue, forKey: Self.consentKey)
-        if yes { Task { await connected(favorites: favorites) } }
+        if yes { Task { await connected(favorites: favorites, asked: asked) } }
     }
 
     /// The TV's own name for this app, read before; nil if not known.
     public func label(_ package: String) -> String? { package.isEmpty ? nil : icons.label(package) }
     public func iconURL(_ package: String) -> URL? { package.isEmpty ? nil : icons.iconURL(package) }
 
-    /// ADB is connected (or the person just said yes): the agent, names and icons of the tiles,
-    /// the TV's app list. Each TV is set up once per run.
-    public func connected(favorites: [String]) async {
-        guard consent == .yes, let cc = adb.connectedClient, !working else { return }
-        let c = cc.client, ip = cc.ip
-        if let list = listed[ip] { tvApps = list }
-        let needAgent = !ensured.contains(ip)
-        let needList = listed[ip] == nil
-        let missing = icons.missing(favorites)
-        guard needAgent || needList || !missing.isEmpty else { return }
+    /// ADB is connected, the tiles changed or the person just said yes: names and icons of the tiles, the TV's app
+    /// list, then the agent. The icons don't need the agent, so they don't wait for it. What is still missing is asked
+    /// for again, with growing pauses, while the TV stays connected.
+    /// `asked`: the person wants the agent now.
+    public func connected(favorites: [String], asked: Bool = false) async {
+        wanted = favorites
+        guard consent == .yes, let cc = adb.connectedClient else { return }
+        retry?.cancel()
+        retry = nil
+        tries = 0
+        if let list = listed[cc.ip] { tvApps = list }
+        await readIcons()
+        await setUpAgent(asked: asked)
+    }
+
+    private func readIcons() async {
+        // the TV being read may be the one before, or the tiles have changed since: once more at its end
+        if working { again = true; return }
         working = true
         defer { working = false }
-        ensured.insert(ip)                     // one try per run: a refused install never loops
-        let apk = resource(TVAgent.apkName, "apk")
-        let dex = resource(TVIcons.dexName, "dex")
-        let store = icons
-        let link = linkFor(ip, c)
-        let (why, apps, dim) = await Task.detached(priority: .utility) { () -> (String?, [String]?, Int?) in
-            var why: String?
-            if needAgent {
-                let r = TVAgent.ensure(ip: ip, adb: c, apk: apk)
-                if r != "ok" { why = r }
-                link.close()                   // a new agent: open the link afresh
+        repeat {
+            again = false
+            guard consent == .yes, let cc = adb.connectedClient else { return }
+            let c = cc.client, ip = cc.ip, needList = listed[ip] == nil
+            let missing = icons.missing(wanted).filter { !(noIcon[ip]?.contains($0) ?? false) }
+            guard needList || !missing.isEmpty else { continue }
+            guard let dex = resource(TVIcons.dexName, "dex") else {
+                ATVLog.shared.log("icons", "tv-icons.dex is missing from this FlingPort")
+                return
             }
-            var apps: [String]?
-            if let dex {
-                if needList, let all = try? TVIcons.allApps(ip: ip, adb: c, dex: dex) {
-                    store.save(all)
-                    apps = all.map(\.package)
+            let store = icons
+            let (apps, unknown, problems) = await Task.detached(priority: .utility) { () -> ([String]?, [String], [String]) in
+                var apps: [String]?, unknown: [String] = [], problems: [String] = []
+                func read(_ what: String, _ body: () throws -> TVIcons.Reading) -> TVIcons.Reading? {
+                    do {
+                        let r = try body()
+                        if store.save(r.entries).count < r.entries.count { problems.append("\(what): the icons can't be saved on this Mac") }
+                        if let p = r.problem { problems.append("\(what): \(p)") }
+                        return r
+                    } catch {
+                        problems.append("\(what): \(error)")
+                        return nil
+                    }
+                }
+                if needList, let r = read("the app list", { try TVIcons.allApps(ip: ip, adb: c, dex: dex) }) {
+                    if r.problem == nil, !r.entries.isEmpty { apps = r.entries.map(\.package) }
+                    else if r.problem == nil { problems.append("the app list: empty") }
                 }
                 let still = store.missing(missing)
-                if !still.isEmpty, let got = try? TVIcons.fetch(still, ip: ip, adb: c, dex: dex) { store.save(got) }
+                if !still.isEmpty, let r = read("the tiles", { try TVIcons.fetch(still, ip: ip, adb: c, dex: dex) }), r.problem == nil {
+                    unknown = still.filter { p in !r.entries.contains { $0.package == p } }
+                }
+                return (apps, unknown, problems)
+            }.value
+            if let apps {
+                listed[ip] = apps
+                if adb.ip == ip { tvApps = apps }
             }
+            // it was asked and has none for them (not installed): not asked again in this run
+            if !unknown.isEmpty { noIcon[ip, default: []].formUnion(unknown) }
+            revision += 1
+            for p in problems { ATVLog.shared.log("icons", "\(ip): \(p)") }
+            if !problems.isEmpty, adb.ip == ip, !again { later(ip) }
+        } while again
+    }
+
+    private func later(_ ip: String) {
+        let pause = pauses[min(tries, pauses.count - 1)]
+        tries += 1
+        retry?.cancel()
+        retry = Task { [weak self] in
+            try? await Task.sleep(for: pause)
+            // the link dropped, or another TV: `connected` starts over when it is up
+            guard !Task.isCancelled, let self, self.adb.connectedClient?.ip == ip else { return }
+            await self.readIcons()
+        }
+    }
+
+    /// Each TV is set up once per run: a refused install never loops. One that was refused, or whose question on the TV
+    /// nobody answered, isn't asked again for a day, also after a restart and by a FlingPort with the same agent.
+    /// Nothing is installed while somebody watches: tried again later.
+    private func setUpAgent(asked: Bool = false) async {
+        guard consent == .yes, let cc = adb.connectedClient else { return }
+        if asked, settingUp.contains(cc.ip) { askedMeanwhile.insert(cc.ip) }
+        guard ensured.insert(cc.ip).inserted else { return }
+        let c = cc.client, ip = cc.ip
+        let apk = resource(TVAgent.apkName, "apk")
+        let link = linkFor(ip, c)
+        let refused = !asked && refusedLately(ip), free = asked || !(refused || watching?() == true)
+        settingUp.insert(ip)
+        let (outcome, dim) = await Task.detached(priority: .utility) { () -> (TVAgent.Outcome, Int?) in
+            let r = TVAgent.ensure(ip: ip, adb: c, apk: apk) {
+                guard free, !asked else { return free }
+                let state = c.nowPlaying(ip: ip)?.state
+                return state != .playing && state != .buffering
+            }
+            link.close()                           // a new agent: open the link afresh
             var dim: Int?
             if (link.alive || link.open()), link.hello?.has("dim") == true { dim = try? link.dim() }
-            return (why, apps, dim)
+            return (r, dim)
         }.value
-        if let apps {
-            listed[ip] = apps
-            if adb.ip == ip { tvApps = apps }
-        }
-        if let dim { dimLevel = dim }
-        if needAgent { silentAt[ip] = nil }    // a fresh agent: try its link at once
+        settingUp.remove(ip)
+        let pressed = askedMeanwhile.remove(ip) != nil
+        if let dim, adb.ip == ip { dimLevel = dim }
+        silentAt[ip] = nil                         // a fresh agent: try its link at once
         revision += 1
-        if let why { onMessage?(TVHelperText.agentFailed(why)) }
+        switch outcome {
+        case .ok: noteRefusal(ip, false)
+        case .later where pressed && adb.connectedClient?.ip == ip:
+            ensured.remove(ip)
+            await setUpAgent(asked: true)
+        case .later where refused: ensured.remove(ip)          // the next connection looks at the day's pause again
+        case .later, .unknown:
+            ATVLog.shared.log("agent", "\(ip): \(outcome == .later ? "not now" : "the TV didn't say which agent it has")")
+            ensured.remove(ip)
+            guard adb.ip == ip else { return }                 // the chosen TV's own next try stays
+            agentLater?.cancel()
+            agentLater = Task { [weak self, agentPause] in
+                try? await Task.sleep(for: agentPause)
+                guard !Task.isCancelled, let self, self.adb.connectedClient?.ip == ip else { return }
+                await self.setUpAgent()
+            }
+        case .failed(let why, let decided):
+            ATVLog.shared.log("agent", "\(ip): \(why)")
+            if decided { noteRefusal(ip, true); ensured.remove(ip) }
+            onMessage?(TVHelperText.agentFailed(why))
+        }
+    }
+
+    static let refusedKey = "tvHelperRefused"
+    static let refusedPause: TimeInterval = 24 * 3600
+
+    /// "ip agent-code" → when. Another agent version is asked about afresh.
+    private func refusedLately(_ ip: String) -> Bool {
+        guard let at = (defaults.dictionary(forKey: Self.refusedKey) as? [String: Double])?["\(ip) \(TVAgent.versionCode)"] else { return false }
+        return (0..<Self.refusedPause).contains(now().timeIntervalSince1970 - at)
+    }
+
+    private func noteRefusal(_ ip: String, _ yes: Bool) {
+        let all = (defaults.dictionary(forKey: Self.refusedKey) as? [String: Double]) ?? [:]
+        var kept = all.filter { (0..<Self.refusedPause).contains(now().timeIntervalSince1970 - $0.value) }
+        kept["\(ip) \(TVAgent.versionCode)"] = yes ? now().timeIntervalSince1970 : nil
+        if kept != all { defaults.set(kept, forKey: Self.refusedKey) }
+    }
+
+    /// "TV details": asked each time. Throws the TV's own words; nil without ADB. Without the person's yes to the helper
+    /// nothing is put on the TV, and only what ADB itself says is there.
+    public func report() async throws -> TVReport? {
+        guard let cc = adb.connectedClient else { return nil }
+        let c = cc.client, ip = cc.ip
+        let dex = consent == .yes ? resource(TVIcons.dexName, "dex") : nil
+        let link = linkFor(ip, c)
+        return try await Task.detached(priority: .userInitiated) { () throws -> TVReport in
+            let details = try TVDetails.read(ip: ip, adb: c, dex: dex)
+            let front = c.frontApp(ip: ip) != nil
+            guard let r = try? c.shell(ip, "dumpsys package \(TVAgent.package) | grep -m1 versionCode=", timeout: 8), !r.timedOut,
+                  r.exitCode <= 1, r.exitCode >= 0, r.stderr.isEmpty else {        // grep's 1: not there
+                return TVReport(details: details, agent: nil, agentIsOld: false, appInFront: front)
+            }
+            let code = TVAgent.installedCode(r.stdout)
+            guard code > 0 else { return TVReport(details: details, agent: .missing, agentIsOld: false, appInFront: front) }
+            var agent = TVReport.Agent.silent
+            if link.alive || link.open(), let h = try? link.health() { agent = TVReport.agent(h) }
+            return TVReport(details: details, agent: agent, agentIsOld: code < TVAgent.versionCode, appInFront: front)
+        }.value
+    }
+
+    /// "Install / Update Fling Agent": the person asks, so a TV already set up in this run is set up again.
+    public func installAgent(favorites: [String]) {
+        if let ip = adb.connectedClient?.ip, !settingUp.contains(ip) { ensured.remove(ip) }    // not two installs at once
+        setConsent(true, favorites: favorites, asked: true)
     }
 
     /// The panel's TV changed.
     public func tvChanged(ip: String?) {
         tvApps = ip.flatMap { listed[$0] } ?? []
         dimLevel = 0
+        agentLater?.cancel()
+        retry?.cancel()
+        retry = nil
     }
 
     public enum Launch: Equatable, Sendable {

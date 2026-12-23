@@ -1,8 +1,8 @@
 # Template: tools/package_manifests.py fills ${VERSION} and writes the manifests for
 # microsoft/winget-pkgs into dist/packages/winget/ (docs/packages.md).
-# yaml-language-server: $schema=https://aka.ms/winget-manifest.version.1.10.0.schema.json
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.version.1.28.0.schema.json
 PackageIdentifier: orfixe.Flingport
 PackageVersion: ${VERSION}
 DefaultLocale: en-US
 ManifestType: version
-ManifestVersion: 1.10.0
+ManifestVersion: 1.28.0

@@ -145,7 +145,7 @@ final class Samsung {
             HttpURLConnection c = Lan.open(new URL("http://" + h + ":" + WS + "/api/v2/"));
             c.setConnectTimeout(timeoutMs);
             c.setReadTimeout(timeoutMs);
-            try (InputStream in = c.getInputStream()) {
+            try (Limit all = new Limit(c::disconnect, 3L * timeoutMs); InputStream in = c.getInputStream()) {
                 JSONObject d = new JSONObject(new String(readAll(in, 64 * 1024), StandardCharsets.UTF_8));
                 JSONObject dev = d.optJSONObject("device");
                 if (dev == null) return null;
@@ -156,7 +156,7 @@ final class Samsung {
                         .put("mac", dev.optString("wifiMac", "").toLowerCase(Locale.ROOT))
                         .put("power", dev.optString("PowerState", "on"));
             } finally { c.disconnect(); }
-        } catch (Exception e) {
+        } catch (Exception | StackOverflowError e) {       // the second: brackets in brackets without end (org.json)
             return null;
         }
     }
@@ -231,20 +231,20 @@ final class Samsung {
     /** FlingPort has this TV's permission token (it was allowed once). */
     boolean hasToken(String h) { return token(h) != null; }
 
-    /** The token is the TV's (KeyBook: by its MAC), not the address's: a TV whose address changed
-     *  still finds it, another TV at the old address doesn't get it. */
+    /** This TV was allowed once; at a new address it asks again all the same (KeyBook.sendable). */
+    boolean knows(String h) { return h != null && KeyVault.read(ctx, false, b -> b.knows("samsung", h)); }
+
+    /** The token, if it may go to this address: a MAC is easily copied, so the TV that names one at a
+     *  new address has to ask on its screen again. */
     private String token(String h) {
         if (h == null) return null;
-        String t = KeyVault.read(ctx, "", b -> {
-            KeyBook.Tv tv = b.at(h);
-            return tv == null ? "" : tv.samsung;
-        });
+        String t = KeyVault.read(ctx, "", b -> b.sendable("samsung", h));
         return t.isEmpty() ? null : t;
     }
 
     private void saveToken(String h, String tok) {
         if (h == null || tok == null || tok.isEmpty() || tok.equals(token(h))) return;
-        KeyVault.keep(ctx, b -> b.make(h).samsung = tok);
+        KeyVault.keep(ctx, b -> b.letIn("samsung", h, tok));
         Diag.log("samsung", "token saved");
     }
 
@@ -287,6 +287,12 @@ final class Samsung {
             if (String.valueOf(e.getMessage()).contains("certificate changed")) {   // another TV at this address? Then it starts afresh
                 JSONObject i = info(h, 1500);
                 if (i != null) renew(i);
+                if (token(h) != null) {                    // the same TV after an update, or one that says so: the key
+                    KeyVault.keep(ctx, b -> b.doubt(h));   // stays here and the TV asks, instead of "it is off" for ever
+                    Tls.forget(h);
+                    askedAt = lastTry = now();
+                    try { openNow(h, true, 4000); return; } catch (Exception again) { e = again; }
+                }
             }
             failed(h, e);
             l.onSamsung("offline", L.t("ТВ не отвечает — он выключен или в другой сети."));
@@ -316,7 +322,8 @@ final class Samsung {
         String name = Base64.encodeToString("Fling (Android)".getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
         String q = "name=" + java.net.URLEncoder.encode(name, "UTF-8");
         String tok = token(h);
-        // no certificate known at this address, or no token: whose TV is it? (one with a token may have moved here)
+        // no certificate known at this address, or no token: whose TV is it? (one with a token may have moved here:
+        // its record comes along, its token doesn't)
         if (tok == null ? hasTokens(ctx) : !Tls.pinned(h, WS_TLS)) {
             JSONObject i = info(h, 1500);
             if (i != null) { renew(i); tok = token(h); }
@@ -615,21 +622,25 @@ final class Samsung {
                 c.setConnectTimeout(3000);
                 c.setReadTimeout(3000);
                 String xml;
-                try (InputStream in = c.getInputStream()) { xml = new String(readAll(in, 256 * 1024), StandardCharsets.UTF_8); }
+                try (Limit all = new Limit(c::disconnect, 9000); InputStream in = c.getInputStream()) { xml = new String(readAll(in, 256 * 1024), StandardCharsets.UTF_8); }
                 finally { c.disconnect(); }
                 Matcher m = Pattern.compile("<service>(.*?)</service>", Pattern.DOTALL).matcher(xml);
                 while (m.find()) {
                     String svc = m.group(1);
                     if (!svc.contains("AVTransport")) continue;
                     Matcher u = Pattern.compile("<controlURL>\\s*(.*?)\\s*</controlURL>").matcher(svc);
-                    if (u.find()) return new URL(new URL(loc), u.group(1)).toString();
+                    if (u.find()) {
+                        URL ctl = new URL(new URL(loc), u.group(1));
+                        // elsewhere: not this TV's (it would be sent the address of the phone's file)
+                        return ctl.getProtocol().startsWith("http") && ctl.getHost().equals(h) ? ctl.toString() : null;
+                    }
                 }
             } catch (Exception ignored) {}
         }
         return null;
     }
 
-    private static void soap(String control, String action, String args) throws IOException {
+    private static String soap(String control, String action, String args) throws IOException {
         String body = "<?xml version=\"1.0\" encoding=\"utf-8\"?>"
                 + "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" "
                 + "s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body>"
@@ -642,10 +653,13 @@ final class Samsung {
         c.setDoOutput(true);
         c.setRequestProperty("Content-Type", "text/xml; charset=\"utf-8\"");
         c.setRequestProperty("SOAPAction", "\"" + AVT + "#" + action + "\"");
-        try (OutputStream o = c.getOutputStream()) { o.write(body.getBytes(StandardCharsets.UTF_8)); }
-        int code = c.getResponseCode();
-        c.disconnect();
-        if (code >= 300) throw new IOException("DLNA " + action + ": HTTP " + code);
+        int code;
+        try (Limit all = new Limit(c::disconnect, 20_000)) {
+            try (OutputStream o = c.getOutputStream()) { o.write(body.getBytes(StandardCharsets.UTF_8)); }
+            code = c.getResponseCode();
+            if (code < 300) try (InputStream in = c.getInputStream()) { return new String(readAll(in, 64 * 1024), StandardCharsets.UTF_8); }
+        } finally { c.disconnect(); }
+        throw new IOException("DLNA " + action + ": HTTP " + code);
     }
 
     static String esc(String s) {
@@ -672,6 +686,20 @@ final class Samsung {
                 + "<CurrentURIMetaData>" + esc(didl(url, title == null ? "FlingPort" : title, mime)) + "</CurrentURIMetaData>");
         soap(control, "Play", "<Speed>1</Speed>");
         PauseTurn.reset(prefs);
+    }
+
+    private volatile String[] player;                       // {TV, its player's address}: asked every few seconds
+
+    /** What the TV's player does now, see TvLink.player. */
+    int player(String h) throws IOException {
+        String[] p = player;
+        if (p == null || !p[0].equals(h)) {
+            String control = avTransport(h);
+            if (control == null) throw new IOException("no player");
+            player = p = new String[]{h, control};
+        }
+        try { return ServeRule.upnp(soap(p[1], "GetTransportInfo", "")); }
+        catch (IOException e) { player = null; throw e; }    // after a restart it may be elsewhere
     }
 
     void transport(String h, String action) {

@@ -3,13 +3,16 @@
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 """docs/screenshots/hero.gif, extension.gif and controls.gif from real shots of every FlingPort.
 
-    python docs/screenshots/make_hero_gif.py           # shoot everything, then build them
+    python docs/screenshots/make_hero_gif.py           # shoot the PC panel and the extension, then build them
+    python docs/screenshots/make_hero_gif.py --phone   # only shoot the phone (emulator) and android-en.png
+    python docs/screenshots/make_hero_gif.py --kde     # only shoot the panel on KDE (WSL)
     python docs/screenshots/make_hero_gif.py --reuse   # build from the shots of the last run
-    python docs/screenshots/make_hero_gif.py --old-frames   # KDE and Android taken from the GIFs in git
+retake.py (every PC picture at once) calls this too.
 
---old-frames: on a PC without the KDE WSL or an emulator, only the Windows panel and the extension
-are shot; the KDE and Android cards are cut from the current hero.gif / controls.gif (saved to
-.hero-gif/old/ on the first run), with their shadows, and wiped in place.
+Without shots of the phone (.hero-gif/phone, /ctl) its cards are cut from the current hero.gif /
+controls.gif (saved to .hero-gif/old/ on the first run), with their shadows, and wiped in place.
+The KDE card is there only when .hero-gif/kde has the shots; without them the PC's panel, the same
+program, carries both marks.
 
 hero.gif: Windows panel, the Mac's panel (when .hero-gif/mac/ has it), Android app and KDE Plasma
 panel side by side (CARDS), going through the 11 desktop themes in random order. The phone has no such
@@ -19,9 +22,7 @@ extension.gif: the panel before the browser extension ("Install") and after, wit
 controls.gif: the PC panel and the phone, mode by mode: which control suits which task.
 windows.gif: the remote is the main window; the second one (casting, widgets) comes out beside it,
 and the panel's corner button hides it. The widgets are pictures from shoot_widgets.py.
-Only some of them: name them, e.g. `make_hero_gif.py --old-frames hero windows`.
-Offscreen (QT_QPA_PLATFORM=offscreen:configfile=..., see shoot.py) the screen must be wide enough for
-two windows, or the second one stays under the remote.
+Only some of them: name them, e.g. `make_hero_gif.py hero windows`.
 
 Sources (all on demo data, nothing is contacted):
   Windows   shoot.py here
@@ -30,7 +31,7 @@ Sources (all on demo data, nothing is contacted):
   extension shoot_popup.py (headless Chrome / Edge)
   Android   a debug build on an emulator (FLING_HERO_ADB, default emulator-5554), demo mode
   macOS     shoot_mac_hero.sh on a Mac (not run from here): .hero-gif/mac/<theme>.png, kept in git
-App tiles get the TV's icons from %LOCALAPPDATA%/Fling/tv-icons when it is there.
+App tiles get the icons in app-icons/ (or FLING_SHOT_ICONS).
 Shots are kept in docs/screenshots/.hero-gif/. Needs Pillow.
 """
 import json
@@ -55,7 +56,7 @@ sys.path.insert(0, os.path.join(ROOT, "desktop"))
 import fling_themes as TH  # noqa: E402
 
 SHOTS = os.path.join(HERE, ".hero-gif")
-ICONS = os.environ.get("FLING_SHOT_ICONS") or os.path.join(os.environ.get("LOCALAPPDATA", ""), "Fling", "tv-icons")
+ICONS = os.environ.get("FLING_SHOT_ICONS") or os.path.join(HERE, "app-icons")
 WSL = os.environ.get("FLING_HERO_WSL", "Ubuntu-26.04")
 WSL_PY = os.environ.get("FLING_HERO_WSL_PY", "~/fling-shot-venv/bin/python")
 ADB_SERIAL = os.environ.get("FLING_HERO_ADB", "emulator-5554")
@@ -136,7 +137,7 @@ def adb(*args):
     return subprocess.run([exe, "-s", ADB_SERIAL, *args], check=True, capture_output=True).stdout
 
 
-def phone_prefs(theme, amoled, accent, pad):
+def phone_prefs(theme, amoled, accent, pad, lang="en"):
     have = [p for p in TILES if os.path.isfile(os.path.join(ICONS, p + ".png"))]
     apps = json.dumps([{"name": TILES[p], "pkg": p} for p in have])
     fling = f"""<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
@@ -145,13 +146,13 @@ def phone_prefs(theme, amoled, accent, pad):
     <boolean name="help_seen" value="true" />
     <boolean name="setup_shown" value="true" />
     <long name="upd_checked" value="4102444800000" />
-    <string name="lang">en</string>
+    <string name="lang">{lang}</string>
     <string name="tv_helper">yes</string>
     <string name="theme">{theme}</string>
     <boolean name="amoled" value="{'true' if amoled else 'false'}" />
     <string name="accent">{accent}</string>
     <int name="padMode" value="{pad}" />
-    <string name="apps:Living room">{escape(apps, {'"': '&quot;'})}</string>
+    <string name="apps:{'Гостиная' if lang == 'ru' else 'Living room'}">{escape(apps, {'"': '&quot;'})}</string>
 </map>
 """
     names = ("<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n    <int name=\"_version\" value=\"2\" />\n"
@@ -165,9 +166,9 @@ _icons_pushed = False
 PKG = "app.fling.debug"   # the debug build (applicationIdSuffix ".debug"): demo mode is debug-only
 
 
-def shoot_phone(theme, amoled, accent, pad, out):
+def shoot_phone(theme, amoled, accent, pad, out, lang="en"):
     global _icons_pushed
-    have, prefs = phone_prefs(theme, amoled, accent, pad)
+    have, prefs = phone_prefs(theme, amoled, accent, pad, lang)
     adb("shell", "am", "force-stop", PKG)
     if not _icons_pushed:
         adb("shell", "run-as", PKG, "mkdir", "-p", "files/tv-icons")
@@ -188,33 +189,64 @@ def shoot_phone(theme, amoled, accent, pad, out):
         f.write(adb("exec-out", "screencap", "-p"))
 
 
-OLD = "--old-frames" in sys.argv
 
 
-def shoot_all(ids):
-    import shoot_popup
-    for scheme in ("light", "dark"):
-        shoot_popup.shoot(scheme, path("ext", scheme + ".png"))
-    for pid in ids:
-        print("theme", pid, flush=True)
-        shoot_pc(pid, "dpad", path("win", pid + ".png"))
-        if not OLD:
-            shoot_kde(pid, path("kde", pid + ".png"))
-    for look in sorted(set(PHONE.values()) if not OLD else ()):
+def have_phone():
+    """All of the phone's shots of this app are there (--phone); else its cards come from the GIFs in git."""
+    return all(os.path.isfile(os.path.join(SHOTS, "phone", phone_file(v))) for v in PHONE.values()) and all(
+        os.path.isfile(os.path.join(SHOTS, "ctl", f"phone-{m}.png")) for d, m, *_ in CONTROLS if d == "phone")
+
+
+def have_kde(ids):
+    return all(os.path.isfile(os.path.join(SHOTS, "kde", pid + ".png")) for pid in ids)
+
+
+def shoot_phones():
+    for look in sorted(set(PHONE.values())):
         print("phone", look, flush=True)
         shoot_phone(*look, 0, path("phone", phone_file(look)))
-    import shoot_widgets                                  # windows.gif: both windows, two widgets on the left
+    for dev, mode, *_ in CONTROLS:
+        if dev == "phone":
+            print("controls", dev, mode, flush=True)
+            shoot_phone("dark", False, "blue", mode, path("ctl", f"phone-{mode}.png"))
+    for lang in ("en", "ru"):                            # the docs' pictures: without the system's bars
+        shoot_phone("dark", False, "blue", 0, path("phone", f"docs-{lang}.png"), lang)
+        img = QImage(path("phone", f"docs-{lang}.png"))
+        k = img.width() / 1080
+        img.copy(0, round(84 * k), img.width(), round(2140 * k)).save(os.path.join(HERE, f"android-{lang}.png"))
+
+
+def shoot_jobs(ids, want):
+    """What the wanted GIFs need, as independent calls (retake.py runs them side by side)."""
+    import shoot_popup
+    jobs = []
+    if "hero" in want:
+        jobs += [(shoot_pc, (pid, "dpad", path("win", pid + ".png"))) for pid in ids]
+    if "extension" in want:
+        jobs += [(shoot_popup.shoot, ("dark", path("ext", "dark.png"))),
+                 (shoot_pc, ("dark", "dpad", path("ctl", "pc-noext.png"), True, True)),      # the tab block is in
+                 (shoot_pc, ("dark", "dpad", path("ctl", "pc-ext.png"), False, True))]       # the second window
+    if "controls" in want:
+        jobs += [(shoot_pc, ("dark", mode, path("ctl", f"pc-{mode}.png")))
+                 for mode in dict.fromkeys(m for d, m, *_ in CONTROLS if d == "pc")]
+    if "windows" in want:
+        jobs.append((shoot_two, ()))
+    return jobs
+
+
+def shoot_two():
+    """windows.gif: both windows, two mini apps on the left."""
+    import shoot_widgets
     pages = os.path.dirname(path("widgets", "x"))
     shoot_widgets.shoot(pages, 280, "dark", TH.PRESETS["dark"][5], WIDGETS)
     shoot_pc("dark", "dpad", path("two", "both.png"), both=True, widgets=pages)
-    shoot_pc("dark", "dpad", path("ctl", "pc-noext.png"), noext=True, both=True)   # the tab block is in the
-    shoot_pc("dark", "dpad", path("ctl", "pc-ext.png"), both=True)                 # second window
-    for dev, mode, *_ in CONTROLS:
-        print("controls", dev, mode, flush=True)
-        if dev == "pc":
-            shoot_pc("dark", mode, path("ctl", f"pc-{mode}.png"))
-        elif not OLD:
-            shoot_phone("dark", False, "blue", mode, path("ctl", f"phone-{mode}.png"))
+
+
+def shoot_all(ids, want):
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(int(os.environ.get("FLING_SHOT_JOBS") or 2)) as pool:
+        for f in [pool.submit(fn, *args) for fn, args in shoot_jobs(ids, want)]:
+            f.result()
 
 
 # ------------------------------------------------------------------ drawing
@@ -238,7 +270,7 @@ def rounded(img: QImage, width: int, crop=None) -> QImage:
 def phone_card(file, width):
     img = QImage(file)
     k = img.width() / 1080
-    return rounded(img, width, (0, round(130 * k), img.width(), round(2150 * k)))
+    return rounded(img, width, (0, round(84 * k), img.width(), round(2150 * k)))
 
 
 def shadow(p, x, y, w, h):
@@ -313,7 +345,7 @@ def save_gif(frames, delays, name, palette_of=None, comment=""):
     print(out, len(pil), "frames", os.path.getsize(out) // 1024, "KB", flush=True)
 
 
-# ------------------------------------------------------------------ --old-frames
+# ------------------------------------------------------------------ the phone from the GIFs in git
 
 def old_gif(name):
     """The GIF as it is in git, kept in .hero-gif/old/ before it is rebuilt."""
@@ -372,50 +404,45 @@ def order():
             return ids
 
 
-# the cards from left to right; the GIF's comment keeps the order it was built in (--old-frames cuts by it)
+# the cards from left to right; the GIF's comment keeps the order it was built in (old frames are cut by it)
 CARDS = ("windows", "apple", "android", "kde")
-CARDS_BEFORE = ("windows", "kde", "android", "apple")            # GIFs without the comment
 CARD_W = {"windows": 300, "apple": 290, "android": 290, "kde": 300}
 MARK_COLOUR = {"windows": "#0078D4", "apple": "#f5f5f7", "android": "#3DDC84", "kde": "#1D99F3"}
 
 
 def hero(ids):
-    # the Mac's panels (shoot_mac_hero.sh, on a Mac) make a fourth card when they are there
+    # the Mac's panels (shoot_mac_hero.sh, on a Mac) and KDE's make cards of their own when they are there
     mac = all(os.path.isfile(os.path.join(SHOTS, "mac", pid + ".png")) for pid in ids)
-    names = [n for n in CARDS if mac or n != "apple"]
-    CW = [CARD_W[n] if mac else {"android": 320}.get(n, 330) for n in names]
-    GAP, M, MARK, LABEL = (40 if mac else 60), 50, 46, 56
-    cut = {}                                                     # card → (its x, its width) in the GIF in git
-    if OLD:
+    kde, phone = have_kde(ids), have_phone()
+    names = [n for n in CARDS if (mac or n != "apple") and (kde or n != "kde")]
+    CW = [CARD_W[n] for n in names]
+    GAP, M, MARK, LABEL = 40, 50, 46, 56
+    cut, h0 = {}, 0                                              # card → (its x, its width) in the GIF in git
+    if not phone:
         with Image.open(old_gif("hero.gif")) as im:
-            wide, h0 = im.size[0] == 1400, im.size[1] - (50 + 30 + MARK + 26 + LABEL + 30)
+            h0 = im.size[1] - (50 + 30 + MARK + 26 + LABEL + 30)
             said = im.info.get("comment", b"").decode("ascii", "replace").split()
-        was = said if set(said) <= set(CARDS) and said else [n for n in CARDS_BEFORE if wide or n != "apple"]
         x = 50
-        for n in was:
-            w = CARD_W[n] if wide else {"android": 320}.get(n, 330)
-            cut[n] = (x, w)
-            x += w + (40 if wide else 60)
+        for n in said:
+            cut[n] = (x, CARD_W[n])
+            x += CARD_W[n] + 40
 
     def card(name, n, pid, width):
-        if name == "windows" or name == "apple":
-            return rounded(QImage(os.path.join(SHOTS, {"windows": "win", "apple": "mac"}[name], pid + ".png")), width)
-        if OLD:                                # theme n ends frame 7n+6; cut where it was, drawn at the new width
-            x, w = cut[name]                   # (card + its 10 px shadow each side)
-            st = old_strip("hero.gif", STEPS * n + STEPS - 1, x, 50, w, h0)
-            return st if w == width else st.scaledToWidth(round(st.width() * width / w),
-                                                          Qt.TransformationMode.SmoothTransformation)
-        if name == "kde":
-            return rounded(QImage(os.path.join(SHOTS, "kde", pid + ".png")), width)
-        return phone_card(os.path.join(SHOTS, "phone", phone_file(PHONE[pid])), width)
+        if name != "android":
+            return rounded(QImage(os.path.join(SHOTS, {"windows": "win", "apple": "mac", "kde": "kde"}[name], pid + ".png")), width)
+        if phone:
+            return phone_card(os.path.join(SHOTS, "phone", phone_file(PHONE[pid])), width)
+        x, w = cut[name]                       # theme n ends frame 7n+6; the card and its 10 px shadow each side
+        return old_strip("hero.gif", STEPS * n + STEPS - 1, x, 50, w, h0)
 
     xs = [M + sum(CW[:i]) + GAP * i for i in range(len(CW))]
     cards = {pid: [card(name, n, pid, w) for name, w in zip(names, CW)] for n, pid in enumerate(ids)}
-    strips = {i for i, name in enumerate(names) if OLD and name in ("kde", "android")}
+    strips = {i for i, name in enumerate(names) if name == "android" and not phone}
     H0 = max(c.height() - (20 if i in strips else 0) for v in cards.values() for i, c in enumerate(v))
     W = sum(CW) + GAP * (len(CW) - 1) + 2 * M
     H = M + H0 + 30 + MARK + 26 + LABEL + 30
-    marks = [[mark(name, MARK_COLOUR[name], MARK)] for name in names]
+    marks = [[mark(m, MARK_COLOUR[m], MARK) for m in ((name, "kde") if name == "windows" and not kde else (name,))]
+             for name in names]
 
     def frame(old, new, t):
         img, p = canvas(W, H)
@@ -482,13 +509,14 @@ def controls():
     PCW, PHW, M, MID, GAP = 330, 320, 50, 420, 44
     pc = {m: rounded(QImage(os.path.join(SHOTS, "ctl", f"pc-{m}.png")), PCW) for d, m, *_ in CONTROLS if d == "pc"}
     W = M + PCW + GAP + MID + GAP + PHW + M
-    if OLD:                                    # the old GIF: phone mode m is shown in full at the end of its step
+    phone = have_phone()
+    if not phone:                              # the old GIF: phone mode m is shown in full at the end of its step
         oh = Image.open(old_gif("controls.gif")).size[1]
         ph = {m: old_strip("controls.gif", STEPS * n + STEPS - 1, W - M - PHW, M, PHW, oh - M - 30 - 46 - M)
               for n, (d, m, *_) in enumerate(CONTROLS) if d == "phone"}
     else:
         ph = {m: phone_card(os.path.join(SHOTS, "ctl", f"phone-{m}.png"), PHW) for d, m, *_ in CONTROLS if d == "phone"}
-    H0 = max([c.height() for c in pc.values()] + [c.height() - (20 if OLD else 0) for c in ph.values()])
+    H0 = max([c.height() for c in pc.values()] + [c.height() - (0 if phone else 20) for c in ph.values()])
     H = M + H0 + 30 + 46 + M
     xpc, xmid, xph = M, M + PCW + GAP, M + PCW + GAP + MID + GAP
     ROW = 84
@@ -498,10 +526,10 @@ def controls():
 
     def frame(step, t, pc_old, pc_new, ph_old, ph_new):
         img, p = canvas(W, H)
-        if OLD:
+        if not phone:
             a = ph[ph_old]
             wipe_strip(p, xph - 10, M + (H0 + 20 - a.height()) // 2, a, ph[ph_new], t, accent)
-        for x, old, new, w in ((xpc, pc[pc_old], pc[pc_new], PCW),) + (() if OLD else ((xph, ph[ph_old], ph[ph_new], PHW),)):
+        for x, old, new, w in ((xpc, pc[pc_old], pc[pc_new], PCW),) + (((xph, ph[ph_old], ph[ph_new], PHW),) if phone else ()):
             hh = max(old.height(), new.height())
             y = M + (H0 - hh) // 2
             shadow(p, x, y, w, hh)
@@ -559,7 +587,7 @@ def extension():
     crops = {}
     for name in ("pc-noext", "pc-ext"):                       # the second window: its title and the tab block
         img = QImage(os.path.join(SHOTS, "ctl", name + ".png"))
-        crops[name] = rounded(img, PW, (sx, top, sw, ring[1] - top + ring[3] + 120))
+        crops[name] = rounded(img, PW, (sx, top, sw, ring[1] - top + ring[3] + 176))
     k = PW / sw
     popup = rounded(QImage(os.path.join(SHOTS, "ext", "dark.png")), POPW)
     H0 = max(popup.height(), crops["pc-ext"].height())
@@ -726,12 +754,15 @@ def main():
     app = QApplication(sys.argv)   # noqa: F841
     sys.path.insert(0, HERE)
     ids = order()
-    want = {a for a in sys.argv[1:] if a in TARGETS} or TARGETS   # e.g. `--old-frames hero windows`
-    if OLD:
-        for name in ("hero.gif", "controls.gif"):
-            old_gif(name)
+    if "--phone" in sys.argv:
+        return shoot_phones()
+    if "--kde" in sys.argv:
+        for pid in ids:
+            shoot_kde(pid, path("kde", pid + ".png"))
+        return
+    want = {a for a in sys.argv[1:] if a in TARGETS} or TARGETS   # e.g. `hero windows`
     if "--reuse" not in sys.argv:
-        shoot_all(ids)
+        shoot_all(ids, want)
     if "hero" in want:
         hero(ids)
     if "extension" in want:

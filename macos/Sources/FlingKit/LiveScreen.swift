@@ -324,12 +324,25 @@ public struct LiveADB {
     }
 }
 
-/// What one scrcpy printed; touched on the main actor only.
+/// What one scrcpy printed: written where its pipe is read, `text` read on the main actor.
 final class RunLog: @unchecked Sendable {
-    private(set) var text = ""
+    private let lock = NSLock()
+    private var kept = ""
+    var text: String { lock.lock(); defer { lock.unlock() }; return kept }
     func append(_ s: String) {
-        text += s
-        if text.count > 20_000 { text = String(text.suffix(10_000)) }   // --print-fps etc. keep coming
+        lock.lock(); defer { lock.unlock() }
+        kept += s
+        if kept.count > 20_000 { kept = String(kept.suffix(10_000)) }   // --print-fps etc. keep coming
+    }
+
+    private var rest = ""
+    /// The whole lines there are by now: the TV's log comes in pieces cut anywhere (pipe's reader only).
+    func lines(adding s: String) -> String {
+        rest += s
+        guard let end = rest.lastIndex(where: \.isNewline) else { rest = String(rest.suffix(1_000)); return "" }
+        let whole = String(rest[...end])
+        rest = String(rest[rest.index(after: end)...])
+        return whole
     }
 }
 
@@ -350,8 +363,11 @@ public final class TVScreen: ObservableObject {
 
     private let defaults: UserDefaults
     private let runner: ProcessRunning
+    private let find: (String) -> String?
     private var process: Process?
     private var quiet = Set<ObjectIdentifier>()
+    /// Told to close, maybe not gone yet.
+    private var closing: [Process] = []
     private var pending = ""
     // ADB discovery and scrcpy callbacks may finish after the user switches TVs.
     private var session = UUID()
@@ -366,9 +382,12 @@ public final class TVScreen: ObservableObject {
 
     private static let plainKey = "live.plain"
 
-    public init(defaults: UserDefaults = .standard, runner: ProcessRunning = SystemProcessRunner()) {
+    /// `find`: where adb and scrcpy are (tests give a stand-in).
+    public init(defaults: UserDefaults = .standard, runner: ProcessRunning = SystemProcessRunner(),
+                find: @escaping (String) -> String? = { LiveTools.find($0) }) {
         self.defaults = defaults
         self.runner = runner
+        self.find = find
         var o = LiveOptions()
         if let q = defaults.string(forKey: "live.quality").flatMap(LiveQuality.init) { o.quality = q }
         if let m = defaults.string(forKey: "live.mouse").flatMap(LiveMouse.init) { o.mouse = m }
@@ -410,8 +429,8 @@ public final class TVScreen: ObservableObject {
     public func open(_ mode: LiveMode, ip: String?) {
         guard let ip, !ip.isEmpty else { onError?(.noTV); return }
         guard !busy else { return }
-        guard let exe = LiveTools.find("scrcpy") else { onError?(.noScrcpy); return }
-        guard let adb = LiveTools.find("adb") else { onError?(.noADB); return }
+        guard let exe = find("scrcpy") else { onError?(.noScrcpy); return }
+        guard let adb = find("adb") else { onError?(.noADB); return }
         busy = true
         let request = session
         let runner = self.runner
@@ -461,12 +480,13 @@ public final class TVScreen: ObservableObject {
             let data = h.availableData
             guard !data.isEmpty else { h.readabilityHandler = nil; return }
             let chunk = String(decoding: data, as: UTF8.self)
+            // read here, not on the main actor: output faster than that piled up without end
+            log.append(chunk)
+            guard mode == .screen else { return }
+            let text = Scrcpy.uninjectableText(in: log.lines(adding: chunk))
+            guard !text.isEmpty else { return }
             Task { @MainActor in
                 guard let self, self.session == current else { return }
-                log.append(chunk)
-                guard mode == .screen else { return }
-                let text = Scrcpy.uninjectableText(in: chunk)
-                guard !text.isEmpty else { return }
                 self.pending += text
                 // a short wait gathers a typed word into one remote message
                 Task { @MainActor [weak self] in
@@ -502,7 +522,10 @@ public final class TVScreen: ObservableObject {
                     }
                     return
                 }
-                self.onError?(.closed(Scrcpy.lastError(in: output) ?? "scrcpy \(code)"))
+                // 2 is scrcpy's "device disconnected while running": the TV went, unless an error says more
+                let dropped = code == 2 && proc.terminationReason == .exit && !output.contains("ERROR:")
+                self.onError?(.closed(dropped ? TVLinkState.offlineText
+                                              : Scrcpy.lastError(in: output) ?? "scrcpy \(code)"))
             }
         }
         do {
@@ -524,6 +547,7 @@ public final class TVScreen: ObservableObject {
         guard let p = process, p.isRunning else { process = nil; running = nil; return }
         quiet.insert(ObjectIdentifier(p))
         p.terminate()
+        closing = closing.filter(\.isRunning) + [p]
         process = nil
         running = nil
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
@@ -533,14 +557,22 @@ public final class TVScreen: ObservableObject {
 
     /// On quit: only FlingPort's own scrcpy, stopped before FlingPort is gone (up to ~1.5 s).
     public func stopForQuit() {
-        invalidateSession()
-        guard let p = process, p.isRunning else { return }
-        quiet.insert(ObjectIdentifier(p))
-        p.terminate()
+        // stop() kills one that hangs 3 s later, which won't come once FlingPort is gone
+        stop()
         let deadline = Date().addingTimeInterval(1.5)
-        while p.isRunning && Date() < deadline { usleep(50_000) }
-        if p.isRunning { kill(p.processIdentifier, SIGKILL) }
-        process = nil
-        running = nil
+        while closing.contains(where: \.isRunning) && Date() < deadline { usleep(50_000) }
+        for p in closing where p.isRunning { kill(p.processIdentifier, SIGKILL) }
+    }
+
+    /// scrcpy's window to the front, asked again while it is slow to open (up to 4 s). Once it has
+    /// been there it is left alone: whoever went on to another app must not have their typing
+    /// pulled to the TV.
+    public static func bringForward(isActive: () -> Bool, activate: () -> Void,
+                                    pause: () async -> Void = { try? await Task.sleep(nanoseconds: 200_000_000) }) async {
+        for tick in 1...20 {
+            await pause()
+            if tick > 4, isActive() { return }
+            if [4, 10, 20].contains(tick) { activate() }
+        }
     }
 }

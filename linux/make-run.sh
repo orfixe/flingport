@@ -10,7 +10,7 @@
 # SHA256SUMS.txt with the other release files.
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
-VER="$(sed -n 's/^VERSION = "\(.*\)"/\1/p' "$REPO/desktop/fling_app.py")"
+VER="$(sed -n 's/^VERSION = "\([^"]*\)".*/\1/p' "$REPO/desktop/fling_app.py")"
 OUT="${1:-$REPO/dist}/Flingport-Setup-$VER-linux.run"
 STAGE="$(mktemp -d)"; trap 'rm -rf "$STAGE"' EXIT
 
@@ -31,7 +31,7 @@ PY=; for c in python3 python py; do "$c" -c "" >/dev/null 2>&1 && { PY=$c; break
 cp -r "$REPO/desktop/mm"      "$P/desktop/"                 # the widgets' page and the bundled widgets
 cp "$REPO/android/assets/tv-icons.dex" "$P/desktop/"        # names and icons of the TV's apps (the tiles)
 cp "$REPO/android/assets/tv-agent.apk" "$P/desktop/"        # Fling Agent (app.fling.tv) for the TV
-cp "$REPO/android/res/raw/tv_adb_howto.webp" "$P/desktop/"  # the TV's menus, shown when no TV was found
+cp "$REPO"/android/res/raw/tv_adb_howto{,_en}.webp "$P/desktop/"  # the TV's menus, shown when no TV was found
 # the browser extension, as in the Windows setup and the Mac app: the Chrome-family folder for
 # "Load unpacked" and this version's Firefox zip ("Install the extension…" opens the folder)
 "$PY" "$REPO/extension/build.py" chrome firefox >/dev/null
@@ -84,7 +84,7 @@ if [[ ! -t 0 && -z ${FLING_SETUP_TERM:-} && -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} 
 fi
 pause() { [[ -n ${FLING_SETUP_TERM:-} ]] && { echo; read -r -p "Press Enter to close this window. " _ || true; }; return 0; }
 
-line=$(awk '/^__FLING_PAYLOAD__$/ { print NR + 1; exit }' "$SELF")
+line=$(( $(grep -an -m1 '^__FLING_PAYLOAD__$' "$SELF" | cut -d: -f1) + 1 ))     # no awk: a small openSUSE has none
 if [[ ${1:-} == --extract ]]; then
     mkdir -p "${2:?folder}" && tail -n +"$line" "$SELF" | tar -xz -C "$2" && echo "Unpacked to $2/fling-$VER"
     exit
@@ -98,7 +98,8 @@ fi
 tar -xzf "$TMP/payload.tgz" -C "$TMP"
 status=0
 bash "$TMP/fling-$VER/linux/install.sh" "$@" || status=$?
-[[ $status -ne 0 ]] && echo "Installation failed (code $status)." >&2
+# 3: install.sh has just said what is missing and how to add it
+[[ $status -eq 0 || $status -eq 3 ]] || echo "FlingPort was not installed (code $status)." >&2
 pause
 exit $status
 __FLING_PAYLOAD__

@@ -17,7 +17,7 @@ private final class HomeDevice: @unchecked Sendable {
 
     init() throws {
         let params = NWParameters.tcp
-        params.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
+        params.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: TestPort.next())
         listener = try NWListener(using: params)
         listener.newConnectionHandler = { [weak self] c in
             guard let self else { return }

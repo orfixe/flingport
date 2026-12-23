@@ -19,7 +19,9 @@ public struct WidgetState: Equatable, Sendable {
     var object: [String: Any] {
         let tv: [String: Any] = ["name": Self.text(tvName), "online": online]
         return ["tv": tv, "app": Self.text(app), "title": Self.text(title), "playing": playing,
-                "volume": volume.map { $0 as Any } ?? NSNull(), "lang": look.lang,
+                "volume": volume.map { $0 as Any } ?? NSNull(),
+                // "en" or "ru", as docs/widgets-guide.md promises to other people's modules; the page itself gets the real one
+                "lang": look.lang == "ru" ? "ru" : "en",
                 "theme": look.theme, "motion": look.motion]
     }
 
@@ -179,7 +181,7 @@ public final class AppStateWidgetTV: WidgetTV {
             return
         }
         guard state.tvPaired || (AppState.volumeKeys.contains(code) && state.mainIsBehindBox) else { throw Self.notPaired }
-        guard await state.pressTVKey(code) else { throw Self.notReached }
+        guard await state.pressTVKey(code, confirmed: true) else { throw Self.notReached }
     }
 
     public func widgetVolume(_ percent: Int) async throws {

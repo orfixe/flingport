@@ -132,7 +132,7 @@ def child(lang: str, theme: str, out: str):
     panel.sync()
     pump(0.4)
     agent = by_text(panel, QLabel, "Fling Agent")
-    files = by_text(panel.side, F.MenuRow, "Отправить файлы…")
+    files = by_text(panel.side, F.MenuRow, "Файл на ТВ")
     tabs = next((w for w in panel.corner.children() if type(w).__name__ == "SectionSwitch"), None)
     picture, box = both(panel)
     shots = {"panel": {
@@ -146,11 +146,13 @@ def child(lang: str, theme: str, out: str):
             "remote": rect(panel, panel.b_tv, panel.b_modes, panel.b_vol),
             "cast": rect(panel, panel.i_cast), "clip": rect(panel, panel.i_clip), "files": rect(panel, files),
             "send": rect(panel, panel.i_tabbox, panel.i_cast, panel.i_clip, files),
-            "setup": rect(panel, panel.setup_row), "tv": rect(panel, panel.dot, panel.dev_name, panel.switch),
+            "setup": rect(panel, panel.foot_link), "tv": rect(panel, panel.dot, panel.dev_name, panel.switch),
         }}}
     panel.hide()
     pump(0.1)
     w = F.SetupWindow(state)
+    w.tools.setVisible = lambda on: None    # the TV's own tools stay away: the picture is about the three steps
+    w.tools.hide()
     w.show()
     pump(1.2)
     body = w.body                       # the content itself: no scroll bar, nothing cut by the window
@@ -168,31 +170,36 @@ def child(lang: str, theme: str, out: str):
 
 
 def main():
-    got = {}
-    for lang in LANGS:
-        for theme in THEMES:
-            with tempfile.TemporaryDirectory(prefix="fling-help-") as tmp:
-                roam, local = os.path.join(tmp, "roam"), os.path.join(tmp, "local")
-                os.makedirs(os.path.join(roam, "Fling"))
-                os.makedirs(local)
-                tv = dict(TV, name=NAMES[lang])
-                conf = {"lang": lang, "theme": theme, "accent": "blue", "welcome_done": "9.9.9", "check_updates": False,
-                        "device": tv, "devices": [tv], "ext_seen": True, "login_asked": True}
-                with open(os.path.join(roam, "Fling", "fling.json"), "w", encoding="utf-8") as f:
-                    json.dump(conf, f)
-                out, screen = os.path.join(tmp, "shots.json"), os.path.join(tmp, "screen.json")
-                with open(screen, "w", encoding="utf-8") as f:       # room for a whole window at SCALE
-                    json.dump({"screens": [{"name": "S", "x": 0, "y": 0, "width": 1920 * SCALE, "height": 1200 * SCALE,
-                                            "logicalDpi": 96, "logicalBaseDpi": 96, "dpr": 1}]}, f)
-                env = dict(os.environ, APPDATA=roam, LOCALAPPDATA=local, HOME=tmp, XDG_CONFIG_HOME=tmp,
-                           QT_QPA_PLATFORM="offscreen:configfile=screen.json",     # read from the cwd
-                           PYTHONIOENCODING="utf-8")
-                if sys.platform == "win32":
-                    env["QT_QPA_FONTDIR"] = "C:/Windows/Fonts"
-                subprocess.run([sys.executable, os.path.abspath(__file__), "--child", lang, theme, out],
-                               env=env, cwd=tmp, timeout=300, check=True, stdout=subprocess.DEVNULL)
-                with open(out, encoding="utf-8") as f:
-                    got[f"{lang}-{theme}"] = json.load(f)
+    from concurrent.futures import ThreadPoolExecutor
+
+    def take(lang, theme):
+        with tempfile.TemporaryDirectory(prefix="fling-help-") as tmp:
+            roam, local = os.path.join(tmp, "roam"), os.path.join(tmp, "local")
+            os.makedirs(os.path.join(roam, "Fling"))
+            os.makedirs(local)
+            tv = dict(TV, name=NAMES[lang])
+            conf = {"lang": lang, "theme": theme, "accent": "blue", "welcome_done": "9.9.9", "check_updates": False,
+                    "device": tv, "devices": [tv], "ext_seen": True, "login_asked": True}
+            with open(os.path.join(roam, "Fling", "fling.json"), "w", encoding="utf-8") as f:
+                json.dump(conf, f)
+            out, screen = os.path.join(tmp, "shots.json"), os.path.join(tmp, "screen.json")
+            with open(screen, "w", encoding="utf-8") as f:       # room for a whole window at SCALE
+                json.dump({"screens": [{"name": "S", "x": 0, "y": 0, "width": 1920 * SCALE, "height": 1200 * SCALE,
+                                        "logicalDpi": 96, "logicalBaseDpi": 96, "dpr": 1}]}, f)
+            env = dict(os.environ, APPDATA=roam, LOCALAPPDATA=local, HOME=tmp, XDG_CONFIG_HOME=tmp,
+                       QT_QPA_PLATFORM="offscreen:configfile=screen.json",     # read from the cwd
+                       PYTHONIOENCODING="utf-8")
+            if sys.platform == "win32":
+                env["QT_QPA_FONTDIR"] = "C:/Windows/Fonts"
+            subprocess.run([sys.executable, os.path.abspath(__file__), "--child", lang, theme, out],
+                           env=env, cwd=tmp, timeout=300, check=True, stdout=subprocess.DEVNULL)
+            with open(out, encoding="utf-8") as f:
+                return f"{lang}-{theme}", json.load(f)
+    with ThreadPoolExecutor(int(os.environ.get("FLING_SHOT_JOBS") or 2)) as pool:
+        got = dict(x.result() for x in [pool.submit(take, a, b) for a in LANGS for b in THEMES])
+    empty = [f"{k}: {n}" for k, shots in got.items() for s in shots.values() for n, r in s["rects"].items() if not all(r[2:])]
+    if empty:                               # the guide would number a part that is not in the picture
+        sys.exit("make_help.py: not found in the window: " + ", ".join(empty))
     lines = ["# SPDX-License-Identifier: MIT",
              "# Copyright (c) 2026 orfixe and the Fling port contributors",
              "# Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE",

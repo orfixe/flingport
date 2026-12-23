@@ -124,3 +124,384 @@ struct TVHelperTests {
                          resource: { _, _ in nil }).consent == .no)
     }
 }
+
+/// Reading the icons through a fake adb: what is asked, when, and what happens after a failure.
+@MainActor @Suite struct TVHelperIconsTests {
+    /// The TVs behind the fake adb. `answer` gives the helper's output for its arguments.
+    final class TV: ProcessRunning, @unchecked Sendable {
+        let runs = Locked<[String]>([])                    // "ip args"
+        let pushes = Locked(0)
+        let installs = Locked(0)
+        let answer: @Sendable (_ ip: String, _ args: String, _ nth: Int) -> ProcessResult
+        let install: @Sendable () -> ProcessResult
+        init(install: @escaping @Sendable () -> ProcessResult = { ProcessResult(exitCode: 0, stdout: "Success", stderr: "") },
+             answer: @escaping @Sendable (String, String, Int) -> ProcessResult) { self.install = install; self.answer = answer }
+
+        func run(_ executable: String, _ args: [String], timeout: TimeInterval) throws -> ProcessResult {
+            let all = args.joined(separator: " ")
+            func ok(_ s: String) -> ProcessResult { ProcessResult(exitCode: 0, stdout: s, stderr: "") }
+            if args.contains("devices") { return ok("List of devices attached\n192.0.2.20:5555\tdevice\n192.0.2.21:5555\tdevice\n") }
+            if args.contains("push") { pushes.mutate { $0 += 1 }; return ok("1 file pushed") }
+            if args.contains("install") { installs.mutate { $0 += 1 }; return install() }
+            if let r = all.range(of: "app.fling.tv.Icons ") {
+                let ip = all.contains("192.0.2.21") ? "192.0.2.21" : "192.0.2.20", what = String(all[r.upperBound...])
+                var nth = 0
+                runs.mutate { $0.append(ip + " " + what); nth = $0.count }
+                return answer(ip, what, nth)
+            }
+            return ok("")
+        }
+    }
+
+    private nonisolated static func lines(_ packages: String...) -> ProcessResult {
+        ProcessResult(exitCode: 0, stdout: packages.map { "\($0)\tName\t\(TVHelperTests.png.base64EncodedString())\n" }.joined(), stderr: "")
+    }
+
+    private func with(_ tv: TV, pauses: [Duration] = [.milliseconds(50)],
+                      _ body: (TVHelper, ADBController, TVIconStore) async throws -> Void) async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("tvhelper-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let name = "tvhelper-\(UUID().uuidString)"
+        let d = try #require(UserDefaults(suiteName: name))
+        defer { try? FileManager.default.removeItem(at: dir); d.removePersistentDomain(forName: name) }
+        d.set("yes", forKey: TVHelper.consentKey)
+        let file = dir.appendingPathComponent("helper.bin").path
+        try Data("x".utf8).write(to: URL(fileURLWithPath: file))
+        let adb = ADBController(locate: { "/fake/adb" }, makeClient: {
+            ADBClient(executable: $0, runner: tv, store: MemoryADBPortStore(), probe: { _, _ in true })
+        })
+        let store = TVIconStore(folder: dir.appendingPathComponent("icons"))
+        let h = TVHelper(adb: adb, defaults: d, icons: store, resource: { _, _ in file }, pauses: pauses)
+        adb.use(ip: "192.0.2.20")
+        await adb.connect()
+        #expect(adb.isConnected)
+        try await body(h, adb, store)
+        h.tvChanged(ip: nil)
+    }
+
+    private func until(_ ok: () -> Bool) async -> Bool {
+        for _ in 0..<250 { if ok() { return true }; try? await Task.sleep(for: .milliseconds(20)) }
+        return false
+    }
+
+    /// The TV was half asleep: asked again by itself, nobody has to reconnect.
+    @Test func aFailedReadIsTriedAgain() async throws {
+        let tv = TV { _, what, nth in
+            nth <= 2 ? ProcessResult(exitCode: 1, stdout: "", stderr: "error: closed") : Self.lines("com.example.video", "com.example.music")
+        }
+        try await with(tv) { h, _, store in
+            await h.connected(favorites: ["com.example.video"])
+            #expect(store.iconURL("com.example.video") == nil)
+            #expect(await until { !h.tvApps.isEmpty })
+            #expect(store.iconURL("com.example.video") != nil && h.tvApps == ["com.example.video", "com.example.music"])
+            let n = tv.runs.get().count
+            try await Task.sleep(for: .milliseconds(200))
+            #expect(tv.runs.get().count == n, "all there: nothing more is asked")
+        }
+    }
+
+    /// A slow or refused install of the agent (a question on the TV) doesn't hold the icons back.
+    @Test func theIconsDoNotWaitForTheAgent() async throws {
+        let gate = DispatchSemaphore(value: 0)
+        let tv = TV(install: {
+            _ = gate.wait(timeout: .now() + 10)
+            return ProcessResult(exitCode: 1, stdout: "", stderr: "Failure [INSTALL_FAILED_USER_RESTRICTED]")
+        }) { _, _, _ in Self.lines("com.example.video") }
+        try await with(tv) { h, _, store in
+            var said: [String] = []
+            h.onMessage = { said.append($0) }
+            let all = Task { await h.connected(favorites: ["com.example.video"]) }
+            #expect(await until { tv.installs.get() == 1 })
+            #expect(store.iconURL("com.example.video") != nil && h.tvApps == ["com.example.video"])
+            #expect(said.isEmpty)
+            gate.signal()
+            await all.value
+            #expect(said.count == 1)
+            await h.connected(favorites: ["com.example.video"])
+            #expect(tv.installs.get() == 1, "a refused install never loops")
+        }
+    }
+
+    @Test func anAppAddedLaterIsAskedForAndAMissingOneOnce() async throws {
+        let tv = TV { _, what, _ in
+            if what.hasPrefix("apps") { return Self.lines("com.example.video") }
+            return what.contains("com.example.late") ? Self.lines("com.example.late") : Self.lines()
+        }
+        try await with(tv) { h, _, store in
+            await h.connected(favorites: [])
+            await h.connected(favorites: ["com.example.video", "com.example.late", "com.example.none"])
+            #expect(store.iconURL("com.example.late") != nil)
+            let n = tv.runs.get().count
+            await h.connected(favorites: ["com.example.video", "com.example.late", "com.example.none"])
+            try await Task.sleep(for: .milliseconds(150))
+            #expect(tv.runs.get().count == n, "the TV has no icon of it")
+        }
+    }
+
+    /// Another TV chosen while the first one is being read.
+    @Test func theTVChosenMeanwhileIsReadToo() async throws {
+        let gate = DispatchSemaphore(value: 0)
+        let tv = TV { ip, _, _ in
+            if ip == "192.0.2.20" { _ = gate.wait(timeout: .now() + 10) }
+            return Self.lines(ip == "192.0.2.20" ? "com.example.one" : "com.example.two")
+        }
+        try await with(tv) { h, adb, store in
+            let first = Task { await h.connected(favorites: []) }
+            #expect(await until { tv.runs.get().count == 1 })
+            adb.use(ip: "192.0.2.21")
+            h.tvChanged(ip: "192.0.2.21")
+            await adb.connect()
+            await h.connected(favorites: [])
+            gate.signal()
+            await first.value
+            #expect(await until { h.tvApps == ["com.example.two"] })
+            #expect(store.iconURL("com.example.one") != nil && store.iconURL("com.example.two") != nil)
+        }
+    }
+
+    /// Killed at the time limit: the whole lines count, the rest is asked for again.
+    @Test func aReadThatWasCutKeepsWhatCame() async throws {
+        let whole = Self.lines("com.example.video").stdout, cut = "com.example.music\tName\t" + TVHelperTests.png.base64EncodedString().prefix(12)
+        let tv = TV { _, _, nth in
+            nth == 1 ? ProcessResult(exitCode: 15, stdout: whole + cut, stderr: "", timedOut: true) : Self.lines("com.example.video", "com.example.music")
+        }
+        try await with(tv, pauses: [.milliseconds(300)]) { h, _, store in
+            await h.connected(favorites: ["com.example.video"])
+            #expect(store.iconURL("com.example.video") != nil && store.iconURL("com.example.music") == nil && h.tvApps.isEmpty)
+            #expect(await until { h.tvApps.count == 2 })
+        }
+    }
+
+    /// The program went away on the TV (it empties /data/local/tmp): put there again, once.
+    @Test func aMissingProgramIsPushedAgain() async throws {
+        for text in ["java.lang.ClassNotFoundException: app.fling.tv.Icons", "app_process: inaccessible or not found"] {
+            let tv = TV { _, _, nth in nth == 1 ? ProcessResult(exitCode: 1, stdout: "", stderr: text) : Self.lines("com.example.video") }
+            try await with(tv, pauses: [.seconds(60)]) { h, _, _ in
+                await h.connected(favorites: [])
+                #expect(h.tvApps == ["com.example.video"] && tv.pushes.get() == 2)
+            }
+        }
+    }
+
+    @Test func oneBrokenByteDoesNotEmptyTheOutput() throws {
+        let r = try SystemProcessRunner().run("/usr/bin/printf", ["one\\ntwo \\320"], timeout: 10)
+        #expect(r.stdout.hasPrefix("one\ntwo "))
+    }
+
+    // MARK: "TV details"
+
+    private nonisolated static let info = "manufacturer\tDemo\nmodel\tTV Stick 4K\nandroid\t14\nsecurity\t2026-10-01\nscreen\t3840x2160\nrefresh\t60\n"
+        + "ram_total\t2000\nram_free\t900\ndisk_total\t5000\ndisk_free\t300\nuptime\t90061\napps\t142\n"
+
+    @Test func theDetailsAreWhatTheTVSaid() {
+        let d = TVDetails.parse(Self.info)
+        #expect(d.name == "Demo TV Stick 4K" && d.android == "14" && d.patch == "2026-10-01")
+        #expect(d.width == 3840 && d.height == 2160 && d.refresh == 60 && d.uptime == 90061 && d.apps == 142)
+        #expect(d.memory == .init(free: 900, total: 2000) && d.memory?.low == false)
+        #expect(d.storage?.low == true, "6 % free")
+    }
+
+    @Test func whatTheTVDidNotSayIsNotMadeUp() {
+        #expect(TVDetails.parse("") == TVDetails())
+        let d = TVDetails.parse("screen\t0x0\nrefresh\t0\nram_total\t0\nram_free\t0\ndisk_total\t100\ndisk_free\t200\nuptime\t-5\napps\tmany\nmodel\t\n")
+        #expect(d == TVDetails())
+        #expect(TVDetails.parse("disk_total\t100").storage == nil, "how much is free isn't known")
+        #expect(TVDetails.parse("disk_total\t100\ndisk_free\t0").storage?.used == 1)
+        #expect(TVDetails.parse("model\t\u{1B}[31mX\u{7}").model == "[31mX")
+        #expect(TVDetails.parse("manufacturer\tDemo\nmodel\tdemo 4K").name == "demo 4K")
+    }
+
+    @Test func theReportSaysThatTheAgentIsMissing() async throws {
+        let tv = TV { _, what, _ in ProcessResult(exitCode: 0, stdout: what == "info" ? Self.info : "", stderr: "") }
+        try await with(tv) { h, _, _ in
+            let r = try #require(try await h.report())
+            #expect(r.details == TVDetails.parse(Self.info) && r.agent == .missing && !r.agentIsOld)
+            #expect(tv.runs.get() == ["192.0.2.20 info"])
+        }
+    }
+
+    @Test func aTVThatDoesNotAnswerIsAnError() async throws {
+        let tv = TV { _, _, _ in ProcessResult(exitCode: 1, stdout: "", stderr: "error: closed") }
+        try await with(tv) { h, _, _ in
+            await #expect(throws: TVAgentError.self) { _ = try await h.report() }
+        }
+    }
+
+    /// Without the person's yes nothing is put on the TV.
+    @Test func withoutTheHelperNothingIsPushed() async throws {
+        let tv = TV { _, _, _ in ProcessResult(exitCode: 0, stdout: Self.info, stderr: "") }
+        try await with(tv) { h, _, _ in
+            h.setConsent(false)
+            await #expect(throws: TVAgentError.self) { _ = try await h.report() }          // this fake says nothing to getprop
+            #expect(tv.pushes.get() == 0 && tv.runs.get().isEmpty && tv.installs.get() == 0)
+        }
+    }
+
+    /// FlingPort sees to the standby settings itself; the rest is for the person.
+    @Test func theAgentsProblemsForThePerson() {
+        var h = TVAgent.Health()
+        h.problems = [(code: "wifi_sleeps", detail: "x")]
+        #expect(TVReport.agent(h) == .fine)
+        h.problems.append((code: "disk_low", detail: "348 MB"))
+        #expect(TVReport.agent(h) == .problems([.init(code: "disk_low", detail: "348 MB")]))
+    }
+
+    /// A TV is set up once in a run, and again when the person presses the tile.
+    @Test func installAgentAsksAgain() async throws {
+        let tv = TV { _, _, _ in Self.lines("com.example.video") }
+        try await with(tv) { h, _, _ in
+            await h.connected(favorites: [])
+            await h.connected(favorites: [])
+            #expect(tv.installs.get() == 1)
+            h.installAgent(favorites: [])
+            #expect(await until { tv.installs.get() == 2 })
+        }
+    }
+}
+
+/// Setting the agent up through a fake adb that behaves like a TV: what is installed, removed, granted and when.
+@MainActor @Suite struct TVAgentSetUpTests {
+    final class TV: ProcessRunning, @unchecked Sendable {
+        let code: Locked<Int>, playing = Locked(false), answers: Locked<[String]>, log = Locked<[String]>([]), deaf = Locked(false)
+        /// `answers`: what adb prints to each install, "Success" after them.
+        init(has code: Int, answers: [String] = []) { self.code = Locked(code); self.answers = Locked(answers) }
+        func count(_ what: String) -> Int { log.get().filter { $0.contains(what) }.count }
+        func run(_ executable: String, _ args: [String], timeout: TimeInterval) throws -> ProcessResult {
+            let all = args.joined(separator: " ")
+            func out(_ s: String, _ e: Int32 = 0) -> ProcessResult { ProcessResult(exitCode: e, stdout: s, stderr: "") }
+            if args.contains("devices") { return out("List of devices attached\n192.0.2.20:5555\tdevice\n") }
+            log.mutate { $0.append(all) }
+            if args.contains("uninstall") { code.mutate { $0 = 0 }; return out("Success") }
+            if args.contains("install") {
+                var a = "Success"
+                answers.mutate { if !$0.isEmpty { a = $0.removeFirst() } }
+                if a == "silence" { return ProcessResult(exitCode: 15, stdout: "", stderr: "", timedOut: true) }
+                if a == "Success" { code.mutate { $0 = TVAgent.versionCode } }
+                return ProcessResult(exitCode: a == "Success" ? 0 : 1, stdout: a, stderr: "")
+            }
+            if all.contains("versionCode=") {
+                if deaf.get() { return ProcessResult(exitCode: 1, stdout: "", stderr: "error: device offline") }
+                return code.get() > 0 ? out("    versionCode=\(code.get()) minSdk=21\n") : out("", 1)
+            }
+            if all.contains("dumpsys media_session") {
+                return out(playing.get() ? "  Sessions Stack - have 1 sessions:\n    x com.example.video/x\n      package=com.example.video\n      active=true\n      state=PlaybackState {state=3, position=1000, buffered position=0, speed=1.0, updated=1000}\n      metadata: size=1, description=Demo, x, null\n__UP__\n10.0 1.0\n" : "__UP__\n10.0 1.0\n")
+            }
+            if all.contains("ro.build.version.sdk") { return out("34\n") }
+            return out("")
+        }
+    }
+
+    /// `body` gets a maker of helpers: another one is FlingPort started again.
+    private func with(_ tv: TV, _ body: (() -> TVHelper) async throws -> Void) async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("tvagent-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let name = "tvagent-\(UUID().uuidString)", d = try #require(UserDefaults(suiteName: name))
+        defer { try? FileManager.default.removeItem(at: dir); d.removePersistentDomain(forName: name) }
+        d.set("yes", forKey: TVHelper.consentKey)
+        let adb = ADBController(locate: { "/fake/adb" }, makeClient: {
+            ADBClient(executable: $0, runner: tv, store: MemoryADBPortStore(), probe: { _, _ in true })
+        })
+        adb.use(ip: "192.0.2.20")
+        await adb.connect()
+        #expect(adb.isConnected)
+        var all: [TVHelper] = []
+        try await body {
+            let h = TVHelper(adb: adb, defaults: d, icons: TVIconStore(folder: dir), resource: { _, t in t == "apk" ? "/fake/tv-agent.apk" : nil }, pauses: [.seconds(60)])
+            all.append(h)
+            return h
+        }
+        all.forEach { $0.tvChanged(ip: nil) }
+    }
+
+    @Test func anOlderAgentIsUpdatedInPlace() async throws {
+        let tv = TV(has: TVAgent.versionCode - 1)
+        try await with(tv) { make in
+            await make().connected(favorites: [])
+            #expect(tv.count(" install -r ") == 1 && tv.count("uninstall") == 0)
+            let log = tv.log.get(), i = log.firstIndex { $0.contains(" install -r ") } ?? .max
+            for c in TVAgent.grantCommands(sdk: 34) { #expect((log.lastIndex { $0.contains(c) } ?? -1) > i, "granted again after it: \(c)") }
+            await make().connected(favorites: [])
+            #expect(tv.count(" install -r ") == 1, "it is there now")
+        }
+    }
+
+    @Test func aNewerAgentStays() async throws {
+        for tv in [TV(has: TVAgent.versionCode + 1), TV(has: TVAgent.versionCode - 1, answers: ["Failure [INSTALL_FAILED_VERSION_DOWNGRADE]"])] {
+            try await with(tv) { make in
+                let h = make()
+                var said: [String] = []
+                h.onMessage = { said.append($0) }
+                await h.connected(favorites: [])
+                #expect(said.isEmpty && tv.count("uninstall") == 0)
+            }
+        }
+    }
+
+    @Test func onlyAForeignSignatureIsRemoved() async throws {
+        let foreign = TV(has: TVAgent.versionCode - 1, answers: ["Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Package app.fling.tv signatures do not match]"])
+        try await with(foreign) { make in
+            await make().connected(favorites: [])
+            #expect(foreign.count("uninstall") == 1 && foreign.count(" install -r ") == 2 && foreign.code.get() == TVAgent.versionCode)
+        }
+        for why in ["Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE]", "Existing package signatures do not match", "Failure [INSTALL_FAILED_VERIFICATION_FAILURE]",
+                    "Failure [INSTALL_PARSE_FAILED_NO_CERTIFICATES]", "error: closed", "silence"] {
+            let tv = TV(has: TVAgent.versionCode - 1, answers: [why])
+            try await with(tv) { make in
+                await make().connected(favorites: [])
+                #expect(tv.count("uninstall") == 0 && tv.code.get() == TVAgent.versionCode - 1, "\(why)")
+                #expect(tv.count("am start-foreground-service") == 1, "the old one goes on: \(why)")
+            }
+        }
+    }
+
+    /// Refused, or nobody answered the TV's question: not again for a day, also after a restart; at once when asked for.
+    @Test(arguments: ["Failure [INSTALL_FAILED_USER_RESTRICTED]", "silence"]) func aRefusalHoldsForADay(_ why: String) async throws {
+        let tv = TV(has: TVAgent.versionCode - 1, answers: [why, why, why])
+        try await with(tv) { make in
+            let t0 = Date(), first = make()
+            var said: [String] = []
+            first.onMessage = { said.append($0) }
+            for _ in 0..<3 { await first.connected(favorites: []) }                 // the Mac woke up, the TV came back
+            #expect(tv.count(" install -r ") == 1 && said.count == 1)
+            let again = make()
+            again.now = { t0 + 23 * 3600 }
+            await again.connected(favorites: [])
+            #expect(tv.count(" install -r ") == 1)
+            again.now = { t0 + 25 * 3600 }
+            await again.connected(favorites: [])
+            #expect(tv.count(" install -r ") == 2)
+            again.installAgent(favorites: [])
+            for _ in 0..<150 where tv.count(" install -r ") < 3 { try await Task.sleep(for: .milliseconds(20)) }
+            #expect(tv.count(" install -r ") == 3, "the person asked")
+        }
+    }
+
+    @Test func notWhileSomebodyWatches() async throws {
+        let tv = TV(has: TVAgent.versionCode - 1)
+        try await with(tv) { make in
+            let h = make()
+            let live = Locked(true)
+            h.watching = { live.get() }
+            h.agentPause = .milliseconds(60)
+            await h.connected(favorites: [])
+            #expect(tv.count(" install -r ") == 0)
+            tv.playing.mutate { $0 = true }
+            live.mutate { $0 = false }
+            try await Task.sleep(for: .milliseconds(400))
+            #expect(tv.count(" install -r ") == 0, "a film on the TV itself")
+            tv.playing.mutate { $0 = false }
+            for _ in 0..<150 where tv.count(" install -r ") == 0 { try await Task.sleep(for: .milliseconds(20)) }
+            #expect(tv.count(" install -r ") == 1, "by itself, once it is over")
+        }
+    }
+
+    /// The link broke at the question which agent is there: that isn't "none".
+    @Test func anUnknownAgentIsNotInstalledOver() async throws {
+        let tv = TV(has: TVAgent.versionCode)
+        tv.deaf.mutate { $0 = true }
+        try await with(tv) { make in
+            await make().connected(favorites: [])
+            #expect(tv.count(" install -r ") == 0)
+        }
+    }
+}

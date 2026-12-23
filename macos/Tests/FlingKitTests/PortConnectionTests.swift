@@ -391,7 +391,7 @@ private func key(_ code: Int32) -> Data { ATVRemoteMessage.keyInject(keyCode: co
 
 @Suite struct PortReachabilityTests {
     @Test func openPortAnswersAndClosedPortDoesNot() async throws {
-        let listener = try NWListener(using: .tcp, on: .any)
+        let listener = try NWListener(using: .tcp, on: TestPort.next())
         listener.newConnectionHandler = { $0.cancel() }
         listener.start(queue: .global())
         defer { listener.cancel() }

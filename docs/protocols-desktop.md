@@ -60,7 +60,8 @@ ADB has its own section in [Protocols](protocols.md#adb-over-tcp).
   screen mirroring over Miracast.
 - **On:** wake-on-LAN. **Off:** `KEY_POWER`, after the TV has said that it is on. If the link is down, "off" is
   sent as soon as it is back, within 20 s.
-- **Not there:** a volume level when the TV is chosen by itself (behind a box it is read over UPnP).
+- **Volume:** the level and mute are read and the level is set over UPnP (port 9197), only while a window shows it,
+  once the TV has allowed FlingPort. A TV that doesn't answer there gets − / mute / +.
 
 ## LG webOS
 
@@ -144,13 +145,13 @@ ADB has its own section in [Protocols](protocols.md#adb-over-tcp).
 |---|---|---|---|---|---|---|---|---|
 | Google Cast | no | by casting | no | yes (Cast) | no | no | yes | yes |
 | Android TV Remote | yes | yes | yes | yes | yes | by link | by Cast | by Cast |
-| Samsung | yes | WoL | yes | behind a box | yes | yes | yes | one |
-| LG webOS | yes | WoL | yes | behind a box | yes | yes | yes | one |
+| Samsung | yes | WoL | yes | yes | yes | yes | yes | one |
+| LG webOS | yes | WoL | yes | yes | yes | yes | yes | one |
 | Roku | yes | key + WoL | yes | no | yes | yes | yes | one |
-| Philips | yes | WoL | yes | behind a box | no | no | no | no |
-| Viera | yes | no | yes | behind a box | no | no | media only | one |
-| Kodi | yes | no | no | behind a box | yes | no | yes | one |
-| DLNA | playback | no | no | behind a box | no | no | media only | one |
+| Philips | yes | WoL | yes | yes | no | no | no | no |
+| Viera | yes | no | yes | yes | no | no | media only | one |
+| Kodi | yes | no | no | yes | yes | no | yes | one |
+| DLNA | playback | no | no | yes | no | no | media only | one |
 | Miracast | no | no | no | no | no | no | no | no |
 
 "Behind a box": the level is shown when the TV is driven through the box's panel; chosen by itself it has − / mute / +.

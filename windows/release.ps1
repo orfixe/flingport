@@ -8,6 +8,10 @@
        for the stores)
     3. writes SHA256SUMS.txt for all of them and signs it (SHA256SUMS.txt.minisig)
     4. checks both signatures with fling-guard
+  The Mac files are signed only when something proves where they came from (windows\mac-files.ps1):
+  the CI build by GitHub's attestation of exactly its commit; -MacDir (built on the Mac) by
+  -MacCommit and -MacCode, which macos/tools/release-code.sh shows on the Mac; -MacFrom <tag> by
+  that release's signed list. Otherwise it stops before signing.
   Nothing is uploaded: publishing stays a separate, deliberate step (gh release create).
 
   -SavePassword keeps the password after a release that signed fine, encrypted with Windows
@@ -24,8 +28,8 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
-param([string]$MacFrom = '', [string]$MacDir = '', [switch]$SavePassword, [switch]$ForgetPassword,
-      [switch]$NoPlatformTools, [switch]$SkipTests)
+param([string]$MacFrom = '', [string]$MacDir = '', [string]$MacCommit = '', [string]$MacCode = '', [switch]$SavePassword, [switch]$ForgetPassword,
+      [switch]$NoPlatformTools, [switch]$SkipTests, [switch]$SkipUpdateCheck)
 # Windows PowerShell 5.1 started from PowerShell 7 inherits its PSModulePath and then loads PS 7's
 # modules (Get-FileHash, Expand-Archive missing or broken): keep 5.1's own (build.ps1 does the same).
 if ($PSVersionTable.PSVersion.Major -lt 6) {
@@ -42,6 +46,7 @@ if ($ForgetPassword) {
 $Repo = Split-Path -Parent $PSScriptRoot
 $Ver  = (Select-String -Path (Join-Path $Repo 'desktop\fling_app.py') -Pattern '^VERSION = "(.+)"').Matches[0].Groups[1].Value
 $Bin  = Join-Path $Repo 'guard\target\release'
+. (Join-Path $PSScriptRoot 'mac-files.ps1')
 
 # A release is built from a committed tree only: the tag must match the signed files.
 $dirty = git -C $Repo status --porcelain --untracked-files=no
@@ -60,6 +65,17 @@ if (-not $SkipTests) {
     throw "tests have not passed for commit $($sha.Substring(0, 7)): $why. -SkipTests releases anyway."
   }
   Write-Host "==> tests passed on GitHub for $($sha.Substring(0, 7))" -ForegroundColor Cyan
+}
+# ... on which the released version updated itself to this one (windows\update-check.ps1, started by hand): people get
+# a release only through the one they have. -SkipUpdateCheck: release anyway; -SkipTests doesn't skip this.
+if (-not $SkipUpdateCheck) {
+  $sha = (git -C $Repo rev-parse HEAD).Trim()
+  $r = Invoke-Said { gh run list -R orfixe/flingport --workflow windows-setup.yml --commit $sha --limit 5 --json conclusion -q '.[].conclusion' }
+  if (-not $r.Ok -or @($r.Said -split "`n") -notcontains 'success') {
+    throw ("the update from the released version has not passed for commit $($sha.Substring(0, 7)) (GitHub says: '$($r.Said)'). Start it and wait: " +
+      'gh workflow run windows-setup.yml -R orfixe/flingport --ref main. -SkipUpdateCheck releases anyway.')
+  }
+  Write-Host "==> the released version updated itself to $($sha.Substring(0, 7)) on GitHub" -ForegroundColor Cyan
 }
 $apk = Join-Path $Repo 'android\Fling.apk'
 $newest = Get-ChildItem (Join-Path $Repo 'android') -Recurse -File -Include *.java, *.xml |
@@ -91,13 +107,16 @@ if ($saved) {
   $secure = Read-Host "FlingPort $Ver - release key password" -AsSecureString
 }
 $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
-$env:FLING_SIGN_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
+$SignPw = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
 [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
 try {
   Write-Host "==> build $Ver (official, signed list)" -ForegroundColor Cyan
   # -NoPlatformTools: the setup without Google's adb (docs/packaging-licenses.md)
   $extra = @(); if ($NoPlatformTools) { $extra += '-NoPlatformTools' }
-  & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'build.ps1') -Official @extra
+  # build.ps1 takes the password out of its environment first; nothing else started here gets it
+  $env:FLING_SIGN_PASSWORD = $SignPw
+  try { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'build.ps1') -Official @extra }
+  finally { Remove-Item Env:FLING_SIGN_PASSWORD -ErrorAction SilentlyContinue }
   if ($LASTEXITCODE -ne 0) { throw "build.ps1 failed ($LASTEXITCODE)" }
 
   Write-Host '==> release files' -ForegroundColor Cyan
@@ -121,9 +140,13 @@ try {
       Where-Object { Test-Path $_ } | Select-Object -First 1
     $inst = Get-ChildItem $MacDir -Filter "Flingport-$Ver-mac.zip" | Select-Object -First 1
     if (-not $app -or -not $inst) { throw "-MacDir needs Flingport.app.zip and Flingport-$Ver-mac.zip" }
+    # copied first, then checked: what is signed is what was looked at
     Copy-Item $app (Join-Path $Rel 'Fling.app.zip') -Force
     Copy-Item $inst.FullName $Rel -Force
-    Write-Host "    macOS: files from $MacDir" -ForegroundColor Cyan
+    $app = Join-Path $Rel 'Fling.app.zip'; $inst = Join-Path $Rel "Flingport-$Ver-mac.zip"
+    Confirm-MacCode $app $inst $Ver $Repo $MacCommit $MacCode
+    Confirm-MacPair $app $inst
+    Write-Host "    macOS: files from $MacDir, built from $($MacCommit.Substring(0, 7))" -ForegroundColor Cyan
     $macDone = $true
   }
   if (-not $macDone -and -not $MacFrom) {
@@ -131,11 +154,9 @@ try {
     $runs = (gh run list --repo orfixe/flingport --workflow macos-fling.yml --limit 30 `
       --json databaseId,headSha,conclusion | ConvertFrom-Json) | Where-Object { $_.conclusion -eq 'success' }
     foreach ($r in $runs) {
-      git -C $Repo merge-base --is-ancestor $r.headSha HEAD 2>$null
-      if ($LASTEXITCODE -ne 0) { continue }                         # not in this release
-      # what macos/build.sh puts into the app: sources, extension, TV agent, widgets
-      git -C $Repo diff --quiet $r.headSha HEAD -- macos extension android/assets android/res/raw widgets desktop/mm tools
-      if ($LASTEXITCODE -ne 0) { break }                            # changed since: too old
+      # a commit this clone doesn't have: git's complaint, sent to $null, would end the script (PowerShell 5.1)
+      if (-not (Invoke-Said { git -C $Repo merge-base --is-ancestor $r.headSha HEAD }).Ok) { continue }    # not in this release
+      if (-not (Test-MacCommit $Repo $r.headSha)) { break }         # the Mac app changed since: too old
       $tmp = Join-Path $env:TEMP "fling-mac-$($r.databaseId)"
       Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
       gh run download $r.databaseId --repo orfixe/flingport -n Fling-macOS-private -D $tmp
@@ -144,7 +165,12 @@ try {
         Copy-Item $zip $Rel -Force
         # the Mac installer app (macos/build-installer.sh), from CI builds since 0.11.1
         # the one file a Mac user downloads (macos/build-installer.sh): the app is inside it
-        Get-ChildItem $tmp -Filter 'Flingport-*-mac.zip' | ForEach-Object { Copy-Item $_.FullName $Rel -Force }
+        $inst = Join-Path $tmp "Flingport-$Ver-mac.zip"
+        if (-not (Test-Path $inst)) { throw "the CI build of $($r.headSha.Substring(0,7)) has no Flingport-$Ver-mac.zip" }
+        Copy-Item $inst $Rel -Force
+        $app = Join-Path $Rel 'Fling.app.zip'; $inst = Join-Path $Rel "Flingport-$Ver-mac.zip"
+        Confirm-MacAttested @($app, $inst) $r.headSha
+        Confirm-MacPair $app $inst
         Write-Host "    macOS: CI build of $($r.headSha.Substring(0,7)) (run $($r.databaseId))" -ForegroundColor Cyan
         $macDone = $true
       }
@@ -156,12 +182,14 @@ try {
     # never an older Mac app by itself: that has to be asked for with -MacFrom <tag>
     if (-not $MacFrom) { throw "no CI build matches this release's Mac app: run macos-fling.yml on HEAD (or pass -MacFrom <tag>)" }
     # GitHub's file storage drops connections in bursts on some networks: try a few times
+    $from = Join-Path $Rel 'from'                    # apart from this release's own list
+    New-Item -ItemType Directory -Force -Path $from | Out-Null
     for ($try = 1; ; $try++) {
-      gh release download $MacFrom --repo orfixe/flingport --dir $Rel `
-        --pattern Flingport.app.zip --pattern Fling.app.zip --clobber
+      gh release download $MacFrom --repo orfixe/flingport --dir $from `
+        --pattern Flingport.app.zip --pattern Fling.app.zip --pattern SHA256SUMS.txt --pattern SHA256SUMS.txt.minisig --clobber
       if ($LASTEXITCODE -eq 0) {
         # the Mac installer app, when that release has one (not before 0.11.1)
-        try { gh release download $MacFrom --repo orfixe/flingport --dir $Rel `
+        try { gh release download $MacFrom --repo orfixe/flingport --dir $from `
                 --pattern Flingport-Installer-mac.zip --clobber 2>$null } catch { }
         $global:LASTEXITCODE = 0
         break
@@ -170,6 +198,10 @@ try {
       Write-Host "    download failed, retry $try of 4..." -ForegroundColor Yellow
       Start-Sleep -Seconds (4 * $try)
     }
+    $mac = @(Get-ChildItem $from -Filter '*.zip' | ForEach-Object { $_.FullName })
+    Confirm-MacSigned $from $MacFrom $mac (Join-Path $Bin 'fling-guard.exe')
+    $mac | ForEach-Object { Move-Item $_ $Rel -Force }
+    Remove-Item $from -Recurse -Force
   }
   # Linux: Fling-Setup-<v>-linux.run, built by linux/make-run.sh with Git for Windows' bash
   # (igncr: the script itself may have CRLF in a Windows checkout; the payload is made LF)
@@ -192,8 +224,13 @@ try {
   $Sums = Join-Path $Rel 'SHA256SUMS.txt'
   $lines = Get-ChildItem $Rel -File | Where-Object { $_.Name -notlike 'SHA256SUMS*' } | Sort-Object Name |
     ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name }
+  # The setup once more under the name the updater saves it as. The guard of 0.13.0 to 0.13.6 looks only
+  # for that name in the list: without this line it stops the update those versions downloaded.
+  $lines = @($lines) + @(@($lines) -match "  Flingport-Setup-$([regex]::Escape($Ver))\.exe$" -replace '  Flingport-Setup-', '  Fling-Setup-')
   [IO.File]::WriteAllText($Sums, ($lines -join "`n") + "`n")
-  & (Join-Path $Bin 'fling-sign.exe') sign $Sums --comment "fling-release version=$Ver"
+  $env:FLING_SIGN_PASSWORD = $SignPw
+  try { & (Join-Path $Bin 'fling-sign.exe') sign $Sums --comment "fling-release version=$Ver" }
+  finally { Remove-Item Env:FLING_SIGN_PASSWORD -ErrorAction SilentlyContinue }
   if ($LASTEXITCODE -ne 0) {
     if ($saved) { throw 'signing SHA256SUMS.txt failed - wrong saved password? run with -ForgetPassword, then again' }
     throw 'signing SHA256SUMS.txt failed'
@@ -205,10 +242,15 @@ try {
   }
 
   Write-Host '==> check' -ForegroundColor Cyan
-  & (Join-Path $Bin 'fling-guard.exe') verify $Sums
-  if ($LASTEXITCODE -ne 0) { throw 'SHA256SUMS.txt signature does not verify' }
-  & (Join-Path $Bin 'fling-guard.exe') check (Join-Path $Repo 'build\windows\out\Fling')
-  if ($LASTEXITCODE -ne 0) { throw 'the signed install list does not verify' }
+  # through Invoke-Said: fling-guard is a window program, and PowerShell doesn't wait for one that is called
+  # bare: $LASTEXITCODE stays that of the program before it, and these two checks could not fail
+  $r = Invoke-Said { & (Join-Path $Bin 'fling-guard.exe') verify $Sums }
+  Write-Host $r.Said
+  if (-not $r.Ok) { throw 'SHA256SUMS.txt signature does not verify' }
+  $r = Invoke-Said { & (Join-Path $Bin 'fling-guard.exe') check (Join-Path $Repo 'build\windows\out\Fling') }
+  Write-Host $r.Said
+  # "UNSIGNED list" with whole files is exit 0: such a build closes itself as tampered on every computer
+  if (-not $r.Ok -or $r.Said -notmatch '(?m)^signed list: ') { throw 'the signed install list does not verify' }
   # winget, Homebrew and F-Droid manifests of this release, for a maintainer to submit
   # (docs/packages.md); outside dist\release, so they are not release files. Never stops a release.
   Write-Host '==> package manifests (dist\packages)' -ForegroundColor Cyan

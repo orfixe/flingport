@@ -360,7 +360,7 @@ private func waitUntil(_ timeout: TimeInterval = 2, _ cond: () -> Bool) async ->
         let d = UserDefaults(suiteName: name)!
         defer { d.removePersistentDomain(forName: name) }
         let hub = NetTVHub(defaults: d)
-        hub.media = MediaTVDriver(defaults: d, locateADB: { nil })
+        hub.media = MediaTVDriver(defaults: d, logins: MemoryKodiLogins(), locateADB: { nil })
         hub.remember([NetTV(kind: .firetv, ip: "192.0.2.20", name: "Demo Fire TV", model: "AFTMM")])
         let state = AppState(catt: nil, browsers: BrowserReader(runner: Quiet()))
         state.enableNetTV(hub)

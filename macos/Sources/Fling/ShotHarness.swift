@@ -74,6 +74,18 @@ enum ShotHarness {
             save(PanelView(state: state, probesPermissions: false).fixedSize(), only, folder)
             exit(0)
         }
+        #if DEBUG
+        // FLING_SHOT_PERF=start,windows,…: memory and processor time of opening things (ShotPerf.swift)
+        if ProcessInfo.processInfo.environment["FLING_SHOT_PERF"] != nil { ShotPerf.run(state: state) }
+        // FLING_SHOT_FIT=1: everything at its narrowest, and which texts are cut (ShotFit.swift)
+        if ProcessInfo.processInfo.environment["FLING_SHOT_FIT"] != nil {
+            state.devices = [DeviceInfo(ip: "192.0.2.20", name: ShotFit.names[0], model: "Mi TV Stick 4K"),
+                             DeviceInfo(ip: "192.0.2.30", name: "Samsung Q80", model: "QE55Q80"),
+                             DeviceInfo(ip: "192.0.2.40", name: "LG C3", model: "LG")]
+            state.selectedDevice = state.devices.first
+            ShotFit.run(into: folder, suffix: suffix, state: state)
+        }
+        #endif
         // FLING_SHOT_LIVE=1 (or a list of its parts): the real windows, on screen (ShotLive.swift)
         if ProcessInfo.processInfo.environment["FLING_SHOT_LIVE"] != nil {
             ShotLive.run(into: folder, suffix: suffix, state: state)
@@ -175,7 +187,7 @@ enum ShotHarness {
 
     /// Draws the view and writes <name>.png.
     @MainActor
-    private static func save(_ view: some View, _ name: String, _ folder: String) {
+    static func save(_ view: some View, _ name: String, _ folder: String) {
         guard let rep = draw(view.look().background(Look.shared.window)) else { return }
         let url = URL(fileURLWithPath: folder).appendingPathComponent("\(name).png")
         try? rep.representation(using: .png, properties: [:])?.write(to: url)
@@ -185,6 +197,16 @@ enum ShotHarness {
     /// Draws the view in an off-screen window at the screen's scale.
     @MainActor
     private static func draw(_ view: some View) -> NSBitmapImageRep? {
+        hosted(view) { host in
+            guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return nil }
+            host.cacheDisplay(in: host.bounds, to: rep)
+            return rep
+        }
+    }
+
+    /// The view laid out in an off-screen window.
+    @MainActor
+    static func hosted<T>(_ view: some View, _ then: (NSView) -> T) -> T {
         let host = NSHostingView(rootView: view)
         let size = host.fittingSize
         let window = NSWindow(contentRect: NSRect(x: -10000, y: -10000, width: size.width, height: size.height),
@@ -196,8 +218,6 @@ enum ShotHarness {
         // let SwiftUI lay out and finish its first pass
         for _ in 0..<5 { RunLoop.main.run(until: Date().addingTimeInterval(0.15)); host.layoutSubtreeIfNeeded() }
         defer { window.orderOut(nil) }
-        guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return nil }
-        host.cacheDisplay(in: host.bounds, to: rep)
-        return rep
+        return then(host)
     }
 }

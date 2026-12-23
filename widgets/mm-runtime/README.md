@@ -27,7 +27,7 @@ Inject before the page's scripts run (the runtime waits up to 5 s for it):
 
 | method | arguments | result |
 |---|---|---|
-| `boot` | `{}` | `{module, config, lang: "en"/"ru", theme: {dark, accent: "#rrggbb"}, motion, height}`; `height` 0 = fit the content |
+| `boot` | `{}` | `{module, config, lang: any language code of the app ("de", "ar"…), theme: {dark, accent: "#rrggbb"}, motion, height}`; `height` 0 = fit the content |
 | `resize` | `{height}` | nothing. CSS px, not limited: native code clamps to 40..400. Not sent when `boot.height` is set |
 | `blocked` | `{host}` | nothing. Optional: the policy stopped a request to `host`. Any module can send it, so only show it, never allow it unasked |
 | `state` | `{}` | section B of the contract |
@@ -41,10 +41,19 @@ Inject before the page's scripts run (the runtime waits up to 5 s for it):
 | `climate.setup` | `{}` | |
 | `sleep.get` | `{}` | `{until, fired}`: `until` is when the TV turns off, in ms since 1970, or `null` with no timer; `fired` is `true` after the last timer turned the TV off, until a new timer is set or cancelled |
 | `sleep.set` | `{minutes: 1..600}`, `{minutes: 0}` cancels | as `sleep.get`, after the change |
+| `tools.get` | `{}` | `{actions, online}`: which of `screenshot`, `input`, `settings`, `optimize`, `reboot`, `connect` the chosen TV has now, and whether it answers |
+| `tools.run` | `{action}`, nothing else | `null` when done; rejects with `unavailable` for an action that `tools.get` does not list. Two calls at once at most, then a limit |
 
 `sleep.*` is the app's own sleep timer, the one its menu sets: native code keeps it (a page is unloaded soon after the panel
 closes) and there is one for the app, so the menu and every mini app show the same time. Both methods need the `sleep`
 permission. A platform without the timer rejects them as any unknown method.
+
+`tools.*` is for the app's own "TV tools" card. The `tools` permission counts only while the module's files are, byte for byte,
+those that come with the app; the name of a package proves nothing. The page can only name an action from the fixed list.
+Windows and Linux.
+
+`state` may have `can`, `{keys, volume, launch}`: what the chosen TV takes, and `told: true` when another card says already
+that the TV is away. Without `can` every key is shown.
 
 `boot` and `resize` need no permission. An unknown method rejects. Modules can call the bridge directly, so every check is native.
 
@@ -57,6 +66,7 @@ Native code calls `window.__flingportEvent(name, json)`, with `json` a JSON stri
 | `state` | as `state` | only with the `state` permission |
 | `climate` | as `climate.get` | only with the `climate` permission |
 | `sleep` | as `sleep.get` | only with the `sleep` permission, when the timer is set, changed, cancelled or has fired, whoever did it |
+| `tools` | as `tools.get` | only the app's own "TV tools" card, when another TV is chosen or what this one can do changes |
 
 A change of language, config or approved hosts: reload the page.
 

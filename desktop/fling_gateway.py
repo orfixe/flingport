@@ -1000,10 +1000,9 @@ class _Advanced:
         self.update(); self.render()
 
     def copy_state(self):
-        from PyQt6.QtCore import QTimer
         self._clip().setText(self.state.gateway.status_json())
         self.copy.setText(_tr("Скопировано"))
-        QTimer.singleShot(1600, lambda: self.copy.setText(_tr("Скопировать состояние (JSON)")))
+        F.soon(self.copy, 1600, lambda: self.copy.setText(_tr("Скопировать состояние (JSON)")))
 
     def update(self):
         if not self.box.isVisible():
@@ -1116,6 +1115,7 @@ def mode_section(win, v):
                      S.button("Скачать", lambda: QDesktopServices.openUrl(QUrl(NETWORKS[chosen_net()][2])), primary=True))
     st_tvs = _Step(lay, "ТВ для шлюза выбраны")
     awake_sw = S.Toggle(state.conf.get("gateway_no_sleep", True))
+    awake_sw.setAccessibleName(F.tr("Компьютер не засыпает, пока работает шлюз"))
 
     def set_awake(on):
         state.conf["gateway_no_sleep"] = bool(on)
@@ -1185,6 +1185,7 @@ def mode_section(win, v):
         for d in devs:
             row = QWidget(); h = QHBoxLayout(row); h.setContentsMargins(0, 0, 0, 0); h.setSpacing(8)
             sw = S.Toggle(d["ip"] in chosen)
+            sw.setAccessibleName(d.get("name") or d["ip"])
             sw.toggled.connect(lambda on, ip=d["ip"]: (state.gateway.set_tv(ip, on), save(state), render()))
             h.addWidget(sw, 0, Qt.AlignmentFlag.AlignTop)
             col = QVBoxLayout(); col.setSpacing(0)

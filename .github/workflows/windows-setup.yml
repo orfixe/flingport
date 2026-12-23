@@ -1,8 +1,14 @@
 name: Windows setup
 # Builds Fling.exe (PyInstaller) and packs it as Fling-Setup-<version>.exe (Inno Setup).
 # Run by hand; the setup is uploaded as a workflow artifact.
+# "update": the last released version, installed there, must update itself to this one (windows/update-check.ps1).
+# To be run, and green, before every release: people get the next version only through the one they have.
 on:
   workflow_dispatch:
+    inputs:
+      from:
+        description: "The release to update from"
+        default: v0.13.6
   push:
     branches: ["setup/**"]       # try a change to the setup before it goes to main
 
@@ -38,3 +44,24 @@ jobs:
           name: Fling-Setup
           path: dist/Fling-Setup-*.exe
           if-no-files-found: error
+
+  update:
+    runs-on: windows-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0             # the released version is built from its tag
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") |
+                  Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) { choco install innosetup -y --no-progress }
+      - name: The released version updates itself to this one
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}   # build.ps1 asks GitHub for the latest scrcpy
+          FROM: ${{ inputs.from || 'v0.13.6' }}
+        run: .\windows\update-check.ps1 -From $env:FROM

@@ -42,17 +42,15 @@ def sizes(lang: str, home: str) -> dict:
     F.LiveWindow.start = lambda self: None
     av = F.QGuiApplication.primaryScreen().availableGeometry()
     got = {}
-    for tips in (True, False):
-        for size in ("S", "M", "L"):
-            st = F.State()
-            st.conf["live_size"] = size
-            st.conf["live_tour_done"] = not tips
-            F.open_live(st)
-            w = st._live
-            app.processEvents(); app.processEvents()
-            g = w.frameGeometry()
-            got[f"{size}{' with tips' if tips else ''}"] = [av.contains(g), g.width(), g.height()]
-            w.hide()
+    for size in ("S", "M", "L"):
+        st = F.State()
+        st.conf["live_size"] = size
+        F.open_live(st)
+        w = st._live
+        app.processEvents(); app.processEvents()
+        g = w.frameGeometry()
+        got[size] = [av.contains(g), g.width(), g.height()]
+        w.hide()
     return got
 
 
@@ -64,7 +62,6 @@ def keys(lang: str, home: str) -> dict:
     paired = [False]
     F.State.tv_paired = property(lambda self: paired[0])
     st = F.State()
-    st.conf["live_tour_done"] = True
     st.conf["live_size"] = "S"
     F.open_live(st)
     w = st._live
@@ -191,7 +188,6 @@ def start(lang: str, home: str) -> dict:
         jobs.clear(); looked.clear(); Proc.all.clear(); Proc.broken = False
         win[:] = [0, False]
         st = F.State()
-        st.conf["live_tour_done"] = True
         st.device = {"name": "TV", "ip": "192.0.2.7"}
         F.open_live(st)
         wait(120)                                    # showEvent starts it after 50 ms

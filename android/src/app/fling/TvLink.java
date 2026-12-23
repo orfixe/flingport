@@ -59,6 +59,11 @@ interface TvLink extends Ssdp.Asker {
     void wake(String host);
     /** Plays a file or a stream by its URL. Slow: off the main thread. */
     void play(String host, String url, String title, String mime) throws Exception;
+    /** What the TV's player does now (ServeRule.PLAYING, PAUSED, OVER), UNKNOWN when this system doesn't
+     *  tell. Throws when the TV doesn't answer. Slow: off the main thread. */
+    default int player(String host) throws Exception { return ServeRule.UNKNOWN; }
+    /** Ends what play() started. */
+    default void stopPlayer(String host) { key(host, Atv.STOP); }
 
     /** First steps wait until the TV has allowed this phone (a step of its own). */
     default boolean asks() { return false; }

@@ -49,11 +49,24 @@ function Exec {
 }
 function Note($t) { Write-Host "    $t" -ForegroundColor DarkGray }
 
+# The user's PATH as it is written, %VARIABLES% included: [Environment]::GetEnvironmentVariable expands
+# them, and writing that back would fix them for good.
+function Get-UserPath($Key = 'Environment') {
+  $k = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($Key)
+  if (-not $k) { return '' }
+  try { [string]$k.GetValue('Path', '', 'DoNotExpandEnvironmentNames') } finally { $k.Close() }
+}
+function Set-UserPath($value, $Key = 'Environment') {
+  $k = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($Key)
+  try { $k.SetValue('Path', [string]$value, 'ExpandString') } finally { $k.Close() }
+  if ($Key -eq 'Environment') { [Environment]::SetEnvironmentVariable('FlingPathChanged', $null, 'User') }  # tells Windows
+}
+
 function Remove-FromUserPath($dir) {
-  $p = [Environment]::GetEnvironmentVariable('Path', 'User')
+  $p = Get-UserPath
   if ($p) {
     $new = ($p -split ';' | Where-Object { $_ -and ($_.TrimEnd('\') -ne $dir.TrimEnd('\')) }) -join ';'
-    [Environment]::SetEnvironmentVariable('Path', $new, 'User')
+    Set-UserPath $new
   }
 }
 
@@ -77,6 +90,17 @@ if ($Uninstall) {
   Remove-Item $Lnk, $OldLnk -Force -ErrorAction SilentlyContinue
   Remove-Item (Join-Path ([Environment]::GetFolderPath('SendTo')) 'FlingPort - TV.lnk') -Force -ErrorAction SilentlyContinue
   Remove-Item 'HKCU:\Software\Classes\SystemFileAssociations\.apk\shell\FlingInstallApk' -Recurse -Force -ErrorAction SilentlyContinue
+  # "Cast to TV with FlingPort" (desktop\fling_explorer.py), whatever file types it was switched on for
+  foreach ($t in Get-ChildItem 'HKCU:\Software\Classes\SystemFileAssociations' -ErrorAction SilentlyContinue) {
+    $verb = "$($t.PSPath)\shell\FlingPortCast"
+    if (-not (Test-Path -LiteralPath $verb)) { continue }
+    Remove-Item -LiteralPath $verb -Recurse -Force -ErrorAction SilentlyContinue
+    foreach ($left in "$($t.PSPath)\shell", $t.PSPath) {      # made for this line only
+      $k = Get-Item -LiteralPath $left -ErrorAction SilentlyContinue
+      if ($k -and $k.SubKeyCount -eq 0 -and $k.ValueCount -eq 0) { Remove-Item -LiteralPath $left -Force -ErrorAction SilentlyContinue }
+    }
+  }
+  Remove-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run' -Name Fling -ErrorAction SilentlyContinue
   Remove-FromUserPath $Bin
   $uv = Get-Command uv -ErrorAction SilentlyContinue
   if ($uv) { Exec $uv.Source tool uninstall catt -AllowFail }
@@ -144,6 +168,10 @@ Remove-Item (Join-Path $App 'app\mm') -Recurse -Force -ErrorAction SilentlyConti
 Copy-Item (Join-Path $Repo 'desktop\mm') (Join-Path $App 'app\mm') -Recurse -Force
 try { & (Join-Path $PSScriptRoot 'webview2-loader.ps1') -OutFile (Join-Path $App 'app\WebView2Loader.dll') }
 catch { Write-Warning "Widgets will not work: $_" }
+# the TV's side: Fling Agent, the helper that reads the apps' names and icons, the pictures of the TV's menus
+foreach ($n in 'assets\tv-agent.apk', 'assets\tv-icons.dex', 'res\raw\tv_adb_howto.webp', 'res\raw\tv_adb_howto_en.webp') {
+  Copy-Item (Join-Path $Repo "android\$n") (Join-Path $App 'app') -Force
+}
 Exec $Py $Main --make-icon (Join-Path $App 'fling.ico')
 
 # Fling.exe: the venv's interpreter under Fling's own name and icon, so Task Manager lists
@@ -209,9 +237,9 @@ Start-Process -FilePath '__PYW__' -ArgumentList $a
 [IO.File]::WriteAllText($run, $runBody.Replace('__MAIN__', $mainLit).Replace('__PYW__', $pywLit), [Text.UTF8Encoding]::new($true))
 "@echo off`r`npowershell -NoProfile -ExecutionPolicy Bypass -File `"%~dp0fling-run.ps1`" %*`r`n" | Set-Content -Encoding ascii (Join-Path $Bin 'fling.cmd')
 
-$userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+$userPath = Get-UserPath
 if (-not (($userPath -split ';') -contains $Bin)) {
-  [Environment]::SetEnvironmentVariable('Path', (("$userPath".TrimEnd(';')) + ";$Bin").TrimStart(';'), 'User')
+  Set-UserPath (("$userPath".TrimEnd(';')) + ";$Bin").TrimStart(';')
   Note "added $Bin to PATH (new terminals)"
 }
 
@@ -243,7 +271,7 @@ Set-Item -Path "$apkKey\command" -Value "`"$Pyw`" `"$Main`" install-apk `"%1`""
 # keep an existing "Start at login" entry pointing at the current interpreter
 $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 if (Get-ItemProperty -Path $run -Name 'Fling' -ErrorAction SilentlyContinue) {
-  Set-ItemProperty -Path $run -Name 'Fling' -Value "`"$Pyw`" `"$Main`" tray"
+  Set-ItemProperty -Path $run -Name 'Fling' -Value "`"$Pyw`" `"$Main`" tray --login"
 }
 
 # ------------------------------------------------------------------ done

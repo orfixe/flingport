@@ -114,11 +114,11 @@ and a `package.json` that says what it needs. The user approves it when adding t
 
 | In `flingport` | Meaning |
 |---|---|
-| `permissions` | `state`, `keys`, `volume`, `launch`, `climate` (read), `climate.set` (change), `sleep` (the sleep timer) |
+| `permissions` | `state`, `keys`, `volume`, `launch`, `climate` (read), `climate.set` (change), `sleep` (the sleep timer). `tools` is only for FlingPort's own "TV tools" card |
 | `hosts` | sites it connects to, over https only. No home network addresses |
 
 The name in `Module.register` is the module's name and the name of its main file: letters, digits, `.`, `_`, `-`, up to 64.
-MagicMirror²'s [module documentation](https://docs.magicmirror.builders/development/introduction.html) covers the rest.
+MagicMirror²'s [module documentation](https://docs.magicmirror.builders/module-development/introduction.html) covers the rest.
 
 What FlingPort keeps for each module, outside its folder:
 
@@ -138,6 +138,7 @@ It exists only in FlingPort, so check `if (window.flingport)`. Every call but `o
 | Call | Permission | |
 |---|---|---|
 | `flingport.state()` | `state` | `{tv: {name, online}, app, title, playing, volume, lang, theme: {dark, accent}, motion}` |
+| `(await flingport.state()).can` | `state` | What the chosen TV takes: `{keys: ["HOME", …], volume: true/false, launch: true/false/"page"}`; `"page"`: a video's page, not a site's front page. Hide what can't work. Missing with no TV, on the Mac and in older FlingPorts: then show everything |
 | `flingport.on("state", fn)` | `state` | `fn(state)` at each change |
 | `flingport.key("HOME")` | `keys` | a remote key, at most 20 a second |
 | `flingport.volume(25)` | `volume` | 0 to 100 |
@@ -147,7 +148,7 @@ It exists only in FlingPort, so check `if (window.flingport)`. Every call but `o
 | `flingport.climate.set(id, {target})`, or `{low, high}`, or `{mode}` | `climate.set` | the new source |
 | `flingport.climate.setup()` | `climate` | opens FlingPort's climate settings |
 | `flingport.on("climate", fn)` | `climate` | `fn` gets the same as `climate.get()` |
-| `flingport.sleep.get()` | `sleep` | `{until, fired}`: when the TV turns off (ms since 1970) or `null`; `fired` after the timer turned it off. FlingPort's own timer, the one in the panel's menu. Windows and Linux |
+| `flingport.sleep.get()` | `sleep` | `{until, fired}`: when the TV turns off (ms since 1970) or `null`; `fired` after the timer turned it off. FlingPort's own timer, the one in the panel's menu. Windows, Linux, macOS |
 | `flingport.sleep.set(30)` | `sleep` | minutes, 1 to 600; 0 cancels. Gives the same as `sleep.get()` |
 | `flingport.on("sleep", fn)` | `sleep` | `fn` gets the same as `sleep.get()` when the timer changes, from the menu too |
 

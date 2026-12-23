@@ -80,7 +80,8 @@ def verify(sums: str, sig: str) -> bool:
         if guard and os.path.isfile(guard):
             return subprocess.run([guard, "verify", sums]).returncode == 0
     if shutil.which("minisign"):
-        return subprocess.run(["minisign", "-Vm", sums, "-x", sig, "-P", RELEASE_KEY]).returncode == 0
+        keys = [RELEASE_KEY] + [l.strip() for l in read("security/fling-spare.pub").splitlines() if l.startswith("RW")]
+        return any(subprocess.run(["minisign", "-Vm", sums, "-x", sig, "-P", k]).returncode == 0 for k in keys)
     raise SystemExit("neither fling-guard (guard/target/release) nor minisign is here to check "
                      "SHA256SUMS.txt.minisig; build the guard, install minisign, or pass --unverified")
 

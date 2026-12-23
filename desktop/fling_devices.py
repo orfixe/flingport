@@ -60,13 +60,15 @@ STEPS = ("1. Включите телевизор.", "2. Подключите е�
          "3. На Android TV включите отладку: Система → Об устройстве → 7 раз «Сборка», затем Для разработчиков → "
          "«Отладка по USB».",
          "4. Или нажмите «+» и впишите адрес телевизора.")
+HOWTO_STEP = 2            # the picture shows this step
 TYPES = {"androidtv": "Android TV", "chromecast": "Chromecast", "samsung": "Samsung", "miracast": "Miracast"}
 
 WIDTH = 300
 ROW_H = 40
 MAX_ROWS = 6              # more scroll
 BATCH_MS = 250            # changes of the list are shown together, at most this often
-HOWTO = "tv_adb_howto.webp"
+HOWTO = {"ru": "tv_adb_howto.webp"}          # the TV's menus in Russian; for everyone else in English
+HOWTO_EN = "tv_adb_howto_en.webp"
 
 
 def _css(c: QColor) -> str:
@@ -107,16 +109,18 @@ class Howto(QWidget):
     def __init__(self, width: int):
         super().__init__()
         self.setFixedSize(width, width * 9 // 16)
+        self.full = width
         self.movie = None
         self.hide()
 
     @staticmethod
     def path() -> str | None:
         here = os.path.dirname(os.path.abspath(__file__))
-        return next((p for p in (os.path.join(getattr(sys, "_MEIPASS", "") or here, "assets", HOWTO),
-                                 os.path.join(os.path.dirname(sys.executable), "assets", HOWTO),
-                                 os.path.join(here, HOWTO),
-                                 os.path.join(here, "..", "android", "res", "raw", HOWTO)) if os.path.isfile(p)), None)
+        name = HOWTO.get(F.LANG, HOWTO_EN)
+        return next((p for p in (os.path.join(getattr(sys, "_MEIPASS", "") or here, "assets", name),
+                                 os.path.join(os.path.dirname(sys.executable), "assets", name),
+                                 os.path.join(here, name),
+                                 os.path.join(here, "..", "android", "res", "raw", name)) if os.path.isfile(p)), None)
 
     def play(self):
         """Show it; when the picture can't be read here (no file, no WebP in this Qt), stay hidden."""
@@ -321,10 +325,13 @@ class DevicePicker(QWidget):
         el = QVBoxLayout(self.empty)
         el.setContentsMargins(6, 2, 6, 2)
         el.setSpacing(5)
+        self.nothing = F.label(SAID["none"], 12.5, weight=QFont.Weight.DemiBold, wrap=True)     # what happened comes first
+        el.addWidget(self.nothing)
         self.howto = Howto(WIDTH - 2 - 16 - 12)
-        el.addWidget(self.howto)
-        for t in STEPS:
+        for i, t in enumerate(STEPS):
             el.addWidget(F.label(t, 11.5, T.fg_a(0.8), wrap=True))
+            if i == HOWTO_STEP:
+                el.addWidget(self.howto)
         again = QPushButton()
         again.setText("Искать снова")
         again.setFont(F.font(12))
@@ -496,8 +503,10 @@ class DevicePicker(QWidget):
         text, col = self._say()
         self.status.setText(F.typo_ru(F.tr(text)))
         self.status.setStyleSheet(f"color:{_css(col)};background:transparent")
-        self.status.setVisible(bool(text))
+        self.status.setVisible(bool(text) and not (nothing and text == SAID["none"]))      # it is the heading there
         self.adjustSize()
+        if self._error and self.area.verticalScrollBar().maximum() > 0:       # below the edge of a low screen
+            self.area.ensureWidgetVisible(self.status)
 
     def _say(self) -> tuple[str, QColor]:
         """The one line at the bottom: an address being added, else how the search goes."""
@@ -565,6 +574,9 @@ class DevicePicker(QWidget):
     def adjustSize(self):
         """Its bottom edge stays by the button (also called by the Tailscale group after it changes)."""
         size = self.sizeHint()
+        # with a scroll bar beside it the picture gives way by as much, not the edges of the lines
+        w = self.howto.full - (10 if size.height() < self._whole() else 0)
+        self.howto.setFixedSize(w, w * 9 // 16)
         # a scroll bar only when the screen is too low for it all: one shown for a moment while the text
         # grew made the lines narrower, so longer, and then it stayed and the last line was cut
         P_ = Qt.ScrollBarPolicy

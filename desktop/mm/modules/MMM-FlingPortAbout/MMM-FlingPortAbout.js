@@ -99,11 +99,12 @@ Module.register("MMM-FlingPortAbout", {
     const e = document.createElement(tag);
     e.className = "fpabout-" + name;
     if (text) e.textContent = text;
+    if (text && name === "name") e.title = text;       // two lines at most: the whole of it in the tooltip
     return e;
   },
 
   button(text, run) {
-    const b = this.make("button", "key", this.translate(text));
+    const b = this.make("button", "key fpabout-" + text, this.translate(text));
     b.addEventListener("click", run);
     return b;
   },

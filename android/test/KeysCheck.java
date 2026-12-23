@@ -229,9 +229,74 @@ public final class KeysCheck {
         eq("one TV kept twice", 1, d.tvs.size());
         eq("with both secrets", "s/l", d.at(A).samsung + "/" + d.at(A).lg);
 
+        // ... and where both had one, the kept TV's own stays: the other may be older
+        KeyBook two = new KeyBook();
+        two.make(A).samsung = "mine";
+        two.tvs.get(0).atv = new KeyBook.Atv(new byte[]{1}, new byte[]{1}, true);
+        two.observe(A, ids("mac", "02:00:00:00:00:07"), "", pins);
+        two.make(B).samsung = "other";
+        two.at(B).atv = new KeyBook.Atv(new byte[]{2}, new byte[]{2}, false);
+        two.observe(B, ids("mac", "02:00:00:00:00:07"), "", pins);
+        eq("the secret that was there stays", "mine", two.at(B).samsung);
+        ok("a certificate the TV refused doesn't replace a working one", two.at(B).atv.paired && two.at(B).atv.cert[0] == 1);
+
         ok("wired and Wi-Fi MAC", KeyBook.same(ids("mac", "02:00:00:00:00:05", "mac2", "02:00:00:00:00:06"), ids("mac", "02:00:00:00:00:06")));
         ok("ids of different kinds say nothing", !KeyBook.differ(ids("mac", "02:00:00:00:00:05"), ids("cast", "c1")));
         ok("one equal id is enough", !KeyBook.differ(ids("mac", "02:00:00:00:00:05", "cast", "old"), ids("mac", "02:00:00:00:00:05", "cast", "new")));
+    }
+
+    /** A Samsung token and an LG key go only where they are known to belong. */
+    private static void homes() throws Exception {
+        Pins pins = new Pins();
+        Map<String, String> hall = ids("mac", "02:00:00:00:00:01");
+        for (String kind : new String[]{"samsung", "lg"}) {
+            KeyBook b = new KeyBook();
+            b.letIn(kind, A, "old");
+            b.observe(A, hall, "Hall", pins);
+            eq(kind + ": at home", "old", b.sendable(kind, A));
+            b.observe(B, hall, "Hall", pins);                      // moved, or somebody naming its MAC
+            eq(kind + ": not to a new address", "", b.sendable(kind, B));
+            ok(kind + ": but known there", b.knows(kind, B));
+            b = KeyBook.fromBytes(b.bytes());
+            eq(kind + ": not after a restart either", "", b.sendable(kind, B));
+            b.observe(A, hall, "Hall", pins);
+            eq(kind + ": the TV itself still opens", "old", b.sendable(kind, A));
+            b.observe(B, hall, "Hall", pins);
+            b.letIn(kind, B, "new");
+            eq(kind + ": allowed again there", "new", b.sendable(kind, B));
+            b.observe(A, hall, "Hall", pins);
+            eq(kind + ": and no longer at the old one", "", b.sendable(kind, A));
+            b.letIn(kind, TAIL, "far");
+            eq(kind + ": another TV for all we know", 2, b.tvs.size());
+        }
+        KeyBook t = new KeyBook();
+        t.observe(TAIL, hall, "", pins);
+        t.observe(A, hall, "", pins);
+        t.letIn("samsung", A, "k");
+        t.letIn("samsung", TAIL, "k2");
+        eq("the tailnet beside the home", "k2/k2", t.sendable("samsung", A) + "/" + t.sendable("samsung", TAIL));
+        t.doubt(A);
+        eq("another certificate at home", "/k2", t.sendable("samsung", A) + "/" + t.sendable("samsung", TAIL));
+
+        // kept by a version that didn't remember: its address counts, once
+        String was = "{\"adb\":[],\"tvs\":[{\"ids\":{\"mac\":\"02:00:00:00:00:01\"},\"ip\":\"" + A + "\",\"ips\":[\"" + A + "\"],\"samsung\":{\"token\":\"old\"}}]}";
+        KeyBook o = KeyBook.fromBytes(was.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        eq("from an older version", "old", o.sendable("samsung", A));
+        o.observe(B, hall, "", pins);
+        eq("and then not elsewhere", "", KeyBook.fromBytes(o.bytes()).sendable("samsung", B));
+
+        // a file: the key opens the TV where it was, not another TV that lives there here
+        KeyBook in = KeyBook.fromFile(o.export()), empty = new KeyBook(), other = new KeyBook();
+        empty.merge(in, Collections.emptySet());
+        empty.observe(A, hall, "", pins);
+        eq("imported", "old/", empty.sendable("samsung", A) + "/" + empty.sendable("samsung", B));
+        other.observe(A, ids("mac", "02:00:00:00:00:09"), "", pins);
+        other.letIn("samsung", A, "mine");
+        other.merge(in, Collections.emptySet());
+        eq("imported beside another TV", "mine", other.sendable("samsung", A));
+        other.observe(A, hall, "", pins);
+        ok("the imported one is there", other.knows("samsung", A));
+        eq("but isn't sent to that address", "", other.sendable("samsung", A));
     }
 
     private static void remote() throws Exception {
@@ -257,6 +322,14 @@ public final class KeysCheck {
         eq("not in an export", 3, ((List<?>) r.export().get("tvs")).size());
         r.make(B).atv = own.paired(true);
         ok("pairing it again ends that", !r.at(B).forgot);
+
+        // the same while another TV still takes this phone's certificate: only "forget" keeps it from A now
+        KeyBook f = new KeyBook();
+        f.own = own;
+        f.make(A).atv = own.paired(true);
+        f.make(B).atv = own.paired(true);
+        f.forget(f.at(A));
+        ok("forgotten, another TV paired", f.tryAt(A).isEmpty() && f.tryAt(TAIL).size() == 1);
     }
 
     // ------------------------------------------------------------ the old keys
@@ -453,6 +526,7 @@ public final class KeysCheck {
         file();
         content();
         addresses();
+        homes();
         remote();
         migration();
         imports();

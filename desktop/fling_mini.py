@@ -7,8 +7,8 @@ hasn't got: the card, the row of keys and the tools at the end of the footer."""
 from __future__ import annotations
 
 from PyQt6.QtCore import QSize, Qt
-from PyQt6.QtGui import QFont
-from PyQt6.QtWidgets import QHBoxLayout, QToolButton, QVBoxLayout, QWidget
+from PyQt6.QtGui import QFont, QFontMetrics
+from PyQt6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
 F = None          # the fling_app module (bind)
 
@@ -19,8 +19,9 @@ ART_H = 54
 SITE_W = 110                                  # the longest a site's name gets beside "can be cast"
 KEY, KEY_PLAY, KEY_MIN = 28, 36, 24           # a key, Pause, and the smallest a key gets
 KEY_CROWD, PLAY_CROWD = 26, 34                # the same with previous / next in the row
-GAP, GAP_PLAY = 4, 6                          # inside a group; on both sides of Pause
+GAP, GAP_PLAY = 4, 5                          # inside a group; on both sides of Pause
 GAP_WIDE = 8                                  # between the wide keys (nothing plays)
+GAP_POWER = 10                                # Power and the key before it: not pressed instead of Stop or Next
 
 EN = [
     ("Вкладку на ТВ", "Tab to TV"),
@@ -29,8 +30,8 @@ EN = [
     ("ТВ не сообщает, что играет", "No details from the TV"),
     ("Связать с YouTube", "Link YouTube"),
     ("Переключиться на «{b}»", "Switch to “{b}”"),
-    ("Нужно расширение браузера", "Browser extension needed"),
-    ("Нужно расширение", "Extension needed"),
+    ("Файл на ТВ", "File to TV"),
+    ("Выбрать видео, музыку или фото", "Choose videos, music or photos"),
 ]
 
 
@@ -60,7 +61,7 @@ class Keys(QWidget):
     """The row of keys. Something plays: Back, Home | rewind, Pause, forward | Stop, Power, with
     Pause in the middle of the window and the groups well apart. A YouTube queue adds previous and
     next: eight keys spread evenly, Stop moves to the menu. Nothing plays: Back, Home and Power
-    fill the row, as wide as the volume keys under them."""
+    fill the row with their words, as wide as the volume keys under them."""
 
     def __init__(self, panel):
         super().__init__()
@@ -79,6 +80,8 @@ class Keys(QWidget):
         self.all = (self.back, self.home, self.prev, self.rew, self.play, self.fwd, self.next, self.stop, self.power)
         for b in self.all:
             b.setParent(self)
+        for b, word in ((self.back, "Назад"), (self.home, "Домой"), (self.power, "Питание")):
+            b.word = F.tr(word)
         self.k, self.wide, self.crowd = 1.0, False, False
         self._playing = None
 
@@ -112,20 +115,47 @@ class Keys(QWidget):
         b.setIconSize(QSize(i, i))
         b.move(x, (self.height() - h) // 2)
 
+    @staticmethod
+    def _say(b, f):
+        """The key's word beside its icon in the font `f`, or the icon alone."""
+        b.worded = f is not None
+        b.setText(b.word if f else "")
+        if f:
+            b.setFont(f)
+            b.setIconSize(QSize(15, 15))
+        b.update()
+
     def arrange(self):
         w = self.width()
         row = [b for b in self.all if not b.isHidden()]
-        if self.wide:                                       # three equal keys, their edges the row's
-            n = len(row)
-            for i, b in enumerate(row):
-                a = round(i * (w + GAP_WIDE) / n)
-                self._put(b, a, round((i + 1) * (w + GAP_WIDE) / n) - GAP_WIDE - a, self.height())
+        if not row:                                         # a TV not paired yet
             return
+        if self.wide:                                       # three keys, equal if their words let them, their edges the row's
+            n, h = len(row), self.height()
+            f = F.font(max(11, h * .37), QFont.Weight.DemiBold)
+            keys = w - GAP_WIDE * (n - 1)
+            for edges in (10, 4):
+                need = [QFontMetrics(f).horizontalAdvance(b.word) + 15 + round(h * .2) + edges for b in row]   # icon, gap, edges
+                words = sum(need) <= keys
+                if words:
+                    break
+            if words and max(need) > keys // n:             # a long word: its key is wider than the others
+                size = [x + (keys - sum(need)) / n for x in need]
+            else:
+                size = [keys / n] * n
+            for i, b in enumerate(row):
+                a = round(sum(size[:i]) + i * GAP_WIDE)
+                self._put(b, a, round(sum(size[:i + 1]) + i * GAP_WIDE) - a, h)
+                self._say(b, f if words else None)
+            return
+        for b in row:
+            self._say(b, None)
         size = {b: self._size(b) for b in row}
         if self.crowd:                                      # eight keys: the free space shared out evenly
-            free, x = w - sum(size.values()), 0
+            free, x = w - sum(size.values()) - GAP_POWER // 2, 0
             for i, b in enumerate(row):
-                self._put(b, x + round(free * i / (len(row) - 1)), size[b], size[b])
+                off = GAP_POWER // 2 if b is self.power else 0
+                self._put(b, x + off + round(free * i / (len(row) - 1)), size[b], size[b])
                 x += size[b]
             return
         g, gp = round(GAP * self.k), round(GAP_PLAY * self.k)
@@ -145,7 +175,7 @@ class Keys(QWidget):
         x = w
         for b in (self.power, self.stop):
             if b in size:
-                self._put(b, x - size[b], size[b], size[b]); x -= size[b] + g
+                self._put(b, x - size[b], size[b], size[b]); x -= size[b] + round(GAP_POWER * self.k)
 
 
 class Mini(QWidget):
@@ -180,14 +210,13 @@ class Mini(QWidget):
         h.setContentsMargins(F.EDGE_TEXT, 0, F.EDGE_TEXT - (F.ICON_BTN - F.ICON_PX) // 2, 0); h.setSpacing(6)
         c = QVBoxLayout(); c.setSpacing(2)
         self.page = F.ClampLabel(12.5, weight=bold)         # a page's title: never translated
-        self.note = F.OneLine(12.5, T.fg, bold)             # the program's own words in its place
         self.site = F.plain(F.label("", 11, T.fg_a(0.6)))
         self.can = F.label("", 11, T.green)
         sl = QHBoxLayout(); sl.setContentsMargins(0, 0, 0, 0); sl.setSpacing(0)
         self.why = F.OneLine(11, T.fg_a(0.7))
         sl.addWidget(self.site); sl.addWidget(self.can); sl.addWidget(self.why, 1); sl.addStretch(1)
         self.sub = QWidget(); self.sub.setLayout(sl)
-        c.addWidget(self.page); c.addWidget(self.note); c.addWidget(self.sub)
+        c.addWidget(self.page); c.addWidget(self.sub)
         h.addLayout(c, 1)
         self.hide_tabs = F.IconBtn("close", "Скрыть отправку вкладок. Вернуть: Настройки → Основные", panel._hide_tabs)
         self.hide_tabs.setAccessibleName(F.tr("Скрыть отправку вкладок. Вернуть: Настройки → Основные").split(".")[0])
@@ -204,8 +233,8 @@ class Mini(QWidget):
             return b
         self.pick = word("tv", "Выбрать ТВ", lambda: panel._picker_toggle(), True)
         self.pick.setText(" Select TV" if F.LANG != "ru" else " Выбрать ТВ")
-        self.ext = word("apps", "Установить", lambda: F.install_extension(panel, panel.state), True)
-        self.ext.setToolTip("Установить расширение…")
+        self.file = word("folder", "Файл на ТВ", self._pick_file, True)      # no page to send
+        self.file.setToolTip("Выбрать видео, музыку или фото")
         self.send = word("play_on_tv", "Вкладку на ТВ", panel.state.cast_tab, True)
         self.link = word("clipboard", "Ссылку на ТВ", panel.state.cast_clipboard)
         self.link.setToolTip("Отправить скопированную ссылку")
@@ -218,6 +247,10 @@ class Mini(QWidget):
         v.addWidget(self.keys_box)
         self.tools = Tools(panel)
         self.hide(); self.tools.hide()
+
+    def _pick_file(self):
+        self.panel.hide()                                   # a popup: the file dialog would close it anyway
+        self.state.media.play_files_dialog()
 
     def name_send(self, shortcut: str | None):
         """The key that sends the browser's tab, in its tooltip."""
@@ -258,20 +291,15 @@ class Mini(QWidget):
         s, T = self.state, F.T
         tabs = not s.conf.get("hide_tabs")
         url = s.tab["url"] if s.tab else None
-        no_ext = tabs and not s.tab and not s.conf.get("ext_seen") and not F.P.IS_MAC
         reason = F.classify(url)[1]
         kind = F.classify(url)[0]
         tv = bool(s.device)
         # With no TV the footer already reports the search, right below the chooser.
-        if tv and no_ext:
-            self.note.setText("Нужно расширение FlingPort в браузере", ("Нужно расширение браузера", "Нужно расширение"))
-        else:
-            self.page.setText((s.tab or {}).get("title") or url or "")
+        self.page.setText((s.tab or {}).get("title") or url or "")
         self.page.setVisible(tv and bool(s.tab))
-        self.note.setVisible(tv and no_ext)
         self.sub.setVisible(tv and bool(s.tab))
         self.hide_tabs.setVisible(tv)
-        self.tab.setVisible(tv and tabs and (bool(s.tab) or no_ext))
+        self.tab.setVisible(tv and tabs and bool(s.tab))
         host = F.host_of(url)
         F.set_verbatim(self.site, self.site.fontMetrics().elidedText(host, Qt.TextElideMode.ElideRight, SITE_W) + " · ")
         F.set_tip_verbatim(self.site, host)
@@ -283,13 +311,30 @@ class Mini(QWidget):
         self.why.setText(reason or "")
         self.why.setVisible(reason is not None)
         self.pick.setVisible(not tv)
-        self.ext.setVisible(tv and no_ext)
+        takes = not F.SV.is_sv(s.device) or s.sv.no_link("direct") is None      # some TVs play no files
+        self.file.setVisible(tv and takes and not (tabs and s.tab))
         self.send.setVisible(tv and tabs and bool(s.tab))
         self.send.setEnabled(reason is None and not s.cast_in_flight)
         self.send.setText(" " + F.tr("Отправляю…" if s.cast_in_flight else "Вкладку на ТВ"))
         self.link.setVisible(tv)
-        for b in (self.pick, self.ext, self.send, self.link):
+        for b in (self.pick, self.file, self.send, self.link):
             b.setFixedHeight(round(28 * k))
+        shown = [b for b in (self.pick, self.file, self.send, self.link) if not b.isHidden()]
+        room = self.panel.body_w - 2 * F.EDGE_KEY - GAP_WIDE * (len(shown) - 1)
+        # two long words: by their length, then closer to the edges of their keys, then a little smaller
+        for px, pad, lead in ((12, 10, " "), (12, 6, " "), (11, 6, " "), (11, 4, "")):
+            f = F.font(px, QFont.Weight.DemiBold)
+            words = [lead + b.text().strip() for b in shown]
+            need = [QFontMetrics(f).horizontalAdvance(w) + 15 + 4 + 2 * pad for w in words]     # icon, gap, edges
+            if sum(need) <= room:
+                break
+        even = max(need, default=0) <= room / max(1, len(shown))
+        for b, n, w in zip(shown, need, words):
+            b.setFont(f)
+            b.setText(w)
+            b.set_pad(f"padding:0 {pad}px;")
+            b.setMinimumWidth(min(n, room))
+            self.acts.layout().setStretchFactor(b, 1 if even else n)
 
     def fill_menu(self, m):
         """On top of the menu: what the row and the card have no room for, only where it works."""
@@ -305,33 +350,14 @@ class Mini(QWidget):
 
 
 class Tools(QWidget):
-    """The end of the compact view's footer: LIVE, the menu, the full view."""
+    """The end of the compact view's footer: LIVE, the menu, the full view, each with its word."""
 
     def __init__(self, panel):
         super().__init__()
         T = F.T
         h = QHBoxLayout(self); h.setContentsMargins(0, 0, 0, 0); h.setSpacing(2)
-        self.live = self._flat(" LIVE", panel.go_live)
-        self.live.setIcon(F.glyph("dot", 8, T.red_dot)); self.live.setIconSize(QSize(9, 9))
-        self.live.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        named(self.live, "Экран ТВ вживую, управление мышью", "LIVE")
-        self.menu = self._flat(F.tr("Меню") + " ▾", lambda: panel.corner.open_menu(self.menu))
-        self.full = self._flat("", panel.toggle_compact)
-        self.full.setIcon(F.glyph("expand", 16, T.fg_a(0.8))); self.full.setIconSize(QSize(16, 16))
-        self.full.setFixedWidth(28)
-        named(self.full, "Полный вид")
+        self.live = F.FootBtn("dot", "LIVE", "Экран ТВ вживую, управление мышью", panel.go_live, px=11, color=T.red_dot)
+        self.menu = F.FootBtn("grip", F.tr("Меню"), on=lambda: panel.corner.open_menu(self.menu))
+        self.full = F.FootBtn("expand", F.tr("Полный вид"), on=panel.toggle_compact)
         for b in (self.live, self.menu, self.full):
             h.addWidget(b)
-
-    def _flat(self, text, fn):
-        b = QToolButton()
-        b.setText(text)
-        b.setFont(F.font(12))
-        b.setFixedHeight(26)
-        b.setCursor(Qt.CursorShape.PointingHandCursor)
-        b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        b.setStyleSheet("QToolButton{border:none;border-radius:6px;padding:0 4px;"
-                        f"color:{F.Theme.css(F.T.fg_a(0.8))};background:transparent}}")
-        F.Wash(b, F.T.acc_a(0.2), 6)
-        b.clicked.connect(lambda: fn())
-        return b

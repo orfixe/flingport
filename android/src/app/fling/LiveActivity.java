@@ -55,8 +55,7 @@ import java.util.concurrent.Executors;
  *    tap = OK, swipe = arrow in that direction (held after the swipe = auto-repeat),
  *    press and hold = Back.
  *  The mini remote (Back, Home, arrows, volume, play/pause, keyboard, close) opens with the
- *  remote handle in the bottom corner. The first LIVE start shows three or four short tips
- *  (Tour): this rule, the keys, why the picture may be black. The phone's volume keys change the TV volume.
+ *  remote handle in the bottom corner. The phone's volume keys change the TV volume.
  *
  *  Extras: "host" (String), "port" (int, ADB port of the TV). */
 public final class LiveActivity extends Activity implements SurfaceHolder.Callback {
@@ -92,9 +91,10 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
     private boolean portrait;
     private AspectFrame frame;
     private SurfaceView video;
-    private LinearLayout status, chipRow;
-    private Motion.Spinner spinner;
-    private TextView statusText, retry, chip, badge, hint;
+    private LinearLayout chipRow;
+    /** Connecting, reconnecting, failed: over the picture while there is none. */
+    private LinkCard card;
+    private TextView chip, badge, hint;
     private ImageView handle, mouseKey;
     private View closeKey;
     private EditText kb;
@@ -106,7 +106,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
     private boolean resumed, surfaceReady;
     /** Selection changed/cleared while paused: no reconnect, no keys to another TV. */
     private boolean selectionClosed;
-    private int gen;                         // bumps on every connect/disconnect; stale results are dropped
+    private volatile int gen;                // bumps on every connect/disconnect; stale results are dropped
     private volatile Scrcpy.Session session;
     private VideoDecoder dec;
     private boolean tailscale;
@@ -125,6 +125,15 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
 
     // ------------------------------------------------------------ lifecycle
 
+    /** Always dark: everything here lies on black, whatever theme the app and the phone have. */
+    @Override protected void attachBaseContext(Context base) {
+        super.attachBaseContext(base);
+        android.content.res.Configuration c = new android.content.res.Configuration();
+        c.uiMode = (base.getResources().getConfiguration().uiMode & ~android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                | android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        applyOverrideConfiguration(c);
+    }
+
     @Override protected void onCreate(Bundle b) {
         L.init(this);
         super.onCreate(b);
@@ -142,7 +151,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         w.setNavigationBarColor(Color.BLACK);
         setContentView(build());
         arrange();
-        cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+        cm = (ConnectivityManager) getApplicationContext().getSystemService(Context.CONNECTIVITY_SERVICE);
     }
 
     @Override protected void onResume() {
@@ -175,12 +184,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         String msg = why == LiveSelection.CLEARED
                 ? L.t("ТВ больше не выбран. Закройте LIVE и откройте снова из пульта.")
                 : L.t("Выбран другой ТВ. Закройте LIVE и откройте снова из пульта.");
-        showError(msg);
-        if (retry != null) {
-            retry.setText(L.t("Закрыть"));
-            retry.setContentDescription(L.t("Закрыть"));
-            retry.setOnClickListener(v -> finish());
-        }
+        showError(msg, L.t("Закрыть"), this::finish);
     }
 
     @Override protected void onPause() {
@@ -208,23 +212,26 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
     /** Upright: video on top, the remote under it — always there, under the thumb.
      *  Sideways: the video fills the screen, the keys on its sides, shown / hidden by the remote button. */
     private void arrange() {
-        portrait = getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT;
+        android.content.res.Configuration cf = getResources().getConfiguration();
+        float w = cf.screenWidthDp, high = cf.screenHeightDp, picture = w * 9 / 16;
+        // upright only when the keys fit under the picture; a low window (split screen) has them over it
+        portrait = high > w && high >= TOP_DP + picture + KEYS_DP + PAD_MIN_DP;
         for (View v : new View[]{leftKeys, dpadView, bottomKeys}) {
             if (v.getParent() != null) ((ViewGroup) v.getParent()).removeView(v);
         }
         FrameLayout.LayoutParams fl = (FrameLayout.LayoutParams) frame.getLayoutParams();
         if (portrait) {
             fl.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-            fl.topMargin = ui.dp(36);
+            float room = high - picture - KEYS_DP - TOP_DP - insetTop / getResources().getDisplayMetrics().density;
+            fl.topMargin = ui.dp(TOP_DP) + insetTop;                 // under the ✕ and the line with the delay
             leftKeys.setOrientation(LinearLayout.HORIZONTAL);
             below.addView(leftKeys, new LinearLayout.LayoutParams(-2, -2));
-            int d = ui.dp(232);
+            int d = ui.dp(Math.max(PAD_MIN_DP, Math.min(232, room)));
             LinearLayout.LayoutParams dp = new LinearLayout.LayoutParams(d, d);
-            dp.topMargin = ui.dp(22);
-            dp.bottomMargin = ui.dp(22);
+            dp.topMargin = dp.bottomMargin = ui.dp(room > 276 ? 22 : 8);
             below.addView(dpadView, dp);
             LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-2, -2);
-            bp.bottomMargin = ui.dp(28);
+            bp.bottomMargin = ui.dp(room > 276 ? 28 : 12);
             below.addView(bottomKeys, bp);
             below.setVisibility(View.VISIBLE);
             overlay.setVisibility(View.GONE);
@@ -236,7 +243,13 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
             FrameLayout.LayoutParams lpL = new FrameLayout.LayoutParams(-2, -2, Gravity.START | Gravity.CENTER_VERTICAL);
             lpL.leftMargin = ui.dp(16);
             overlay.addView(leftKeys, lpL);
-            overlay.addView(dpadView, dpadLp());
+            FrameLayout.LayoutParams lpD = dpadLp();
+            if ((w - 292) / 2 < 168 + 40 + 6 && high / 2 + 84 > high - 82 - 6) {   // a small phone: above the row of keys, not over its end
+                lpD.gravity = Gravity.END | Gravity.BOTTOM;
+                lpD.bottomMargin = ui.dp(82 + 6);
+                lpD.rightMargin = ui.dp(14);
+            }
+            overlay.addView(dpadView, lpD);
             FrameLayout.LayoutParams lpB = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
             lpB.bottomMargin = ui.dp(14);
             overlay.addView(bottomKeys, lpB);
@@ -244,7 +257,25 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
             if (handle != null && (session != null || (BuildConfig.DEBUG && getIntent().getBooleanExtra("demo", false)))) handle.setVisibility(View.VISIBLE);
         }
         frame.setLayoutParams(fl);
+        float k = portrait ? 1 : Math.min(1, Math.min(high / 300, w / 480));   // a window lower than any phone: all of it smaller
+        for (View v : new View[]{leftKeys, dpadView, bottomKeys}) { v.setScaleX(k); v.setScaleY(k); }
+        for (View v : new View[]{leftKeys, dpadView, bottomKeys}) v.addOnLayoutChangeListener(edge);
     }
+
+    /** Made smaller, each group stays at its own edge. */
+    private final View.OnLayoutChangeListener edge = (v, l, t, r, b, ol, ot, or, ob) -> {
+        v.setPivotX(v == leftKeys ? 0 : v == dpadView ? r - l : (r - l) / 2f);
+        v.setPivotY(v == bottomKeys || v == dpadView && low(v) ? b - t : (b - t) / 2f);
+    };
+
+    private static boolean low(View v) {
+        ViewGroup.LayoutParams p = v.getLayoutParams();
+        return p instanceof FrameLayout.LayoutParams && (((FrameLayout.LayoutParams) p).gravity & Gravity.BOTTOM) == Gravity.BOTTOM;
+    }
+
+    /** The picture's top, both rows of keys with their gaps, and the smallest ring of arrows (dp). */
+    private static final int TOP_DP = 64, KEYS_DP = 164, PAD_MIN_DP = 156;
+    private int insetTop;
 
     @Override public void onWindowFocusChanged(boolean focus) {
         super.onWindowFocusChanged(focus);
@@ -291,8 +322,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
     private void connect(boolean again) {
         if (selectionClosed) return;
         if (BuildConfig.DEBUG && getIntent().getBooleanExtra("demo", false)) {   // debug builds: the keys only, no TV
-            status.setVisibility(View.GONE);
-            if (getIntent().getBooleanExtra("tour", false)) { chipRow.setVisibility(View.VISIBLE); updateChip(null); firstTips(); }
+            card.setVisibility(View.GONE);
             return;
         }
         if (!resumed || !surfaceReady) return;
@@ -303,7 +333,10 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         disconnect();
         final int g = gen;
         showProgress(again ? L.t("Переподключение…") : L.t("Подключение…"));
+        h.postDelayed(asking, 700);
         final int steps = lower;
+        final boolean asked = ask;
+        ask = false;
         Thread t = new Thread(() -> {
             try {
                 boolean ts = Tailnet.isTailnetHost(host) || Tailnet.routedViaTailnet(host);
@@ -321,6 +354,9 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
                     Scrcpy.Options l = o.lower();
                     if (l != null) o = l;
                 }
+                o.ask = asked;
+                if (g != gen) return;                                  // a later try has its own question to the TV
+                opening = o;
                 Scrcpy.Session s = Scrcpy.open(this, host, port, o);
                 h.post(() -> {
                     if (g != gen || !resumed || !surfaceReady) { closeQuietly(s); return; }
@@ -386,6 +422,9 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private volatile int pointerW = 1920;
+    /** The next connection was asked for by the person after a refusal; what is being opened now. */
+    private boolean ask;
+    private volatile Scrcpy.Options opening;
 
     private void rescaleMouse() {
         if (frame == null || mouse == null) return;
@@ -401,8 +440,19 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         return false;
     }
 
+    /** The TV shows "Allow debugging?" and LIVE waits for the answer: say so. */
+    private final Runnable asking = new Runnable() {
+        @Override public void run() {
+            if (session != null || !resumed) return;
+            if ("asking".equals(Adb.lastState)) card.busy(L.t("На ТВ: «Разрешить отладку?» → «Всегда разрешать» → «Разрешить»."));
+            h.postDelayed(this, 700);
+        }
+    };
+
     private void started(Scrcpy.Session s, boolean ts) {
         session = s;
+        h.removeCallbacks(asking);
+        dim(false);
         tailscale = ts;
         retries = 0;
         lastError = null;
@@ -416,7 +466,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         dec = new VideoDecoder(s.video(), s.mime(), hd.width, hd.height,
                 video.getHolder().getSurface(), new Events(gen, s));
         dec.start();
-        status.setVisibility(View.GONE);
+        card.setVisibility(View.GONE);
         handle.setVisibility(portrait ? View.GONE : View.VISIBLE);   // upright the keys are always under the video
         if (!portrait) showOverlay();                              // sideways: the keys shown from the start
         chipRow.setVisibility(View.VISIBLE);
@@ -424,37 +474,71 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         updateChip(null);
         h.removeCallbacks(tick);
         h.postDelayed(tick, 1000);
-        firstTips();
     }
 
     private void failed(Exception e, boolean auto) {
         disconnect();
-        {   // a TV whose H.265 encoder refused: small H.264 for it from now on
-            android.content.SharedPreferences p = getSharedPreferences("fling", MODE_PRIVATE);
-            if ("h265".equals(p.getString("live_hw:" + host, null))) {
-                p.edit().putString("live_hw:" + host, "").apply();
-                Diag.log("live", "h265 failed: " + e.getMessage());
-            }
-        }
+        // only a refusal of the video itself: a TV that is off says nothing about its encoder
+        boolean video = e instanceof VideoDecoder.CodecError || e instanceof Scrcpy.VideoError;
+        boolean other = video && smallFromNow(String.valueOf(e.getMessage()));   // the next try takes H.264
         lastError = e instanceof VideoDecoder.CodecError
-                ? L.t("Телефон не может показать видео с этого ТВ.") : Scrcpy.message(e);
-        if (auto && !(e instanceof VideoDecoder.CodecError)) scheduleReconnect(false);
+                ? L.t("Телефон не может показать видео с этого ТВ.") : Scrcpy.message(e, host, port, true);
+        String st = Adb.lastState;
+        boolean waits = "asking".equals(st) || "unauthorized".equals(st) || "unpaired".equals(st);   // the person's turn: asking on won't help
+        if (other || auto && !waits && !(e instanceof VideoDecoder.CodecError)) scheduleReconnect(false);
         else showError(lastError);
+    }
+
+    /** A TV whose H.265 encoder or stream doesn't work: small H.264 for it from now on. False: it had H.264 already. */
+    private boolean smallFromNow(String why) {
+        SharedPreferences p = getSharedPreferences("fling", MODE_PRIVATE);
+        if (!"h265".equals(p.getString("live_hw:" + host, null))) return false;
+        p.edit().putString("live_hw:" + host, "").apply();
+        Diag.log("live", "h265 failed: " + why);
+        return true;
+    }
+
+    /** The control channel gave an error, or the TV went silent: connect again. */
+    private void lost(Scrcpy.Session s) {
+        h.post(() -> {
+            if (session != s) return;
+            Diag.log("live", "the TV went silent");
+            lastError = L.t("Видео с ТВ прервалось.");
+            scheduleReconnect(false);
+        });
     }
 
     /** Closes the session and stops the decoder; the Surface is free when this returns. */
     private void disconnect() {
+        releaseKey();                                              // while the channel is there: a key left down goes on repeating on the TV
+        releaseVolume();
+        h.removeCallbacks(longPress);
+        h.removeCallbacks(asking);
         gen++;
         h.removeCallbacks(reconnect);
         h.removeCallbacks(tick);
+        Scrcpy.Options wait = opening;
+        opening = null;
+        if (wait != null && session == null) wait.dropAsk();        // the TV's question, if it still shows, is for nobody now
         VideoDecoder d = dec;
         Scrcpy.Session s = session;
         dec = null;
         session = null;
         if (mouse != null) mouse.reset();                          // the mouse goes with the server
-        if (s != null) closeQuietly(s);   // unblocks the decoder's read
+        if (s != null) closeAfterKeys(s);   // unblocks the decoder's read
         if (d != null) d.stop();
-        releaseKey();
+    }
+
+    /** Lets the last messages (keys going up) out first, but doesn't wait for a TV that is gone. */
+    private void closeAfterKeys(Scrcpy.Session s) {
+        final java.util.concurrent.CountDownLatch sent = new java.util.concurrent.CountDownLatch(1);
+        try { ctl.execute(sent::countDown); } catch (java.util.concurrent.RejectedExecutionException e) { sent.countDown(); }
+        Thread t = new Thread(() -> {
+            try { sent.await(400, java.util.concurrent.TimeUnit.MILLISECONDS); } catch (InterruptedException ignored) {}
+            s.close();
+        }, "live-close");
+        t.setDaemon(true);
+        t.start();
     }
 
     private static void closeQuietly(Scrcpy.Session s) {
@@ -492,6 +576,8 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
             h.post(() -> {
                 if (g != gen) return;
                 if (cause instanceof VideoDecoder.CodecError) failed(cause, false);
+                else if (dec != null && !dec.showed() && System.currentTimeMillis() - connectedAt < 5000 && s.mime().endsWith("hevc")
+                        && smallFromNow("the stream ended before its first picture")) scheduleReconnect(true);
                 else { lastError = L.t("Видео с ТВ прервалось."); scheduleReconnect(false); }
             });
         }
@@ -541,6 +627,9 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
             if (d == null) return;
             VideoDecoder.Stats st = d.sample();
             updateChip(st);
+            Scrcpy.Session s = session;
+            // a TV unplugged says no goodbye, and a still picture sends no frames either: the pings tell them apart
+            if (s != null && st.inFps == 0 && s.missed() >= 3) { lost(s); return; }
             if (adapt(st)) return;
             h.postDelayed(this, 1000);
         }
@@ -588,39 +677,28 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
     // ------------------------------------------------------------ status line
 
     private void showProgress(String text) {
-        status.setVisibility(View.VISIBLE);
-        spinner.setVisibility(View.VISIBLE);
-        retry.setVisibility(View.GONE);
-        statusText.setText(text);
+        card.busy(text);
         chipRow.setVisibility(View.GONE);
+        dim(true);
     }
 
-    private void showError(String text) {
+    private void showError(String text) { showError(text, L.t("Повторить"), () -> { retries = 0; ask = true; connect(false); }); }
+
+    private void showError(String text, String button, Runnable on) {
         Diag.log("live", "error: " + text);
-        status.setVisibility(View.VISIBLE);
-        spinner.setVisibility(View.GONE);
-        retry.setVisibility(View.VISIBLE);
-        statusText.setText(text);
+        card.failed(text, button, on);
         chipRow.setVisibility(View.GONE);
+        dim(true);
         hideOverlay.run();
     }
 
-    /** The first LIVE start: short tips over the real screen. Again after "Show the tips again". */
-    private void firstTips() {
-        SharedPreferences p = getSharedPreferences("fling", Context.MODE_PRIVATE);
-        if (p.getBoolean("live_tour", false)) return;
-        p.edit().putBoolean("live_tour", true).apply();
-        if (!portrait) showOverlay();
-        List<Tour.Step> steps = new ArrayList<>();
-        steps.add(new Tour.Step(frame, L.t("Управляйте прямо по картинке"),
-                L.t("Касание — OK, свайп — стрелки, удержание — «Назад»")));
-        steps.add(new Tour.Step(bottomKeys, L.t("Кнопки"),
-                L.t("Громкость, пауза, клавиатура и мышь. С мышью палец двигает курсор на ТВ.")));
-        steps.add(new Tour.Step(handle, L.t("Пульт"), L.t("Скрывает и возвращает кнопки.")));   // sideways only
-        steps.add(new Tour.Step(chipRow, L.t("Если что-то не так"),
-                L.t("Чёрное видео — DRM. Пульт работает; SmartTube обычно зеркалится без чёрного экрана.")));
-        root.post(() -> { if (!isFinishing()) Tour.start(this, ui, null, steps, null); });   // after the keys have their places
+    /** Keys that reach nobody now, and the last picture under the card. */
+    private void dim(boolean on) {
+        for (View v : new View[]{leftKeys, dpadView, bottomKeys}) v.setAlpha(on ? 0.35f : 1f);
+        shade.setVisibility(on ? View.VISIBLE : View.GONE);
     }
+
+    private View shade;
 
     /** The first time the mouse goes on: how it works and where its settings are. */
     private void mouseHint() {
@@ -640,7 +718,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         if (selectionClosed) return;
         Scrcpy.Session s = session;
         if (s == null) return;
-        ctl.execute(() -> { try { s.key(action, code, repeat, 0); } catch (Exception ignored) {} });
+        ctl.execute(() -> { try { s.key(action, code, repeat, 0); } catch (Exception e) { lost(s); } });
     }
 
     private void press(int code) {
@@ -691,6 +769,8 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
     /** The phone's volume keys change the TV volume while LIVE is open. */
     @Override public boolean onKeyDown(int code, KeyEvent e) {
         if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) {
+            if (volumeKey != code) releaseVolume();
+            volumeKey = code;
             sendKey(ScrcpyProto.KEY_DOWN, code, e.getRepeatCount());
             return true;
         }
@@ -699,10 +779,17 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
 
     @Override public boolean onKeyUp(int code, KeyEvent e) {
         if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) {
-            sendKey(ScrcpyProto.KEY_UP, code, 0);
+            if (volumeKey == code) releaseVolume();
             return true;
         }
         return super.onKeyUp(code, e);
+    }
+
+    private int volumeKey = -1;
+
+    private void releaseVolume() {
+        if (volumeKey >= 0) sendKey(ScrcpyProto.KEY_UP, volumeKey, 0);
+        volumeKey = -1;
     }
 
     // ------------------------------------------------------------ gestures on the video
@@ -831,7 +918,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void control(Scrcpy.Session s, byte[] msg) {
-        ctl.execute(() -> { try { s.control(msg); } catch (Exception ignored) {} });
+        ctl.execute(() -> { try { s.control(msg); } catch (Exception e) { lost(s); } });
     }
 
     /** The mouse key stays lit while mouse mode is on. */
@@ -951,6 +1038,10 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         video.getHolder().addCallback(this);
         frame.addView(video, new FrameLayout.LayoutParams(-1, -1));
         root.addView(frame, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        shade = new View(this);                                     // the last picture, while there is no new one
+        shade.setBackgroundColor(0xB3000000);
+        shade.setVisibility(View.GONE);
+        root.addView(shade, new FrameLayout.LayoutParams(-1, -1));
 
         // hidden field that receives the phone keyboard
         kb = new EditText(this);
@@ -1031,6 +1122,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         FrameLayout.LayoutParams lpChip = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
         lpChip.topMargin = ui.dp(12);
         lpChip.rightMargin = ui.dp(12);
+        lpChip.leftMargin = ui.dp(70);                              // clear of the ✕: large letters take a second line
         root.addView(chipRow, lpChip);
 
         // close: always in the top corner, away from the other keys
@@ -1054,46 +1146,16 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         hint = pill("");
         hint.setVisibility(View.GONE);
         FrameLayout.LayoutParams lpHint = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        lpHint.topMargin = ui.dp(52);
+        lpHint.topMargin = ui.dp(68);
+        lpHint.leftMargin = lpHint.rightMargin = ui.dp(14);
         root.addView(hint, lpHint);
 
-        // progress / error: icon + one short line (+ Retry)
-        status = new LinearLayout(this);
-        status.setOrientation(LinearLayout.VERTICAL);
-        status.setGravity(Gravity.CENTER_HORIZONTAL);
-        status.setBackground(rounded(PANEL, 18));
-        status.setPadding(ui.dp(18), ui.dp(14), ui.dp(18), ui.dp(14));
-        LinearLayout line = new LinearLayout(this);
-        line.setOrientation(LinearLayout.HORIZONTAL);
-        line.setGravity(Gravity.CENTER_VERTICAL);
-        spinner = new Motion.Spinner(this, WHITE);
-        line.addView(spinner, new LinearLayout.LayoutParams(ui.dp(20), ui.dp(20)));
-        statusText = ui.text("", 14, WHITE, false);
-        statusText.setMaxWidth(ui.dp(420));
-        statusText.setMaxLines(3);
-        LinearLayout.LayoutParams lpt = new LinearLayout.LayoutParams(-2, -2);
-        lpt.leftMargin = ui.dp(10);
-        line.addView(statusText, lpt);
-        status.addView(line);
-        retry = ui.text(L.t("Повторить"), 15, WHITE, true);
-        retry.setContentDescription(L.t("Повторить"));
-        retry.setGravity(Gravity.CENTER);
-        retry.setMinHeight(ui.dp(48));
-        retry.setClickable(true);
-        retry.setFocusable(true);
-        retry.setPadding(ui.dp(22), 0, ui.dp(22), 0);
-        retry.setBackground(Motion.ripple(this, 0x55FFFFFF, rounded(ui.accent, 22), rounded(WHITE, 22)));
-        retry.setVisibility(View.GONE);
-        retry.setOnClickListener(v -> {
-            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-            retries = 0;
-            connect(false);
-        });
-        LinearLayout.LayoutParams lpr = new LinearLayout.LayoutParams(-2, -2);
-        lpr.topMargin = ui.dp(12);
-        status.addView(retry, lpr);
-        status.setClickable(true);   // touches on the card are not video gestures
-        root.addView(status, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        card = new LinkCard(ui, R.drawable.ic_n_tv);
+        card.setVisibility(View.GONE);
+        FrameLayout.LayoutParams lpCard = new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER);
+        lpCard.setMargins(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
+        root.addView(card, lpCard);
+        closeKey.bringToFront();                                    // there is always a way out
         root.setOnApplyWindowInsetsListener((v, ins) -> {
             int l, t, r, b;
             if (Build.VERSION.SDK_INT >= 30) {
@@ -1113,6 +1175,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
             clp.topMargin = ui.dp(12) + t; clp.rightMargin = ui.dp(12) + r;
             chipRow.setLayoutParams(clp);
             below.setPadding(l, 0, r, b);
+            if (t != insetTop) { insetTop = t; arrange(); }
             overlay.setPadding(l, t, r, b);
             return ins;
         });

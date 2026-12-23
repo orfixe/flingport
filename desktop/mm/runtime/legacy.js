@@ -129,4 +129,29 @@ const getHeadersFromResponse = (expectedResponseHeaders, response) => {
 };
 
 globalThis.performWebRequest = performWebRequest;
+
+/*
+ * qrcodejs (davidshimjs), which MMM-WiFiPassword and other modules bring along, draws a wrong code for any
+ * text outside ASCII: it puts a byte order mark first, which no phone expects before "WIFI:", adds a stray
+ * byte to every Latin letter after the first Cyrillic one, and breaks emoji in two. Modules stay as their
+ * authors wrote them, so the text is handed over as its UTF-8 bytes: an object with the two things the
+ * library asks of a string. Its last step keeps the low 8 bits, and a number under 128, a negative one
+ * too, goes through as it is. A Wi-Fi text also gets the second ";" that closes it.
+ */
+function mendQrCode () {
+	const proto = typeof globalThis.QRCode === "function" && globalThis.QRCode.prototype;
+	if (!proto || typeof proto.makeCode !== "function" || proto.makeCode.mended) return;
+	const make = proto.makeCode;
+	proto.makeCode = function (value) {
+		let text = String(value);
+		if (/^WIFI:.*[^;\\];$/s.test(text)) text += ";";
+		if (/^[\0-\x7f]*$/.test(text)) return make.call(this, text);
+		const bytes = new TextEncoder().encode(text), ascii = "x".repeat(bytes.length);
+		const result = make.call(this, { length: bytes.length, charCodeAt: (i) => (bytes[i] < 128 ? bytes[i] : bytes[i] - 256), toString: () => ascii });
+		if (this._el) this._el.title = text;               // the library's tooltip: the text, not the stand-in
+		return result;
+	};
+	proto.makeCode.mended = true;
+}
+globalThis.flingportMendQrCode = mendQrCode;
 })();

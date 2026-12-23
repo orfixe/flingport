@@ -1,0 +1,369 @@
+{
+  "locale": {
+    "message": "cs"
+  },
+  "extName": {
+    "message": "FlingPort — přenos do TV"
+  },
+  "extDesc": {
+    "message": "Přenese tuto kartu na Chromecast / Google TV a ovládá TV. Potřebuje aplikaci FlingPort (Windows, macOS, Linux)."
+  },
+  "cmdCastTab": {
+    "message": "Přenést tuto kartu do TV"
+  },
+  "menuCastLink": {
+    "message": "Přenést tento odkaz"
+  },
+  "menuCastMedia": {
+    "message": "Přenést toto video"
+  },
+  "menuCastPage": {
+    "message": "Přenést tuto stránku"
+  },
+  "notWebPage": {
+    "message": "Není webová stránka"
+  },
+  "offlineTitle": {
+    "message": "Aplikace FlingPort neběží"
+  },
+  "offlineBody": {
+    "message": "Toto rozšíření pracuje s aplikací FlingPort. Spusťte FlingPort na tomto počítači a připojí se samo."
+  },
+  "offlineGuide": {
+    "message": "Jak nainstalovat FlingPort →"
+  },
+  "retry": {
+    "message": "Zkusit znovu"
+  },
+  "back30": {
+    "message": "Zpět o 30 s"
+  },
+  "fwd30": {
+    "message": "Vpřed o 30 s"
+  },
+  "playPause": {
+    "message": "Přehrát / Pozastavit (mezerník)"
+  },
+  "stop": {
+    "message": "Zastavit přenos"
+  },
+  "playing": {
+    "message": "Přehrává se"
+  },
+  "castTab": {
+    "message": "Přenos této karty"
+  },
+  "castTabInstead": {
+    "message": "Přenést místo toho tuto kartu"
+  },
+  "casting": {
+    "message": "Přenos…"
+  },
+  "resumeAt": {
+    "message": "Pokračovat na TV od $1"
+  },
+  "openVideoPage": {
+    "message": "Otevřete v tomto prohlížeči webovou stránku a zkuste to znovu."
+  },
+  "needCatt": {
+    "message": "FlingPort potřebuje catt – otevřete panel FlingPort."
+  },
+  "pairHint": {
+    "message": "Nejprve spárujte TV ve FlingPortu."
+  },
+  "openPanel": {
+    "message": "Otevřít panel FlingPort"
+  },
+  "settings": {
+    "message": "Nastavení"
+  },
+  "searching": {
+    "message": "Hledání zařízení…"
+  },
+  "noDevice": {
+    "message": "Nenalezeno žádné zařízení"
+  },
+  "rescan": {
+    "message": "Hledat znovu"
+  },
+  "optionsTitle": {
+    "message": "Nastavení rozšíření FlingPort"
+  },
+  "optShareTabs": {
+    "message": "Povolit FlingPortu vidět, která karta je otevřená"
+  },
+  "optShareTabsHint": {
+    "message": "Díky tomu funguje „Přenos této karty“ v panelu i systémová zkratka s tímto prohlížečem. Adresa jde jen do aplikace FlingPort na tomto počítači (127.0.0.1), nikdy na internet. Karty z anonymních oken se nikdy nepředávají."
+  },
+  "optPause": {
+    "message": "Po přenosu video zde pozastavit"
+  },
+  "optPauseHint": {
+    "message": "Aby zvuk nehrál dvakrát."
+  },
+  "optPort": {
+    "message": "Port aplikace FlingPort"
+  },
+  "optPortHint": {
+    "message": "Nechte 47613: pokud tento port používá jiný program, FlingPort vezme další volný a rozšíření ho najde. Jiné číslo jen tehdy, když je ve fling.json nastaven bridge_port."
+  },
+  "optConnected": {
+    "message": "Připojeno k FlingPort $1 ($2) · TV: $3"
+  },
+  "credit": {
+    "message": "FlingPort je port programu Fling (Damion Rashford, Tatiana)."
+  },
+  "optNotify": {
+    "message": "Upozornit při změně videa"
+  },
+  "optNotifyHint": {
+    "message": "Oznámení od aplikace FlingPort s novým názvem. Je to stejný přepínač jako „Upozornit při změně videa“ v panelu FlingPort."
+  },
+  "cmdCastNow": {
+    "message": "Přenést tuto kartu od aktuálního okamžiku"
+  },
+  "cmdPlayPause": {
+    "message": "Přehrát / pozastavit na TV"
+  },
+  "cmdSeekBack": {
+    "message": "Zpět o 30 s"
+  },
+  "cmdSeekForward": {
+    "message": "Vpřed o 30 s"
+  },
+  "cmdVolUp": {
+    "message": "Zesílit TV"
+  },
+  "cmdVolDown": {
+    "message": "Ztišit TV"
+  },
+  "menuCastAudio": {
+    "message": "Přenést tento zvuk"
+  },
+  "menuCastFromHere": {
+    "message": "Přenést od tohoto okamžiku"
+  },
+  "menuTypeOnTv": {
+    "message": "Napsat „%s“ na TV"
+  },
+  "seekHint": {
+    "message": "Kliknutím přejdete na toto místo"
+  },
+  "prevVideo": {
+    "message": "Předchozí video (P)"
+  },
+  "nextVideo": {
+    "message": "Další video (N)"
+  },
+  "castFromStart": {
+    "message": "Přenést od začátku"
+  },
+  "castFrom": {
+    "message": "Přenést tuto kartu od $1"
+  },
+  "recent": {
+    "message": "Nedávné"
+  },
+  "clear": {
+    "message": "Vymazat"
+  },
+  "optCasting": {
+    "message": "Přenos"
+  },
+  "optPrivacy": {
+    "message": "Soukromí"
+  },
+  "optShortcuts": {
+    "message": "Klávesové zkratky"
+  },
+  "optConnection": {
+    "message": "Připojení"
+  },
+  "optEditShortcuts": {
+    "message": "Změnit zkratky…"
+  },
+  "optNoShortcut": {
+    "message": "nenastaveno"
+  },
+  "optShortcutsFirefox": {
+    "message": "Otevřete about:addons, klikněte na ozubené kolo a zvolte „Správa klávesových zkratek pro rozšíření“."
+  },
+  "optShortcutsManual": {
+    "message": "Otevřete stránku rozšíření prohlížeče a najděte „Klávesové zkratky“."
+  },
+  "optCheck": {
+    "message": "Uložit a ověřit"
+  },
+  "optPortBad": {
+    "message": "Zadejte číslo od 1024 do 65535."
+  },
+  "optRecent": {
+    "message": "Pamatovat si nedávné přenosy"
+  },
+  "optRecentHint": {
+    "message": "Zobrazují se pod tlačítkem FlingPort v prohlížeči spolu s tím, co z tohoto počítače přenesl sám FlingPort. Když je vypnuto, přenosy z tohoto prohlížeče se nepamatují. Z anonymních oken se nic neukládá. „Vymazat teď“ vyprázdní i seznam ve FlingPortu."
+  },
+  "clearRecent": {
+    "message": "Vymazat teď"
+  },
+  "clearSure": {
+    "message": "Stiskněte znovu pro vymazání"
+  },
+  "cleared": {
+    "message": "Vymazáno"
+  },
+  "optExtId": {
+    "message": "ID rozšíření (pro bridge_extension_ids ve fling.json):"
+  },
+  "ytTo": {
+    "message": "Kam:"
+  },
+  "ytCast": {
+    "message": "Přenést do TV"
+  },
+  "ytLater": {
+    "message": "Teď ne"
+  },
+  "ytNever": {
+    "message": "Už se neptat"
+  },
+  "ytOffer": {
+    "message": "Nabízet přenos videí z YouTube do TV"
+  },
+  "ytOfferOn": {
+    "message": "Zapnout"
+  },
+  "optAskYoutube": {
+    "message": "Nabízet přenos videí z YouTube do TV"
+  },
+  "optAskYoutubeHint": {
+    "message": "Na stránkách videí YouTube se zobrazí malá karta „Přenést do TV?“ s výběrem zařízení. Potřebuje přístup k youtube.com – prohlížeč se zeptá jednou; adresy stránek jdou jen do FlingPortu na tomto počítači."
+  },
+  "pickTv": {
+    "message": "Není vybrána TV – vyberte ji nahoře."
+  },
+  "embeddedVideo": {
+    "message": "Video z $HOST$ na této stránce",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "noTvHint": {
+    "message": "Zatím nenalezena žádná TV – zkontrolujte, že je zapnutá a ve stejné síti, a stiskněte „Hledat znovu“."
+  },
+  "volumeAria": {
+    "message": "Hlasitost"
+  },
+  "deviceAria": {
+    "message": "TV"
+  },
+  "queueAdd": {
+    "message": "Přidat do fronty"
+  },
+  "queue": {
+    "message": "Fronta"
+  },
+  "queuePlay": {
+    "message": "Přehrát frontu"
+  },
+  "queueNow": {
+    "message": "Teď"
+  },
+  "queueMore": {
+    "message": "…a ještě $1"
+  },
+  "queueUp": {
+    "message": "Výš"
+  },
+  "queueDown": {
+    "message": "Níž"
+  },
+  "queueRemove": {
+    "message": "Odebrat z fronty"
+  },
+  "queueItemPlay": {
+    "message": "Přehrát teď"
+  },
+  "menuQueuePage": {
+    "message": "Přidat tuto stránku do fronty"
+  },
+  "menuQueueLink": {
+    "message": "Přidat tento odkaz do fronty"
+  },
+  "menuQueueMedia": {
+    "message": "Přidat toto video nebo zvuk do fronty"
+  },
+  "videosHere": {
+    "message": "Videa na této stránce"
+  },
+  "videoNo": {
+    "message": "Video $1"
+  },
+  "fileOnPc": {
+    "message": "Soubor v tomto počítači"
+  },
+  "busyTitle": {
+    "message": "FlingPort neodpovídá"
+  },
+  "busyBody": {
+    "message": "Na tomto počítači běží, ale je zaneprázdněný. Chvíli počkejte. Pokud to nepřejde, restartujte FlingPort."
+  },
+  "tvSilent": {
+    "message": "„$NAME$“ neodpovídá.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "tvSilentShort": {
+    "message": "neodpovídá"
+  },
+  "why_no_network": {
+    "message": "Tento počítač není v domácí síti. Zapněte Wi-Fi nebo připojte kabel."
+  },
+  "why_other_network": {
+    "message": "TV je zřejmě v jiné síti. Připojte počítač i TV ke stejnému routeru."
+  },
+  "why_vpn": {
+    "message": "Domácí síť přebírá VPN. Povolte v ní přístup k místní síti, nebo ji vypněte."
+  },
+  "why_vpn_or_off": {
+    "message": "TV je vypnutá nebo ji blokuje VPN. Zkontrolujte TV a pak ve VPN povolte přístup k místní síti."
+  },
+  "why_off": {
+    "message": "Síť počítače je v pořádku. TV je nejspíš vypnutá nebo ztratila připojení."
+  },
+  "needNewApp": {
+    "message": "Tento FlingPort je starší než rozšíření. Aktualizujte FlingPort, abyste měli frontu a společný seznam nedávných."
+  },
+  "needNewExt": {
+    "message": "Rozšíření je starší než FlingPort. Restartujte ho; pokud tento řádek zůstane, aktualizujte ho v prohlížeči."
+  },
+  "restartExt": {
+    "message": "Restartovat"
+  },
+  "errQueueFull": {
+    "message": "Fronta je plná."
+  },
+  "errGone": {
+    "message": "Seznam se právě změnil. Zkuste to znovu."
+  },
+  "errNoQueue": {
+    "message": "Tato TV neumí přehrát frontu."
+  },
+  "errNotAllowed": {
+    "message": "FlingPort se na obrazovce počítače ptá, zda toto rozšíření povolit. Stiskněte tam „Povolit“."
+  },
+  "notAllowedTitle": {
+    "message": "Povolte toto rozšíření"
+  },
+  "noTv": {
+    "message": "Není vybrána TV"
+  },
+  "ytAsk": {
+    "message": "Přenést do TV?"
+  }
+}

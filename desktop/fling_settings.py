@@ -14,6 +14,7 @@ import os
 import platform
 import shlex
 import sys
+import time
 
 from PyQt6.QtCore import Qt, QRectF, QPointF, QSize, QUrl, QTimer, pyqtSignal
 from PyQt6.QtGui import (QColor, QConicalGradient, QDesktopServices, QFont, QFontMetricsF, QGuiApplication,
@@ -22,11 +23,15 @@ from PyQt6.QtWidgets import (QAbstractButton, QApplication, QButtonGroup, QFrame
                              QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QScrollArea, QSizePolicy,
                              QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
+import fling_firewall as FW
 import fling_iconfit as FIT
 import fling_langs
 import fling_flags
 import fling_platform as P
+import fling_reflow as RF
 import fling_themes as TH
+import fling_tiles as TL
+import fling_transfer as TF
 import fling_tvaudio as TA
 
 F = None          # the fling_app module, set by open_settings()
@@ -57,11 +62,36 @@ PAGES = (   # key, sidebar title, icon, tile colour
 )
 
 PHRASES = [
+    ("ТВ в системном плеере", "TV in the system's media controls"),
+    ("Что идёт на ТВ — рядом с громкостью и на экране блокировки. Медиаклавиши управляют ТВ.",
+     "What plays on the TV, next to the volume and on the lock screen. Media keys control the TV."),
+    ("Диагностика сети", "Network diagnostics"), ("нет данных", "no data"),
+    ("Телевизор не выбран", "No TV selected"),
+    ("Выбранный ТВ на связи", "Selected TV is reachable"),
+    ("Выбранный ТВ не отвечает", "Selected TV is not responding"),
+    ("Состояние ТВ пока неизвестно", "TV status is unknown"),
+    ("Компьютер не подключён к домашней сети. Включите Wi-Fi или подключите кабель.",
+     "This computer isn't connected to a home network. Turn on Wi-Fi or plug in the cable."),
+    ("Похоже, ТВ в другой сети. Подключите компьютер и ТВ к одному роутеру.",
+     "The TV seems to be on another network. Connect the computer and the TV to the same router."),
+    ("Домашнюю сеть перехватывает VPN. Разрешите в нём доступ к локальной сети или выключите его.",
+     "A VPN has taken over the home network. Allow local network access in it or turn it off."),
+    ("ТВ выключен или его закрывает VPN. Проверьте ТВ, затем разрешите в VPN доступ к локальной сети.",
+     "The TV is off or a VPN is in the way. Check the TV, then allow local network access in the VPN."),
+    ("Сеть компьютера в порядке. Скорее всего, ТВ выключен или отключился от сети.",
+     "This computer's network is fine. The TV is probably off or has lost its connection."),
+    ("Последние проверки (до 60)", "Recent checks (up to 60)"),
+    ("Ошибки проверки", "Check errors"),
+    ("Пропущено, пока компьютер спал", "Skipped while the computer slept"),
+    ("Проверка всех ТВ занимает не больше (секунд)", "Checking all TVs takes up to (seconds)"),
+    ("Пока нет завершённых проверок.", "No completed checks yet."),
+    ("Подробности", "Details"),
+    ("Скопировать статистику", "Copy statistics"),
     ("FlingPort — настройки", "FlingPort — Settings"),
     ("Оформление", "Appearance"), ("Основные", "General"), ("Пульт", "Remote"),
     ("Вид панели", "Panel layout"),
     ("Мини-приложения", "Mini apps"),
-    ("Трансляция", "Casting"), ("О программе", "About"),
+    ("Трансляция", "Casting"),
     ("Климат", "Climate"), ("Настроить климат…", "Set up climate…"),
     ("Температура из Home Assistant в мини-приложении", "Home Assistant's temperature in a mini app"),
     # Appearance
@@ -146,13 +176,9 @@ PHRASES = [
     ("Все сочетания заняты другими программами.", "Every shortcut is taken by other apps."),
     ("Уведомлять о смене видео", "Notify when the video changes"),
     ("Только при закрытой панели", "Only with the panel closed"),
-    ("Расширение браузера", "Browser extension"),
     ("Читает открытую вкладку и добавляет кнопку в браузер. Нужен перезапуск.",
      "Reads the open tab and adds a browser button. Needs a restart."),
     ("Установить расширение…", "Install the extension…"),
-    # Layout (page note injected in _page_layout; UI lives in fling_layout)
-    ("Порядок блоков, размер кнопок и шаблон панели.",
-     "Block order, button size and the panel template."),
     # About
     ("Версия ", "Version "),
     ("Видео и вкладки — на ТВ, пульт — на компьютере.", "Videos and tabs on the TV, its remote on your computer."),
@@ -166,6 +192,7 @@ PHRASES = [
     ("Проверить обновления", "Check for updates"), ("Проверяю…", "Checking…"),
     ("У вас последняя версия.", "You have the latest version."),
     ("Доступна версия ", "Version available: "), ("Скачать", "Download"),
+    ("Скачайте и выполните в терминале:", "Download it, then run in a terminal:"),
     ("Проверить не удалось. Откройте «Выпуски» ниже.",
      "Couldn't check. Open “Releases” below."),
     ("Нет связи с GitHub. Попробуйте позже.", "GitHub can't be reached. Try again later."),
@@ -187,7 +214,7 @@ def _register_phrases():
     if _registered or F is None:
         return
     _registered = True
-    F.EN_PHRASES.extend(PHRASES)
+    F.EN_PHRASES.extend(PHRASES + TF.PHRASES)
     F.EN_PHRASES.sort(key=lambda kv: -len(kv[0]))     # tr() replaces the longest first
 
 
@@ -300,6 +327,9 @@ def _paint_icon(p: QPainter, name, r: QRectF, color: QColor, weight=1.6):
         p.drawLine(at(.34, .36), at(.66, .36))
         p.drawLine(at(.34, .5), at(.66, .5))
         p.drawLine(at(.34, .64), at(.54, .64))
+    elif name == "folder":
+        pa = QPainterPath(); pa.moveTo(at(.12, .78)); pa.lineTo(at(.12, .24)); pa.lineTo(at(.4, .24)); pa.lineTo(at(.5, .36))
+        pa.lineTo(at(.88, .36)); pa.lineTo(at(.88, .78)); pa.closeSubpath(); p.drawPath(pa)
     elif name == "info":
         p.drawEllipse(c, s * .38, s * .38)
         p.drawLine(at(.5, .46), at(.5, .7))
@@ -386,7 +416,7 @@ def _paint_icon(p: QPainter, name, r: QRectF, color: QColor, weight=1.6):
 # every name paint_icon draws (fling_app falls back to its own glyph() for the others)
 ICONS = frozenset({"gear", "palette", "sliders", "remote", "cast", "globe", "moon", "info", "link", "refresh",
                    "copy", "check", "chevron", "search", "install", "terminal", "chain", "unlink", "sun",
-                   "apps", "app_x", "code", "wifi", "bolt", "exclaim", "xmark", "store", "key"})
+                   "apps", "app_x", "code", "wifi", "bolt", "exclaim", "xmark", "store", "key", "folder", "layout"})
 
 
 def tile_icon(name, tint, size=22) -> QIcon:
@@ -453,6 +483,104 @@ def button(text, on, primary=False, icon_name=None):
         F.lead_icon(b, icon(icon_name, 14, T.on_primary if primary else T.on_tonal), 14)
     b.clicked.connect(on)
     return b
+
+
+WHY_SILENT = {
+    "no_network": "Компьютер не подключён к домашней сети. Включите Wi-Fi или подключите кабель.",
+    "other_network": "Похоже, ТВ в другой сети. Подключите компьютер и ТВ к одному роутеру.",
+    "vpn": "Домашнюю сеть перехватывает VPN. Разрешите в нём доступ к локальной сети или выключите его.",
+    "vpn_or_off": "ТВ выключен или его закрывает VPN. Проверьте ТВ, затем разрешите в VPN доступ к локальной сети.",
+    "off": "Сеть компьютера в порядке. Скорее всего, ТВ выключен или отключился от сети.",
+}
+
+
+class NetworkStats(QFrame):
+    """Show the current session's rolling summary without starting any network requests."""
+    def __init__(self, state):
+        super().__init__()
+        self.state = state
+        self.setObjectName("card")
+        self.setStyleSheet(F.card_css("card"))
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(14, 12, 14, 12)
+        layout.setSpacing(8)
+        layout.addWidget(F.label(F.tr("Диагностика сети"), 12.5, weight=QFont.Weight.DemiBold))
+        self.status = F.label("", 12, wrap=True)
+        layout.addWidget(self.status)
+        self.reason = F.label("", 12, wrap=True)        # why it doesn't answer, and what to do
+        self.reason.hide()
+        layout.addWidget(self.reason)
+        # the numbers are for a bug report: folded away until somebody asks for them
+        self.fold = button("", lambda: self._fold(self.details.isHidden()))
+        self.fold.setAccessibleName(F.tr("Подробности"))
+        layout.addWidget(self.fold, 0, Qt.AlignmentFlag.AlignLeft)
+        self.details = F.label("", 12, F.T.fg_a(0.75), wrap=True)
+        self.details.setTextFormat(Qt.TextFormat.PlainText)
+        self.details.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        layout.addWidget(self.details)
+        self.wall = F.label("", 12, wrap=True)          # Windows Firewall keeps our files from the TV
+        self.wall_button = button(F.tr("Открыть брандмауэр Windows"), FW.open_settings, icon_name="gear")   # shown on Windows only
+        for w in (self.wall, self.wall_button):
+            w.hide()
+        self._wall_at = 0.0
+        layout.addWidget(self.wall)
+        layout.addWidget(self.wall_button, 0, Qt.AlignmentFlag.AlignLeft)
+        self.copy_button = button(F.tr("Скопировать статистику"), self.copy_stats, icon_name="copy")
+        layout.addWidget(self.copy_button, 0, Qt.AlignmentFlag.AlignLeft)
+        self.timer = QTimer(self, interval=2000)
+        self.timer.timeout.connect(self.refresh)
+        self.feedback = QTimer(self, interval=1800, singleShot=True)
+        self.feedback.timeout.connect(lambda: self.copy_button.setText(F.tr("Скопировать статистику")))
+        self._fold(False)
+
+    def _fold(self, show: bool):
+        self.fold.setText(F.tr("Подробности") + (" ▴" if show else " ▾"))
+        self.details.setVisible(show)
+        self.copy_button.setVisible(show)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.refresh()
+        self.timer.start()
+
+    def hideEvent(self, event):
+        self.timer.stop()
+        super().hideEvent(event)
+
+    def refresh(self):
+        device = getattr(self.state, "device", None)
+        online = self.state.tv_status(device) if device else None
+        status = "Телевизор не выбран" if not device else {
+            True: "Выбранный ТВ на связи", False: "Выбранный ТВ не отвечает"
+        }.get(online, "Состояние ТВ пока неизвестно")
+        self.status.setText(F.tr(status))
+        why = WHY_SILENT.get(F.SV.NT.why_silent(device["ip"])) if device and online is False else None
+        self.reason.setText(F.tr(why) if why else "")
+        self.reason.setVisible(bool(why))
+        if time.monotonic() - self._wall_at > 10:       # the rules are read anew after a trip to Windows' page
+            self._wall_at = time.monotonic()
+            wall = FW.text(FW.check(), F.tr)
+            F.set_verbatim(self.wall, wall)
+            for w in (self.wall, self.wall_button):
+                w.setVisible(bool(wall))
+        data = self.state.probe_summary()
+        self.copy_button.setEnabled(bool(data["checks"]))
+        if not data["checks"]:
+            self.details.setText(F.tr("Пока нет завершённых проверок."))
+            return
+        fields = (("Последние проверки (до 60)", "checks"), ("Ошибки проверки", "errors"),
+                  ("Пропущено, пока компьютер спал", "stale"))
+        lines = [F.tr(label) + " — " + str(data[key]) for label, key in fields]
+        ms = data["p95_ms"]                              # 95 % of the checks were as quick as this
+        lines.append(F.tr("Проверка всех ТВ занимает не больше (секунд)") + " — "
+                     + (F.tr("нет данных") if ms is None else f"{ms / 1000:.2f}"))
+        F.set_verbatim(self.details, "\n".join(lines))     # translated above, piece by piece: once is enough
+
+    def copy_stats(self):
+        QApplication.clipboard().setText(
+            "\n".join(w.text() for w in (self.status, self.reason, self.wall, self.details) if w.text()).replace("\u200b", ""))   # Thai: fling_smallfit
+        self.copy_button.setText(F.tr("Скопировано"))
+        self.feedback.start()
 
 
 class HotkeyButton(QPushButton):
@@ -553,7 +681,7 @@ class Toggle(QAbstractButton):
 
     def __init__(self, on=False):
         super().__init__()
-        self.setCheckable(True); self.setChecked(on)
+        self.setCheckable(True); self.setChecked(bool(on))
         self.setFixedSize(36, 21)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self._knob = F.Tween(self, lambda _: self.update(), 1.0 if on else 0.0)
@@ -613,6 +741,7 @@ def toggle_row(title, desc, on, changed, weight=QFont.Weight.DemiBold):
     h = QHBoxLayout(w); h.setContentsMargins(0, 0, 0, 0); h.setSpacing(12)
     v = QVBoxLayout(); v.setSpacing(2); v.setContentsMargins(0, 0, 0, 0)
     t = F.label(title, 12.5, weight=weight)
+    t.setWordWrap(True)
     v.addWidget(t)
     w.desc = None
     if desc:
@@ -620,6 +749,9 @@ def toggle_row(title, desc, on, changed, weight=QFont.Weight.DemiBold):
         v.addWidget(w.desc)
     h.addLayout(v, 1)
     sw = Toggle(on)
+    sw.setAccessibleName(F.tr(title))
+    if desc:
+        sw.setAccessibleDescription(F.tr(desc))
     sw.toggled.connect(changed)
     h.addWidget(sw, 0, Qt.AlignmentFlag.AlignTop)
     w.toggle = sw
@@ -683,14 +815,32 @@ class PreviewPanel(QWidget):
             pm = F.glyph(name, size, col, weight).pixmap(QSize(int(size), int(size)))
             p.drawPixmap(QRectF(x, y, size, size), pm, QRectF(pm.rect()))
 
+        # the panel's smallest words, drawn at its size and shrunk: a font this small is not to be had
+        def word_w(s, weight=QFont.Weight.Normal):
+            return QFontMetricsF(F.font(11, weight)).horizontalAdvance(s)
+
+        def small(need, room):
+            return min(0.8, room / need)
+
+        def words(cx, cy, s, u, col, weight=QFont.Weight.Normal):
+            n = word_w(s, weight) + 4
+            p.save(); p.translate(cx, cy); p.scale(u, u)
+            p.setPen(col); p.setFont(F.font(11, weight))
+            p.drawText(QRectF(-n / 2, -9, n, 18), int(Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextSingleLine), s)
+            p.restore()
+
         y = panel.top() + 9
         # header: "Remote | ● LIVE", the panel's segmented control, the second window, "Menu"
         key, on_key = tn["tonal"], tn["on_tonal"]                     # every key
         pill, on_pill = tn["primary_container"], tn["on_primary_container"]   # the chosen item, OK
         mw = min(70.0, width(tr("Меню") + " ▾", 9) + 2)              # "Menu" takes its own width…
-        side_x = R - mw - 8 - 26
         live_w = width("LIVE", 9.5) + 16
-        pw = min(max(44.0, width("Пульт", 9.5, QFont.Weight.DemiBold) + 14), side_x - 8 - L - 4 - live_w)
+        pw = min(max(44.0, width("Пульт", 9.5, QFont.Weight.DemiBold) + 14), R - mw - 8 - 26 - 8 - L - 4 - live_w)
+        cast = tr(F.SidePill.LABEL[0])                               # its word too, where there is room
+        cast_w = word_w(cast, QFont.Weight.DemiBold)
+        u = small(cast_w, R - mw - 8 - 8 - (L + pw + live_w + 4) - 12)
+        side_w = cast_w * u + 12 if u >= 0.65 else 26
+        side_x = R - mw - 8 - side_w
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(tn["surface2"])      # …and "Remote" what is left of the row
         p.drawRoundedRect(QRectF(L, y, pw + live_w + 4, 22), F.SEG_R, F.SEG_R)
         p.setBrush(pill); p.drawRoundedRect(QRectF(L + 2, y + 2, pw, 18), F.SEG_PILL_R, F.SEG_PILL_R)
@@ -699,19 +849,29 @@ class PreviewPanel(QWidget):
         p.drawEllipse(QPointF(L + pw + 9, y + 11), 2.5, 2.5)
         text(L + pw + 15, y + 2, live_w - 12, 18, "LIVE", 9.5, _a(fg, 0.7), QFont.Weight.Normal)
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(_a(acc, 0.13))       # the second window's button, hidden state
-        p.drawRoundedRect(QRectF(side_x, y + 2, 26, 18), 9, 9)
-        glyph("windows2", side_x + 7, y + 5, 12, acc if dark else F.Theme.mix(acc, fg, 0.25))
+        p.drawRoundedRect(QRectF(side_x, y + 2, side_w, 18), 9, 9)
+        ink = acc if dark else F.Theme.mix(acc, fg, 0.25)
+        if u >= 0.65:
+            words(side_x + side_w / 2, y + 11, cast, u, ink, QFont.Weight.DemiBold)
+        else:
+            glyph("casting", side_x + 7, y + 5, 12, ink)
         text(R - mw, y + 2, mw, 18, tr("Меню") + " ▾", 9, _a(fg, 0.8), align=Qt.AlignmentFlag.AlignRight)
         y += 30
-        # the remote: what is on the TV with "⋯" and the power key, the modes, the ring, volume, keyboard
+        # the remote: what is on the TV with "More" and the power key, the modes, the ring, volume, keyboard
         text(L, y, 120, 12, "На телевизоре", 9, _a(fg, 0.6))
         text(L, y + 13, 120, 16, "YouTube", 11.5, fg, QFont.Weight.DemiBold)
         red = QColor(F.PowerKey.RED)
         solid = TH.is_reddish(acc)                       # as PowerKey: among reddish keys the power key is solid
         kw_ = min(max(60.0, width("Питание", 9, QFont.Weight.DemiBold) + 32), 96.0)
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(key)
-        p.drawEllipse(QRectF(R - kw_ - 36, y + 3, 24, 24))
-        glyph("more", R - kw_ - 30, y + 9, 12, on_key)
+        more = tr("Ещё") + " ▾"
+        mo = width(more, 9, QFont.Weight.DemiBold) + 16
+        if mo <= 66:                                     # its word, or dots, as in the panel
+            p.drawRoundedRect(QRectF(R - kw_ - 12 - mo, y + 3, mo, 24), 12, 12)
+            text(R - kw_ - 12 - mo, y + 3, mo, 24, more, 9, on_key, QFont.Weight.DemiBold, Qt.AlignmentFlag.AlignHCenter)
+        else:
+            p.drawEllipse(QRectF(R - kw_ - 36, y + 3, 24, 24))
+            glyph("more", R - kw_ - 30, y + 9, 12, on_key)
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor(F.PowerKey.DEEP) if solid else _a(red, 0.16))
         p.drawRoundedRect(QRectF(R - kw_, y + 3, kw_, 24), 12, 12)
         ink = QColor("white") if solid else red
@@ -767,16 +927,23 @@ class PreviewPanel(QWidget):
         # keyboard
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(key); p.drawRoundedRect(QRectF(L, y, R - L, 24), 6, 6)
         kw = min(width("Ввести текст", 10), R - L - 40)
-        glyph("keyboard", cx - kw / 2 - 12, y + 6, 12, on_key)
+        glyph("type", cx - kw / 2 - 12, y + 6, 12, on_key)
         text(cx - kw / 2 + 6, y, kw + 2, 24, "Ввести текст", 10, on_key)
         y += 36
         p.fillRect(QRectF(L, y, R - L, 1), _a(fg, 0.13)); y += 8
-        # footer: status dot · TV name · switcher
+        # footer: status dot · TV name · Connection, theme, Settings with their words
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor("#30d158") if dark else QColor("#28c840"))
-        p.drawEllipse(QPointF(L + 3, y + 9), 3, 3)
-        sw = min(width("Выбрать ТВ", 10.5) + 2, 120.0)
-        text(L + 12, y, R - sw - 8 - L - 12, 18, "Гостиная" if F.LANG == "ru" else "Living room", 11, fg)
-        text(R - sw, y, sw, 18, "Выбрать ТВ", 10.5, acc, align=Qt.AlignmentFlag.AlignRight, underline=mono)
+        p.drawEllipse(QPointF(L + 3, y + 11), 3, 3)
+        name = ("Гостиная" if F.LANG == "ru" else "Living room") + " ▾"
+        tools = (("gear", tr("Настройки")), ("palette", tr("Тема")), ("tv_plus", tr("Подключение…").rstrip(".…")))
+        room = R - L - 12 - width(name, 10.5) - 8 - 2 * 5
+        x = R
+        for icon_name, word in tools:
+            ww = small(sum(word_w(w_) for _, w_ in tools), room) * word_w(word)
+            F.line_icon(icon_name, 14, _a(fg, 0.75)).paint(p, QRectF(x - ww / 2 - 7, y - 1, 14, 14).toRect())
+            words(x - ww / 2, y + 19.5, word, ww / word_w(word), _a(fg, 0.75))
+            x -= ww + 5
+        text(L + 12, y + 2, x - L - 12, 18, name, 10.5, fg)
         p.end()
 
 
@@ -793,7 +960,9 @@ class ThemeCard(QWidget):
         self.pid = pid
         self.swatch = swatch            # () -> list of palette dicts (two for "as the system")
         self.selected = False
-        self.setFixedSize(self.W, self.H)
+        # "Match system" is wider than a swatch in some languages
+        name = QFontMetricsF(F.font(11, QFont.Weight.DemiBold)).horizontalAdvance(self.title())
+        self.setFixedSize(max(self.W, round(name) + 2), self.H)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setAttribute(Qt.WidgetAttribute.WA_Hover)
@@ -831,7 +1000,7 @@ class ThemeCard(QWidget):
     def paintEvent(self, e):
         T = F.T
         p = QPainter(self); p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        sw = QRectF(3, 3, self.W - 6, 44)
+        sw = QRectF((self.width() - self.W) // 2 + 3, 3, self.W - 6, 44)
         pals = self.swatch()
         clip = QPainterPath(); clip.addRoundedRect(sw, 8, 8)
         p.save(); p.setClipPath(clip)
@@ -853,7 +1022,7 @@ class ThemeCard(QWidget):
             p.drawRoundedRect(sw.adjusted(0.5, 0.5, -0.5, -0.5), 8, 8)
         p.setPen(T.accent if self.selected else T.fg_a(0.85 if hover else 0.72))
         p.setFont(F.font(11, QFont.Weight.DemiBold if self.selected else QFont.Weight.Normal))
-        p.drawText(QRectF(0, sw.bottom() + 3, self.W, self.H - sw.bottom() - 3),
+        p.drawText(QRectF(0, sw.bottom() + 3, self.width(), self.H - sw.bottom() - 3),
                    int(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter), self.title())
         p.end()
 
@@ -1006,21 +1175,32 @@ class ColorField(QWidget):
 # ---------------------------------------------------------------- the window
 
 class SettingsScroll(QScrollArea):
-    """Stack wide rows when the translated controls no longer fit side by side."""
+    """A page: it scrolls down, never sideways (fling_reflow puts what is too wide under one another)."""
+
+    def __init__(self):
+        super().__init__()
+        self._kept, self._tried = {}, None
+        self.horizontalScrollBar().rangeChanged.connect(self._too_wide)
+
+    def _too_wide(self, _lo, hi):
+        """A row that came later, or longer words in it: once more, one try for each such width."""
+        now = (self.viewport().width(), hi)
+        if hi > 0 and now != self._tried:
+            self._tried = now
+            QTimer.singleShot(0, self.fit)
+
+    def fit(self):
+        page = self.widget()
+        if page is None or page.layout() is None:
+            return
+        RF.F = F
+        m = page.layout().contentsMargins()
+        RF.fit(page.layout(), self.viewport().width() - m.left() - m.right(), self._kept)
+        page.layout().activate()
 
     def resizeEvent(self, event):
+        self.fit()                       # before the area gives the page its size: else it keeps the old, wider one
         super().resizeEvent(event)
-        page = self.widget()
-        if page is None:
-            return
-        margins = page.layout().contentsMargins()
-        available = self.viewport().width() - margins.left() - margins.right()
-        for row, inset in getattr(page, "adaptive_rows", ()):
-            items = [row.itemAt(i) for i in range(row.count())]
-            needed = sum(item.minimumSize().width() for item in items)
-            needed += row.spacing() * (len(items) - 1) + inset
-            direction = QHBoxLayout.Direction
-            row.setDirection(direction.TopToBottom if needed > available else direction.LeftToRight)
 
 
 class SettingsWindow(QWidget):
@@ -1044,16 +1224,18 @@ class SettingsWindow(QWidget):
         logo = QLabel(); logo.setPixmap(F.logo_pixmap(30, dpr=_dpr()))
         logo.setFixedSize(30, 30)
         brand.addWidget(logo)
-        bt = QVBoxLayout(); bt.setSpacing(0)
+        self.brand_text = QWidget()
+        bt = QVBoxLayout(self.brand_text); bt.setContentsMargins(0, 0, 0, 0); bt.setSpacing(0)
         bt.addWidget(F.label("FlingPort", 14, weight=QFont.Weight.Bold))
         bt.addWidget(F.label(F.tr("Версия ") + F.VERSION, 10.5, T.fg_a(0.5)))
-        brand.addLayout(bt, 1)
+        brand.addWidget(self.brand_text, 1)
         sl.addLayout(brand)
         self.nav = {}
         group = QButtonGroup(self); group.setExclusive(True)
         for key, title, ic, tint in PAGES:
             b = QPushButton()
             b.setText(title)
+            b.setAccessibleName(F.tr(title))
             b.setIcon(tile_icon(ic, tint, 20)); b.setIconSize(QSize(20, 20))
             b.setCheckable(True)
             b.setFont(F.font(12.5))
@@ -1070,7 +1252,11 @@ class SettingsWindow(QWidget):
             sl.addWidget(b)
             self.nav[key] = b
         sl.addStretch(1)
-        root.addWidget(side)
+        # "Remote access" is long in Greek: the list is as wide as its longest name
+        self._side_w = max(200, max(b.sizeHint().width() for b in self.nav.values()) + 24)
+        side.setFixedWidth(self._side_w)
+        self._side = F.SMALL.side_scroll(side)
+        root.addWidget(self._side)
 
         self.stack = QStackedWidget()
         self.pages = {}
@@ -1083,6 +1269,11 @@ class SettingsWindow(QWidget):
         main.addWidget(self.look_bar)
         root.addLayout(main, 1)
         self.show_page("appearance")
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        F.SMALL.side_icons(self._side, self._side_w, self.nav.values(), [self.brand_text],
+                           self.width() < F.SMALL.NARROW)
 
     @staticmethod
     def _scroll(w):
@@ -1130,11 +1321,28 @@ class SettingsWindow(QWidget):
 
     def _page_layout(self):
         import fling_layout as LY
-        page = LY.LayoutPage(self.state, self.holder, heading, section, note)
-        lay = page.layout()
-        if lay is not None and lay.count() > 0:
-            lay.insertWidget(1, note("Порядок блоков, размер кнопок и шаблон панели."))
-        return page
+        return LY.LayoutPage(self.state, self.holder, heading, section, note)
+
+    def _view_switch(self, lay):
+        """Mini, Standard or Studio (fling_studio): at once, no restart and no "Apply"."""
+        panel = getattr(self.state, "_panel_ref", None)
+        if panel is None:
+            return
+        import fling_panelboard as BOARD
+        ST = F.ST
+        lay.addWidget(section("Вид приложения"))
+        now = ST.MODES.index(ST.mode(self.state.conf))
+        about = note(ST.ABOUT[ST.MODES[now]][0])
+
+        def pick(i):
+            about.setText(ST.ABOUT[ST.MODES[i]][0])
+            ST.choose(panel, ST.MODES[i])
+        self.view_seg = TL.Picker([(ST.NAMES[m][0], lambda p, r, m=m: BOARD.view(p, r, m)) for m in ST.MODES],
+                                  now, pick, cols=3, pic=(84, 52))
+        self.view_seg.setAccessibleName(F.tr("Вид приложения"))
+        self.view_seg.setMaximumWidth(420)
+        lay.addWidget(self.view_seg)
+        lay.addWidget(about)
 
     AMOLED_HINT = "Чисто чёрный фон для OLED-экранов"
 
@@ -1161,6 +1369,8 @@ class SettingsWindow(QWidget):
         body = QHBoxLayout(); body.setSpacing(22); body.setContentsMargins(0, 0, 0, 0)
         left = QVBoxLayout(); left.setSpacing(8); left.setContentsMargins(0, 0, 0, 0)
         self.cards = {}
+
+        self._view_switch(left)
 
         # the ready sets first: one click gives a theme, an accent and an icon that go together
         left.addWidget(section("Наборы"))
@@ -1308,7 +1518,6 @@ class SettingsWindow(QWidget):
         right.addWidget(hint)
         right.addStretch(1)
         body.addLayout(right, 0)
-        w.adaptive_rows = [(body, 0)]
         v.addLayout(body, 1)
 
         self.look_bar = QFrame(); self.look_bar.setObjectName("lookbar")
@@ -1587,8 +1796,19 @@ class SettingsWindow(QWidget):
         T = F.T
         w, v = self._page()
         v.addWidget(heading("Основные"))
-        box, lay = card()
-        lay.addWidget(F.label("Язык", 12.5, weight=QFont.Weight.DemiBold))
+        box, outer = card()
+        top = QHBoxLayout(); top.setSpacing(12)
+        top.addWidget(F.label("Язык", 12.5, weight=QFont.Weight.DemiBold), 1)
+        now_key = QPushButton()                         # the flag and the name, readable in any language
+        now_key.setFont(F.font(12)); now_key.setFixedHeight(F.BTN_H)
+        now_key.setCursor(Qt.CursorShape.PointingHandCursor)
+        now_key.setStyleSheet(F.outline_css(pad="padding:0 12px;"))
+        top.addWidget(now_key)
+        outer.addLayout(top)
+        fold = QWidget()                                # chosen once, in the way every other time
+        lay = QVBoxLayout(fold); lay.setContentsMargins(0, 0, 0, 0); lay.setSpacing(8)
+        fold.hide()
+        outer.addWidget(fold)
         lay.addWidget(note("Панель, меню и окна. Названия ТВ и видео не переводятся."))
         # saved pref (auto vs explicit code), not the resolved F.LANG
         cur = self.state.conf.get("lang") or "auto"
@@ -1644,7 +1864,7 @@ class SettingsWindow(QWidget):
             b.setMinimumWidth(row.sizeHint().width())
             b.setFixedHeight(F.BTN_H)
             b.setCursor(Qt.CursorShape.PointingHandCursor)
-            b.setStyleSheet(F.outline_css(pad="padding:0 12px;") + (
+            b.setStyleSheet(F.outline_css(pad="padding:0 10px;") + (
                 f"QPushButton{{background:{_css(T.acc_a(0.16))};border-color:{_css(T.accent)};"
                 f"color:{_css(T.accent)}}}" if on else ""))
             if not on:
@@ -1660,6 +1880,16 @@ class SettingsWindow(QWidget):
                 bar.setSingleStep(F.BTN_H + grid.verticalSpacing())
                 bar.setValue(on_key.y() - 3 * bar.singleStep())
             QTimer.singleShot(0, center_language)
+            F._BTN_TEXT(now_key, " " + on_key.lang_name + " ▾")      # a name: as it is, not through tr()
+            now_key.setAccessibleName(F.tr("Язык") + ": " + on_key.lang_name)
+            if flag is not None:
+                now_key.setIcon(flag(cur, fling_flags.ICON_W, fling_flags.ICON_H))
+                now_key.setIconSize(QSize(fling_flags.ICON_W, fling_flags.ICON_H))
+
+            def open_languages():
+                fold.setVisible(fold.isHidden())
+                QTimer.singleShot(0, center_language)
+            now_key.clicked.connect(open_languages)
         sys_name = fling_langs.native(fling_langs.system_code())
         lay.addWidget(note(F.tr("Нужен перезапуск. «Как в системе» сейчас: ") + sys_name))
         v.addWidget(box)
@@ -1678,31 +1908,27 @@ class SettingsWindow(QWidget):
                                  "Панель остаётся на экране, пока не нажмёте на значок в трее.",
                                  bool(self.state.conf.get("stay_open")), self._set_stay_open))
         lay.addWidget(self._hr())
-        lay.addWidget(toggle_row("Компактный вид", "Маленькая панель: что играет, главные кнопки, громкость.",
-                                 bool(self.state.conf.get("compact")), self._set_compact))
-        lay.addWidget(self._hr())
         lay.addWidget(toggle_row("Отправка вкладок браузера",
                                  "Кнопка «Отправить эту вкладку» в панели",
                                  not self.state.conf.get("hide_tabs"), self._set_tabs))
         v.addWidget(box)
 
         box, lay = card()
-        lay.addWidget(F.label("Климат", 12.5, weight=QFont.Weight.DemiBold))
-        lay.addWidget(note("Температура из Home Assistant в мини-приложении"))
-        row = QHBoxLayout()
-        row.addWidget(button("Настроить климат…", self._open_climate))
-        row.addStretch(1)
+        row = QHBoxLayout(); row.setSpacing(12)
+        col = QVBoxLayout(); col.setSpacing(2)
+        col.addWidget(F.label("Климат", 12.5, weight=QFont.Weight.DemiBold))
+        col.addWidget(note("Температура из Home Assistant в мини-приложении"))
+        row.addLayout(col, 1)
+        row.addWidget(button("Настроить климат…", self._open_climate), 0, Qt.AlignmentFlag.AlignVCenter)
         lay.addLayout(row)
         v.addWidget(box)
+        v.addWidget(TF.card(self))
 
-        row = QGridLayout(); row.setSpacing(8)
-        row.addWidget(button("Как пользоваться", lambda: F.open_help(self.holder or self)), 0, 0)
-        row.addWidget(button("Журнал FlingPort", lambda: F.P.open_path(F.P.LOG)), 0, 1)
-        row.addWidget(button("Отчёт для разработчика…", lambda: F.make_report(self.state)), 1, 0)
-        row.addWidget(button("Папка настроек", lambda: F.P.open_path(os.path.dirname(F.CONF))), 1, 1)
-        row.setColumnStretch(0, 1)
-        row.setColumnStretch(1, 1)
-        v.addLayout(row)
+        v.addWidget(TL.grid([TL.Tile(ic, F.tr(title), on) for ic, title, on in (
+            ("help", "Как пользоваться", lambda: F.open_help(self.holder or self)),
+            ("layout", "Журнал FlingPort", lambda: F.P.open_path(F.P.LOG)),
+            ("exclaim", "Отчёт для разработчика…", lambda: F.make_report(self.state)),
+            ("folder", "Папка настроек", lambda: F.P.open_path(os.path.dirname(F.CONF))))], 4, gap=8))
         v.addStretch(1)
         return w
 
@@ -1728,12 +1954,8 @@ class SettingsWindow(QWidget):
     def _set_stay_open(self, on):
         self._save(stay_open=bool(on))
 
-    def _set_compact(self, on):
-        self._save(compact=bool(on))
-        self.state.changed.emit()
-
     def _set_tabs(self, on):
-        self._save(hide_tabs=not on)
+        self._save(hide_tabs=not on, **({"ext_no": False} if on else {}))     # on again: the extension is offered again too
         self.state.changed.emit()
 
     def _page_remote(self):
@@ -1768,7 +1990,7 @@ class SettingsWindow(QWidget):
         box, lay = card()
         h = QHBoxLayout(); h.setSpacing(12)
         tv_col = QVBoxLayout(); tv_col.setSpacing(2)
-        tv_col.addWidget(F.label("Громкость телевизора за приставкой", 12.5, weight=QFont.Weight.DemiBold))
+        tv_col.addWidget(F.label("Громкость телевизора за приставкой", 12.5, wrap=True, weight=QFont.Weight.DemiBold))
         self.tva_note = note("")
         tv_col.addWidget(self.tva_note)
         h.addLayout(tv_col, 1)
@@ -1776,11 +1998,9 @@ class SettingsWindow(QWidget):
         h.addWidget(self.tva_btn, 0, Qt.AlignmentFlag.AlignTop)
         lay.addLayout(h)
         v.addWidget(box)
-        row = QHBoxLayout(); row.setSpacing(8)
-        row.addWidget(button("ADB-консоль…", lambda: F.open_adb_console(self.holder or self, self.state)))
-        row.addWidget(button("Ключи…", lambda: self.show_page("keys")))
-        row.addStretch(1)
-        v.addLayout(row)
+        v.addWidget(TL.grid([
+            TL.Tile("terminal", F.tr("ADB-консоль…"), lambda: F.open_adb_console(self.holder or self, self.state)),
+            TL.Tile("key", F.tr("Ключи…"), lambda: self.show_page("keys"))], 4, gap=8))
         v.addStretch(1)
         return w
 
@@ -1823,7 +2043,7 @@ class SettingsWindow(QWidget):
         elif pref == "cec":
             self.tva_note.setText(F.tr("HDMI-CEC на приставке не включился: нужен ADB («Подключение…»)."))
         else:
-            text = F.tr("ТВ не найден. Добавьте его: «Выбрать ТВ» → «+».")
+            text = F.tr("ТВ не найден. Добавьте его: нажмите на название ТВ внизу панели, затем «+».")
             if tva.cec_offered():                            # not behind a Samsung alone: it ignores CEC volume
                 text += " " + F.tr("Не управляется по сети — выберите HDMI-CEC.")
             self.tva_note.setText(text)
@@ -1899,8 +2119,8 @@ class SettingsWindow(QWidget):
         col = QVBoxLayout(); col.setSpacing(2)
         col.addWidget(F.label("Отправить вкладку", 12.5, weight=QFont.Weight.DemiBold))
         if P.IS_WIN or F.SHORTCUT_LABEL:
-            col.addWidget(note("Горячая клавиша действует и при закрытой панели."
-                               + (" Нажмите, чтобы сменить." if P.IS_WIN else "")))
+            col.addWidget(note(F.tr_join("Горячая клавиша действует и при закрытой панели.",
+                                         *([" Нажмите, чтобы сменить."] if P.IS_WIN else []))))
         else:                                        # Linux without a key for it: how to get one
             col.addWidget(note("Назначьте сочетание в настройках системы для команды:"))
             cmd = F.plain(note(""))
@@ -1942,7 +2162,6 @@ class SettingsWindow(QWidget):
             controls.addWidget(key)
             controls.addWidget(button("По умолчанию", lambda: picked(P.GlobalHotkey.DEFAULT)))
             row.addLayout(controls)
-            w.adaptive_rows = [(row, 28)]  # card padding
         elif F.SHORTCUT_LABEL:
             key = F.label(F.SHORTCUT_LABEL, 12, T.fg, QFont.Weight.DemiBold)
             key.setStyleSheet(f"color:{_css(T.fg)};background:{_css(T.fg_a(0.08))};"
@@ -1959,15 +2178,36 @@ class SettingsWindow(QWidget):
                                  self.state.conf.get("notify_track", True),
                                  lambda on: (self._save(notify_track=bool(on)), self.state.changed.emit())))
         lay.addWidget(self._hr())
+        if P.IS_LINUX:                                       # fling_mpris
+            lay.addWidget(toggle_row("ТВ в системном плеере",
+                                     "Что идёт на ТВ — рядом с громкостью и на экране блокировки. "
+                                     "Медиаклавиши управляют ТВ.",
+                                     self.state.conf.get("media_controls") is True,
+                                     lambda on: (self._save(media_controls=bool(on)), self.state.changed.emit())))
+            lay.addWidget(self._hr())
         lay.addWidget(toggle_row("Расширение браузера",
                                  "Читает открытую вкладку и добавляет кнопку в браузер. Нужен перезапуск.",
                                  self.state.conf.get("bridge", not P.PROFILE),
                                  lambda on: self._save(bridge=bool(on))))
-        v.addWidget(box)
-        row = QHBoxLayout(); row.setSpacing(8)
+        row = QHBoxLayout()                              # with the switch it belongs to
         row.addWidget(button("Установить расширение…", lambda: F.install_extension(self, self.state)))
         row.addStretch(1)
-        v.addLayout(row)
+        lay.addLayout(row)
+        gate = getattr(self.state, "ext_gate", None)
+        if gate and (gate.later or self.state.conf.get("ext_allowed") or self.state.conf.get("ext_denied")):
+            row = QHBoxLayout()
+            again = button("Спросить о расширениях заново", lambda: (gate.forget(), again.setEnabled(False)))
+            row.addWidget(again)
+            row.addStretch(1)
+            lay.addLayout(row)
+        v.addWidget(box)
+        if P.IS_WIN:
+            box, lay = card()
+            for i, r in enumerate(F.EXPLORER.settings_rows(F, sys.modules[__name__], self)):
+                if i:
+                    lay.addWidget(self._hr())
+                lay.addWidget(r)
+            v.addWidget(box)
         v.addStretch(1)
         return w
 
@@ -1991,7 +2231,7 @@ class SettingsWindow(QWidget):
         top.addWidget(logo, 0, Qt.AlignmentFlag.AlignTop)
         tv = QVBoxLayout(); tv.setSpacing(3)
         tv.addWidget(F.label("FlingPort", 26, weight=QFont.Weight.Bold))
-        tv.addWidget(F.label(F.tr("Версия ") + F.VERSION + " · " + F.P.OS_NAME, 12, T.fg_a(0.6)))
+        tv.addWidget(F.label(F.tr("Версия ") + F.VERSION + " · " + F.P.OS_NAME, 12, T.fg_a(0.6), wrap=True))
         b = F.P.build_info()
         parts = [F.tr("Сборка ") + (b["commit"] or "?")]
         if b["date"]:
@@ -2000,7 +2240,7 @@ class SettingsWindow(QWidget):
             parts.append(F.tr("из исходников"))
         if b["dirty"]:
             parts.append(F.tr("есть несохранённые изменения"))
-        bl = F.label(" · ".join(parts), 11, T.fg_a(0.45))
+        bl = F.label(" · ".join(parts), 11, T.fg_a(0.6), wrap=True)
         bl.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         tv.addWidget(bl)
         tour = button("Пройти знакомство снова", lambda: __import__("fling_welcome").replay(F, self))
@@ -2029,7 +2269,13 @@ class SettingsWindow(QWidget):
             br = QHBoxLayout(); br.setSpacing(8)
             self.b_install = button("Установить", self._upd_install, primary=True)
             self.b_skip = button("Пропустить эту версию", self._upd_skip)
-            br.addWidget(self.b_install); br.addWidget(self.b_skip); br.addStretch(1)
+            br.addWidget(self.b_install)
+            self.b_command = None
+            if P.IS_LINUX:                       # the installer is run by hand there
+                self.b_command = button("Скопировать команду", self._upd_copy, icon_name="copy")
+                self.b_command.hide()
+                br.addWidget(self.b_command)
+            br.addWidget(self.b_skip); br.addStretch(1)
             lay.addLayout(br)
             lay.addWidget(self._hr())
             conf = self.state.conf
@@ -2041,14 +2287,23 @@ class SettingsWindow(QWidget):
                 lay.addWidget(toggle_row("Автообновление",
                                          "В фоне, с проверкой подписи; ставится при закрытой панели",
                                          conf.get("upd_auto", True), lambda on: self._upd_set("upd_auto", on)))
+            import fling_ytdlp
+            if fling_ytdlp.possible():
+                lay.addWidget(self._hr())
+                lay.addWidget(toggle_row("Обновлять поиск видео на сайтах",
+                                         "yt-dlp с проверкой подписи; если новая версия хуже, вернётся прежняя",
+                                         conf.get("ytdlp_auto", True), up.set_ytdlp))
             up.status.connect(self._upd_status)
             self._upd_status("found" if up.rel else ("ready" if up.ready else ""))
         v.addWidget(box)
 
+        if callable(getattr(self.state, "probe_summary", None)):
+            v.addWidget(NetworkStats(self.state))
+
         # authors
         box, lay = card()
         lay.addWidget(F.label("Авторы", 12.5, weight=QFont.Weight.DemiBold))
-        lay.addWidget(F.label("© 2026 orfixe и участники порта Fling", 12, T.fg_a(0.85)))
+        lay.addWidget(F.label("© 2026 orfixe и участники порта Fling", 12, T.fg_a(0.85), wrap=True))
         deco = "underline" if T.mono else "none"         # no colour to tell a link by: a line under it
         a = lambda url, text: f'<a href="{url}" style="color:{_css(T.accent)};text-decoration:{deco}">{text}</a>'
         orig = F.label(F.tr("Оригинальный Fling для macOS создали {a} и {b}").format(
@@ -2059,7 +2314,7 @@ class SettingsWindow(QWidget):
         orig.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
         lay.addWidget(orig)
         lay.addWidget(self._hr())
-        lay.addWidget(F.label("Лицензия MIT — для кода этого порта.", 12, T.fg_a(0.85)))
+        lay.addWidget(F.label("Лицензия MIT — для кода этого порта.", 12, T.fg_a(0.85), wrap=True))
         lr = QHBoxLayout(); lr.setSpacing(2); lr.setContentsMargins(-8, 0, 0, 0)
         for title, fname, key in (("Лицензия", "LICENSE", "license"),
                                   ("Сторонние компоненты", "THIRD-PARTY-NOTICES.md", "notices"),
@@ -2111,7 +2366,7 @@ class SettingsWindow(QWidget):
     def _copy_info(self):
         QApplication.clipboard().setText(self.system_info())
         self.b_copy.setText("Скопировано")
-        QTimer.singleShot(1800, lambda: self.b_copy.setText("Скопировать сведения"))
+        F.soon(self.b_copy, 1800, lambda: self.b_copy.setText("Скопировать сведения"))
 
     def _check_updates(self):
         """Ask GitHub for the latest release. Anonymous, no token: while the repository
@@ -2125,7 +2380,7 @@ class SettingsWindow(QWidget):
         req.setTransferTimeout(10000)
         self.b_update.setEnabled(False)
         self.update_msg.setText(F.tr("Проверяю…"))
-        reply = self._nam.get(req)
+        reply = self._asked = self._nam.get(req)      # held, else garbage before it answers (F.Artwork._fetch)
 
         def done():
             reply.deleteLater()
@@ -2159,7 +2414,13 @@ class SettingsWindow(QWidget):
         elif up.can_install():
             up.download(now=True)
         elif up.rel:
-            QDesktopServices.openUrl(QUrl(up.rel["page"]))
+            step = __import__("fling_update").linux_step(up.rel)
+            QDesktopServices.openUrl(QUrl(step[0] if step else up.rel["page"]))
+
+    def _upd_copy(self):
+        step = __import__("fling_update").linux_step(self._upd.rel)
+        if step:
+            QApplication.clipboard().setText(step[1])
 
     def _upd_skip(self):
         self._upd.skip()
@@ -2187,6 +2448,8 @@ class SettingsWindow(QWidget):
             text = F.tr("Скачиваю и проверяю подпись…")
         elif st == "latest":
             text = F.tr("У вас последняя версия.")
+        elif st == "gone":
+            text = F.tr(__import__("fling_update").GONE)
         elif st.startswith("error:"):
             text = F.tr("Не получилось: ") + st[6:][:200]
         elif up.ready:
@@ -2197,8 +2460,14 @@ class SettingsWindow(QWidget):
                     f'<a href="{url}" style="color:{_css(F.T.accent)}">{F.tr("Что нового")}</a>')
             if skipped:
                 text += " · " + F.tr("пропущена")
+            step = __import__("fling_update").linux_step(rel)
+            if step:
+                import html
+                text += f'<br>{F.tr("Скачайте и выполните в терминале:")}<br>{html.escape(step[1])}'
         else:
             text = ""
+        if self.b_command is not None:
+            self.b_command.setVisible(show and bool(__import__("fling_update").linux_step(rel)))
         self.update_msg.setText(text)
 
     @staticmethod

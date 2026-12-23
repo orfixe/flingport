@@ -35,6 +35,8 @@ struct MiniPanelView: View {
             volume
             trouble
             Divider().opacity(0.6)
+            // the keyboard drives the TV from this view too
+            if state.selectedDevice != nil { KeyboardRow(short: true) }
             foot
         }
         .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 8)
@@ -86,11 +88,12 @@ struct MiniPanelView: View {
                     HStack(spacing: 6) {
                         SlimProgress(value: MiniPanel.progress(position: p.at, duration: p.length) ?? 0)
                         if let left = MiniPanel.left(position: p.at, duration: p.length) {
-                            Text(verbatim: left).font(.system(size: 10).monospacedDigit()).foregroundStyle(.secondary)
+                            Text(verbatim: RightToLeft.kept(left)).font(.system(size: 10).monospacedDigit()).foregroundStyle(.secondary)
                                 .fixedSize()
                         }
                     }
                 }
+                .environment(\.layoutDirection, .leftToRight)
                 .padding(.bottom, 2)
             }
             .frame(height: 54)
@@ -123,9 +126,17 @@ struct MiniPanelView: View {
                 }
             }
             HStack(spacing: 6) {
-                wordKey("Tab to the TV", "play.rectangle.on.rectangle",
-                        enabled: state.panel == .idleCastable && !state.castInFlight) {
-                    await state.castCurrentTab()
+                if tabShown {
+                    wordKey("Tab to the TV", "play.rectangle.on.rectangle",
+                            enabled: state.panel == .idleCastable && !state.castInFlight) {
+                        await state.castCurrentTab()
+                    }
+                } else if state.takesFiles {
+                    // no page to send: a file from the Mac, straight to the choice (as on the PC)
+                    wordKey("File to TV", "doc", enabled: state.selectedDevice != nil && !state.castInFlight) {
+                        PortServices.shared.pickFiles()
+                    }
+                    .help(tr("Choose videos, music or photos"))
                 }
                 wordKey("Link to the TV", "link", enabled: !state.castInFlight) {
                     await PortServices.shared.castClipboard()
@@ -147,7 +158,7 @@ struct MiniPanelView: View {
         return HStack(spacing: 0) {
             group(groups[0])
             Spacer(minLength: 12)
-            group(groups[1])
+            group(groups[1]).environment(\.layoutDirection, .leftToRight)       // back is on the left in Arabic too
             Spacer(minLength: 12)
             group(groups[2])
         }
@@ -158,9 +169,13 @@ struct MiniPanelView: View {
     }
 
     private var idleKeys: some View {
-        HStack(spacing: 6) {
-            ForEach(Array(MiniPanel.idleKeys.enumerated()), id: \.offset) { _, k in
-                MiniKey(symbol: symbol(k), help: tr(name(k)), size: 28, wide: true, danger: k == .power) { await press(k) }
+        // Back, Home, Power by name when all three fit beside their pictures; a long one takes a little from the others
+        let words = MiniPanel.idleKeys.map { tr(name($0)) }
+        let named = WordRoom.row(words, size: 10.5, weight: .medium, least: 0, gap: 6 + MiniKey.besideWord,
+                                 room: MiniPanel.width - 24 - MiniKey.besideWord)
+        return HStack(spacing: 6) {
+            ForEach(Array(MiniPanel.idleKeys.enumerated()), id: \.offset) { i, k in
+                MiniKey(symbol: symbol(k), help: words[i], word: named ? words[i] : nil, size: 28, wide: true, danger: k == .power) { await press(k) }
             }
         }
     }
@@ -232,6 +247,7 @@ struct MiniPanelView: View {
                 }
                 .buttonStyle(.plain)
                 .help(tr("Sound: click to mute / unmute")).accessibilityLabel(tr("Mute"))
+                .accessibilityAddTraits(state.mainMuted == true ? .isSelected : [])
                 StepSlider(value: shown, max: 100, name: tr("Volume"), label: { "\($0)%" },
                            onChange: { v in
                                dragLevel = v
@@ -274,19 +290,20 @@ struct MiniPanelView: View {
         if let error = state.lastError {
             line(tr(error), red: !TVConnectionText.isProgressNote(error), button: state.errorFix == .pairAgain || what == .notPaired ? "Pair" : nil)
         } else if what == .noTV {
-            line(tr(state.devices.isEmpty ? "No device found" : "No TV is chosen"), red: false, button: nil)
+            line(tr(state.devices.isEmpty ? state.noTVLine : "No TV is chosen"), red: false, button: nil)
         } else if what == .notPaired {
             line(tr("The remote isn't paired yet"), red: false, button: "Pair")
         } else if state.tvLink == .offline, let tv = state.selectedDevice {
-            line(tr("“{name}” isn't answering").replacingOccurrences(of: "{name}", with: tv.name), red: true, button: nil)
+            line(tr("“{name}” isn't answering").replacingOccurrences(of: "{name}", with: tv.name), red: true, button: nil,
+                 help: state.silence(of: tv.ip).map { tr($0.text) })
         }
     }
 
-    /// One line, cut with "…", whole in the tooltip. "Pair" opens the whole panel: the code is typed there.
-    private func line(_ text: String, red: Bool, button: String?) -> some View {
+    /// Whole, on as many lines as it takes; `help`: more of it, in the tooltip. "Pair" opens the whole panel: the code is typed there.
+    private func line(_ text: String, red: Bool, button: String?, help: String? = nil) -> some View {
         HStack(spacing: 6) {
             Text(verbatim: text).font(.system(size: 10.5)).foregroundStyle(red ? Color.red : Color.secondary)
-                .lineLimit(1).truncationMode(.tail).help(text)
+                .fixedSize(horizontal: false, vertical: true).help(help.map { text + "\n" + $0 } ?? text)
             Spacer(minLength: 2)
             if let button {
                 Button(tr(button)) { expand() }.controlSize(.mini)
@@ -310,7 +327,7 @@ struct MiniPanelView: View {
                 HStack(spacing: 5) {
                     Circle().fill(dotColor).frame(width: 6, height: 6)
                     // a name is never translated
-                    Text(verbatim: state.selectedDevice?.name ?? tr(state.devices.isEmpty ? "No device found" : "Choose TV"))
+                    Text(verbatim: state.selectedDevice?.name ?? tr(state.noTVLine))
                         .font(.system(size: 11.5)).lineLimit(1).truncationMode(.tail)
                         .foregroundStyle(state.selectedDevice == nil ? Color.accentColor : Color.primary)
                     Image(systemName: "chevron.down").font(.system(size: 7.5, weight: .semibold)).foregroundStyle(.secondary)
@@ -328,7 +345,7 @@ struct MiniPanelView: View {
                     .foregroundStyle(screen.running == .screen ? Color.white : Color.primary)
             }
             .buttonStyle(.plain)
-            .help(tr(screen.running == .screen ? "Close the screen" : "Screen in its own window"))
+            .named(tr(screen.running == .screen ? "Close the screen" : "Screen in its own window"))
             menu
             Button(action: expand) {
                 Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 11, weight: .semibold))
@@ -352,7 +369,7 @@ struct MiniPanelView: View {
                 Divider()
             }
             Button(tr("Cast clipboard URL")) { Task { await PortServices.shared.castClipboard() } }
-            Button(tr("Send files…")) { PortServices.shared.pickFiles() }
+            if state.takesFiles { Button(tr("Send files…")) { PortServices.shared.pickFiles() } }
             Divider()
             Button(tr("Connection…")) { ConnectWindowController.shared.show(state: state) }
             Button(tr("Tools…")) { ToolsWindowController.shared.show(state: state) }
@@ -369,8 +386,11 @@ struct MiniPanelView: View {
 
 /// A round key with an icon, in the look of Settings → Panel (`wide`: it shares its row equally).
 private struct MiniKey: View {
+    /// The picture, 4 to the word and 5 at each edge.
+    static let besideWord: CGFloat = 16 + 4 + 10
     let symbol: String
     let help: String
+    var word: String?
     var size: CGFloat = 28
     var wide = false
     var accented = false
@@ -380,7 +400,11 @@ private struct MiniKey: View {
 
     var body: some View {
         Button { Task { await action() } } label: {
-            Image(systemName: symbol).font(.system(size: size * 0.42, weight: .semibold))
+            HStack(spacing: 4) {
+                Image(systemName: symbol).font(.system(size: size * 0.42, weight: .semibold))
+                if let word { Text(verbatim: word).font(.system(size: 10.5, weight: .medium)).lineLimit(1).fixedSize() }
+            }
+                .padding(.horizontal, word == nil ? 0 : 5)
                 .foregroundStyle(wide && danger ? AnyShapeStyle(KeyFace.red) : AnyShapeStyle(.foreground))   // power stays red
                 .frame(maxWidth: wide ? .infinity : nil)
                 .modifier(MiniFace(wide: wide, size: size, accented: accented, danger: danger, hovering: hovering))
@@ -418,9 +442,13 @@ private struct MiniWordKey: View {
         Button { Task { await action() } } label: {
             HStack(spacing: 5) {
                 Image(systemName: symbol).font(.system(size: 11, weight: .medium))
-                Text(verbatim: title).font(.system(size: 11.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                Text(verbatim: title)
+                    .font(.system(size: WordSize.of(title, size: 11.5, weight: .semibold, width: (MiniPanel.width - 30) / 2 - 36, least: 0.75), weight: .semibold))
+                    .lineLimit(WordSize.lines(title)).minimumScaleFactor(0.8)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: .infinity, minHeight: 28, maxHeight: 28)
+            .padding(.horizontal, 6).padding(.vertical, 2)
+            .frame(maxWidth: .infinity, minHeight: 28, maxHeight: .infinity)
             .modifier(PillFace(hovering: hovering, radius: 8))
         }
         .buttonStyle(KeyPressStyle())

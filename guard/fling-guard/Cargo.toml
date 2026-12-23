@@ -10,6 +10,9 @@ authors.workspace = true
 minisign-verify = "0.2"
 sha2 = "0.10"
 
+[dev-dependencies]
+minisign = "0.7"          # tests sign with throw-away keys; not in the guard itself
+
 [target.'cfg(windows)'.dependencies.windows-sys]
 version = "0.59"
 features = [

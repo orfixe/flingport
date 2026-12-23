@@ -10,88 +10,113 @@
   <!-- the desktop app isn't running / not installed -->
   <section id="offline" hidden>
     <img src="icons/fling-64.png" width="44" height="44" alt="">
-    <h1 data-i18n="offlineTitle"></h1>
-    <p class="muted" data-i18n="offlineBody"></p>
+    <h1 id="offTitle" data-i18n="offlineTitle"></h1>
+    <p class="muted" id="offBody" data-i18n="offlineBody"></p>
     <a class="link" id="guide" target="_blank" rel="noopener" data-i18n="offlineGuide"
        href="https://github.com/orfixe/flingport/blob/main/docs/install-windows.md"></a>
     <button class="btn" id="retry" data-i18n="retry"></button>
   </section>
 
   <main id="main" hidden>
+    <!-- which TV, FlingPort's own panel, the settings -->
+    <header>
+      <span class="dot" id="dot" aria-hidden="true"></span>
+      <select id="device" data-i18n-aria="deviceAria"></select>
+      <button class="tool" data-act="open_panel" data-i18n-title="openPanel">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="3"/><circle cx="12" cy="8" r="2"/><path d="M10.5 14h3M10.5 17h3"/></svg></button>
+      <button class="tool" id="opts" data-i18n-title="settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M10.3 3h3.4l.5 2.6 1.9 1.1 2.5-.9 1.7 2.9-2 1.8v2.2l2 1.8-1.7 2.9-2.5-.9-1.9 1.1-.5 2.6h-3.4l-.5-2.6-1.9-1.1-2.5.9-1.7-2.9 2-1.8v-2.2l-2-1.8 1.7-2.9 2.5.9 1.9-1.1z"/></svg></button>
+    </header>
+    <div class="warn card" id="error" role="alert" hidden></div>
+    <!-- this tab -->
+    <section id="tabBox" class="card">
+      <div class="title" id="tabTitle" dir="auto"></div>
+      <div class="muted small" id="tabHost" dir="auto"></div>
+      <div class="small embed" id="tabEmbed" hidden></div>
+      <button class="go" id="castTab">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2"/><path class="fill" d="m10 8.5 5 3-5 3z"/></svg>
+        <span id="castLabel" data-i18n="castTab"></span>
+        <kbd id="castKey" dir="ltr" hidden></kbd>
+      </button>
+      <div class="pills">
+        <button class="pill" id="castStart" data-i18n="castFromStart" hidden></button>
+        <button class="pill" id="queueTab" data-i18n="queueAdd" hidden></button>
+      </div>
+      <div class="warn small" id="castWhy" role="status" hidden></div>
+      <button class="linkbtn" id="lookAgain" data-i18n="rescan" hidden></button>
+      <div class="offer small" id="ytOffer" hidden>
+        <span data-i18n="ytOffer"></span>
+        <button class="linkbtn" id="ytOfferOn" data-i18n="ytOfferOn"></button>
+        <button class="mini" id="ytOfferNo" data-i18n-title="ytLater">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+    </section>
+
     <!-- now playing -->
-    <section id="now" hidden>
-      <div class="art"><img id="art" alt=""></div>
-      <div class="title" id="nowTitle"></div>
-      <div class="muted small" id="nowSub"></div>
+    <section id="now" class="card" hidden>
+      <div class="film">
+        <div class="art"><img id="art" alt=""></div>
+        <div class="words"><div class="title" id="nowTitle" dir="auto"></div>
+          <div class="muted small" id="nowSub" dir="auto"></div></div>
+      </div>
       <div class="progress" id="progress" data-i18n-title="seekHint" tabindex="0" role="slider"
            aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="track"><div id="bar"></div></div></div>
-      <div class="times"><span id="el"></span><span id="rem"></span></div>
+      <div class="times" id="times"><span id="el"></span><span id="rem"></span></div>
       <div class="transport">
         <button class="key" data-act="prev" id="prev" data-i18n-title="prevVideo" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6v12"/><path class="fill" d="M18 6v12l-9-6z"/></svg></button>
-        <button class="key" data-act="seek" data-sec="-30" data-i18n-title="back30">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 6 5 12l6 6M19 6l-6 6 6 6"/></svg></button>
+        <button class="key" data-act="seek" data-sec="-30" data-i18n-title="back30">−30</button>
         <button class="key big accent" id="playPause" data-act="play_pause" data-i18n-title="playPause">
           <svg viewBox="0 0 24 24" id="icoPause" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg>
           <svg viewBox="0 0 24 24" id="icoPlay" hidden aria-hidden="true"><path class="fill" d="M8 5v14l11-7z"/></svg></button>
-        <button class="key" data-act="seek" data-sec="30" data-i18n-title="fwd30">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m13 6 6 6-6 6M5 6l6 6-6 6"/></svg></button>
+        <button class="key" data-act="seek" data-sec="30" data-i18n-title="fwd30">+30</button>
         <button class="key" data-act="next" id="next" data-i18n-title="nextVideo" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6v12"/><path class="fill" d="M6 6v12l9-6z"/></svg></button>
         <button class="key" data-act="stop" data-i18n-title="stop">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect class="fill" x="7" y="7" width="10" height="10" rx="1.5"/></svg></button>
       </div>
-    </section>
-    <!-- the TV's Cast volume, while something plays (the TV's own remote is in FlingPort's panel) -->
-    <div class="vol" id="volRow">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/></svg>
-      <input type="range" id="volume" min="0" max="100" step="1" data-i18n-aria="volumeAria">
-      <span class="muted small" id="volVal"></span>
-    </div>
-
-    <!-- this tab -->
-    <section id="tabBox">
-      <div class="title" id="tabTitle"></div>
-      <div class="muted small" id="tabHost"></div>
-      <div class="small embed" id="tabEmbed" hidden></div>
-      <button class="row accent" id="castTab">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2"/><path class="fill" d="m10 8.5 5 3-5 3z"/></svg>
-        <span id="castLabel" data-i18n="castTab"></span>
-        <kbd id="castKey">Alt+Shift+C</kbd>
-      </button>
-      <button class="row sub" id="castStart" hidden>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/></svg>
-        <span data-i18n="castFromStart"></span>
-      </button>
-      <div class="warn small" id="castWhy" hidden></div>
-      <div class="offer small" id="ytOffer" hidden>
-        <span data-i18n="ytOffer"></span>
-        <button class="linkbtn" id="ytOfferOn" data-i18n="ytOfferOn"></button>
-        <button class="linkbtn muted" id="ytOfferNo" data-i18n-title="ytLater">×</button>
+      <!-- the TV's Cast volume, while something plays (the TV's own remote is in FlingPort's panel) -->
+      <div class="vol" id="volRow">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4zM15.5 9.5a4 4 0 0 1 0 5M18.5 7a8 8 0 0 1 0 10"/></svg>
+        <input type="range" id="volume" min="0" max="100" step="1" data-i18n-aria="volumeAria">
+        <span class="muted small" id="volVal"></span>
       </div>
     </section>
 
-    <!-- recent casts from this browser -->
-    <details id="recentBox" hidden>
+    <!-- several players on the page: which one -->
+    <details id="videosBox" class="fold card" hidden>
+      <summary>
+        <svg viewBox="0 0 24 24" class="chev" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+        <span data-i18n="videosHere"></span><span class="count" id="videosCount"></span>
+      </summary>
+      <div id="videosList" class="list"></div>
+    </details>
+
+    <!-- FlingPort's own queue, the one its panel shows -->
+    <section id="queueBox" class="card" hidden>
+      <div class="head small muted"><span data-i18n="queue"></span>
+        <button class="linkbtn" id="queuePlay" data-i18n="queuePlay" hidden></button>
+        <button class="linkbtn" id="queueClear" data-i18n="clear"></button></div>
+      <div id="queueList" class="list"></div>
+      <div class="muted small" id="queueMore" hidden></div>
+    </section>
+
+    <!-- recent casts: FlingPort's list -->
+    <details id="recentBox" class="fold card" hidden>
       <summary>
         <svg viewBox="0 0 24 24" class="chev" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
         <span data-i18n="recent"></span>
         <button class="linkbtn" id="clearRecent" data-i18n="clear"></button>
       </summary>
-      <div id="recentList"></div>
+      <div id="recentList" class="list"></div>
     </details>
 
-    <div class="warn small" id="error" hidden></div>
+    <!-- the app and the extension are of different versions -->
+    <div class="offer small card" id="versions" hidden>
+      <span id="versionsText"></span>
+      <button class="linkbtn" id="restartExt" data-i18n="restartExt" hidden></button>
+    </div>
 
-    <hr>
-    <button class="row" data-act="open_panel">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
-      <span data-i18n="openPanel"></span></button>
-    <footer>
-      <span class="dot" id="dot" aria-hidden="true"></span>
-      <select id="device" data-i18n-aria="deviceAria"></select>
-      <button class="linkbtn" id="opts" data-i18n="settings"></button>
-    </footer>
   </main>
   <script src="popup.js"></script>
 </body>

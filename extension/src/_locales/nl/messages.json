@@ -1,0 +1,369 @@
+{
+  "locale": {
+    "message": "nl"
+  },
+  "extName": {
+    "message": "FlingPort — casten naar de tv"
+  },
+  "extDesc": {
+    "message": "Cast dit tabblad naar Chromecast / Google TV en bedien de tv. Werkt met de FlingPort-app (Windows, macOS, Linux)."
+  },
+  "cmdCastTab": {
+    "message": "Dit tabblad naar de tv casten"
+  },
+  "menuCastLink": {
+    "message": "Deze link casten"
+  },
+  "menuCastMedia": {
+    "message": "Deze video casten"
+  },
+  "menuCastPage": {
+    "message": "Deze pagina casten"
+  },
+  "notWebPage": {
+    "message": "Geen webpagina"
+  },
+  "offlineTitle": {
+    "message": "De FlingPort-app is niet gestart"
+  },
+  "offlineBody": {
+    "message": "Deze extensie werkt met de FlingPort-app. Start FlingPort op deze computer en de extensie maakt vanzelf verbinding."
+  },
+  "offlineGuide": {
+    "message": "Zo installeer je FlingPort →"
+  },
+  "retry": {
+    "message": "Opnieuw proberen"
+  },
+  "back30": {
+    "message": "30 s terug"
+  },
+  "fwd30": {
+    "message": "30 s vooruit"
+  },
+  "playPause": {
+    "message": "Afspelen / Pauzeren (spatie)"
+  },
+  "stop": {
+    "message": "Stoppen met casten"
+  },
+  "playing": {
+    "message": "Speelt af"
+  },
+  "castTab": {
+    "message": "Dit tabblad casten"
+  },
+  "castTabInstead": {
+    "message": "In plaats daarvan dit casten"
+  },
+  "casting": {
+    "message": "Casten…"
+  },
+  "resumeAt": {
+    "message": "Hervatten op tv bij $1"
+  },
+  "openVideoPage": {
+    "message": "Open een webpagina in deze browser en probeer het opnieuw."
+  },
+  "needCatt": {
+    "message": "FlingPort heeft catt nodig — open het FlingPort-paneel."
+  },
+  "pairHint": {
+    "message": "Koppel de tv eerst in FlingPort."
+  },
+  "openPanel": {
+    "message": "Het FlingPort-paneel openen"
+  },
+  "settings": {
+    "message": "Instellingen"
+  },
+  "searching": {
+    "message": "Apparaten zoeken…"
+  },
+  "noDevice": {
+    "message": "Geen apparaat gevonden"
+  },
+  "rescan": {
+    "message": "Opnieuw zoeken"
+  },
+  "optionsTitle": {
+    "message": "Instellingen van de FlingPort-extensie"
+  },
+  "optShareTabs": {
+    "message": "FlingPort laten zien welk tabblad open is"
+  },
+  "optShareTabsHint": {
+    "message": "Hierdoor werken “Dit tabblad casten” in het paneel en de algemene sneltoets met deze browser. Het adres gaat alleen naar de FlingPort-app op deze computer (127.0.0.1), nooit naar internet. Tabbladen uit privévensters worden nooit gedeeld."
+  },
+  "optPause": {
+    "message": "De video hier pauzeren na het casten"
+  },
+  "optPauseHint": {
+    "message": "Zodat je het geluid niet dubbel hoort."
+  },
+  "optPort": {
+    "message": "Poort van de FlingPort-app"
+  },
+  "optPortHint": {
+    "message": "Laat 47613 staan: als een ander programma die poort gebruikt, neemt FlingPort de volgende vrije en vindt de extensie die. Alleen een ander nummer als bridge_port in fling.json is ingesteld."
+  },
+  "optConnected": {
+    "message": "Verbonden met FlingPort $1 ($2) · Tv: $3"
+  },
+  "credit": {
+    "message": "FlingPort is een port van Fling (Damion Rashford, Tatiana)."
+  },
+  "optNotify": {
+    "message": "Melden wanneer de video verandert"
+  },
+  "optNotifyHint": {
+    "message": "Een melding van de FlingPort-app met de nieuwe titel. Dezelfde schakelaar als “Melden wanneer de video verandert” in het FlingPort-paneel."
+  },
+  "cmdCastNow": {
+    "message": "Dit tabblad vanaf het huidige moment casten"
+  },
+  "cmdPlayPause": {
+    "message": "Afspelen / pauzeren op de tv"
+  },
+  "cmdSeekBack": {
+    "message": "30 s terug"
+  },
+  "cmdSeekForward": {
+    "message": "30 s vooruit"
+  },
+  "cmdVolUp": {
+    "message": "Tv harder"
+  },
+  "cmdVolDown": {
+    "message": "Tv zachter"
+  },
+  "menuCastAudio": {
+    "message": "Deze audio casten"
+  },
+  "menuCastFromHere": {
+    "message": "Vanaf dit moment casten"
+  },
+  "menuTypeOnTv": {
+    "message": "“%s” op de tv typen"
+  },
+  "seekHint": {
+    "message": "Klik om naar dit punt te springen"
+  },
+  "prevVideo": {
+    "message": "Vorige video (P)"
+  },
+  "nextVideo": {
+    "message": "Volgende video (N)"
+  },
+  "castFromStart": {
+    "message": "Vanaf het begin casten"
+  },
+  "castFrom": {
+    "message": "Dit tabblad vanaf $1 casten"
+  },
+  "recent": {
+    "message": "Recent"
+  },
+  "clear": {
+    "message": "Wissen"
+  },
+  "optCasting": {
+    "message": "Casten"
+  },
+  "optPrivacy": {
+    "message": "Privacy"
+  },
+  "optShortcuts": {
+    "message": "Sneltoetsen"
+  },
+  "optConnection": {
+    "message": "Verbinding"
+  },
+  "optEditShortcuts": {
+    "message": "Sneltoetsen wijzigen…"
+  },
+  "optNoShortcut": {
+    "message": "niet ingesteld"
+  },
+  "optShortcutsFirefox": {
+    "message": "Open about:addons, klik op het tandwiel en kies “Extensiesneltoetsen beheren”."
+  },
+  "optShortcutsManual": {
+    "message": "Open de extensiepagina van je browser en zoek “Sneltoetsen”."
+  },
+  "optCheck": {
+    "message": "Opslaan en controleren"
+  },
+  "optPortBad": {
+    "message": "Voer een getal van 1024 tot 65535 in."
+  },
+  "optRecent": {
+    "message": "Recente casts onthouden"
+  },
+  "optRecentHint": {
+    "message": "Ze staan onder de FlingPort-knop in de browser, samen met wat FlingPort zelf vanaf deze computer heeft gecast. Staat dit uit, dan worden casts uit deze browser niet onthouden. Uit privévensters wordt niets bewaard. “Nu wissen” maakt ook de lijst van FlingPort leeg."
+  },
+  "clearRecent": {
+    "message": "Nu wissen"
+  },
+  "clearSure": {
+    "message": "Druk nogmaals om te wissen"
+  },
+  "cleared": {
+    "message": "Gewist"
+  },
+  "optExtId": {
+    "message": "Extensie-ID (voor bridge_extension_ids in fling.json):"
+  },
+  "ytTo": {
+    "message": "Naar:"
+  },
+  "ytCast": {
+    "message": "Naar de tv casten"
+  },
+  "ytLater": {
+    "message": "Niet nu"
+  },
+  "ytNever": {
+    "message": "Niet meer vragen"
+  },
+  "ytOffer": {
+    "message": "Aanbieden om YouTube-video's naar de tv te casten"
+  },
+  "ytOfferOn": {
+    "message": "Aanzetten"
+  },
+  "optAskYoutube": {
+    "message": "Aanbieden om YouTube-video's naar de tv te casten"
+  },
+  "optAskYoutubeHint": {
+    "message": "Op videopagina's van YouTube verschijnt een kleine kaart “Naar de tv casten?” waarop je het apparaat kiest. Daarvoor is toegang tot youtube.com nodig — de browser vraagt dat één keer; pagina-adressen gaan alleen naar FlingPort op deze computer."
+  },
+  "pickTv": {
+    "message": "Geen tv gekozen — kies er bovenaan een."
+  },
+  "embeddedVideo": {
+    "message": "Video van $HOST$ op deze pagina",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "noTvHint": {
+    "message": "Nog geen tv gevonden — controleer of hij aanstaat en op hetzelfde netwerk zit en druk dan op “Opnieuw zoeken”."
+  },
+  "volumeAria": {
+    "message": "Volume"
+  },
+  "deviceAria": {
+    "message": "Tv"
+  },
+  "queueAdd": {
+    "message": "Aan wachtrij toevoegen"
+  },
+  "queue": {
+    "message": "Wachtrij"
+  },
+  "queuePlay": {
+    "message": "De wachtrij afspelen"
+  },
+  "queueNow": {
+    "message": "Nu"
+  },
+  "queueMore": {
+    "message": "…en nog $1"
+  },
+  "queueUp": {
+    "message": "Omhoog"
+  },
+  "queueDown": {
+    "message": "Omlaag"
+  },
+  "queueRemove": {
+    "message": "Uit de wachtrij verwijderen"
+  },
+  "queueItemPlay": {
+    "message": "Nu afspelen"
+  },
+  "menuQueuePage": {
+    "message": "Deze pagina aan de wachtrij toevoegen"
+  },
+  "menuQueueLink": {
+    "message": "Deze link aan de wachtrij toevoegen"
+  },
+  "menuQueueMedia": {
+    "message": "Deze video of audio aan de wachtrij toevoegen"
+  },
+  "videosHere": {
+    "message": "Video's op deze pagina"
+  },
+  "videoNo": {
+    "message": "Video $1"
+  },
+  "fileOnPc": {
+    "message": "Bestand op deze computer"
+  },
+  "busyTitle": {
+    "message": "FlingPort reageert niet"
+  },
+  "busyBody": {
+    "message": "Het draait op deze computer, maar is bezig. Wacht even. Blijft dit zo, start FlingPort dan opnieuw."
+  },
+  "tvSilent": {
+    "message": "“$NAME$” reageert niet.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "tvSilentShort": {
+    "message": "reageert niet"
+  },
+  "why_no_network": {
+    "message": "Deze computer zit niet op het thuisnetwerk. Zet wifi aan of sluit de kabel aan."
+  },
+  "why_other_network": {
+    "message": "De tv lijkt op een ander netwerk te zitten. Verbind de computer en de tv met dezelfde router."
+  },
+  "why_vpn": {
+    "message": "Een VPN neemt het thuisnetwerk over. Sta daarin toegang tot het lokale netwerk toe of zet de VPN uit."
+  },
+  "why_vpn_or_off": {
+    "message": "De tv staat uit of een VPN zit in de weg. Controleer de tv en sta daarna in de VPN toegang tot het lokale netwerk toe."
+  },
+  "why_off": {
+    "message": "Het netwerk van de computer is in orde. Waarschijnlijk staat de tv uit of is de verbinding weggevallen."
+  },
+  "needNewApp": {
+    "message": "Deze FlingPort is ouder dan de extensie. Werk FlingPort bij voor de wachtrij en de gedeelde lijst met recente casts."
+  },
+  "needNewExt": {
+    "message": "De extensie is ouder dan FlingPort. Start haar opnieuw; blijft deze regel staan, werk haar dan bij in de browser."
+  },
+  "restartExt": {
+    "message": "Opnieuw starten"
+  },
+  "errQueueFull": {
+    "message": "De wachtrij is vol."
+  },
+  "errGone": {
+    "message": "De lijst is net gewijzigd. Probeer het opnieuw."
+  },
+  "errNoQueue": {
+    "message": "Deze tv kan geen wachtrij afspelen."
+  },
+  "errNotAllowed": {
+    "message": "FlingPort vraagt op het scherm van de computer of deze extensie erbij mag. Druk daar op “Toestaan”."
+  },
+  "notAllowedTitle": {
+    "message": "Laat deze extensie toe"
+  },
+  "noTv": {
+    "message": "Geen tv geselecteerd"
+  },
+  "ytAsk": {
+    "message": "Naar de tv casten?"
+  }
+}

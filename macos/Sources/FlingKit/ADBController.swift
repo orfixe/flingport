@@ -34,6 +34,8 @@ public final class ADBController: ObservableObject {
     @Published public private(set) var message: String?
     @Published public private(set) var messageIsError = false
     @Published public private(set) var busy = false
+    /// Two can be at it: "Close app" while an APK is on its way.
+    private var working = 0 { didSet { if busy != (working > 0) { busy = working > 0 } } }
     /// The TV this controller works with (the panel's selected TV, or one typed by hand).
     @Published public private(set) var ip: String?
 
@@ -51,6 +53,7 @@ public final class ADBController: ObservableObject {
     private var client: ADBClient?
     private var watchTask: Task<Void, Never>?
     private var pollTask: Task<Void, Never>?
+    private var upTask: Task<Void, Never>?
     private var polling = false
     private var lastPoll = Date.distantPast
     private var cecTask: Task<Void, Never>?
@@ -188,19 +191,21 @@ public final class ADBController: ObservableObject {
         stopWatch()
         link = .connected(port: port)
         if let ip { backoff[ip] = nil }
-        // port (as the PC's ADB-up): the TV's MAC for Wake-on-LAN once; the box kept on the
-        // network asleep; a key adb made in this run copied into the vault
-        if let ip, let c = adb() {
-            let learn = TVMACBook.shared.mac(for: ip) == nil
-            let keep = PortSettings.shared.keepTVNet
-            Task.detached(priority: .utility) {
-                if learn { TVMACBook.shared.learn(ip: ip, adb: c) }
-                if keep { TVKeepAwake.keep(ip: ip, adb: c) }
-                KeyVault.standard?.copyADBKey()
-                ADBText.removeOldKeyboard(ip: ip, adb: c)
-            }
-        }
+        if let ip, let c = adb() { cameUp(ip, c) }
         pollSoon()
+    }
+
+    /// port (as the PC's ADB-up): the TV's MAC for Wake-on-LAN once; the box kept on the
+    /// network asleep; a key adb made in this run copied into the vault
+    private func cameUp(_ ip: String, _ c: ADBClient) {
+        let learn = TVMACBook.shared.mac(for: ip) == nil
+        let keep = PortSettings.shared.keepTVNet
+        upTask = Task.detached(priority: .utility) {
+            if learn { TVMACBook.shared.learn(ip: ip, adb: c) }
+            if keep { TVKeepAwake.keep(ip: ip, adb: c) }
+            KeyVault.standard?.copyADBKey()
+            ADBText.removeOldKeyboard(ip: ip, adb: c)
+        }
     }
 
     /// The 6 digits from "Pair with code". `pairingPort` only when typed by hand.
@@ -293,7 +298,7 @@ public final class ADBController: ObservableObject {
     public func tick(now: Date = Date()) {
         let live = nowPlaying.isLive || somethingCasting()
         let every: TimeInterval = panelOpen ? 3 : (live ? 10 : 60)
-        guard now.timeIntervalSince(lastPoll) >= every else { return }
+        guard abs(now.timeIntervalSince(lastPoll)) >= every else { return }
         pollSoon()
     }
 
@@ -321,7 +326,10 @@ public final class ADBController: ObservableObject {
             let (np, st) = result
             if var np {
                 self.missed[ip] = 0
-                if !self.isConnected { self.link = .connected(port: c.savedPort(ip) ?? 5555) }
+                if !self.isConnected {
+                    self.link = .connected(port: c.savedPort(ip) ?? 5555)
+                    self.cameUp(ip, c)
+                }
                 self.readCECVolume(c, ip: ip)
                 if let title = np.title, np.isLive {
                     let key = "\(title)|\(np.artist ?? "")"
@@ -395,6 +403,7 @@ public final class ADBController: ObservableObject {
     public func settle() async {
         await pollTask?.value
         await cecTask?.value
+        await upTask?.value
     }
 
     // MARK: - screenshot / APK
@@ -402,8 +411,8 @@ public final class ADBController: ObservableObject {
     /// Screenshot to `folder` (~/Pictures/Fling in the app). Returns the file.
     public func screenshot(to folder: URL) async -> URL? {
         guard let (c, ip) = ready("Screenshot") else { return nil }
-        busy = true
-        defer { busy = false }
+        working += 1
+        defer { working -= 1 }
         let r = await Task.detached(priority: .userInitiated) { () -> Result<(URL, Bool), Error> in
             Result { let u = try c.screenshot(ip: ip, folder: folder); return (u, ADBClient.looksBlack(u)) }
         }.value
@@ -431,8 +440,8 @@ public final class ADBController: ObservableObject {
         if !isConnected, ip != nil, adb() != nil { await connect() }
         guard let (c, ip) = ready("APK install") else { return }
         let name = (apks[0] as NSString).lastPathComponent
-        busy = true
-        defer { busy = false }
+        working += 1
+        defer { working -= 1 }
         done("Installing on the TV: \(name)…")
         let why = await Task.detached(priority: .userInitiated) { c.install(ip: ip, apks: apks) }.value
         if let why { fail("APK install failed: \(why)") } else { done("Installed on the TV: \(name)") }
@@ -467,6 +476,39 @@ public final class ADBController: ObservableObject {
         return await Task.detached(priority: .userInitiated) {
             (try? c.shell(ip, "input keyevent \(code)").exitCode) == 0
         }.value
+    }
+
+    // MARK: - "TV details"
+
+    public func closeFrontApp() async {
+        guard let (c, ip) = ready("ADB") else { return }
+        await say(nil, ip) { c.closeFrontApp(ip: ip) }
+    }
+
+    public func openTVSettings() async {
+        guard let (c, ip) = ready("ADB") else { return }
+        await say("Opened TV settings", ip) { c.openSettings(ip: ip) }
+    }
+
+    /// `tv`: the one the person said yes for; another may be chosen by now.
+    public func reboot(tv: String) async {
+        guard let (c, ip) = ready("ADB"), ip == tv else { return }
+        guard await say("TV is rebooting…", ip, { c.reboot(ip: ip) }), self.ip == ip else { return }
+        // as after "Disconnect": it comes back by itself in about a minute
+        stopWatch()
+        backoff[ip] = Date().addingTimeInterval(45)
+        link = .unknown
+        nowPlaying = .idle
+    }
+
+    @discardableResult
+    private func say(_ good: String?, _ ip: String, _ work: @escaping @Sendable () -> String?) async -> Bool {
+        working += 1
+        defer { working -= 1 }
+        let why = await Task.detached(priority: .userInitiated, operation: work).value
+        guard self.ip == ip else { return why == nil }        // another TV is chosen: these words aren't about it
+        if let why { fail(why) } else if let good { done(good) } else { message = nil }
+        return why == nil
     }
 
     /// The client and TV when ADB is connected, else a plain-words reason.

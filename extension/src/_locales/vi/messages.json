@@ -1,0 +1,369 @@
+{
+  "locale": {
+    "message": "vi"
+  },
+  "extName": {
+    "message": "FlingPort — chiếu lên TV"
+  },
+  "extDesc": {
+    "message": "Chiếu tab này lên Chromecast / Google TV và điều khiển TV. Cần ứng dụng FlingPort (Windows, macOS, Linux)."
+  },
+  "cmdCastTab": {
+    "message": "Chiếu tab này lên TV"
+  },
+  "menuCastLink": {
+    "message": "Chiếu liên kết này"
+  },
+  "menuCastMedia": {
+    "message": "Chiếu video này"
+  },
+  "menuCastPage": {
+    "message": "Chiếu trang này"
+  },
+  "notWebPage": {
+    "message": "Không phải trang web"
+  },
+  "offlineTitle": {
+    "message": "Ứng dụng FlingPort chưa chạy"
+  },
+  "offlineBody": {
+    "message": "Tiện ích này hoạt động cùng ứng dụng FlingPort. Hãy mở FlingPort trên máy tính này, tiện ích sẽ tự kết nối."
+  },
+  "offlineGuide": {
+    "message": "Cách cài đặt FlingPort →"
+  },
+  "retry": {
+    "message": "Thử lại"
+  },
+  "back30": {
+    "message": "Lùi 30 giây"
+  },
+  "fwd30": {
+    "message": "Tiến 30 giây"
+  },
+  "playPause": {
+    "message": "Phát / Tạm dừng (phím cách)"
+  },
+  "stop": {
+    "message": "Dừng chiếu"
+  },
+  "playing": {
+    "message": "Đang phát"
+  },
+  "castTab": {
+    "message": "Chiếu tab này"
+  },
+  "castTabInstead": {
+    "message": "Chiếu tab này thay thế"
+  },
+  "casting": {
+    "message": "Đang chiếu…"
+  },
+  "resumeAt": {
+    "message": "Tiếp tục trên TV lúc $1"
+  },
+  "openVideoPage": {
+    "message": "Hãy mở một trang web trong trình duyệt này rồi thử lại."
+  },
+  "needCatt": {
+    "message": "FlingPort cần catt — hãy mở panel FlingPort."
+  },
+  "pairHint": {
+    "message": "Trước tiên hãy ghép TV trong FlingPort."
+  },
+  "openPanel": {
+    "message": "Mở panel FlingPort"
+  },
+  "settings": {
+    "message": "Cài đặt"
+  },
+  "searching": {
+    "message": "Đang tìm thiết bị…"
+  },
+  "noDevice": {
+    "message": "Không tìm thấy thiết bị"
+  },
+  "rescan": {
+    "message": "Tìm lại"
+  },
+  "optionsTitle": {
+    "message": "Cài đặt tiện ích FlingPort"
+  },
+  "optShareTabs": {
+    "message": "Cho FlingPort biết tab nào đang mở"
+  },
+  "optShareTabsHint": {
+    "message": "Nhờ vậy “Chiếu tab này” trên panel và phím tắt toàn hệ thống dùng được với trình duyệt này. Địa chỉ chỉ được gửi tới ứng dụng FlingPort trên máy tính này (127.0.0.1), không bao giờ lên internet. Tab trong cửa sổ riêng tư không bao giờ được chia sẻ."
+  },
+  "optPause": {
+    "message": "Tạm dừng video ở đây sau khi chiếu"
+  },
+  "optPauseHint": {
+    "message": "Để âm thanh không phát hai lần."
+  },
+  "optPort": {
+    "message": "Cổng của ứng dụng FlingPort"
+  },
+  "optPortHint": {
+    "message": "Cứ để 47613: nếu chương trình khác đang dùng cổng này, FlingPort lấy cổng trống kế tiếp và tiện ích sẽ tìm thấy. Chỉ dùng số khác nếu bridge_port được đặt trong fling.json."
+  },
+  "optConnected": {
+    "message": "Đã kết nối với FlingPort $1 ($2) · TV: $3"
+  },
+  "credit": {
+    "message": "FlingPort là bản chuyển thể của Fling (Damion Rashford, Tatiana)."
+  },
+  "optNotify": {
+    "message": "Thông báo khi video đổi"
+  },
+  "optNotifyHint": {
+    "message": "Thông báo từ ứng dụng FlingPort với tên video mới. Đây cũng là công tắc “Thông báo khi video đổi” trên panel FlingPort."
+  },
+  "cmdCastNow": {
+    "message": "Chiếu tab này từ thời điểm hiện tại"
+  },
+  "cmdPlayPause": {
+    "message": "Phát / tạm dừng trên TV"
+  },
+  "cmdSeekBack": {
+    "message": "Lùi 30 giây"
+  },
+  "cmdSeekForward": {
+    "message": "Tiến 30 giây"
+  },
+  "cmdVolUp": {
+    "message": "Tăng âm lượng TV"
+  },
+  "cmdVolDown": {
+    "message": "Giảm âm lượng TV"
+  },
+  "menuCastAudio": {
+    "message": "Chiếu âm thanh này"
+  },
+  "menuCastFromHere": {
+    "message": "Chiếu từ lúc này"
+  },
+  "menuTypeOnTv": {
+    "message": "Gõ “%s” trên TV"
+  },
+  "seekHint": {
+    "message": "Bấm để chuyển tới điểm này"
+  },
+  "prevVideo": {
+    "message": "Video trước (P)"
+  },
+  "nextVideo": {
+    "message": "Video tiếp (N)"
+  },
+  "castFromStart": {
+    "message": "Chiếu từ đầu"
+  },
+  "castFrom": {
+    "message": "Chiếu tab này từ $1"
+  },
+  "recent": {
+    "message": "Gần đây"
+  },
+  "clear": {
+    "message": "Xóa"
+  },
+  "optCasting": {
+    "message": "Chiếu"
+  },
+  "optPrivacy": {
+    "message": "Quyền riêng tư"
+  },
+  "optShortcuts": {
+    "message": "Phím tắt"
+  },
+  "optConnection": {
+    "message": "Kết nối"
+  },
+  "optEditShortcuts": {
+    "message": "Đổi phím tắt…"
+  },
+  "optNoShortcut": {
+    "message": "chưa đặt"
+  },
+  "optShortcutsFirefox": {
+    "message": "Mở about:addons, bấm biểu tượng bánh răng rồi chọn “Quản lý phím tắt tiện ích mở rộng”."
+  },
+  "optShortcutsManual": {
+    "message": "Mở trang tiện ích của trình duyệt và tìm mục “Phím tắt”."
+  },
+  "optCheck": {
+    "message": "Lưu và kiểm tra"
+  },
+  "optPortBad": {
+    "message": "Nhập một số từ 1024 đến 65535."
+  },
+  "optRecent": {
+    "message": "Ghi nhớ các lần chiếu gần đây"
+  },
+  "optRecentHint": {
+    "message": "Chúng hiện dưới nút FlingPort của trình duyệt, cùng với những gì chính FlingPort đã chiếu từ máy tính này. Khi tắt, các lần chiếu từ trình duyệt này không được ghi nhớ. Không lưu gì từ cửa sổ riêng tư. “Xóa ngay” cũng xóa danh sách của FlingPort."
+  },
+  "clearRecent": {
+    "message": "Xóa ngay"
+  },
+  "clearSure": {
+    "message": "Nhấn lần nữa để xóa"
+  },
+  "cleared": {
+    "message": "Đã xóa"
+  },
+  "optExtId": {
+    "message": "ID tiện ích (cho bridge_extension_ids trong fling.json):"
+  },
+  "ytTo": {
+    "message": "Đến:"
+  },
+  "ytCast": {
+    "message": "Chiếu lên TV"
+  },
+  "ytLater": {
+    "message": "Để sau"
+  },
+  "ytNever": {
+    "message": "Không hỏi lại"
+  },
+  "ytOffer": {
+    "message": "Đề nghị chiếu video YouTube lên TV"
+  },
+  "ytOfferOn": {
+    "message": "Bật"
+  },
+  "optAskYoutube": {
+    "message": "Đề nghị chiếu video YouTube lên TV"
+  },
+  "optAskYoutubeHint": {
+    "message": "Một thẻ nhỏ “Chiếu lên TV?” hiện trên trang video YouTube để chọn thiết bị. Cần quyền truy cập youtube.com — trình duyệt chỉ hỏi một lần; địa chỉ trang chỉ được gửi tới FlingPort trên máy tính này."
+  },
+  "pickTv": {
+    "message": "Chưa chọn TV — hãy chọn ở trên cùng."
+  },
+  "embeddedVideo": {
+    "message": "Video từ $HOST$ trên trang này",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "noTvHint": {
+    "message": "Chưa thấy TV — hãy kiểm tra TV đã bật và ở cùng mạng, rồi nhấn “Tìm lại”."
+  },
+  "volumeAria": {
+    "message": "Âm lượng"
+  },
+  "deviceAria": {
+    "message": "TV"
+  },
+  "queueAdd": {
+    "message": "Thêm vào hàng đợi"
+  },
+  "queue": {
+    "message": "Hàng đợi"
+  },
+  "queuePlay": {
+    "message": "Phát hàng đợi"
+  },
+  "queueNow": {
+    "message": "Hiện tại"
+  },
+  "queueMore": {
+    "message": "…và $1 mục nữa"
+  },
+  "queueUp": {
+    "message": "Chuyển lên"
+  },
+  "queueDown": {
+    "message": "Chuyển xuống"
+  },
+  "queueRemove": {
+    "message": "Xóa khỏi hàng đợi"
+  },
+  "queueItemPlay": {
+    "message": "Phát ngay"
+  },
+  "menuQueuePage": {
+    "message": "Thêm trang này vào hàng đợi"
+  },
+  "menuQueueLink": {
+    "message": "Thêm liên kết này vào hàng đợi"
+  },
+  "menuQueueMedia": {
+    "message": "Thêm video hoặc âm thanh này vào hàng đợi"
+  },
+  "videosHere": {
+    "message": "Video trên trang này"
+  },
+  "videoNo": {
+    "message": "Video $1"
+  },
+  "fileOnPc": {
+    "message": "Tệp trên máy tính này"
+  },
+  "busyTitle": {
+    "message": "FlingPort không phản hồi"
+  },
+  "busyBody": {
+    "message": "Ứng dụng đang chạy trên máy tính này nhưng đang bận. Hãy chờ một lát. Nếu vẫn vậy, hãy khởi động lại FlingPort."
+  },
+  "tvSilent": {
+    "message": "“$NAME$” không phản hồi.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "tvSilentShort": {
+    "message": "không phản hồi"
+  },
+  "why_no_network": {
+    "message": "Máy tính này không ở trong mạng gia đình. Hãy bật Wi-Fi hoặc cắm cáp."
+  },
+  "why_other_network": {
+    "message": "Có vẻ TV đang ở mạng khác. Hãy kết nối máy tính và TV với cùng một bộ định tuyến."
+  },
+  "why_vpn": {
+    "message": "VPN đang chiếm mạng gia đình. Hãy cho phép truy cập mạng cục bộ trong VPN hoặc tắt nó."
+  },
+  "why_vpn_or_off": {
+    "message": "TV đang tắt hoặc bị VPN chặn. Hãy kiểm tra TV, rồi cho phép truy cập mạng cục bộ trong VPN."
+  },
+  "why_off": {
+    "message": "Mạng của máy tính vẫn ổn. Có thể TV đang tắt hoặc đã mất kết nối."
+  },
+  "needNewApp": {
+    "message": "FlingPort này cũ hơn tiện ích. Hãy cập nhật FlingPort để có hàng đợi và danh sách gần đây dùng chung."
+  },
+  "needNewExt": {
+    "message": "Tiện ích cũ hơn FlingPort. Hãy khởi động lại tiện ích; nếu dòng này vẫn còn, hãy cập nhật nó trong trình duyệt."
+  },
+  "restartExt": {
+    "message": "Khởi động lại"
+  },
+  "errQueueFull": {
+    "message": "Hàng đợi đã đầy."
+  },
+  "errGone": {
+    "message": "Danh sách vừa thay đổi. Hãy thử lại."
+  },
+  "errNoQueue": {
+    "message": "TV này không phát được hàng đợi."
+  },
+  "errNotAllowed": {
+    "message": "FlingPort đang hỏi trên màn hình máy tính có cho phép tiện ích này không. Hãy nhấn “Cho phép” ở đó."
+  },
+  "notAllowedTitle": {
+    "message": "Hãy cho phép tiện ích này"
+  },
+  "noTv": {
+    "message": "Chưa chọn TV"
+  },
+  "ytAsk": {
+    "message": "Chiếu lên TV?"
+  }
+}

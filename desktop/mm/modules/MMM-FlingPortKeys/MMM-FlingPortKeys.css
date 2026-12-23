@@ -1,18 +1,21 @@
-.fpkeys { font-size: 12px; line-height: 1.3; text-align: left; user-select: none; -webkit-user-select: none }
+.fpkeys { font-size: 12px; line-height: 1.3; text-align: start; user-select: none; -webkit-user-select: none }
 .fpkeys button { font: inherit; color: inherit; border: 0; margin: 0; cursor: pointer }
 .fpkeys button:focus { outline: none }
 .fpkeys button:focus-visible { outline: 2px solid var(--fpk-accent) }
-.fpkeys-row { display: flex }
-.fpkeys-row button { flex: 1 1 0; min-width: 0; height: 64px; margin: 0 3px; padding: 4px 2px; border-radius: 10px;
+/* three in a row, four stand two by two: the names have room */
+.fpkeys-row { display: grid; grid-template-columns: repeat(var(--fpk-cols, 3), minmax(0, 1fr)); gap: 6px }
+.fpkeys-row button { min-width: 0; min-height: 64px; margin: 0; padding: 8px 2px; border-radius: 12px;
                      color: var(--color-text-bright, currentColor); background: var(--fpk-key);
                      display: flex; flex-direction: column; align-items: center; justify-content: center }
+.fpkeys-row button[hidden] { display: none }
 .fpkeys-row button:hover { background: var(--fpk-over) }
 .fpkeys-row button:disabled { opacity: .45; cursor: default }
-.fpkeys-row button.fpkeys-on { background: var(--fpk-accent); color: var(--fpk-on) }
-.fpkeys svg { width: 24px; height: 24px; margin-bottom: 5px; fill: none; stroke: currentColor; stroke-width: 1.8;
+.fpkeys-row button.fpkeys-on { background: var(--fpk-over); box-shadow: inset 0 0 0 2px var(--fpk-accent) }
+.fpkeys svg { width: 24px; height: 24px; margin-bottom: 5px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8;
               stroke-linecap: round; stroke-linejoin: round }
-.fpkeys span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.fpkeys .fpkeys-say { display: block; width: 100%; padding: 6px 6px 2px; background: transparent; text-align: left;
+.fpkeys span { max-width: 100%; overflow: hidden; line-height: 1.25; overflow-wrap: anywhere; hyphens: auto; text-align: center; unicode-bidi: plaintext;
+               display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2 }
+.fpkeys .fpkeys-say { display: block; width: 100%; padding: 6px 0 2px; background: transparent; text-align: start; unicode-bidi: plaintext;
                       color: var(--color-text, currentColor); overflow-wrap: anywhere; text-decoration: underline;
                       text-underline-offset: 3px }
 .fpkeys .fpkeys-say:disabled { cursor: default; text-decoration: none }

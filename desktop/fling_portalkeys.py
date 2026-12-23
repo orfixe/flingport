@@ -13,12 +13,13 @@ from __future__ import annotations
 import itertools
 import threading
 
+import fling_platform as P
+
 PORTAL = "org.freedesktop.portal.Desktop"
 PATH = "/org/freedesktop/portal/desktop"
 IFACE = "org.freedesktop.portal.GlobalShortcuts"
 REQUEST = "org.freedesktop.portal.Request"
 SESSION = "org.freedesktop.portal.Session"
-APP_ID = "fling"                     # linux/install.sh installs fling.desktop
 
 # Windows virtual-key codes (what fling_remote.hotkey_combos speaks) → XDG shortcut key names
 KEYS = {0x26: "Up", 0x28: "Down", 0x25: "Left", 0x27: "Right", 0x0D: "Return", 0x08: "BackSpace",
@@ -234,7 +235,8 @@ class PortalKeys:
         if self._closed:
             return
         try:                             # portal 1.19+: who we are, before any other portal call
-            self.bus.call("org.freedesktop.host.portal.Registry", "Register", "(sa{sv})", (APP_ID, {}))
+            self.bus.call("org.freedesktop.host.portal.Registry", "Register", "(sa{sv})",
+                          (P.desktop_id(), {}))       # the portal knows only names it finds a desktop entry for
         except Exception:
             pass
         v = self.bus.var

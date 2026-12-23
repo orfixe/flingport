@@ -25,38 +25,6 @@ def press(slider, x):
     slider.mouseReleaseEvent(r)
 
 
-class RelativeVolumeTest(unittest.TestCase):
-    def setUp(self):
-        self.state = mock.Mock(device={"id": 1})
-        self.slider = A.RelativeVolume(self.state)
-        self.slider.resize(240, 26)
-        self.addCleanup(self.slider.deleteLater)
-
-    def test_one_step_and_return_to_centre(self):
-        for x, name in ((239, "vol_up"), (1, "vol_down")):
-            press(self.slider, x)
-            self.state.tv_key.assert_called_once_with(A.KEY[name])
-            self.state.tv_key.reset_mock()
-            self.assertEqual(self.slider.value(), 0)
-            self.assertFalse(self.slider._drag)
-
-    def test_no_keys_after_a_device_change(self):
-        self.slider._origin = self.state.device
-        self.state.device = {"id": 2}
-        self.slider._step_to(1)
-        self.state.tv_key.assert_not_called()
-        self.assertEqual(self.slider.value(), 0)
-
-    def test_hiding_resets_the_slider_without_sending_a_key(self):
-        self.slider.show()
-        self.slider._drag = True
-        self.slider.setValue(2)
-        self.slider.hide()
-        self.assertFalse(self.slider._drag)
-        self.assertEqual(self.slider.value(), 0)
-        self.state.tv_key.assert_not_called()
-
-
 class Gentle(unittest.TestCase):
     def setUp(self):
         self.s = A.SlimSlider(); self.s.gentle = True
@@ -172,9 +140,10 @@ class Asking(unittest.TestCase):
         s.tv_volume = {"level": 6, "max": 15, "muted": False}       # below its top: its own, real level
         self.assertFalse(A.volume_asked(s))
 
-    def test_a_tv_driven_directly_shows_its_keys_at_once(self):
+    def test_a_tv_that_tells_no_level_shows_its_keys_at_once(self):
         s, a = self.tva()
-        s.device, s.tv_paired, s.tv_volume, s.status = self.TV, False, None, {}
+        del a.tv                                     # the real one
+        s.device, s.tv_paired, s.tv_volume, s.status = dict(self.TV, kind="roku"), False, None, {}
         self.assertFalse(A.volume_asked(s))
 
     def test_the_tv_itself_at_full_volume_is_shown_in_the_end(self):

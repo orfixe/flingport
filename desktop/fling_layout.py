@@ -19,10 +19,9 @@ move or hide them: `normalize` drops every id it does not know.
 """
 from __future__ import annotations
 
-from PyQt6.QtCore import QEvent, QPointF, QRectF, QSize, Qt, QTimer
+from PyQt6.QtCore import QEvent, QPointF, QRectF, Qt
 from PyQt6.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPen, QPixmap, QGuiApplication
-from PyQt6.QtWidgets import (QApplication, QFrame, QGridLayout, QHBoxLayout, QPushButton, QVBoxLayout,
-                             QWidget)
+from PyQt6.QtWidgets import QApplication, QHBoxLayout, QPushButton, QVBoxLayout, QWidget
 
 import fling_iconfit as FIT
 
@@ -131,6 +130,14 @@ def move(lay: dict, block: str, step: int) -> dict:
     return normalize({**lay, "order": order, "preset": None})
 
 
+def arrange(lay: dict, shown: list) -> dict:
+    """These blocks in this order; one that isn't among them (hidden, or beside the remote) keeps
+    its place, for when it is back."""
+    rest = iter(shown)
+    order = [next(rest) if b in shown else b for b in lay["order"]]
+    return normalize({**lay, "order": order, "preset": None})
+
+
 def toggle(lay: dict, block: str) -> dict:
     hidden = list(lay["hidden"])
     if block in hidden:
@@ -198,19 +205,16 @@ def bind(mod) -> None:
     if F is not None:
         return
     F = mod
-    mod.EN_PHRASES.extend(PHRASES)
+    import fling_panelboard as BOARD
+    import fling_tiles
+    BOARD.F = fling_tiles.F = mod
+    mod.EN_PHRASES.extend(PHRASES + BOARD.PHRASES)
     mod.EN_PHRASES.sort(key=lambda kv: -len(kv[0]))
 
 
 def name(block: str) -> str:
     """A block's name in the interface's language (through the app's tr(): Russian is the key)."""
     ru, _en = BLOCKS.get(block) or FIXED.get(block) or (block, block)
-    return F.tr(ru) if F is not None else ru
-
-
-def preset_name(pid: str) -> str:
-    """A template's name in the interface's language, not just Russian or English."""
-    ru, _en = PRESET_NAMES[pid]
     return F.tr(ru) if F is not None else ru
 
 
@@ -247,243 +251,106 @@ def _icon(kind: str, size: int, color: QColor, _fit=True) -> QIcon:
     return QIcon(pm)
 
 
-class PanelShot(QWidget):
-    """The real panel, drawn small: its body rendered off screen and scaled to fit."""
-
-    W, MIN_W, MAX_H = 260, 100, 560
-
-    def __init__(self, panel):
-        super().__init__()
-        self.panel = panel
-        self.pm = None
-        self.setMinimumWidth(self.MIN_W)        # a narrow Settings window: smaller, not cut off
-        self.setMaximumWidth(self.W)
-        self.setMinimumHeight(200)
-
-    def sizeHint(self):
-        return QSize(self.W, self.height())
-
-    def minimumSizeHint(self):
-        return QSize(self.MIN_W, 200)
-
-    def resizeEvent(self, e):
-        super().resizeEvent(e)
-        if e.oldSize().width() != e.size().width():
-            self._fit_height()
-
-    def _fit_height(self):
-        if self.pm is not None and self.pm.width() > 0:
-            k = (self.width() - 2) / (self.pm.width() / self.pm.devicePixelRatio())
-            self.setFixedHeight(min(self.MAX_H, round(self.pm.height() / self.pm.devicePixelRatio() * k) + 2))
-
-    def refresh(self):
-        p = self.panel
-        if p is None:
-            return
-        scr = QGuiApplication.screenAt(p.pos()) or QGuiApplication.primaryScreen()
-        # a hidden panel ignores its layout requests: settle the nested layouts, innermost first
-        for w in reversed(p.body.findChildren(QWidget)):
-            if w.layout() is not None:
-                w.layout().activate()
-        if p.isVisible():
-            p.place()
-        else:
-            p._fit(scr.availableGeometry())
-        self.pm = p.body.grab()
-        self._fit_height()
-        self.update()
-
-    def paintEvent(self, e):
-        T = F.T
-        p = QPainter(self); p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-        r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        clip = QPainterPath(); clip.addRoundedRect(r, 12, 12)
-        p.setClipPath(clip)
-        p.fillRect(self.rect(), T.bg)
-        if self.pm is not None and self.pm.width() > 0:
-            dpr = self.pm.devicePixelRatio()
-            w, h = self.pm.width() / dpr, self.pm.height() / dpr
-            k = min((self.width() - 2) / w, (self.height() - 2) / h)   # a tall panel: whole, narrower
-            p.save(); p.translate((self.width() - w * k) / 2, 1); p.scale(k, k)
-            p.drawPixmap(0, 0, self.pm)
-            p.restore()
-        p.setClipping(False)
-        p.setPen(QPen(T.fg_a(0.14), 1)); p.setBrush(Qt.BrushStyle.NoBrush)
-        p.drawRoundedRect(r, 12, 12)
-        p.end()
+def _keys_look(style=None, shape=None):
+    """A drawing with this key style / shape instead of the one in use."""
+    def deco(draw):
+        def go(p, r):
+            T = F.T
+            keep = T.key_style, T.key_shape
+            T.key_style, T.key_shape = style or keep[0], shape or keep[1]
+            try:
+                draw(p, r)
+            finally:
+                T.key_style, T.key_shape = keep
+        return go
+    return deco
 
 
-class StylePicker(QWidget):
-    """The keys' look as small samples, one per style (a key and an OK in it, in the chosen
-    shape), four in a row: seven words in one segmented control no longer fit the page."""
-    COLS, TW, TH = 4, 76, 60
-
-    def __init__(self, selected: int, on):
-        super().__init__()
-        self._on, self._idx, self._hover = on, selected, -1
-        self._tw = [None] * len(STYLES)
-        rows = (len(STYLES) + self.COLS - 1) // self.COLS
-        self.setFixedSize(self.COLS * (self.TW + 6) - 6, rows * (self.TH + 6) - 6)
-        self.setMouseTracking(True)
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setToolTip("")
-
-    def _rect(self, i) -> QRectF:
-        return QRectF(i % self.COLS * (self.TW + 6), i // self.COLS * (self.TH + 6), self.TW, self.TH)
-
-    def _at(self, pos):
-        for i in range(len(STYLES)):
-            if self._rect(i).contains(pos):
-                return i
-        return -1
-
-    def _select(self, idx):
-        self._idx = idx
-        self.update()
-
-    def mouseMoveEvent(self, e):
-        i = self._at(e.position())
-        if i != self._hover:
-            self._hover = i
-            self.update()
-
-    def leaveEvent(self, e):
-        self._hover = -1
-        self.update()
-
-    def mouseReleaseEvent(self, e):
-        i = self._at(e.position())
-        if e.button() == Qt.MouseButton.LeftButton and i >= 0:
-            self._select(i)
-            self._on(i)
-
-    def paintEvent(self, e):
-        T = F.T
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        keep = T.key_style
-        try:
-            for i, (st, (ru, _)) in enumerate(STYLES.items()):
-                r = self._rect(i)
-                on, hov = i == self._idx, i == self._hover
-                p.setPen(QPen(T.accent, 2) if on else QPen(T.fg_a(0.10), 1))
-                p.setBrush(T.surface1 if not hov or on else F.Theme.mix(T.surface1, T.fg, 0.06))
-                p.drawRoundedRect(r.adjusted(1, 1, -1, -1), 10, 10)
-                T.key_style = st
-                k = QRectF(0, 0, 24, 24)
-                for j, acc in enumerate((False, True)):
-                    k.moveTo(r.center().x() - 27 + j * 30, r.top() + 8)
-                    bg, fg, _, _, _, line = F.key_colors(acc)
-                    p.save()
-                    F.paint_body(p, k, bg, line, F.key_line(acc))
-                    p.restore()
-                    p.setPen(fg)
-                    p.setFont(F.font(8.5, QFont.Weight.DemiBold))
-                    p.drawText(k, Qt.AlignmentFlag.AlignCenter, "OK" if acc else "A")
-                T.key_style = keep
-                p.setPen(T.fg if on else T.fg_a(0.7))
-                p.setFont(F.font(10.5, QFont.Weight.DemiBold if on else QFont.Weight.Normal))
-                p.drawText(QRectF(r.left() + 2, r.top() + 36, r.width() - 4, 20),
-                           Qt.AlignmentFlag.AlignCenter, F.tr(ru))
-        finally:
-            T.key_style = keep
-        p.end()
-
-    def event(self, e):
-        if e.type() == QEvent.Type.ToolTip:
-            i = self._at(e.position() if hasattr(e, "position") else QPointF(e.pos()))
-            if i >= 0:
-                from PyQt6.QtWidgets import QToolTip
-                QToolTip.showText(e.globalPos(), F.tr(list(STYLES.values())[i][0]), self)
-            return True
-        return super().event(e)
+def _two_keys(p, r, size=26.0):
+    """A plain key and OK, side by side."""
+    for i, acc in enumerate((False, True)):
+        k = QRectF(r.center().x() - size - 2 + i * (size + 4), r.center().y() - size / 2, size, size)
+        bg, fg, _, _, _, line = F.key_colors(acc)
+        F.paint_body(p, k, bg, line, F.key_line(acc))
+        p.setPen(fg)
+        p.setFont(F.font(size * 0.36, QFont.Weight.DemiBold))
+        p.drawText(k, Qt.AlignmentFlag.AlignCenter, "OK" if acc else "A")
 
 
 class LayoutPage(QWidget):
-    """Settings → Panel layout. Each change is saved and shown on the panel at once;
+    """Settings → Panel layout: the panel in small to arrange with the mouse (fling_panelboard), the
+    templates and the keys' look as pictures. Each change is saved and shown on the panel at once;
     «Шаг назад» steps back one change, «Вернуть как было» restores the layout the page was
     opened with, «По умолчанию» the default."""
 
     def __init__(self, state, panel, heading, section, note):
         super().__init__()
-        T = F.T
+        import fling_panelboard as BOARD
+        import fling_tiles as TL
         self.state, self.panel = state, panel
         self.lay = load(state.conf)
-        self.start = dict(self.lay)
-        self.history: list[dict] = []
+        self.start, self.start_look = dict(self.lay), look(state.conf)
+        self.history: list[tuple] = []           # (the layout, the keys' look) before each change
         root = QVBoxLayout(self); root.setContentsMargins(*F.PAGE_MARGINS); root.setSpacing(F.PAGE_SPACING)
         root.addWidget(heading("Вид панели"))
-        body = QHBoxLayout(); body.setSpacing(22)
-        left = QVBoxLayout(); left.setSpacing(8)
+        self.mini_note = note(BOARD.MINI_NOTE)
+        root.addWidget(self.mini_note)
 
-        left.addWidget(section("Шаблон"))
-        pr = QGridLayout(); pr.setHorizontalSpacing(6); pr.setVerticalSpacing(6)
-        self.presets = {}
-        for i, pid in enumerate(PRESETS):
-            b = QPushButton(preset_name(pid))
-            b.setFont(F.font(12))
-            b.setFixedHeight(F.BTN_H)
-            b.setCursor(Qt.CursorShape.PointingHandCursor)
-            b.clicked.connect(lambda _=False, p=pid: self._set(preset(p)))
-            self.presets[pid] = b
-            pr.addWidget(b, i // 3, i % 3)
-        pr.setColumnStretch(3, 1)
-        left.addLayout(pr)
+        root.addWidget(section("Шаблон"))
+        self.presets = TL.Picker([(PRESET_NAMES[pid][0], lambda p, r, pid=pid: BOARD.thumb(p, preset(pid), r)) for pid in PRESETS],
+                                 -1, lambda i: self._set(preset(list(PRESETS)[i])), cols=5, pic=(80, 122))
+        root.addWidget(self.presets)
 
-        left.addWidget(section("Блоки"))
-        box = QFrame(); box.setObjectName("lcard"); box.setStyleSheet(F.card_css("lcard"))
-        self.rows_box = QVBoxLayout(box); self.rows_box.setContentsMargins(10, 6, 10, 6); self.rows_box.setSpacing(0)
-        self.rows = {}
-        for b in (*MOVABLE, *FIXED):
-            self.rows[b] = self._row(b)
-        left.addWidget(box)
-
-        g = QGridLayout(); g.setHorizontalSpacing(10); g.setVerticalSpacing(8); g.setContentsMargins(0, 6, 0, 0)
-        g.addWidget(F.label("Плиток в ряд", 12, T.fg_a(0.75)), 0, 0)
-        self.tiles = F.Segmented([F.tr("Авто"), *map(str, TILES[1:])], 0,
-                                 lambda i: self._set({**self.lay, "tiles": TILES[i], "preset": None}), focus=True)
-        g.addWidget(self.tiles, 0, 1, Qt.AlignmentFlag.AlignLeft)
-        g.addWidget(F.label("Размер кнопок", 12, T.fg_a(0.75)), 1, 0)
-        self.keys = F.Segmented(["S", "M", "L"], 1,
-                                lambda i: self._set({**self.lay, "keys": "sml"[i], "preset": None}), focus=True)
-        g.addWidget(self.keys, 1, 1, Qt.AlignmentFlag.AlignLeft)
-        g.addWidget(F.label("Пульт", 12, T.fg_a(0.75)), 2, 0)
-        self.pad = F.Segmented([F.tr(t) for t in PAD_NAMES], 0,
-                               lambda i: self._set({**self.lay, "pad": PADS[i], "preset": None}), focus=True)
-        g.addWidget(self.pad, 2, 1, Qt.AlignmentFlag.AlignLeft)
-        lk = look(state.conf)
-        g.addWidget(F.label("Кнопки", 12, T.fg_a(0.75)), 3, 0, Qt.AlignmentFlag.AlignTop)
-        self.style = StylePicker(list(STYLES).index(lk["keys_style"]),
-                                 lambda i: self._look("keys_style", list(STYLES)[i]))
-        g.addWidget(self.style, 3, 1, Qt.AlignmentFlag.AlignLeft)
-        g.addWidget(F.label("Форма", 12, T.fg_a(0.75)), 4, 0)
-        self.shape = F.Segmented([F.tr(ru) for ru, _ in SHAPES.values()], list(SHAPES).index(lk["keys_shape"]),
-                                 lambda i: self._look("keys_shape", list(SHAPES)[i]), focus=True)
-        g.addWidget(self.shape, 4, 1, Qt.AlignmentFlag.AlignLeft)
-        g.setColumnStretch(2, 1)
-        left.addLayout(g)
-        left.addWidget(note("Порядок плиток — правый щелчок по плитке в панели."))
-
-        acts = QHBoxLayout(); acts.setSpacing(8); acts.setContentsMargins(0, 8, 0, 0)
+        acts = F.SMALL.Flow(8)          # above what they undo: in sight while the panel is arranged
         self.b_undo = self._button("Шаг назад", self.undo)
         self.b_revert = self._button("Вернуть как было", self.revert)
         self.b_default = self._button("По умолчанию", self.default)
         for b in (self.b_undo, self.b_revert, self.b_default):
             acts.addWidget(b)
-        acts.addStretch(1)
-        left.addLayout(acts)
+        root.addLayout(acts)
+
+        body = QHBoxLayout(); body.setSpacing(22)
+        left = QVBoxLayout(); left.setSpacing(8)
+        left.addWidget(section("Блоки"))
+        left.addWidget(note(BOARD.HINT))
+        self.board = BOARD.Board(self.lay, lambda ids: self._set(arrange(self.lay, ids)),
+                                 lambda b: self._set(toggle(self.lay, b)))
+        left.addWidget(self.board)
+        left.addWidget(note("Порядок плиток — правый щелчок по плитке в панели."))
         left.addStretch(1)
         body.addLayout(left, 1)
 
-        right = QVBoxLayout(); right.setSpacing(6)
-        right.addWidget(section("Предпросмотр"))
-        self.shot = PanelShot(panel)
-        right.addWidget(self.shot)
+        right = QVBoxLayout(); right.setSpacing(8)
+        pick = lambda title, w: (right.addWidget(section(title)), right.addWidget(w), w.setAccessibleName(F.tr(title)))
+        edit = lambda key, values: lambda i: self._set({**self.lay, key: values[i], "preset": None})
+
+        def key_of(size):
+            return lambda p, r: BOARD.key(p, r, 32 * KEYS[size])
+
+        def page_of(pad):                                # the page alone, without the blocks around it
+            return lambda p, r: BOARD.only(p, {**preset(DEFAULT), "pad": pad}, "modes", r)
+
+        def tiles_of(n):
+            return lambda p, r: BOARD.tiles(p, r, n)
+        self.keys = TL.Picker([(k.upper(), key_of(k)) for k in "sml"], 1, edit("keys", "sml"), cols=3)
+        pick("Размер кнопок", self.keys)
+        lk = look(state.conf)
+        self.style = TL.Picker([(ru, _keys_look(style=st)(_two_keys)) for st, (ru, _) in STYLES.items()],
+                               list(STYLES).index(lk["keys_style"]),
+                               lambda i: self._look({**look(state.conf), "keys_style": list(STYLES)[i]}), cols=4, pic=(58, 34))
+        pick("Кнопки", self.style)
+        self.shape = TL.Picker([(ru, _keys_look(shape=sh)(_two_keys)) for sh, (ru, _) in SHAPES.items()],
+                               list(SHAPES).index(lk["keys_shape"]),
+                               lambda i: self._look({**look(state.conf), "keys_shape": list(SHAPES)[i]}), cols=3, pic=(64, 34))
+        pick("Форма", self.shape)
+        self.pad = TL.Picker([(t, page_of(d)) for t, d in zip(PAD_NAMES, PADS)], 0, edit("pad", PADS), cols=3, pic=(74, 58))
+        pick("Пульт", self.pad)
+        self.tiles = TL.Picker([("Авто" if n == 0 else str(n), tiles_of(n)) for n in TILES], 0, edit("tiles", TILES),
+                               cols=5, pic=(40, 26))
+        pick("Плиток в ряд", self.tiles)
+
         right.addStretch(1)
-        if panel is not None:
-            body.addLayout(right, 0)
-            self.adaptive_rows = [(body, 0)]
+        body.addLayout(right, 1)
         root.addLayout(body, 1)
         self._paint()
 
@@ -497,12 +364,11 @@ class LayoutPage(QWidget):
         lay = load(self.state.conf)
         if self._fresh:                     # the Settings window was opened anew
             self._fresh = False
-            self.start, self.history = dict(lay), []
+            self.start, self.start_look, self.history = dict(lay), look(self.state.conf), []
         elif not same(lay, self.lay):       # changed elsewhere (the tiles' menu)
-            self.history.append(self.lay)
+            self._remember()
         self.lay = self._named(lay)
         self._paint()
-        QTimer.singleShot(0, self.shot.refresh)
 
     def eventFilter(self, obj, e):
         if e.type() == QEvent.Type.Hide and obj is self.window():
@@ -516,29 +382,6 @@ class LayoutPage(QWidget):
         b.setCursor(Qt.CursorShape.PointingHandCursor)
         b.setStyleSheet(F.secondary_css())
         b.clicked.connect(fn)
-        return b
-
-    def _row(self, block):
-        T = F.T
-        w = QWidget()
-        h = QHBoxLayout(w); h.setContentsMargins(0, 3, 0, 3); h.setSpacing(4)
-        eye = self._tool(lambda: self._set(toggle(self.lay, block)))
-        h.addWidget(eye)
-        lab = F.label(name(block), 12.5, T.fg)
-        if block == "quick":
-            lab.setToolTip(F.tr("Тема и язык"))
-        h.addWidget(lab, 1)
-        up = down = None
-        if block in BLOCKS:
-            up = self._tool(lambda: self._set(move(self.lay, block, -1)), _icon("up", F.ICON_PX, T.fg_a(0.75)), "Выше")
-            down = self._tool(lambda: self._set(move(self.lay, block, 1)), _icon("down", F.ICON_PX, T.fg_a(0.75)), "Ниже")
-            h.addWidget(up); h.addWidget(down)
-        self.rows_box.addWidget(w)
-        return {"w": w, "eye": eye, "label": lab, "up": up, "down": down}
-
-    def _tool(self, fn, icon=None, tip=None):
-        b = F.IconBtn(icon if icon is not None else QIcon(), tip or "", fn, focus=True)
-        sp = b.sizePolicy(); sp.setRetainSizeWhenHidden(True); b.setSizePolicy(sp)
         return b
 
     @staticmethod
@@ -555,7 +398,7 @@ class LayoutPage(QWidget):
         if same(lay, self.lay) and lay.get("preset") == self.lay.get("preset"):
             return
         if record:
-            self.history.append(self.lay)
+            self._remember()
         self.lay = lay
         c = self.state.conf
         store(c, lay)
@@ -563,55 +406,60 @@ class LayoutPage(QWidget):
         if self.panel is not None:
             self.panel.apply_layout(lay)
         self._paint()
-        QTimer.singleShot(0, self.shot.refresh)
 
-    def _look(self, key, value):
+    def _look(self, lk: dict, record=True):
+        """The keys' look, {"keys_style", "keys_shape"}: saved and drawn everywhere at once."""
         c = self.state.conf
-        lk = {**look(c), key: value}
+        lk = look(lk)
+        if lk == look(c):
+            return
+        if record:
+            self._remember()
         store_look(c, lk)
         F.save_conf(c)
         F.T.key_style, F.T.key_shape = lk["keys_style"], lk["keys_shape"]
-        self.b_default.setEnabled(not same(self.lay, preset(DEFAULT)) or look(c) != look({}))
         for w in QApplication.allWidgets():
             if isinstance(w, (F.KeyButton, F.DPadRing, F.KeyPill)):
                 w.update()
-        self.style.update()                  # its samples are drawn in the chosen shape
-        QTimer.singleShot(0, self.shot.refresh)
+        for w in self.findChildren(QWidget):     # every picture here is drawn with the keys' look
+            w.update()
+        self._paint()
+
+    def _remember(self):
+        self.history.append((self.lay, look(self.state.conf)))
+
+    def _both(self, lay, lk):
+        self._set(lay, record=False)
+        self._look(lk, record=False)
 
     def default(self):
-        self._set(preset(DEFAULT))
-        if look(self.state.conf) != look({}):
-            for k, v in look({}).items():
-                self._look(k, v)
-            self.style._select(0); self.shape._select(0)
+        self._remember()
+        self._both(preset(DEFAULT), {})
+        self._paint()
 
     def undo(self):
         if self.history:
-            self._set(self.history.pop(), record=False)
+            self._both(*self.history.pop())
+            self._paint()
 
     def revert(self):
-        self._set(self.start)
+        self._remember()
+        self._both(self.start, self.start_look)
+        self._paint()
 
     def _paint(self):
-        T, css = F.T, F.Theme.css
         lay = self.lay
-        for pid, b in self.presets.items():
-            b.setStyleSheet(F.tonal_css(F.BTN_R, "padding:0 14px;", accent=lay.get("preset") == pid))
-        for i, block in enumerate(lay["order"]):
-            self.rows_box.removeWidget(self.rows[block]["w"])
-            self.rows_box.insertWidget(i, self.rows[block]["w"])
-        for block, r in self.rows.items():
-            off = block in lay["hidden"]
-            r["eye"].setIcon(_icon("eye_off" if off else "eye", F.ICON_PX, T.fg_a(0.4 if off else 0.75)))
-            r["eye"].setToolTip(F.tr("Показать" if off else "Скрыть"))
-            r["label"].setStyleSheet(f"color:{css(T.fg_a(0.4) if off else T.fg)};background:transparent")
-            if r["up"] is not None:
-                i = lay["order"].index(block)
-                r["up"].setVisible(i > 0)
-                r["down"].setVisible(i < len(lay["order"]) - 1)
+        self.mini_note.setVisible(bool(self.state.conf.get("compact")) and not self.state.conf.get("studio"))
+        # casting and the Settings row stand in the second window or in a column of Studio
+        beside = getattr(self.panel, "_side", "off") != "off"
+        self.board.show_layout(lay, ("cast", *FIXED) if beside else ())
+        self.presets._select(list(PRESETS).index(lay["preset"]) if lay.get("preset") in PRESETS else -1)
         self.tiles._select(TILES.index(lay["tiles"]))
         self.keys._select("sml".index(lay["keys"]))
         self.pad._select(PADS.index(lay["pad"]))
+        lk = look(self.state.conf)
+        self.style._select(list(STYLES).index(lk["keys_style"]))
+        self.shape._select(list(SHAPES).index(lk["keys_shape"]))
         self.b_undo.setEnabled(bool(self.history))
-        self.b_revert.setEnabled(not same(lay, self.start))
-        self.b_default.setEnabled(not same(lay, preset(DEFAULT)) or look(self.state.conf) != look({}))
+        self.b_revert.setEnabled(not same(lay, self.start) or lk != self.start_look)
+        self.b_default.setEnabled(not same(lay, preset(DEFAULT)) or lk != look({}))

@@ -20,6 +20,7 @@ struct SlimSlider: View {
     @Binding var value: Double
     var range: ClosedRange<Double> = 0...100
 
+    @Environment(\.layoutDirection) private var direction
     private let knob: CGFloat = 11
 
     var body: some View {
@@ -39,12 +40,16 @@ struct SlimSlider: View {
             .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 0).onChanged { g in
-                    let f = min(1, max(0, g.location.x / max(w, 1)))
+                    let f = min(1, max(0, RightToLeft.along(g.location.x, width: w, turned: direction == .rightToLeft) / max(w, 1)))
                     value = range.lowerBound + Double(f) * (range.upperBound - range.lowerBound)
                 }
             )
         }
         .frame(height: knob)
+        // VoiceOver: a slider as macOS's own; a drawn shape gets no role
+        .accessibilityRepresentation {
+            Slider(value: $value, in: range, step: 5) { Text(tr("Volume")) }
+        }
     }
 }
 
@@ -127,7 +132,7 @@ struct MenuRow: View {
                     .fontWeight(accented ? .semibold : .regular)
                 Spacer(minLength: 8)
                 if let shortcut {
-                    Text(tr(shortcut)).foregroundStyle(.tertiary)
+                    Text(RightToLeft.kept(tr(shortcut))).foregroundStyle(.tertiary)
                 }
             }
             .font(.system(size: 12.5))
@@ -208,6 +213,7 @@ struct TVPinEntry: View {
                 .font(.system(size: 11.5)).foregroundStyle(.secondary)
             HStack(spacing: 6) {
                 TextField(tr("A1B2C3"), text: $pin)
+                    .accessibilityLabel(tr("Enter the code on the TV screen"))
                     .focused($pinFocused)
                     .onAppear { DispatchQueue.main.async { pinFocused = true } }
                     .onChange(of: verifying) { _, busy in      // a typo: the field is open again
@@ -244,8 +250,15 @@ struct TVPinEntry: View {
 }
 
 /// Always the last row of the panel, in every state.
+/// Port, as on the PC: the dot and the TV's name with ▾ (a click lists the TVs), then the
+/// connection, the theme and Settings as icons.
 struct DeviceFooter: View {
     @ObservedObject var state: AppState
+    /// Off in the first run: only the TV is asked for there.
+    var icons = true
+    /// The panel's width.
+    var width = PanelGeometry.aloneMinimum
+    @ObservedObject private var look = Look.shared
     @State private var anchor = AnchorView.Box()
 
     // Port: one link state for the dot, the remote's title and the error line (AppState+Link)
@@ -259,6 +272,48 @@ struct DeviceFooter: View {
     private var dotHelp: String {
         guard state.selectedDevice != nil else { return "" }
         return tr(state.tvLink.dotHelp)
+    }
+
+    private func icon(_ name: String, _ help: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) { face(name, help) }
+            .buttonStyle(.plain).fixedSize()
+            .help(tr(help)).accessibilityLabel(tr(help))
+    }
+
+    private static let iconWords = ["Connection…", "Theme", "Settings…"]
+
+    /// The three words fit and leave the TV's name its place.
+    private var named: Bool {
+        let away = state.selectedDevice?.isTailnet == true ? tr("via Tailscale") : nil
+        return WordRoom.foot(Self.iconWords.map { WordRoom.name(tr($0)) }, panel: width, beside: away)
+    }
+
+    private func face(_ symbol: String, _ word: String) -> some View {
+        VStack(spacing: 1) {
+            Image(systemName: symbol).font(.system(size: 13)).frame(minWidth: 20, minHeight: named ? 16 : 20)
+                .foregroundStyle(Color.accentColor)
+            if named {
+                Text(verbatim: WordRoom.name(tr(word))).font(.system(size: 9)).foregroundStyle(.secondary).lineLimit(1).fixedSize()
+            }
+        }
+        .contentShape(Rectangle())
+    }
+
+    private var themes: some View {
+        Menu {
+            Picker(tr("Theme"), selection: Binding(get: { look.choice.theme }, set: { t in
+                var c = look.choice; c.theme = t; look.set(c)
+            })) {
+                ForEach(LookTheme.allCases, id: \.self) { Text(tr($0.title)).tag($0) }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            face("circle.lefthalf.filled", "Theme")
+                .accessibilityElement(children: .ignore)     // VoiceOver read the picture and the word as two menus
+        }
+        // a plain button's look: the borderless menu draws no word under the picture
+        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+        .help(tr("Theme")).accessibilityLabel(tr("Theme"))
     }
 
     var body: some View {
@@ -275,30 +330,36 @@ struct DeviceFooter: View {
                 .foregroundStyle(Color.accentColor)
             }
             HStack(spacing: 7) {
-                // Port: a real check (green answers, red doesn't, grey not checked yet)
-                Circle()
-                    .fill(dotColor)
-                    .frame(width: 6, height: 6)
-                // Port: a name is never translated; TVs known but none chosen is not "not found"
-                Text(state.selectedDevice?.name ?? tr(state.devices.isEmpty ? "No device found" : "Choose TV"))
-                    .font(.system(size: 11.5))
-                    .lineLimit(1)
-                    .help(dotHelp)
-                TailnetBadge(state: state)    // port: "via Tailscale · 38 ms"
-                Spacer()
                 // Port: the TVs, their search and adding one, in a small window over this button
                 Button { TVPickerWindow.toggle(state: state, from: anchor.view) } label: {
-                    HStack(spacing: 3) {
-                        Text(tr(state.devices.count > 1 ? "Switch" : "Devices"))
-                        Image(systemName: "chevron.up").font(.system(size: 8, weight: .semibold))
+                    HStack(spacing: 6) {
+                        // Port: a real check (green answers, red doesn't, grey not checked yet)
+                        Circle().fill(dotColor).frame(width: 6, height: 6)
+                        // Port: a name is never translated; TVs known but none chosen is not "not found"
+                        Text(state.selectedDevice?.name ?? tr(state.noTVLine))
+                            .font(.system(size: 11.5))
+                            .lineLimit(state.selectedDevice == nil ? nil : 1).truncationMode(.tail)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold)).foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 2)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .fixedSize()
                 .background(AnchorView(box: anchor))
-                .font(.system(size: 11))
+                .help([state.selectedDevice?.name ?? "", dotHelp].filter { !$0.isEmpty }.joined(separator: "\n"))
+                .accessibilityLabel([state.selectedDevice?.name ?? tr(state.noTVLine), dotHelp].filter { !$0.isEmpty }.joined(separator: ", "))
+                .accessibilityHint(tr("Devices"))
+                TailnetBadge(state: state)    // port: "via Tailscale · 38 ms"
+                Spacer(minLength: 4)
+                if icons {
+                    HStack(spacing: 8) {
+                        icon("cable.connector", "Connection…") { ConnectWindowController.shared.show(state: state) }
+                        themes
+                        icon("gearshape", "Settings…") { PortServices.shared.openSettings() }
+                            .tourSpot(.settings)
+                    }
+                }
             }
         }
         .padding(.horizontal, 14)
@@ -319,17 +380,18 @@ struct CastTransport: View {
         // once paired, plain arrows move on the TV and seeking is ⇧← / ⇧→
         let back = state.tvPaired ? "⇧←" : "←", fwd = state.tvPaired ? "⇧→" : "→"
         HStack(spacing: 14) {
-            key(0, "gobackward.\(AppState.seekStep)", tr("Back \(AppState.seekStep)s") + "  " + back, size: 38) {
+            key(0, "gobackward.\(AppState.seekStep)", trf("Back {n}s", ["n": "\(AppState.seekStep)"]) + "  " + back, size: 38) {
                 await state.seek(by: -AppState.seekStep)
             }
             key(1, state.status.isPlaying ? "pause.fill" : "play.fill",
                 tr(state.status.isPlaying ? "Pause" : "Play") + "  Space", size: 46, accented: true) {
                 await state.togglePlayPause()
             }
-            key(2, "goforward.\(AppState.seekStep)", tr("Forward \(AppState.seekStep)s") + "  " + fwd, size: 38) {
+            key(2, "goforward.\(AppState.seekStep)", trf("Forward {n}s", ["n": "\(AppState.seekStep)"]) + "  " + fwd, size: 38) {
                 await state.seek(by: AppState.seekStep)
             }
         }
+        .environment(\.layoutDirection, .leftToRight)                // back is on the left in Arabic too
         .frame(maxWidth: .infinity)
         .padding(.vertical, 6)
     }
@@ -397,6 +459,7 @@ struct SourcePicker: View {
                     .background(selected ? Color.accentColor.opacity(0.18)
                                          : Color.primary.opacity(0.06),
                                 in: RoundedRectangle(cornerRadius: 5))
+                    .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
         .padding(.horizontal, 12)

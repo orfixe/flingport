@@ -151,9 +151,11 @@ class Migration(Temp):
         self.assertEqual(v.find("atv", IP1)["name"], "Demo Box")
         self.assertEqual(v.secret("atv", IP2), {**ATV2, "paired": False})
         tokens, keys = KV.store({}, "tokens"), KV.store({}, "webos_keys")
-        self.assertEqual(KV.fetch(tokens, {"ip": "192.0.2.77", "mac": MAC1}), "tok")
+        self.assertEqual(KV.fetch(tokens, {"ip": "192.0.2.20", "mac": MAC1}), "tok")
+        at_a_new_address = {"ip": "192.0.2.77", "mac": MAC1}  # known, but the key isn't sent there (test_tvtrust)
+        self.assertEqual((KV.knows(tokens, at_a_new_address), KV.fetch(tokens, at_a_new_address)), (True, None))
         self.assertEqual(KV.fetch(tokens, {"ip": "192.0.2.21"}), "tok2")
-        self.assertEqual(KV.fetch(keys, {"ip": "192.0.2.78", "mac": MAC2}), "lgkey")
+        self.assertEqual(KV.fetch(keys, {"ip": "192.0.2.30", "mac": MAC2}), "lgkey")
         self.assertEqual(len(v.tvs), 5)                       # the LG is one TV, the broken pair is left out
         KV.VAULT.forget(v.find("atv", IP1))
         self.assertIsNone(self.open(conf).find("atv", IP1))   # a second start doesn't bring back what was forgotten
@@ -209,8 +211,10 @@ class WhichTv(Temp):
         self.open()
         tokens = KV.store({}, "tokens")
         KV.put(tokens, {"ip": IP1, "mac": MAC1, "name": "Demo Samsung"}, "t1")
-        self.assertEqual(KV.fetch(tokens, {"ip": IP2, "mac": MAC1}), "t1")
-        self.assertIsNone(KV.fetch(tokens, {"ip": IP1, "mac": MAC2}))
+        self.assertEqual(KV.fetch(tokens, {"ip": IP1, "mac": MAC1}), "t1")
+        self.assertTrue(KV.knows(tokens, {"ip": IP2, "mac": MAC1}))
+        self.assertIsNone(KV.fetch(tokens, {"ip": IP2, "mac": MAC1}))     # anyone can say that MAC: test_tvtrust
+        self.assertFalse(KV.knows(tokens, {"ip": IP1, "mac": MAC2}))
         self.assertEqual([d["ip"] for d in TA.known_tvs([{"ip": IP2, "mac": MAC1, "kind": "samsung"},
                                                          {"ip": IP1, "mac": MAC2, "kind": "samsung"}], {})], [IP2])
 
@@ -297,6 +301,15 @@ class Merge(Temp):
         self.assertEqual(v.secret("samsung", ids={"mac": MAC1}), {"token": "new"})
         self.assertEqual(v.conflicts(self.FILE), [])
         self.assertEqual(v.merge(self.FILE, replace=False), 0)
+
+    def test_what_could_not_be_saved_is_not_there(self):
+        """Else the TVs work until FlingPort is closed, and every key of the file is gone after it."""
+        v = self.open()
+        v.put("samsung", {"token": "mine"}, IP1, {"mac": MAC1}, "Mine")
+        with mock.patch.object(v, "save", return_value=False), self.assertRaises(OSError):
+            v.merge(self.FILE, replace=True)
+        self.assertEqual(v.secret("samsung", ids={"mac": MAC1}), {"token": "mine"})
+        self.assertIsNone(v.find("lg", ids={"mac": MAC2}))
 
     def test_refused_certificate_is_no_conflict(self):
         v = self.open()

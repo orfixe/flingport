@@ -339,13 +339,20 @@ final class Atv {
         o.write(varint(d.length)); o.write(d); o.flush();
     }
 
+    static long pairMs = 30_000;                             // one answer of the TV while pairing; not final: the check's is shorter
+
     private Proto.R recvPair() throws IOException {
         pairSock.setSoTimeout(30000);
         InputStream in = pairSock.getInputStream();
-        long n = Proto.readVarint(in);
-        if (n < 0) throw new IOException(L.t("Телевизор закрыл соединение."));
-        if (n > MAX_FRAME) throw new IOException("frame too large: " + n);
-        Proto.R r = new Proto.R(Proto.readFully(in, (int) n));
+        Proto.R r;
+        try (Limit all = new Limit(pairSock, pairMs)) {
+            try {
+                long n = Proto.readVarint(in);
+                if (n < 0) throw new IOException(L.t("Телевизор закрыл соединение."));
+                if (n > MAX_FRAME) throw new IOException("frame too large: " + n);
+                r = new Proto.R(Proto.readFully(in, (int) n));
+            } catch (IOException e) { throw all.why(e); }
+        }
         Long st = r.varint(2);
         if (st == null || st != 200) throw new IOException(L.f("Телевизор отклонил код (статус %s). Начните заново.", st));
         return r;
@@ -562,6 +569,7 @@ final class Atv {
                 isOn = null;
                 tell(tvNo, () -> { l.onPower(null); l.onApp(null); });
             }
+            Tls.closeQuietly(s);                             // off screen nobody connects again and closes it
             // the TV dropped a working session (its remote service restarted, it slept and woke):
             // back by itself, not at the next key press
             if (!mine && !early) again(host, tvNo);

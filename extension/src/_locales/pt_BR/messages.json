@@ -1,0 +1,369 @@
+{
+  "locale": {
+    "message": "pt"
+  },
+  "extName": {
+    "message": "FlingPort — transmitir para a TV"
+  },
+  "extDesc": {
+    "message": "Transmite esta aba para Chromecast / Google TV e controla a TV. Precisa do app FlingPort (Windows, macOS, Linux)."
+  },
+  "cmdCastTab": {
+    "message": "Transmitir esta aba para a TV"
+  },
+  "menuCastLink": {
+    "message": "Transmitir este link"
+  },
+  "menuCastMedia": {
+    "message": "Transmitir este vídeo"
+  },
+  "menuCastPage": {
+    "message": "Transmitir esta página"
+  },
+  "notWebPage": {
+    "message": "Não é uma página da web"
+  },
+  "offlineTitle": {
+    "message": "O app FlingPort não está aberto"
+  },
+  "offlineBody": {
+    "message": "Esta extensão funciona com o app FlingPort. Abra o FlingPort neste computador e ela se conecta sozinha."
+  },
+  "offlineGuide": {
+    "message": "Como instalar o FlingPort →"
+  },
+  "retry": {
+    "message": "Tentar de novo"
+  },
+  "back30": {
+    "message": "Voltar 30 s"
+  },
+  "fwd30": {
+    "message": "Avançar 30 s"
+  },
+  "playPause": {
+    "message": "Reproduzir / Pausar (Espaço)"
+  },
+  "stop": {
+    "message": "Parar transmissão"
+  },
+  "playing": {
+    "message": "Reproduzindo"
+  },
+  "castTab": {
+    "message": "Transmitir esta aba"
+  },
+  "castTabInstead": {
+    "message": "Transmitir esta aba no lugar"
+  },
+  "casting": {
+    "message": "Transmitindo…"
+  },
+  "resumeAt": {
+    "message": "Retomar na TV em $1"
+  },
+  "openVideoPage": {
+    "message": "Abra uma página da web neste navegador e tente de novo."
+  },
+  "needCatt": {
+    "message": "O FlingPort precisa do catt — abra o painel do FlingPort."
+  },
+  "pairHint": {
+    "message": "Primeiro emparelhe a TV no FlingPort."
+  },
+  "openPanel": {
+    "message": "Abrir o painel do FlingPort"
+  },
+  "settings": {
+    "message": "Configurações"
+  },
+  "searching": {
+    "message": "Procurando dispositivos…"
+  },
+  "noDevice": {
+    "message": "Nenhum dispositivo"
+  },
+  "rescan": {
+    "message": "Procurar de novo"
+  },
+  "optionsTitle": {
+    "message": "Configurações da extensão FlingPort"
+  },
+  "optShareTabs": {
+    "message": "Deixar o FlingPort ver qual aba está aberta"
+  },
+  "optShareTabsHint": {
+    "message": "Assim “Transmitir esta aba” no painel e o atalho global funcionam com este navegador. O endereço vai só para o app FlingPort neste computador (127.0.0.1), nunca para a internet. Abas de janelas privadas nunca são compartilhadas."
+  },
+  "optPause": {
+    "message": "Pausar o vídeo aqui depois de transmitir"
+  },
+  "optPauseHint": {
+    "message": "Para o som não tocar duas vezes."
+  },
+  "optPort": {
+    "message": "Porta do app FlingPort"
+  },
+  "optPortHint": {
+    "message": "Deixe 47613: se outro programa usar essa porta, o FlingPort pega a próxima livre e a extensão a encontra. Outro número só se bridge_port estiver definido em fling.json."
+  },
+  "optConnected": {
+    "message": "Conectado ao FlingPort $1 ($2) · TV: $3"
+  },
+  "credit": {
+    "message": "O FlingPort é uma adaptação do Fling (Damion Rashford, Tatiana)."
+  },
+  "optNotify": {
+    "message": "Notificar quando o vídeo mudar"
+  },
+  "optNotifyHint": {
+    "message": "Uma notificação do app FlingPort com o novo título. É a mesma opção “Notificar quando o vídeo mudar” do painel do FlingPort."
+  },
+  "cmdCastNow": {
+    "message": "Transmitir esta aba a partir do momento atual"
+  },
+  "cmdPlayPause": {
+    "message": "Reproduzir / pausar na TV"
+  },
+  "cmdSeekBack": {
+    "message": "Voltar 30 s"
+  },
+  "cmdSeekForward": {
+    "message": "Avançar 30 s"
+  },
+  "cmdVolUp": {
+    "message": "Aumentar o volume da TV"
+  },
+  "cmdVolDown": {
+    "message": "Diminuir o volume da TV"
+  },
+  "menuCastAudio": {
+    "message": "Transmitir este áudio"
+  },
+  "menuCastFromHere": {
+    "message": "Transmitir a partir deste momento"
+  },
+  "menuTypeOnTv": {
+    "message": "Digitar “%s” na TV"
+  },
+  "seekHint": {
+    "message": "Clique para ir a este ponto"
+  },
+  "prevVideo": {
+    "message": "Vídeo anterior (P)"
+  },
+  "nextVideo": {
+    "message": "Próximo vídeo (N)"
+  },
+  "castFromStart": {
+    "message": "Transmitir do início"
+  },
+  "castFrom": {
+    "message": "Transmitir esta aba a partir de $1"
+  },
+  "recent": {
+    "message": "Recentes"
+  },
+  "clear": {
+    "message": "Limpar"
+  },
+  "optCasting": {
+    "message": "Transmissão"
+  },
+  "optPrivacy": {
+    "message": "Privacidade"
+  },
+  "optShortcuts": {
+    "message": "Atalhos de teclado"
+  },
+  "optConnection": {
+    "message": "Conexão"
+  },
+  "optEditShortcuts": {
+    "message": "Alterar atalhos…"
+  },
+  "optNoShortcut": {
+    "message": "não definido"
+  },
+  "optShortcutsFirefox": {
+    "message": "Abra about:addons, clique na engrenagem e escolha “Gerenciar atalhos de extensões”."
+  },
+  "optShortcutsManual": {
+    "message": "Abra a página de extensões do navegador e procure “Atalhos de teclado”."
+  },
+  "optCheck": {
+    "message": "Salvar e verificar"
+  },
+  "optPortBad": {
+    "message": "Digite um número de 1024 a 65535."
+  },
+  "optRecent": {
+    "message": "Lembrar transmissões recentes"
+  },
+  "optRecentHint": {
+    "message": "Elas aparecem no botão do FlingPort no navegador, junto com o que o próprio FlingPort transmitiu deste computador. Se estiver desligado, o que você transmite deste navegador não é lembrado. Nada de janelas privadas é salvo. “Limpar agora” também esvazia a lista do FlingPort."
+  },
+  "clearRecent": {
+    "message": "Limpar agora"
+  },
+  "clearSure": {
+    "message": "Pressione de novo para limpar"
+  },
+  "cleared": {
+    "message": "Limpo"
+  },
+  "optExtId": {
+    "message": "ID da extensão (para bridge_extension_ids em fling.json):"
+  },
+  "ytTo": {
+    "message": "Para:"
+  },
+  "ytCast": {
+    "message": "Transmitir para a TV"
+  },
+  "ytLater": {
+    "message": "Agora não"
+  },
+  "ytNever": {
+    "message": "Não perguntar de novo"
+  },
+  "ytOffer": {
+    "message": "Oferecer transmitir vídeos do YouTube para a TV"
+  },
+  "ytOfferOn": {
+    "message": "Ativar"
+  },
+  "optAskYoutube": {
+    "message": "Oferecer transmitir vídeos do YouTube para a TV"
+  },
+  "optAskYoutubeHint": {
+    "message": "Um pequeno cartão “Transmitir para a TV?” aparece nas páginas de vídeo do YouTube, com a escolha do dispositivo. Precisa de acesso a youtube.com — o navegador pergunta uma vez; os endereços das páginas vão só para o FlingPort neste computador."
+  },
+  "pickTv": {
+    "message": "Nenhuma TV escolhida — escolha uma no topo."
+  },
+  "embeddedVideo": {
+    "message": "Vídeo de $HOST$ nesta página",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "noTvHint": {
+    "message": "Nenhuma TV encontrada ainda — verifique se ela está ligada e na mesma rede e pressione “Procurar de novo”."
+  },
+  "volumeAria": {
+    "message": "Volume"
+  },
+  "deviceAria": {
+    "message": "TV"
+  },
+  "queueAdd": {
+    "message": "Adicionar à fila"
+  },
+  "queue": {
+    "message": "Fila"
+  },
+  "queuePlay": {
+    "message": "Reproduzir a fila"
+  },
+  "queueNow": {
+    "message": "Agora"
+  },
+  "queueMore": {
+    "message": "…e mais $1"
+  },
+  "queueUp": {
+    "message": "Mover para cima"
+  },
+  "queueDown": {
+    "message": "Mover para baixo"
+  },
+  "queueRemove": {
+    "message": "Remover da fila"
+  },
+  "queueItemPlay": {
+    "message": "Reproduzir agora"
+  },
+  "menuQueuePage": {
+    "message": "Adicionar esta página à fila"
+  },
+  "menuQueueLink": {
+    "message": "Adicionar este link à fila"
+  },
+  "menuQueueMedia": {
+    "message": "Adicionar este vídeo ou áudio à fila"
+  },
+  "videosHere": {
+    "message": "Vídeos nesta página"
+  },
+  "videoNo": {
+    "message": "Vídeo $1"
+  },
+  "fileOnPc": {
+    "message": "Arquivo neste computador"
+  },
+  "busyTitle": {
+    "message": "O FlingPort não responde"
+  },
+  "busyBody": {
+    "message": "Ele está aberto neste computador, mas ocupado. Espere um momento. Se continuar assim, reinicie o FlingPort."
+  },
+  "tvSilent": {
+    "message": "“$NAME$” não responde.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "tvSilentShort": {
+    "message": "não responde"
+  },
+  "why_no_network": {
+    "message": "Este computador não está na rede de casa. Ligue o Wi-Fi ou conecte o cabo."
+  },
+  "why_other_network": {
+    "message": "A TV parece estar em outra rede. Conecte o computador e a TV ao mesmo roteador."
+  },
+  "why_vpn": {
+    "message": "Uma VPN assume a rede de casa. Permita nela o acesso à rede local ou desligue-a."
+  },
+  "why_vpn_or_off": {
+    "message": "A TV está desligada ou uma VPN está no caminho. Verifique a TV e depois permita na VPN o acesso à rede local."
+  },
+  "why_off": {
+    "message": "A rede do computador está bem. Provavelmente a TV está desligada ou perdeu a conexão."
+  },
+  "needNewApp": {
+    "message": "Este FlingPort é mais antigo que a extensão. Atualize o FlingPort para ter a fila e a lista comum de recentes."
+  },
+  "needNewExt": {
+    "message": "A extensão é mais antiga que o FlingPort. Reinicie-a; se esta linha continuar, atualize-a no navegador."
+  },
+  "restartExt": {
+    "message": "Reiniciar"
+  },
+  "errQueueFull": {
+    "message": "A fila está cheia."
+  },
+  "errGone": {
+    "message": "A lista acabou de mudar. Tente de novo."
+  },
+  "errNoQueue": {
+    "message": "Esta TV não consegue reproduzir uma fila."
+  },
+  "errNotAllowed": {
+    "message": "O FlingPort pergunta na tela do computador se esta extensão pode entrar. Pressione “Permitir” lá."
+  },
+  "notAllowedTitle": {
+    "message": "Permita esta extensão"
+  },
+  "noTv": {
+    "message": "Nenhuma TV selecionada"
+  },
+  "ytAsk": {
+    "message": "Transmitir para a TV?"
+  }
+}

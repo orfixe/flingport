@@ -191,14 +191,42 @@ private extension BridgeHTTP.Request {
 
     @Test func cattArguments() {
         let film = MediaItem(src: "/nowhere/Film.mp4", subtitles: "off")
-        #expect(MediaQueue.arguments(for: film, device: "10.0.0.2", start: 125, language: "en")
-                == ["-d", "10.0.0.2", "cast", "-l", "Film", "--no-subs", "-t", "125", "/nowhere/Film.mp4"])
+        let serve = { (_: String, name: String) in "http://mac/" + name }
+        #expect(MediaQueue.arguments(for: film, device: "10.0.0.2", start: 125, language: "en", serve: serve)
+                == ["-d", "10.0.0.2", "cast", "-b", "-f", "-l", "Film", "--no-subs", "-t", "125", "http://mac/Film.mp4"])
         let web = MediaItem(src: "https://e.com/a.mp3", isWeb: true)
-        #expect(MediaQueue.arguments(for: web, device: "d", start: nil, language: "en")
+        #expect(MediaQueue.arguments(for: web, device: "d", start: nil, language: "en", serve: serve)
                 == ["-d", "d", "cast", "-b", "-f", "https://e.com/a.mp3"])
         let song = MediaItem(src: "/m/Song.mp3", title: "My song")
-        #expect(MediaQueue.arguments(for: song, device: "d", start: 0.5, language: "en")
-                == ["-d", "d", "cast", "--no-subs", "-l", "My song", "/m/Song.mp3"])
+        #expect(MediaQueue.arguments(for: song, device: "d", start: 0.5, language: "en", serve: serve)
+                == ["-d", "d", "cast", "-b", "-f", "--no-subs", "-l", "My song", "http://mac/Song.mp3"])
+    }
+
+    /// catt would serve a path to the whole network: it gets none, whatever is cast.
+    @Test func cattNeverGetsAPathOfThisMac() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("fling-cast-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        func file(_ name: String, _ text: String = "x") throws -> String {
+            let u = dir.appendingPathComponent(name)
+            try Data(text.utf8).write(to: u)
+            return u.path
+        }
+        let srt = try file("Фильм.srt", "1\n00:00:01,000 --> 00:00:02,000\nПривет\n")
+        let film = MediaItem(src: try file("Фильм.mp4"), subtitles: srt)
+        let items = [film, MediaItem(src: try file("a.mp3")), MediaItem(src: try file("b.jpg")), MediaItem(src: try file("c.unknown"))]
+        for item in items {
+            let args = try #require(MediaQueue.arguments(for: item, device: "d", start: 9, language: "ru") { _, name in "http://mac/" + name })
+            #expect(!args.contains { $0.contains(dir.path) || $0.hasPrefix("/") }, "\(args)")
+            #expect(args.last?.hasPrefix("http://mac/") == true)
+        }
+        let args = try #require(MediaQueue.arguments(for: film, device: "d", start: nil, language: "ru") { _, name in "http://mac/" + name })
+        let s = try #require(args.firstIndex(of: "-s"))
+        #expect(args[s + 1] == "http://mac/subs.vtt")
+        #expect(MediaQueue.arguments(for: items[2], device: "d", start: 9, language: "en") { _, name in name }?.contains("-b") == false,
+                "a picture: catt goes at once")
+        struct Unreadable: Error {}
+        #expect(throws: Unreadable.self) { try MediaQueue.arguments(for: film, device: "d", start: nil, language: "en") { _, _ in throw Unreadable() } }
     }
 }
 

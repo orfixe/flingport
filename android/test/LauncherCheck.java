@@ -51,6 +51,16 @@ public final class LauncherCheck {
                 }
                 assert found : name;
                 extra++;
+                for (String mode : new String[]{"Light", "Dark"}) {     // a theme chosen in FlingPort
+                    boolean own = false;
+                    for (int i = 0; i < all.getLength(); i++) {
+                        var style = (Element) all.item(i);
+                        if ((name + "." + mode).equals(style.getAttribute("name")))
+                            own = ("@color/page_" + mode.toLowerCase(java.util.Locale.ROOT)).equals(style.getTextContent().trim());
+                    }
+                    assert own : name + "." + mode;
+                    extra++;
+                }
             }
         }
         System.out.println("CHECKS LauncherCheck " + (aliases.getLength() + 2 + extra) + " 0");

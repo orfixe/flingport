@@ -36,8 +36,21 @@ protocol libraries. The class that does the work is in brackets.
   (`Lan`, `Network.bindSocket`), so mobile data or a full VPN doesn't take it away. This covers
   the TCP, TLS, UDP and HTTP connections to TVs.
 - It is not bound when a VPN itself routes that home network, and never for 100.64.0.0/10.
-- When the VPN refuses (`EPERM`), the ordinary route is used; only if the TV then doesn't answer does the
-  app say that the VPN doesn't let it into the home network.
+- When the VPN refuses (`EPERM`), the ordinary route is used.
+- A TV that doesn't answer gets a reason from the phone's own networks alone (`LanRule.whySilent`); nothing is
+  sent for it:
+
+  | The phone | The app says |
+  | --- | --- |
+  | has no Wi‑Fi or cable network | turn Wi‑Fi on |
+  | is in another network than the TV | put both on one router |
+  | is in the TV's network, but a VPN refuses the bound connection or routes that network itself | the TV is off or a VPN is in the way |
+  | is in the TV's network, and the check went out by it | the TV is off or asleep |
+
+  The VPN alone is never blamed: that takes proof that the TV is there, and since Android 10 an app can't read
+  the neighbour table. For a name, a 100.64.0.0/10 address or a TV reached through a VPN no reason is given.
+- News of the network (`NetWatch`, `NetNews`): another default network, or none, clears the misses counted so far
+  and checks the TV again; a change of what the same network can do only checks; a change of signal does nothing.
 
 ## Staying connected
 
@@ -136,5 +149,5 @@ protocol libraries. The class that does the work is in brackets.
 - The PC picks the route itself on its side; the app relies on Android's `bindSocket`.
 - Only on the PC: Kodi and DLNA renderers as remotes, Miracast, the Bluetooth remote.
 - Only in the app: infrared, the home-screen remote, the phone's own sound played on the TV.
-- Both read the UPnP volume range. The app also pings Samsung and LG; the PC's WebSocket remotes have
-  no ping of their own.
+- Both read the UPnP volume range. Both ping Samsung and LG every 5 s and drop a link that went
+  silent, once the TV has answered a ping: the app after 12 s, the PC after 15 to 20 s.

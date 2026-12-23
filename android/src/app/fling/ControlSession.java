@@ -57,9 +57,10 @@ final class ControlSession {
     private volatile Scrcpy.Session session;
     private volatile String host;
     private String error;
-    private int port, gen;
+    private int port;
+    private volatile int gen;
     private boolean wanted, connecting;
-    private long failedAt = -RETRY_MS;
+    private long failedAt = -RETRY_MS, upAt;
 
     private ControlSession(Context ctx) { this.ctx = ctx.getApplicationContext(); }
 
@@ -113,23 +114,29 @@ final class ControlSession {
 
     /** Tries again after an error. */
     void retry() { if (wanted && session == null && !connecting) connect(); }
+    /** The same, asked for by the person: the TV may show "Allow debugging?" again. */
+    void retryAsking() { ask = true; retry(); ask = false; }
+    private boolean ask;
 
     private void connect() {
         final int g = ++gen;
         final String hh = host;
         final int pp = port;
+        final boolean asked = ask;
         connecting = true;
         error = null;
         tell(false, null);
         io.execute(() -> {
+            if (g != gen) return;                                  // another TV meanwhile: it doesn't wait for this one to time out
             Scrcpy.Session s = null;
             String err = null;
             try {
                 Scrcpy.Options o = new Scrcpy.Options();
                 o.video = false;
+                o.ask = asked;
                 s = Scrcpy.open(ctx, hh, pp, o);
             } catch (Exception e) {
-                err = Scrcpy.message(e);
+                err = Scrcpy.message(e, hh, pp, false);
             }
             final Scrcpy.Session ok = s;
             final String why = err;
@@ -139,10 +146,31 @@ final class ControlSession {
                 session = ok;
                 error = why;
                 if (ok == null) failedAt = SystemClock.elapsedRealtime();
-                else for (byte[][][] d : plugged.values()) for (byte[] m : d[0]) send(m);   // the devices plug in
+                else {
+                    upAt = SystemClock.elapsedRealtime();
+                    ok.whenLost(() -> h.post(() -> lost(ok)));
+                    for (byte[][][] d : plugged.values()) for (byte[] m : d[0]) send(m);   // the devices plug in
+                }
                 tell(ok != null, why);
             });
         });
+    }
+
+    /** Whoever holds it found that the TV answers no more, though nothing was closed (its plug, the Wi‑Fi). */
+    void silent() { Scrcpy.Session s = session; if (s != null) lost(s); }
+
+    /** The channel ended by itself (the TV went off, its server stopped) or a write failed: connect
+     *  again. One that didn't live 3 s would end the same way: that is an error to show. */
+    private void lost(Scrcpy.Session s) {
+        if (session != s) return;
+        session = null;
+        closeQuietly(s);
+        if (!wanted) return;
+        if (holders.isEmpty()) { close(); return; }                // the few seconds nobody needs it
+        if (SystemClock.elapsedRealtime() - upAt > 3000) { connect(); return; }
+        failedAt = SystemClock.elapsedRealtime();
+        error = L.t("Связь с ТВ прервалась.");
+        tell(false, error);
     }
 
     private void tell(boolean ready, String err) {
@@ -175,14 +203,7 @@ final class ControlSession {
         if (s == null) return;
         io.execute(() -> {
             try { s.control(msg); }
-            catch (Exception e) {
-                h.post(() -> {
-                    if (session != s) return;
-                    session = null;
-                    closeQuietly(s);
-                    if (wanted) connect();
-                });
-            }
+            catch (Exception e) { h.post(() -> lost(s)); }
         });
     }
 
@@ -195,12 +216,7 @@ final class ControlSession {
         AdbLink.Stream st;
         try { st = s.open("shell:" + command, Math.min(timeoutMs, 5000)); }
         catch (IOException e) {                                    // the link is gone: nothing ran; reconnect
-            h.post(() -> {
-                if (session != s) return;
-                session = null;
-                closeQuietly(s);
-                if (wanted) connect();
-            });
+            h.post(() -> lost(s));
             return null;
         }
         Runnable cut = st::close;                                  // a command that hangs ends at the deadline

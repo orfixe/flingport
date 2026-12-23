@@ -207,6 +207,52 @@ public enum TVHTTP {
     /// For the calls that take a session of their own.
     public static let session = URLSession(configuration: configuration(8))
 
+    /// The longest real ones, lists of apps, are far below a megabyte.
+    static let maxAnswer = 8 << 20
+
+    /// Reads one answer piece by piece and hangs up once it is too long: `session.data(for:)` would take all that comes.
+    /// No redirects. One for each session, one request in it. (An answer that doesn't say its kind the system holds back
+    /// while it guesses; that one ends with the time limit.)
+    class Taker: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+        private let lock = NSLock()
+        private var cont: CheckedContinuation<(Data, URLResponse), Error>?
+        private var got = Data()
+        private var tooLong = false
+        private var early: Error?
+
+        func take(_ req: URLRequest, _ session: URLSession) async throws -> (Data, URLResponse) {
+            let task = session.dataTask(with: req)
+            return try await withTaskCancellationHandler {
+                try await withCheckedThrowingContinuation { c in
+                    // given up before it was asked: its end may have come already, and comes once
+                    if let e = lock.withLock({ () -> Error? in if early == nil { cont = c }; return early }) { c.resume(throwing: e); return }
+                    task.resume()
+                }
+            } onCancel: { task.cancel() }
+        }
+
+        func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+            lock.withLock {
+                if got.count + data.count > TVHTTP.maxAnswer { tooLong = true; got = Data() }
+                if tooLong { dataTask.cancel() } else { got.append(data) }
+            }
+        }
+        func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+            lock.withLock {
+                defer { cont = nil }
+                if cont == nil { early = error ?? URLError(.cancelled) }
+                if tooLong { cont?.resume(throwing: URLError(.dataLengthExceedsMaximum)) }
+                else if let error { cont?.resume(throwing: error) }
+                else if let r = task.response { cont?.resume(returning: (got, r)) }
+                else { cont?.resume(throwing: URLError(.badServerResponse)) }
+            }
+        }
+        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                        newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+            completionHandler(nil)
+        }
+    }
+
     static func configuration(_ timeout: TimeInterval) -> URLSessionConfiguration {
         let cfg = URLSessionConfiguration.ephemeral
         cfg.timeoutIntervalForRequest = timeout
@@ -219,9 +265,10 @@ public enum TVHTTP {
         if let url = req.url, url.scheme == "http", let host = url.host, TVReachability.tunnelled(host) {
             do { return try await direct(req, host: host, timeout: timeout) } catch is NotConnected {}   // nothing was sent
         }
-        let session = URLSession(configuration: configuration(timeout), delegate: NoRedirect(), delegateQueue: nil)
+        let taker = Taker()
+        let session = URLSession(configuration: configuration(timeout), delegate: taker, delegateQueue: nil)
         defer { session.finishTasksAndInvalidate() }
-        let (data, resp) = try await session.data(for: req)
+        let (data, resp) = try await taker.take(req, session)
         guard let http = resp as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         return (data, http)
     }
@@ -237,15 +284,16 @@ public enum TVHTTP {
         if TVReachability.tunnelled(host) {
             do { return try await direct(req, host: host, timeout: timeout, ownCertificate: true) } catch is NotConnected {}
         }
-        let session = URLSession(configuration: configuration(timeout), delegate: TrustTV(host: host), delegateQueue: nil)
+        let taker = TrustTV(host: host)
+        let session = URLSession(configuration: configuration(timeout), delegate: taker, delegateQueue: nil)
         defer { session.finishTasksAndInvalidate() }
-        let (data, resp) = try await session.data(for: req)
+        let (data, resp) = try await taker.take(req, session)
         guard let http = resp as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         return (data, http)
     }
 
     /// Takes the TV's own certificate for its own address only; no redirects.
-    private final class TrustTV: NSObject, URLSessionTaskDelegate {
+    private final class TrustTV: Taker, @unchecked Sendable {
         let host: String
         init(host: String) { self.host = host }
         func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge,
@@ -257,20 +305,10 @@ public enum TVHTTP {
                 completionHandler(.performDefaultHandling, nil)
             }
         }
-        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
-                        newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
-            completionHandler(nil)
-        }
     }
 
     private struct NotConnected: Error {}
 
-    private final class NoRedirect: NSObject, URLSessionTaskDelegate {
-        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
-                        newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
-            completionHandler(nil)
-        }
-    }
 
     /// One HTTP/1.1 exchange over a connection kept on the Mac's own card.
     /// `ownCertificate`: TLS with the TV's self-signed certificate taken as it is (see `data(for:timeout:trusting:)`).
@@ -315,17 +353,17 @@ public enum TVHTTP {
             headers[String(l[..<colon])] = l[l.index(after: colon)...].trimmingCharacters(in: .whitespaces)
         }
         func header(_ n: String) -> String? { headers.first { $0.key.lowercased() == n }?.value }
-        var body = Data(raw[end.upperBound...])
+        let body = Data(raw[end.upperBound...])
         if header("transfer-encoding")?.lowercased().contains("chunked") == true {
-            var out = Data()
-            while let eol = body.range(of: Data("\r\n".utf8)) {
-                let size = String(decoding: body[body.startIndex..<eol.lowerBound], as: UTF8.self).split(separator: ";").first
-                guard let n = size.flatMap({ Int($0.trimmingCharacters(in: .whitespaces), radix: 16) }), n >= 0 else { return nil }
+            var out = Data(), at = body.startIndex
+            while let eol = body.range(of: Data("\r\n".utf8), in: at..<body.endIndex) {
+                let size = String(decoding: body[at..<eol.lowerBound], as: UTF8.self).split(separator: ";").first
+                guard let n = size.flatMap({ Int($0.trimmingCharacters(in: .whitespaces), radix: 16) }), (0...maxAnswer).contains(n) else { return nil }
                 if n == 0 { return (status, headers, out) }
                 guard body.distance(from: eol.upperBound, to: body.endIndex) >= n + 2 else { break }
                 let stop = eol.upperBound + n
                 out += body[eol.upperBound..<stop]
-                body = Data(body[(stop + 2)...])
+                at = stop + 2
             }
             return whole ? (status, headers, out) : nil
         }
@@ -367,7 +405,7 @@ public enum TVHTTP {
             c.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { [self] data, _, done, error in
                 if let data { got += data }
                 if TVHTTP.parse(got, whole: false) != nil || done { end(.success(got)); return }
-                if error != nil || got.count > 8 << 20 { end(.failure(URLError(.networkConnectionLost))); return }
+                if error != nil || got.count > TVHTTP.maxAnswer { end(.failure(URLError(.networkConnectionLost))); return }
                 read()
             }
         }

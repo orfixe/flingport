@@ -59,10 +59,19 @@ import Testing
     }
 
     @Test func helperInstallOutcomes() {
+        func after(_ output: String) -> TVHelperInstall.Next {          // what adb printed, through the real reading of it
+            struct Says: ProcessRunning {
+                let out: String
+                func run(_ executable: String, _ args: [String], timeout: TimeInterval) throws -> ProcessResult { ProcessResult(exitCode: 1, stdout: "", stderr: out) }
+            }
+            return TVHelperInstall.next(after: ADBClient(executable: "/fake/adb", runner: Says(out: output), store: MemoryADBPortStore(), probe: { _, _ in true })
+                .installing(ip: "192.0.2.20", apks: ["a.apk"]))
+        }
         #expect(TVHelperInstall.next(after: nil) == .done)
-        #expect(TVHelperInstall.next(after: "Failure [INSTALL_FAILED_VERSION_DOWNGRADE]") == .done)
-        #expect(TVHelperInstall.next(after: "Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Package app.fling.keyboard signatures do not match]") == .replace)
-        #expect(TVHelperInstall.next(after: "Existing package signatures do not match newer version") == .replace)
-        #expect(TVHelperInstall.next(after: "Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE]") == .fail)
+        #expect(after("Failure [INSTALL_FAILED_VERSION_DOWNGRADE]") == .done)
+        #expect(after("Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Package app.fling.tv signatures do not match]") == .replace)
+        #expect(after("Existing package signatures do not match newer version") == .fail, "only Android's own code takes an app away")
+        #expect(after("Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE]") == .fail)
+        #expect(after("error: device offline") == .fail)
     }
 }

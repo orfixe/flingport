@@ -270,7 +270,8 @@ struct VolumePlate: View {
             HStack(spacing: 8) {
                 if let v = bar { LevelBar(level: e.state?.muted == true ? 0 : v, russian: e.russian) }
                 Text(e.state?.level ?? "…").font(.callout.weight(.semibold)).monospacedDigit()
-                    .lineLimit(1).minimumScaleFactor(0.7).frame(minWidth: bar == nil ? 0 : 42)
+                    .lineLimit(e.state?.muted == true && !wide ? 2 : 1).multilineTextAlignment(.center)     // «Без звука»
+                    .minimumScaleFactor(0.7).frame(minWidth: bar == nil ? 0 : 42)
             }
             .frame(maxWidth: wide ? .infinity : 48)
             Key.of("vol_up", e.russian, bare: true).frame(maxWidth: wide ? 52 : .infinity)
@@ -327,7 +328,7 @@ struct SmallLook: View {
     let e: Entry
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {      // «приложении» needs 64 points of the narrowest widget
                 Key.of("power", e.russian).round()
                 Text(said ?? "").font(.caption.weight(.medium)).foregroundStyle(.secondary)
                     .lineLimit(3).minimumScaleFactor(0.7)

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
-"""The TV behind an Android TV box: its own volume (0–100), not the box's 15 steps.
+"""The TV's own volume (0–100): of the TV behind an Android TV box (not the box's 15 steps), and of
+a TV chosen itself (a Samsung, an LG, …) whose backend below reads its level.
 
 A box (Xiaomi Mi TV Stick and the like) plugged into a TV keeps its own volume at the top
 and the TV does the real volume. Which TV it is, the box's HDMI-CEC tells: the TV's vendor id
@@ -28,6 +29,9 @@ Viera, Sony and other UPnP renderers…). Then, by kind:
 Which TV: chosen in Settings → Remote ("The TV behind the box"), or automatically — the TVs
 FlingPort knows of the CEC's kind (plus, for UPnP / unknown makers, the media renderers in the
 box's /24) and exactly one of them answers.
+
+A TV chosen itself (TvAudio.direct): the same reading, polling and setting. Only its keys go another
+way, over the remote the panel already holds to it (fling_samsung.Hub), never a second connection.
 """
 from __future__ import annotations
 
@@ -36,6 +40,7 @@ import re
 import threading
 import time
 import urllib.request
+import weakref
 
 from PyQt6.QtCore import QObject, QTimer
 
@@ -58,6 +63,8 @@ _HOLD_DELAY_MS = 280
 _HOLD_SHARE = 0.85
 _SETTLE_MS = 450
 _POLL_MS = 2500               # the level while the panel is open
+_BACK_OFF = 10.0              # s between looks at a chosen TV that has not answered twice running
+_KEY_READ_MS = 450            # a volume key went out: the level is read this much later
 _STALE = 12.0                 # s: a level older than this no longer counts
 _ASK = 6.0                    # s: how long the panel waits for the TV's level before the box's is shown
 _SHOWN = 600.0                # s: the slider stays with the last level this long (the panel opens at
@@ -86,15 +93,16 @@ def set_volume_direct(ip: str, level: int) -> bool:
         return False
 
 
-def read_volume(ip: str) -> tuple[int, bool]:
-    """(level 0–100, muted) as the TV reports it. Raises when the TV doesn't answer."""
+def read_volume(ip: str) -> tuple[int, bool | None]:
+    """(level 0–100, muted) as the TV reports it; muted None: it told the level only. Raises when
+    the TV doesn't answer."""
     m = re.search(r"<CurrentVolume>(\d+)<", _soap(ip, "GetVolume"))
     if not m:
         raise OSError("no volume in the answer")
-    muted = False
+    muted = None                          # one lost answer is not "the sound is on"
     try:
         mm = re.search(r"<CurrentMute>(\d)<", _soap(ip, "GetMute"))
-        muted = bool(mm and mm.group(1) == "1")
+        muted = mm.group(1) == "1" if mm else None
     except OSError:
         pass
     return max(0, min(100, int(m.group(1)))), muted
@@ -147,7 +155,7 @@ def find_allowed_samsungs(tokens: dict, near_ip: str) -> list[dict]:
     """Samsung TVs on the network that already allowed FlingPort (a token by MAC or IP): SSDP
     first, then the ARP table for the tokens' MACs, then the Samsung port in the box's /24."""
     def allowed(tv):
-        return bool(tv and KV.fetch(tokens, tv))
+        return bool(tv and KV.knows(tokens, tv))          # its key may wait for a new "Allow": _on_remote says so
     found = [tv for tv in SV.discover(3.0) if allowed(tv)]
     if found:
         return found
@@ -262,7 +270,9 @@ def known_tvs(devices, conf: dict) -> list[dict]:
         if not ip or ip in seen:
             continue
         if kind == "samsung":
-            if not KV.fetch(tokens, d):
+            # by its own word about itself: enough to read the level and offer the keys. Its token goes
+            # out only where it belongs (fling_tvtrust); elsewhere the first press makes the TV ask
+            if not KV.knows(tokens, d):
                 continue
         elif kind == "webos":
             if not KV.fetch(keys, d):
@@ -450,7 +460,15 @@ class TvAudio(QObject):
         self.want: int | None = None          # where the slider asked the TV to go
         self._gen = 0                         # bumped when another box is chosen (switched)
         self._read_at = 0.0
+        self._set_at = 0.0                    # the TV took a level: a read begun before that is older
         self._miss_at = 0.0                   # the last read the TV didn't answer
+        self._misses = 0                      # reads without an answer in a row
+        self._windows = weakref.WeakSet()     # windows beside the panel that show the level (watch)
+        self._held_key = None                 # (remote, key) held down by a walk
+        self._after_key = QTimer(self)        # one read for a run of key presses
+        self._after_key.setSingleShot(True)
+        self._after_key.setInterval(_KEY_READ_MS)
+        self._after_key.timeout.connect(self._read_after_key)
         self._ask_at = time.monotonic()       # the panel opened or another box was chosen
         self._new_at = self._ask_at           # another box was chosen (or FlingPort started)
         self._tv: dict | None = None          # the TV the level belongs to
@@ -563,6 +581,20 @@ class TvAudio(QObject):
         d = self.s.device
         return d if d and not SV.is_sv(d) else None
 
+    def direct(self) -> dict | None:
+        """The chosen TV itself, when it is one FlingPort drives without a box and its level can be
+        read. A Samsung only once it allowed FlingPort: before that nothing is asked of it."""
+        d = self.s.device
+        if not d or not SV.is_sv(d):
+            return None
+        kind = d.get("kind") or "samsung"
+        be = backend(kind)
+        if be is None or not be.can_read or not d.get("ip"):
+            return None
+        if kind == "samsung" and not self.s.sv.ready and not self._has_token(d):
+            return None
+        return dict(d, kind=kind)
+
     def _pref(self):
         import fling_remote as R
         box = self._box()
@@ -590,10 +622,11 @@ class TvAudio(QObject):
         self.s.changed.emit()
 
     def tv(self) -> dict | None:
-        """The Samsung TV this box is plugged into, if FlingPort knows it."""
+        """The TV whose volume this is: the one the box is plugged into, if FlingPort knows it,
+        or the chosen TV itself."""
         box = self._box()
         if not box:
-            return None
+            return self.direct()
         pref = self._pref()
         if pref in ("off", "cec"):
             return None
@@ -624,6 +657,9 @@ class TvAudio(QObject):
     def asking(self) -> bool:
         """Whose volume to show isn't known yet: the TV behind the box is being asked. The box's
         own level (mostly its top, "100 %") would be wrong for these seconds, so none is shown."""
+        t = self.direct()
+        if t:
+            return self._answer_due(t) and not self.active()
         box = self._box()
         if not box or self._pref() in ("off", "cec"):
             return False
@@ -640,23 +676,52 @@ class TvAudio(QObject):
         return vendor is not None and vendor_kind(vendor) in (None, "upnp") and ip not in self._scanned
 
     def opened(self):
-        """The panel is on screen: ask the TV now, not at the next tick."""
+        """The panel is on screen (or a scene needs the level): ask the TV now, not at the next tick."""
         self._ask_at = time.monotonic()
-        self._tick()
+        self._tick(ask=True)
         QTimer.singleShot(int(_ASK * 1000) + 100, self.s.changed.emit)    # no answer: the box's volume
+
+    def watch(self, window):
+        """Another window that shows the level (the pinned remote, LIVE) is on screen: the level is
+        kept fresh for it too, by the same one timer. Called from its showEvent."""
+        self._windows.add(window)
+        self.opened()
+
+    def _shown(self) -> bool:
+        """A window that shows the level is open."""
+        visible = getattr(self.s, "panel_visible", None)
+        if visible and visible():
+            return True
+        for w in list(self._windows):
+            try:
+                if w.isVisible() and not w.isMinimized():
+                    return True
+            except RuntimeError:              # Qt has deleted it
+                self._windows.discard(w)
+        return False
 
     def volume(self) -> dict:
         return {"level": self.level or 0, "max": 100, "muted": self.muted, "tv": (self._tv or {}).get("name")}
 
     def _reset(self):
-        self.level, self.want, self._tv = None, None, None
+        self.level, self.want, self._tv, self.muted = None, None, None, False
         self._stepping = False
 
     def switched(self):
-        """Another box was chosen: levels, waiting keys and half-done walks are the last one's."""
+        """Another TV was chosen: levels, waiting keys and half-done walks are the last one's. Also
+        between a box and the very TV it sits on: the level is asked anew, not carried over."""
+        self._let_go()                        # before its link closes: the TV must not go on by itself
         self._gen += 1
+        self._reading = False                 # a read still out is the last TV's: its answer is dropped
+        self._after_key.stop()
+        self._misses = 0
+        if self.remote.state != "off" and self._box() is None:
+            self.remote.close()               # the panel's own link to this TV is enough
+            self._warm_at = -1e9              # back on the box it connects again at once
         self._reset()
         self._ask_at = self._new_at = time.monotonic()
+        gen = self._gen                       # chosen in an open panel: asked at once, not at the next tick
+        QTimer.singleShot(0, lambda: gen == self._gen and self.direct() and self._tick())
         QTimer.singleShot(int(_ASK * 1000) + 100, self.s.changed.emit)
         self._pending = []
         self._box_timer.stop()
@@ -668,7 +733,7 @@ class TvAudio(QObject):
         if self.want is not None:
             self.set_level(self.want)
 
-    def _tick(self):
+    def _tick(self, ask=False):
         box = self._box()
         if box and self.s.adb_ok():
             self._probe_cec(box.get("ip") or "")
@@ -685,17 +750,24 @@ class TvAudio(QObject):
                 self._reset()
                 self.s.changed.emit()
             return
-        visible = getattr(self.s, "panel_visible", None)
+        shown = self._shown()
         be = backend(t["kind"])
         if be is None or not be.can_read:
             # a TV that takes keys but tells no level (Roku): only the box's own slider to read
-            if box and visible and visible() and self.s.adb_ok() and self.box_want is None \
+            if box and shown and self.s.adb_ok() and self.box_want is None \
                     and time.monotonic() - self._box_at > 8:
                 self._read_box(box.get("ip") or "")
             return
+        if not box:
+            # chosen itself: asked while a window shows it, when asked for, and never otherwise. One
+            # that keeps silent (off, or its volume isn't told) is asked less often.
+            quiet = self.level is None and self._misses > 1 and time.monotonic() - self._miss_at < _BACK_OFF
+            if ask or (shown and not quiet):
+                self._read(t)
+            return
         # the panel closed and the TV not answering (off): a look every 30 s, not every 2.5 s
         unknown = self.level is None and time.monotonic() - self._miss_at > 30
-        if self._stepping or unknown or (visible and visible()):
+        if self._stepping or unknown or shown:
             self._read(t)
             # the box's own volume rarely changes (FlingPort updates it when it sets it): an ADB
             # read every 8 s, not on every 2.5 s tick (each read is an `adb shell` on the box)
@@ -704,7 +776,7 @@ class TvAudio(QObject):
         # The panel is open: have the TV's remote channel ready before the first press (the
         # TV can take seconds to answer). Only for a TV that already allowed FlingPort — never a
         # new "Allow?" on its screen — and not more often than every 30 s.
-        if visible and visible() and self.level is not None and self.remote.state in ("off", "error") \
+        if shown and self.level is not None and self.remote.state in ("off", "error") \
                 and t["kind"] == "samsung" and self._has_token(t) and time.monotonic() - getattr(self, "_warm_at", -1e9) > 30:
             self._warm_at = time.monotonic()
             self._ensure_remote(t)
@@ -715,8 +787,8 @@ class TvAudio(QObject):
     def box_volume(self) -> dict | None:
         """{"level", "max"} of the box itself: over ADB (the music stream), else what the box
         reports over the remote session. None while the box forwards its volume keys to the TV
-        over CEC: its keys move the TV then, not the box."""
-        if self.cec_on():
+        over CEC: its keys move the TV then, not the box; and when no box is chosen."""
+        if not self._box() or self.cec_on():
             return None
         if self.box_level is not None and self.box_max and time.monotonic() - self._box_at < _SHOWN:
             return {"level": self.box_level, "max": self.box_max}
@@ -828,7 +900,7 @@ class TvAudio(QObject):
             added = False
             for tv in res:
                 ip, mac = tv.get("ip") or "", tv.get("mac") or ""
-                if not ip or not KV.fetch(tokens, tv):
+                if not ip or not KV.knows(tokens, tv):
                     continue                  # never allowed FlingPort: it would ask "Allow?" — not now
                 old = next((x for x in tvs if (mac and x.get("mac") == mac) or x.get("ip") == ip), None)
                 if old is None:
@@ -915,24 +987,36 @@ class TvAudio(QObject):
         self.bridge.run(work, done)
 
     def _read(self, t, then=None):
+        gen, began = self._gen, time.monotonic()
         if self._reading:
             if then:                              # a poll is out: ask again right after it
-                QTimer.singleShot(150, lambda: self._read(t, then))
+                QTimer.singleShot(150, lambda: gen == self._gen and self._read(t, then))
             return
         self._reading = True
         ip = t["ip"]
 
         def done(res):
+            if gen != self._gen:                  # another TV was chosen meanwhile
+                return
             self._reading = False
             if isinstance(res, Exception):
+                asked = self.asking()
                 self._miss_at = time.monotonic()
+                self._misses += 1
+                if asked:
+                    self.s.changed.emit()        # "…" ends now, not when the wait is over
                 if self._tv and self._tv["ip"] == ip and time.monotonic() - self._read_at > _STALE:
                     self.level = None             # the TV is off / away: back to the box's volume
                     self.s.changed.emit()
                 if then:
                     then(None)
                 return
+            self._misses = 0
             level, muted = res
+            if self._set_at > began and not then:
+                return                            # the TV was set meanwhile: this is the level before that
+            if muted is None:                     # it told the level only: the mute stays as last told
+                muted = bool(self._tv and self._tv["ip"] == ip and self.muted)
             changed = (level, muted) != (self.level, self.muted) or not self._tv or self._tv["ip"] != ip
             self._tv, self.level, self.muted, self._read_at = t, level, muted, time.monotonic()
             if changed:
@@ -949,6 +1033,26 @@ class TvAudio(QObject):
         if not r:
             raise OSError("no volume in the answer")
         return max(0, min(100, int(r[0]))), bool(r[1])
+
+    def pressed(self):
+        """A volume key went to the chosen TV over its own remote: read what it did."""
+        if not self.direct():
+            return
+        self.want, self._stepping = None, False
+        if not self._after_key.isActive():
+            self._after_key.start()
+
+    def _read_after_key(self):
+        t = self.direct()
+        if t:
+            self._read(t, lambda _level: None)
+
+    def keys_busy(self) -> bool:
+        """Volume keys pressed before are still on their way (a slow TV, a link coming back): a held
+        key adds none, or they would all land after it is let go."""
+        if SV.is_sv(self.s.device):
+            return self.s.sv.keys_busy()
+        return bool(self._pending) or bool(self._q is not None and self._q.qsize())
 
     def _scan(self, near):
         """Media renderers in the box's /24 whose volume answers (Sony and other makers with
@@ -1049,6 +1153,8 @@ class TvAudio(QObject):
             level, target = res if isinstance(res, tuple) else (None, None)
             if isinstance(level, int):
                 self._tv, self.level, self._read_at = t, level, time.monotonic()
+                self._set_at = self._read_at
+                self._unmuted(t)
             if self.want is not None and target is not None and self.want != target:
                 self._net_set(t, self.want)       # the slider moved on after the walk ended
                 return
@@ -1056,8 +1162,27 @@ class TvAudio(QObject):
             self.s.changed.emit()
         self._serial(lambda: walk(be, t, conf, lambda: self.want if gen == self._gen else None), done)
 
+    def _unmuted(self, t):
+        """The level was set on a muted TV: most turn the sound on with it. Ask, don't guess."""
+        if self.muted:
+            QTimer.singleShot(300, lambda gen=self._gen: gen == self._gen and self._read(t, lambda _level: None))
+
+    def _link(self):
+        """The Samsung remote the keys go over: the panel's own for the chosen TV itself."""
+        return self.remote if self._box() else self.s.sv.samsung
+
+    def _let_go(self):
+        """The key a walk holds down is let go."""
+        held, self._held_key = self._held_key, None
+        if held:
+            held[0].key(held[1], "Release")
+
     def _ensure_remote(self, t) -> bool:
-        r = self.remote
+        r = self._link()
+        if r is not self.remote:                  # the chosen TV's: Hub connects it, by its own rules
+            if r.state != "ready":
+                self.s.sv.link_up()
+            return r.state == "ready"
         if r.state == "ready" and r.tv and r.tv.get("ip") == t["ip"]:
             return True
         if r.state not in ("connecting", "waiting") or not r.tv or r.tv.get("ip") != t["ip"]:
@@ -1074,7 +1199,7 @@ class TvAudio(QObject):
             if keys:
                 QTimer.singleShot(500, lambda: self._tv and self._read(self._tv))
         elif st == "waiting":
-            self.s._set(last_error="Нажмите «Разрешить» на экране ТВ")
+            self.s._set(last_error=SV.AGAIN if getattr(self.remote, "again", False) is True else "Нажмите «Разрешить» на экране ТВ")
         elif st == "error" and self._pending and not getattr(self, "_retried", False) and self._tv:
             # The TV's remote channel times out now and then (several clients on it, a busy
             # TV while a video plays): try once more and keep the presses.
@@ -1090,7 +1215,7 @@ class TvAudio(QObject):
         """Volume − / + / mute for the TV behind the box. False: not for us (use the box)."""
         name = _KEYS.get(int(code))
         t = self.tv()
-        if not name or not t:
+        if not name or not t or not self._box():
             return False                      # CEC forwarding: the box passes them on itself
         if t["kind"] != "samsung":
             return self._net_key(t, code)
@@ -1138,8 +1263,10 @@ class TvAudio(QObject):
                 self._catch_up()
                 return
             if ok is True:
-                self.level, self._read_at = want, time.monotonic()
-                if self.want == want:
+                self._tv, self.level, self._read_at = t, want, time.monotonic()
+                self._set_at = self._read_at
+                self._unmuted(t)
+                if self.want in (want, None):   # None: a key was pressed meanwhile, its read follows
                     self.want = None
                     self.s.changed.emit()
                 else:                           # the slider moved on meanwhile
@@ -1159,7 +1286,7 @@ class TvAudio(QObject):
             return
         if not self._ensure_remote(t):
             self._steps_left -= 1
-            if self._steps_left <= 0 or self.remote.state in ("denied", "error"):
+            if self._steps_left <= 0 or self._link().state in ("denied", "error"):
                 self._stepping, self.want = False, None
                 self.s.changed.emit()
                 return
@@ -1180,7 +1307,8 @@ class TvAudio(QObject):
                 # a big move: hold the key like on the TV's own remote — the TV repeats it at its
                 # own pace (~18 steps/s on a Samsung TV (2018) vs ~3/s for single presses, which it drops
                 # when faster) — for about 85 % of the way, then exact presses with read-back
-                self.remote.key(code, "Press")
+                self._link().key(code, "Press")
+                self._held_key = (self._link(), code)
                 t0, up = time.monotonic(), code == "KEY_VOLUP"
 
                 def held():
@@ -1191,10 +1319,10 @@ class TvAudio(QObject):
                     if way > 0 and left > 0:
                         QTimer.singleShot(int(min(100, left)) + 1, held)
                         return
-                    self.remote.key(code, "Release")
+                    self._let_go()
                     QTimer.singleShot(_SETTLE_MS, lambda: self._step(t, gen))
                 held()
                 return
-            self.remote.key(code)
+            self._link().key(code)
             QTimer.singleShot(_STEP_MS, lambda: self._step(t, gen))
         self._read(t, got)

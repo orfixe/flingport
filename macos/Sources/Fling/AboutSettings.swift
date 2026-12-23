@@ -116,7 +116,7 @@ struct AboutSettings: View {
         }
         var repo = AttributedString("github.com/tatianathevisionary/fling")
         repo.link = URL(string: "https://github.com/tatianathevisionary/fling")
-        return text + AttributedString(" · ") + repo
+        return text + AttributedString(Lang.current == "ar" ? " \u{200F}· " : " · ") + repo        // between two Latin names it stood on the wrong side
     }
 }
 

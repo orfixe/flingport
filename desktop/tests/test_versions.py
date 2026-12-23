@@ -48,6 +48,14 @@ class Versions(unittest.TestCase):
             self.assertTrue(read("android", "fastlane", "metadata", "android", lang, "changelogs", code + ".txt")
                             .startswith(self.version))
 
+    def test_qt_still_runs_on_the_windows_the_setup_accepts(self):
+        # Qt 6.12 is the last with Windows 10 (doc.qt.io/qt-6.12/windows.html). The build takes the newest
+        # Qt it may, so without the cap the first setup after 6.13 would install there and not start.
+        # Dropping Windows 10 = MinVersion in fling.iss, the README and this cap together.
+        if int(find(r"^MinVersion=10\.0\.(\d+)", "windows", "fling.iss")) < 22000:
+            for package in ("PyQt6", "PyQt6-Qt6"):
+                self.assertRegex(read("windows", "requirements.txt"), rf"(?m)^{package}(>=[\d.]+,)?<6\.13$")
+
 
 if __name__ == "__main__":
     unittest.main()

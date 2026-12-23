@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: BSL-1.0 */
-.fw { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 6px 2px; text-align: left; }
+.fw { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 6px 2px; text-align: start; }
 .fw-select { font: inherit; font-size: 14px; padding: 6px 8px; border-radius: 8px; color: var(--color-text-bright);
              background: color-mix(in srgb, var(--color-text) 10%, transparent); border: 1px solid color-mix(in srgb, var(--color-text) 18%, transparent); }
 .fw-check { display: flex; align-items: center; gap: 4px; color: var(--color-text); cursor: pointer; }
@@ -19,7 +19,7 @@
 .fw-more .fw-link:only-child { margin: 0 auto; }
 .fw-name { font-size: 16px; font-weight: 600; text-align: center; word-break: break-word; }
 .fw .dimmed.xsmall { text-align: center; }
-.fw-check, .fw > .dimmed.xsmall.fw-note:first-of-type { text-align: left; }
+.fw-check, .fw > .dimmed.xsmall.fw-note:first-of-type { text-align: start; }
 .fw-pass { text-align: center; }
 .fw-secret { font-family: ui-monospace, Menlo, monospace; user-select: all; word-break: break-all; }
 .fw-dots { letter-spacing: 2px; color: var(--color-text-dimmed); }

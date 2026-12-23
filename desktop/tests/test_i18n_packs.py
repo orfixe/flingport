@@ -74,6 +74,11 @@ def ui_keys() -> set[str]:
             "Match system",
         ]
     )
+    for catalog in (DESKTOP / "mm" / "modules").glob("*.json"):        # the line about each bundled mini app
+        for m in json.loads(catalog.read_text(encoding="utf-8")).get("modules", []):
+            keys.update(m.get("desc", {}).values())
+    for words in (DESKTOP / "mm" / "modules").glob("MMM-FlingPort*/translations/en.json"):     # and what the card itself says
+        keys.update(json.loads(words.read_text(encoding="utf-8")).values())
     import fling_help as H                 # the guide: a whole English line is the key
     for windows in (False, True):
         for t in H.topics("en", windows):
@@ -228,7 +233,7 @@ class FallbackAndPrefs(unittest.TestCase):
                 bad = []
                 for value in P.get_pack(code).values():
                     for text in (value, " " + value) if value == value.strip() else (value,):
-                        again = F.tr(text)
+                        again = F.tr(text).replace("\u200b", "")      # Thai: where a line may end
                         if again != text and P.translate_ui(code, F._to_en(text)) is None:
                             bad.append((text, again))
                 self.assertEqual(bad[:5], [], code)

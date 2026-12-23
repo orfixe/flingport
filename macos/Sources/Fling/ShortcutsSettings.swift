@@ -29,14 +29,20 @@ struct ShortcutsSettings: View {
                     .font(.system(size: 11)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack {
-                    Text(Lang.isRussian ? BridgeActions.action("cast_tab")!.ru : BridgeActions.action("cast_tab")!.en)
+                    Text(title(HotkeyAction(id: "cast_tab", title: "Cast the current tab")))
                     Spacer()
                     Text(GlobalHotkey.label).font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
                 }
             }
             mediaKeysSection
             Section {
-                ForEach(list) { a in row(a) }
+                VStack(alignment: .leading, spacing: 16) {
+                    ForEach(groups, id: \.first?.id) { group in
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 112), spacing: 7, alignment: .top)], spacing: 7) {
+                            ForEach(group) { a in tile(a) }
+                        }
+                    }
+                }
             }
         }
         .formStyle(.grouped)
@@ -66,37 +72,78 @@ struct ShortcutsSettings: View {
     }
 
     /// The bridge's own words for its actions (the same as the PC's, and /v1/actions'): the
-    /// general table would give "Up" the scene editor's «Выше».
+    /// general table would give "Up" the scene editor's «Выше», so there it is "Arrow up".
     private func title(_ a: HotkeyAction) -> String {
         if let name = a.name { return tr(a.title) + name }
-        if let b = BridgeActions.action(a.id) { return Lang.isRussian ? b.ru : b.en }
+        if let b = BridgeActions.action(a.id) {
+            if Lang.isRussian { return b.ru }
+            guard let own = ["Up": "Arrow up", "Down": "Arrow down"][b.en] else { return tr(b.en) }
+            return tr(own) == own ? b.en : tr(own)
+        }
         return tr(a.title)
     }
 
-    @ViewBuilder private func row(_ a: HotkeyAction) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack {
-                Text(title(a)).lineLimit(1)
-                Spacer()
-                Button {
-                    recording == a.id ? stop() : record(a.id)
-                } label: {
-                    Text(recording == a.id ? tr("Press keys…") : (center.bindings.combos[a.id]?.label ?? tr("Not set")))
-                        .font(.system(size: 12, weight: center.bindings.combos[a.id] == nil ? .regular : .semibold))
-                        .foregroundStyle(center.bindings.combos[a.id] == nil && recording != a.id ? .secondary : .primary)
-                        .frame(minWidth: 96)
+    /// Playback, volume, arrows, power, the app's own, then the tiles and the scenes; in the list's order.
+    private var groups: [[HotkeyAction]] {
+        func kind(_ a: HotkeyAction) -> String { BridgeActions.action(a.id)?.group ?? String(a.id.prefix { $0 != ":" }) }
+        var order: [String] = [], out: [String: [HotkeyAction]] = [:]
+        for a in list {
+            if out[kind(a)] == nil { order.append(kind(a)) }
+            out[kind(a), default: []].append(a)
+        }
+        return order.compactMap { out[$0] }
+    }
+
+    private static let symbols = [
+        "play_pause": "playpause.fill", "stop": "stop.fill", "next": "forward.end.fill", "prev": "backward.end.fill",
+        "rewind": "backward.fill", "ffwd": "forward.fill", "vol_up": "speaker.plus.fill", "vol_down": "speaker.minus.fill",
+        "mute": "speaker.slash.fill", "up": "chevron.up", "down": "chevron.down", "left": "chevron.left", "right": "chevron.right",
+        "ok": "checkmark.circle", "back": "arrow.uturn.backward", "home": "house.fill", "settings": "gearshape.fill",
+        "power": "power", "tv_on": "tv", "tv_off": "tv.slash", "open_panel": "macwindow",
+        "toggle_panel": "menubar.rectangle", "cast_tab": "airplayvideo"]
+
+    private func symbol(_ a: HotkeyAction) -> String {
+        Self.symbols[a.id] ?? (a.id.hasPrefix("launch:") ? "square.grid.2x2" : a.id.hasPrefix("scene:") ? "sparkles" : "command")
+    }
+
+    /// Press the tile, then the keys. One with a combination has it in the accent and a cross to clear it.
+    private func tile(_ a: HotkeyAction) -> some View {
+        let combo = center.bindings.combos[a.id], now = recording == a.id
+        let problem = problems[a.id] ?? (center.refused.contains(a.id) ? tr("Another app already uses this combination.") : nil)
+        let name = title(a), keys = now ? tr("Press keys…") : combo?.label ?? tr("Not set")
+        return Button { now ? stop() : record(a.id) } label: {
+            VStack(spacing: 5) {
+                Image(systemName: symbol(a)).font(.system(size: 15)).frame(height: 18).foregroundStyle(combo == nil && !now ? Color.secondary : Color.accentColor)
+                Text(name).font(.system(size: WordSize.of(name, size: 12, width: 96, least: 0.75))).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Text(keys).font(.system(size: combo == nil || now ? 10.5 : 12.5, weight: combo == nil ? .regular : .semibold))
+                    .foregroundStyle(now || combo != nil ? Color.accentColor : Color.secondary)
+                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                if let problem {
+                    Text(problem).font(.system(size: 10.5)).foregroundStyle(.orange).multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                .help(tr("Click, then press the combination"))
+            }
+            .padding(8)
+            .frame(maxWidth: .infinity, minHeight: 78, maxHeight: .infinity)
+            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.primary.opacity(0.04)))
+            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .strokeBorder(now ? Color.accentColor : Color.primary.opacity(0.1), lineWidth: now ? 2 : 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(tr("Click, then press the combination"))
+        .accessibilityLabel(name)
+        .accessibilityValue([keys, problem].compactMap { $0 }.joined(separator: ". "))
+        .overlay(alignment: .topTrailing) {
+            if combo != nil {
                 Button {
                     problems[a.id] = nil
                     _ = center.set(nil, for: a.id)
-                } label: { Image(systemName: "xmark.circle.fill") }
+                } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 13)).frame(width: 24, height: 24).contentShape(Rectangle()) }
                 .buttonStyle(.plain).foregroundStyle(.secondary)
-                .disabled(center.bindings.combos[a.id] == nil)
-                .help(tr("Reset"))
-            }
-            if let p = problems[a.id] ?? (center.refused.contains(a.id) ? tr("Another app already uses this combination.") : nil) {
-                Text(p).font(.system(size: 11)).foregroundStyle(.orange)
+                .help(tr("Reset")).accessibilityLabel(tr("Reset") + ": " + name)
             }
         }
     }

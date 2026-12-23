@@ -12,20 +12,49 @@ import Network
 /// system's usual way, exactly as before, and nothing is reported in between. Without a VPN, and for
 /// every address elsewhere (Tailscale, ZeroTier, a subnet router), only the usual way is used.
 ///
+/// An open socket is pinged at once (so that `arrived` can soon tell) and then every 5 s. A TV that has answered a ping and then says nothing to three
+/// more is gone (its Wi-Fi dropped: nothing is closed then, and keys went nowhere): the socket ends,
+/// as if the TV had closed it. A TV that never answers a ping is left alone.
+///
+/// With a `pin` (TVPin.swift) the TV must show that certificate: another one ends the socket before anything is
+/// sent, on either way, and the other way isn't tried (`otherCertificate`).
+///
 /// Used like URLSessionWebSocketTask: `resume`, `send`, one `receive` per message, `cancel`.
 /// What is sent before the socket opens goes out once it is open.
 final class TVSocket: @unchecked Sendable {
     enum Route: Equatable, Sendable { case card(String), system }
     struct Closed: Error {}
+    /// An LG's list of apps is the longest message, some hundred kB.
+    static let maxMessage = 4 << 20, maxWaiting = 2000
+
+    /// Whether the TV at the other end is still there, told from pings and what it says.
+    struct Pulse: Equatable, Sendable {
+        static let limit = 3
+        private(set) var unanswered: Int?           // pings since its last word; nil: it never answered one
+
+        mutating func answered() { unanswered = 0 }
+        mutating func spoke() { if unanswered != nil { unanswered = 0 } }
+        /// Before each ping; false: the TV is gone.
+        mutating func beat() -> Bool {
+            guard let n = unanswered else { return true }
+            guard n < Self.limit else { return false }
+            unanswered = n + 1
+            return true
+        }
+    }
 
     private let url: URL
     private let host: String
     private let card: NWInterface?
     private let cardWait: TimeInterval
+    private let beatEvery: TimeInterval
     private let onOpen: (@Sendable () -> Void)?
+    private let pin: String
     private let queue = DispatchQueue(label: "flingport.tvsocket")
 
     // on `queue`
+    private var _seenPin = ""
+    private var _otherCertificate = false
     private var bound: NWConnection?
     private var session: URLSession?
     private var task: URLSessionWebSocketTask?
@@ -35,18 +64,39 @@ final class TVSocket: @unchecked Sendable {
     private var inbox: [String] = []
     private var waiting: (@Sendable (Result<String, Error>) -> Void)?
     private var went: Route?
+    private var pulse = Pulse()
+    private var asking: [Int: @Sendable (Bool?) -> Void] = [:]       // `arrived` under way
+    private var asked = 0
+    private var pongs = 0
 
     /// The way the socket opened by (nil until it has).
     var route: Route? { queue.sync { opened ? went : nil } }
 
+    /// The certificate the TV showed; "": none (ws://, or not that far).
+    var seenPin: String { queue.sync { _seenPin } }
+    /// It wasn't the one asked for.
+    var otherCertificate: Bool { queue.sync { _otherCertificate } }
+
+    /// On `queue`: may the TV with this certificate be spoken to?
+    private func trusts(_ trust: SecTrust) -> Bool {
+        let first = (SecTrustCopyCertificateChain(trust) as? [SecCertificate])?.first
+        _seenPin = first.map { TVPin.of(certificate: SecCertificateCopyData($0) as Data) } ?? TVPin.unreadable
+        if !pin.isEmpty, _seenPin != pin { _otherCertificate = true }
+        return !_otherCertificate
+    }
+
+    var pulseForTests: Pulse { queue.sync { pulse } }
+
     /// `card`: the interface to try first; by default the Mac's own card for `host`, when a VPN is up.
     /// `cardWait`: how long the card has to connect before the usual way takes over.
     init(url: URL, host: String, card: NWInterface? = nil, automatic: Bool = true,
-         cardWait: TimeInterval = 2.5, onOpen: (@Sendable () -> Void)? = nil) {
+         pin: String = "", cardWait: TimeInterval = 2.5, beatEvery: TimeInterval = 5, onOpen: (@Sendable () -> Void)? = nil) {
         self.url = url
         self.host = host
+        self.pin = pin
         self.card = card ?? (automatic ? LocalNet.bindingInterface(for: host) : nil)
         self.cardWait = cardWait
+        self.beatEvery = beatEvery
         self.onOpen = onOpen
     }
 
@@ -77,6 +127,31 @@ final class TVSocket: @unchecked Sendable {
         queue.async { [self] in finish() }
     }
 
+    /// Has the TV read what was sent so far? Messages arrive in order, so its answer to a ping sent
+    /// after them says yes. False: the socket is closed, or this TV, which does answer pings, didn't
+    /// in `limit`. nil: it can't be told; at once, when it has answered none yet, or after `limit`, when an answer
+    /// came but not this one: Network.framework gives each to the oldest ping, so one the TV skipped puts them out of step.
+    func arrived(within limit: TimeInterval) async -> Bool? {
+        await withCheckedContinuation { (c: CheckedContinuation<Bool?, Never>) in
+            queue.async { [self] in
+                guard opened, !ended else { c.resume(returning: false); return }
+                guard pulse.unanswered != nil else { c.resume(returning: nil); return }
+                asked += 1
+                let n = asked
+                asking[n] = { c.resume(returning: $0) }
+                let before = pongs
+                ping { [weak self] in self?.tell(n, true) }
+                queue.asyncAfter(deadline: .now() + limit) { [weak self] in
+                    guard let self else { return }
+                    self.tell(n, self.pongs == before ? false : nil)
+                }
+            }
+        }
+    }
+
+    /// The answer to one `arrived`, once: the pong, the time limit and the end of the socket all come here.
+    private func tell(_ n: Int, _ yes: Bool?) { asking.removeValue(forKey: n)?(yes) }
+
     // MARK: - through the Mac's own card (Network.framework)
 
     private func startBound(_ card: NWInterface) {
@@ -86,12 +161,17 @@ final class TVSocket: @unchecked Sendable {
         if url.scheme == "wss" {
             let o = NWProtocolTLS.Options()
             // the TV's self-signed certificate, at its own address (the connection is to nothing else)
-            sec_protocol_options_set_verify_block(o.securityProtocolOptions, { _, _, done in done(true) }, queue)
+            sec_protocol_options_set_verify_block(o.securityProtocolOptions, { [weak self] _, trust, done in
+                done(self?.trusts(sec_trust_copy_ref(trust).takeRetainedValue()) ?? false)
+            }, queue)
+            // a resumed session shows no certificate
+            sec_protocol_options_set_tls_resumption_enabled(o.securityProtocolOptions, false)
             tls = o
         }
         let params = NWParameters(tls: tls, tcp: tcp)
         let ws = NWProtocolWebSocket.Options()
         ws.autoReplyPing = true
+        ws.maximumMessageSize = Self.maxMessage
         params.defaultProtocolStack.applicationProtocols.insert(ws, at: 0)
         params.requiredInterface = card
         params.preferNoProxies = true
@@ -119,6 +199,7 @@ final class TVSocket: @unchecked Sendable {
     /// The card didn't get there: the usual way, as if the card had never been tried.
     private func giveUpCard() {
         guard !ended, !opened, let c = bound else { return }
+        if _otherCertificate { finish(); return }
         bound = nil
         c.stateUpdateHandler = nil
         c.cancel()
@@ -141,7 +222,10 @@ final class TVSocket: @unchecked Sendable {
     // MARK: - the system's usual way (URLSession, as before)
 
     private func startSystem() {
-        let delegate = Delegate(host: host) { [weak self] event in
+        let delegate = Delegate(host: host, trusts: { [weak self] trust in
+            guard let self else { return false }
+            return self.queue.sync { self.trusts(trust) }
+        }) { [weak self] event in
             guard let self else { return }
             self.queue.async {
                 switch event {
@@ -155,6 +239,7 @@ final class TVSocket: @unchecked Sendable {
         cfg.connectionProxyDictionary = [:]
         let s = URLSession(configuration: cfg, delegate: delegate, delegateQueue: nil)
         let t = s.webSocketTask(with: url)
+        t.maximumMessageSize = Self.maxMessage
         session = s
         task = t
         went = .system
@@ -185,11 +270,50 @@ final class TVSocket: @unchecked Sendable {
 
     private func didOpen() {
         guard !ended, !opened else { return }
+        if !pin.isEmpty, _seenPin != pin {                 // no certificate was shown at all
+            _otherCertificate = true
+            finish()
+            return
+        }
         opened = true
         let out = outbox
         outbox = []
         out.forEach { write($0.0, $0.1) }
         onOpen?()
+        ping()
+        beatLater()
+    }
+
+    private func beatLater() {
+        queue.asyncAfter(deadline: .now() + beatEvery) { [weak self] in
+            guard let self, !self.ended else { return }
+            guard self.pulse.beat() else { self.finish(); return }
+            self.ping()
+            self.beatLater()
+        }
+    }
+
+    private func pong() {
+        pongs += 1
+        pulse.answered()
+    }
+
+    private func ping(_ then: (@Sendable () -> Void)? = nil) {
+        if let t = task {
+            t.sendPing { [weak self] error in
+                guard let self, error == nil else { return }
+                self.queue.async { self.pong(); then?() }
+            }
+        } else if let c = bound {
+            let meta = NWProtocolWebSocket.Metadata(opcode: .ping)
+            meta.setPongHandler(queue) { [weak self] error in
+                guard let self, error == nil else { return }
+                self.pong()
+                then?()
+            }
+            let context = NWConnection.ContentContext(identifier: "ping", metadata: [meta])
+            c.send(content: Data("ping".utf8), contentContext: context, isComplete: true, completion: .idempotent)
+        }
     }
 
     private func write(_ text: String, _ completion: @escaping @Sendable (Error?) -> Void) {
@@ -206,7 +330,11 @@ final class TVSocket: @unchecked Sendable {
     }
 
     private func deliver(_ text: String) {
-        if let w = waiting { waiting = nil; w(.success(text)) } else { inbox.append(text) }
+        pulse.spoke()
+        if let w = waiting { waiting = nil; w(.success(text)); return }
+        // read slower than the TV talks: a real one never gets this far ahead
+        guard inbox.count < Self.maxWaiting else { finish(); return }
+        inbox.append(text)
     }
 
     private func finish() {
@@ -218,6 +346,9 @@ final class TVSocket: @unchecked Sendable {
         let out = outbox
         outbox = []
         out.forEach { $0.1(Closed()) }
+        let open = asking
+        asking = [:]
+        open.values.forEach { $0(false) }
         if let w = waiting { waiting = nil; w(.failure(Closed())) }
     }
 
@@ -225,14 +356,18 @@ final class TVSocket: @unchecked Sendable {
     private final class Delegate: NSObject, URLSessionWebSocketDelegate {
         enum Event { case opened, closed }
         let host: String
+        let trusts: (SecTrust) -> Bool
         let report: (Event) -> Void
-        init(host: String, report: @escaping (Event) -> Void) { self.host = host; self.report = report }
+        init(host: String, trusts: @escaping (SecTrust) -> Bool, report: @escaping (Event) -> Void) {
+            self.host = host; self.trusts = trusts; self.report = report
+        }
 
         func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge,
                         completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
             if challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
                challenge.protectionSpace.host == host, let trust = challenge.protectionSpace.serverTrust {
-                completionHandler(.useCredential, URLCredential(trust: trust))
+                if trusts(trust) { completionHandler(.useCredential, URLCredential(trust: trust)) }
+                else { completionHandler(.cancelAuthenticationChallenge, nil) }
             } else {
                 completionHandler(.performDefaultHandling, nil)
             }

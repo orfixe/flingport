@@ -15,36 +15,28 @@ class LiveVideoSize(unittest.TestCase):
 
     def test_small_secondary_is_not_sized_for_a_large_primary(self):
         """Cursor on a 1280x720 secondary: Large must fit that screen, not 1920x1080."""
-        w_pri, h_pri = F.live_video_size(1920, 1040, side_w=self.SIDE, tips_h=0,
+        w_pri, h_pri = F.live_video_size(1920, 1040, side_w=self.SIDE,
                                          preset=self.PRESET_L, full=False)
-        w_sec, h_sec = F.live_video_size(1280, 680, side_w=self.SIDE, tips_h=0,
+        w_sec, h_sec = F.live_video_size(1280, 680, side_w=self.SIDE,
                                          preset=self.PRESET_L, full=False)
         self.assertEqual((w_pri, h_pri), self.PRESET_L)
         self.assertLess(w_sec, w_pri)
         self.assertLessEqual(w_sec + 2 + 8 + self.SIDE, 1280)
         self.assertLessEqual(h_sec + 2 + 44 + 34, 680)
 
-    def test_tips_strip_shrinks_the_picture_on_the_same_screen(self):
-        bare = F.live_video_size(1536, 816, side_w=self.SIDE, tips_h=0,
-                                 preset=self.PRESET_L, full=False)
-        with_tips = F.live_video_size(1536, 816, side_w=self.SIDE, tips_h=56,
-                                      preset=self.PRESET_L, full=False)
-        self.assertLessEqual(with_tips[1], bare[1])
-        self.assertTrue(with_tips[0] % 2 == 0)
-
     def test_full_uses_the_whole_available_width_budget(self):
-        full = F.live_video_size(1280, 720, side_w=self.SIDE, tips_h=0,
+        full = F.live_video_size(1280, 720, side_w=self.SIDE,
                                  preset=self.PRESET_L, full=True)
-        limited = F.live_video_size(1280, 720, side_w=self.SIDE, tips_h=0,
+        limited = F.live_video_size(1280, 720, side_w=self.SIDE,
                                     preset=self.PRESET_L, full=False)
         self.assertGreaterEqual(full[0], limited[0])
 
-    def test_zoomed_1080p_large_with_tips_still_fits(self):
+    def test_zoomed_1080p_large_still_fits(self):
         """150% on 1080p: logical available ~1280x672 — same contract as test_live_start."""
-        w, h = F.live_video_size(1280, 672, side_w=self.SIDE, tips_h=48,
+        w, h = F.live_video_size(1280, 672, side_w=self.SIDE,
                                  preset=self.PRESET_L, full=False)
         self.assertLessEqual(w + 2 + 8 + self.SIDE, 1280)
-        self.assertLessEqual(h + 2 + 44 + 34 + 48, 672)
+        self.assertLessEqual(h + 2 + 44 + 34, 672)
 
     def test_live_window_sizes_through_the_shared_helper(self):
         """LiveWindow resolves one screen in place() and passes it into size."""

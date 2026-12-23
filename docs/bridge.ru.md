@@ -15,6 +15,8 @@ FlingPort на компьютере колесо и дополнительные
 - Доступен только с этого компьютера. Для `POST` нужен заголовок `X-Fling: 1` и тело JSON.
 - `GET /v1/status` — что сейчас делает FlingPort. `"protocol": 2` и `"features": [...]` говорят, что
   умеет эта версия. Поля `features` нет — FlingPort старый, годятся только `volume` и `key`.
+- `browser_api`, `queue` и `/v1/recent` — для собственного расширения FlingPort (см.
+  [Architecture](architecture.md#browser-bridge)).
 - `GET /v1/actions` — список для показа пользователю. Отвечает и без выбранного телевизора.
 - `POST /v1/action` — выполнить действие.
 
@@ -44,6 +46,13 @@ curl -H "X-Fling: 1" -d '{"action":"mute"}' http://127.0.0.1:47613/v1/action
 | `sleep_timer` | `minutes`: 0…600, 0 отменяет |
 | `launch` | `pkg`: приложение с пульта |
 | `scene` | `name`: сохранённая сцена |
+| `scene_stop` | — |
+| `group_up` `group_down` `group_mute` `group_unmute` `group_pause` `group_off` | — (телевизоры, отмеченные в «Несколько ТВ…») |
+| `group_volume` | `level`: 0…100 |
+
+Чем кончилось, говорит `GET /v1/status`. `"scene"`: `{"name", "state": "running" / "done" / "stopped", "step",
+"steps", "text"}`, в `text` — почему остановилась. `"group"`: `{"command", "busy", "tvs": [{"name", "ip", "result"}]}`,
+где `result` — `ok`, `busy`, `silent`, `off` (уже выключен), `cant`, `unpaired` или `failed`. Пока не нужны — `null`.
 
 Установки APK, консоли ADB, файлов и ввода текста в списке нет.
 
@@ -66,6 +75,7 @@ curl -H "X-Fling: 1" -d '{"action":"mute"}' http://127.0.0.1:47613/v1/action
 | `unknown_action` | 400 | такого действия нет |
 | `bad_param` | 400 | значения нет, оно вне границ или сцены / приложения больше нет |
 | `no_device` | 409 | в FlingPort не выбран телевизор |
+| `no_group` | 409 | в «Несколько ТВ…» ничего не отмечено |
 | `unavailable` | 409 | телевизор сейчас не принимает клавиши |
 | `too_fast` | 429 | больше 60 шагов громкости в секунду |
 

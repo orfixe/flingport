@@ -31,7 +31,7 @@ import Testing
 
     @MainActor private final class NoKeys: SamsungVolumeKeys {
         var onChange: (() -> Void)?
-        func hasToken(_ tokenKey: String) -> Bool { false }
+        func hasToken(_ tokenKey: String, host: String) -> Bool { false }
         func press(_ key: String, host: String, tokenKey: String) async -> Bool { false }
         func pair(host: String, tokenKey: String, name: String) {}
         func asking(_ host: String) -> Bool { false }
@@ -244,7 +244,7 @@ import Testing
         let renderer = r
         final class Keys: SamsungVolumeKeys {
             var onChange: (() -> Void)?
-            func hasToken(_ tokenKey: String) -> Bool { true }
+            func hasToken(_ tokenKey: String, host: String) -> Bool { true }
             func press(_ key: String, host: String, tokenKey: String) async -> Bool { Issue.record("a second connection"); return false }
             func pair(host: String, tokenKey: String, name: String) {}
             func asking(_ host: String) -> Bool { false }

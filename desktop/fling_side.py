@@ -59,8 +59,7 @@ class SideWindow(QWidget):
         T, css = F.T, F.Theme.css
         super().__init__(None, panel.windowFlags())
         self.panel = panel
-        self.translucent = panel.translucent
-        if self.translucent:
+        if panel.translucent or F.P.IS_LINUX:
             self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.setWindowTitle("FlingPort")
@@ -71,7 +70,9 @@ class SideWindow(QWidget):
         root = QVBoxLayout(self); root.setContentsMargins(1, 1, 1, 1); root.setSpacing(0)
         head = QWidget(); head.setFixedHeight(HEAD_H)
         hl = QHBoxLayout(head); hl.setContentsMargins(18, 6, 12, 0); hl.setSpacing(6)
-        hl.addWidget(F.label("Трансляция и мини-приложения", 14, T.fg, QFont.Weight.DemiBold), 1)
+        name = F.OneLine(14, T.fg, QFont.Weight.DemiBold)
+        name.setText("Трансляция и мини-приложения", ("Трансляция",))
+        hl.addWidget(name, 1)
         self.close_btn = F.IconBtn("close", "Скрыть трансляцию и мини-приложения", lambda: panel.show_side(False))
         hl.addWidget(self.close_btn)
         root.addWidget(head)
@@ -103,6 +104,11 @@ class SideWindow(QWidget):
         self._fade = F.Tween(self, self.setWindowOpacity, ms=120)
         sc = QShortcut(QKeySequence("Escape"), self)
         sc.activated.connect(panel._escape)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        if self.panel.glass:
+            F.LX.blur(self, F.PANEL_R)
 
     def _card(self):
         f = QFrame(); f.setObjectName("scard")
@@ -136,6 +142,7 @@ class SideWindow(QWidget):
         self._fade.v = 0.0
         self.setWindowOpacity(0.0)
         self.show()
+        self.panel.dress()
         if not getattr(self.panel, "_unrevealed", False):
             self._fade.to(1.0)
         # else: the panel is still see-through (show_panel → _reveal, 80 ms on): faded in on its
@@ -158,15 +165,20 @@ class SideWindow(QWidget):
         return super().eventFilter(obj, e)
 
     def closeEvent(self, e):                         # Alt+F4: both go, as they came
-        e.ignore()
+        # accepted: one window that refuses to close cancels QApplication.quit(). With Settings open too,
+        # "Quit", `fling quit` and an update only hid the panel, and FlingPort went on running
         self.panel.hide()
+        super().closeEvent(e)
 
     def paintEvent(self, e):
         T = F.T
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         bg = QColor(T.bg); bg.setAlphaF(1.0)
-        if not self.translucent:
+        corners = self.panel.translucent
+        if not corners:
             p.fillRect(self.rect(), bg)
+        bg.setAlphaF(0.86 if self.panel.glass else 1.0)
         p.setPen(QPen(T.fg_a(0.12), 1)); p.setBrush(bg)
-        p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), F.PANEL_R, F.PANEL_R)
+        r = F.PANEL_R if corners or not F.P.IS_LINUX else 0
+        p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), r, r)

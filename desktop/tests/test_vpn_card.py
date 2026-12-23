@@ -347,7 +347,11 @@ class Cast(unittest.TestCase):
         self.assertIn("socket.create_connection(", inspect.getsource(self.sc))
 
     def test_asking_cast_directly_sets_it_up(self):
-        with mock.patch.object(A, "cast_by_card") as by_card:
+        from pychromecast import dial
+        # The next test may need the library's original HTTP transport.
+        with (mock.patch.object(A, "cast_by_card") as by_card,
+              mock.patch.object(dial, "_urlopen", dial._urlopen),
+              mock.patch.object(dial, "_fling_direct", False, create=True)):
             A.cast_asks_direct()
         by_card.assert_called_once_with()
 

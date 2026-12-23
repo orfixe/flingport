@@ -20,15 +20,24 @@ struct SamsungRows: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let line = state.samsungStatus {
-                HStack(spacing: 6) {
-                    Image(systemName: state.tvPaired ? "dot.radiowaves.left.and.right" : "wifi.exclamationmark")
-                        .font(.system(size: 10))
-                    Text(tr(line)).lineLimit(2)
-                }
-                .font(.system(size: 10.5)).foregroundStyle(.secondary)
+                TVStateRow(text: line, paired: state.tvPaired)
                 .padding(.horizontal, 14).padding(.top, 2).padding(.bottom, 4)
             }
         }
+    }
+}
+
+/// What the TV's remote connection is doing, whole on as many lines as it takes (Samsung, LG and the other network TVs).
+struct TVStateRow: View {
+    let text: String, paired: Bool
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: paired ? "dot.radiowaves.left.and.right" : "wifi.exclamationmark")
+                .font(.system(size: 10)).accessibilityHidden(true)      // the words beside it say it
+            Text(tr(text)).fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.system(size: 10.5)).foregroundStyle(.secondary)
     }
 }
 

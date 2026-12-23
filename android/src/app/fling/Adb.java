@@ -154,6 +154,14 @@ final class Adb {
 
     static final class Msg { int cmd, a0, a1; byte[] data; }
 
+    /** Until the TV has let this phone in; one command with its answer. (Not final: the check's are shorter.) */
+    static long helloMs = 20_000, shellMs = 60_000;
+    private static final int MAX_OUTPUT = 32 << 20;                 // a 4K screenshot fits
+
+    private static Msg read(DataInputStream in, Limit all) throws IOException {
+        try { return read(in); } catch (IOException e) { throw all.why(e); }
+    }
+
     static Msg read(DataInputStream in) throws IOException {
         byte[] h = new byte[24];
         in.readFully(h);
@@ -237,6 +245,7 @@ final class Adb {
     private Session connect(String host, int port, List<Key> ks, int tlsKey, boolean allowPubkey) throws Exception {
         Socket s = Lan.socket(host);
         boolean ok = false, asking = false;
+        Limit all = null;
         try {
             try {
                 // Numeric IPv4 host → IPv4 socket; never open an IPv6 path here
@@ -262,12 +271,13 @@ final class Adb {
                 }
                 if (!alt) {
                     state(host, "closed");
-                    throw new IOException("ADB is off on the TV");
+                    throw new IOException(L.t("Нужен ADB: «Отладка по сети» на ТВ"));
                 }
             }
             s.setTcpNoDelay(true);   // keys and touches must not wait for Nagle
             Lan.watch(s);
             s.setSoTimeout(8000);
+            all = new Limit(s, helloMs);
             DataInputStream in = new DataInputStream(new java.io.BufferedInputStream(s.getInputStream(), 64 * 1024));
             OutputStream o = s.getOutputStream();
             send(o, CNXN, VERSION, MAX_PAYLOAD, "host::fling\0".getBytes(StandardCharsets.UTF_8));
@@ -275,23 +285,24 @@ final class Adb {
             boolean sentKey = false, tls = false;
             Msg m;
             while (true) {
-                try { m = read(in); } catch (java.net.SocketTimeoutException e) {
-                    if (!sentKey) throw new IOException("the TV didn't answer in time");   // slow, not a refusal: the state stays
+                try { m = read(in, all); } catch (java.net.SocketTimeoutException e) {
+                    if (!sentKey) throw new IOException(L.t("ТВ не отвечает."));   // slow, not a refusal: the state stays
                     state(host, "unauthorized");
                     noPubkeyUntil.put(host, SystemClock.elapsedRealtime() + 300_000L);
-                    throw new IOException("Accept the debugging prompt on the TV");
+                    throw new IOException(L.t("Подтвердите на ТВ «Разрешить отладку» и повторите"));
                 } catch (javax.net.ssl.SSLException e) {              // TLS 1.3 says no to a key only here
                     if (!tls) throw e;
                     state(host, "unpaired");
                     throw new Unpaired();
                 }
                 if (m.cmd == CNXN) break;
-                if (m.cmd == STLS) {                                 // paired (Wireless debugging): TLS with our key
+                if (m.cmd == STLS && !tls) {                                 // paired (Wireless debugging): TLS with our key
                     send(o, STLS, STLS_VERSION, 0, null);
                     javax.net.ssl.SSLSocket t;
                     try { t = AdbPair.wrap(AdbPair.tls(ks.get(tlsKey).priv, ks.get(tlsKey).pub), s, host, port); }
                     catch (java.net.SocketTimeoutException e) { throw e; }   // slow, not a refusal: the state stays
                     catch (IOException e) {                           // the TV doesn't know this key: pair first
+                        if (all.over()) throw all.why(e);
                         state(host, "unpaired");
                         throw new Unpaired();
                     }
@@ -316,11 +327,12 @@ final class Adb {
                     state(host, "asking"); asking = true;                    // the TV now shows "Allow debugging?"
                     waiting = s;
                     s.setSoTimeout(askNow ? 90000 : 30000);
+                    all.more(askNow ? 95_000 : 35_000);
                     askNow = false;
                 } else {
                     state(host, "unauthorized");
                     noPubkeyUntil.put(host, SystemClock.elapsedRealtime() + 300_000L);
-                    throw new IOException("Accept the debugging prompt on the TV");
+                    throw new IOException(L.t("Подтвердите на ТВ «Разрешить отладку» и повторите"));
                 }
             }
             waiting = null;
@@ -330,6 +342,7 @@ final class Adb {
             ok = true;
             return new Session(s, in, o, Math.max(4096, Math.min(m.a1, MAX_PAYLOAD)));
         } finally {
+            if (all != null) all.close();
             waiting = null;
             if (!ok && asking && "asking".equals(lastState)) state(host, "unauthorized");   // dropped or refused
             if (!ok) try { s.close(); } catch (IOException ignored) {}
@@ -339,7 +352,7 @@ final class Adb {
     /** Raw shell output (binary-safe, e.g. `screencap -p`). */
     synchronized byte[] shellBytes(String host, String command) throws Exception {
         Session ss = connect(host);
-        try (Socket s = ss.sock) {
+        try (Socket s = ss.sock; Limit all = new Limit(s, shellMs)) {
             DataInputStream in = ss.in;
             OutputStream o = ss.out;
             int local = 1;
@@ -349,9 +362,10 @@ final class Adb {
             java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
             int remote = 0;
             while (true) {
-                Msg m = read(in);
+                Msg m = read(in, all);
                 if (m.cmd == OKAY) { remote = m.a0; continue; }
                 if (m.cmd == WRTE) {
+                    if (out.size() + m.data.length > MAX_OUTPUT) throw new IOException("the TV's answer is too long");
                     out.write(m.data, 0, m.data.length);
                     send(o, OKAY, local, m.a0, null);
                     continue;
@@ -401,6 +415,11 @@ final class Adb {
                 } else cur.put("title", p[0].trim());
             }
         }
+        return nowPlayingOf(host, sessions, uptimeMs);
+    }
+
+    /** sessions: pkg, st (PlaybackState), pos, speed, upd (ms), title, artist and, from Fling Agent, dur (ms). */
+    Cast.Status nowPlayingOf(String host, List<Map<String, Object>> sessions, double uptimeMs) {
         Map<String, Object> best = null;
         int bestRank = 99;
         for (Map<String, Object> x : sessions) {
@@ -425,6 +444,7 @@ final class Adb {
             s.imageUrl = "https://img.youtube.com/vi/" + look[0] + "/hqdefault.jpg";
             if (look[1] != null) s.duration = Double.parseDouble(look[1]);
         }
+        if (best.get("dur") != null) s.duration = (long) best.get("dur") / 1000.0;   // the app's own word
         double pos = CLOCKS.position(host, s.appId, (long) best.get("pos"), (long) best.get("upd"), (double) best.get("speed"),
                 uptimeMs, s.duration * 1000, st == 3, seen);
         s.noTime = Double.isNaN(pos);

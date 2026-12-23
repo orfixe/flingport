@@ -42,6 +42,11 @@ final class Scrcpy {
         String codec = "h264";           // "h264" | "h265" | "av1"
         boolean audio = false;           // no audio client yet: keep false
         boolean video = true;            // false: control only (the gamepad), the TV encodes nothing
+        /** The person pressed "Retry" after a refusal: the TV shows "Allow debugging?" now and gets time for the answer. */
+        boolean ask = false;
+        private volatile Adb asking;
+        /** Nobody waits for that answer any more. */
+        void dropAsk() { Adb a = asking; if (a != null) a.dropAsk(); }
         int iFrameSeconds = 2;           // a lost or late picture heals within this
 
         /** Presets: a home Wi‑Fi carries more than a tailnet path through the internet. */
@@ -63,7 +68,7 @@ final class Scrcpy {
         Options copy() {
             Options o = new Options();
             o.maxSize = maxSize; o.videoBitRate = videoBitRate; o.maxFps = maxFps;
-            o.codec = codec; o.audio = audio; o.iFrameSeconds = iFrameSeconds;
+            o.codec = codec; o.audio = audio; o.ask = ask; o.iFrameSeconds = iFrameSeconds;
             return o;
         }
     }
@@ -104,6 +109,10 @@ final class Scrcpy {
         String logSince(long mark);
         /** Latest TCP round trip to the TV's adbd, ms; -1 until measured. */
         int rttMillis();
+        /** How many times in a row the TV has not answered a ping it used to answer (one every 3 to 5 s). */
+        int missed();
+        /** Once, when the control channel ends by itself: the TV went off or its server stopped. Any thread. */
+        void whenLost(Runnable r);
         /** Closes the streams: the server on the TV exits when its sockets close. */
         @Override void close();
     }
@@ -120,17 +129,28 @@ final class Scrcpy {
             throw e;
         } catch (Exception e) {
             s.close();
-            throw new IOException(message(e), e);
+            throw e instanceof SecurityException
+                    ? new Said(L.t("Файл scrcpy-server не совпал с контрольной суммой, поэтому он не запущен.")) : new IOException(e);
         }
     }
 
-    /** Why ADB/LIVE failed, for the user. */
-    static String message(Exception e) {
-        if (e instanceof SecurityException) return L.t("Файл scrcpy-server не совпал с контрольной суммой, поэтому он не запущен.");
-        if ("unauthorized".equals(Adb.lastState) || "asking".equals(Adb.lastState)) return L.t("Подтвердите на ТВ «Разрешить отладку» и нажмите LIVE ещё раз.");
-        if ("closed".equals(Adb.lastState)) return L.t("Для LIVE нужна отладка: Настройки → «Первые шаги».");
-        String m = e.getMessage();
-        return m == null ? e.getClass().getSimpleName() : m;
+    /** A failure whose message is already meant for the person. */
+    static class Said extends IOException { Said(String m) { super(m); } }
+
+    /** The TV has no picture for us: its encoder refused. */
+    static final class VideoError extends Said { VideoError(String m) { super(m); } }
+
+    /** Why ADB failed, for the person. `live`: the TV's picture was wanted, not only its keys.
+     *  A TV where it worked a moment ago is away; it doesn't lack the debugging. */
+    static String message(Exception e, String host, int port, boolean live) {
+        Diag.log("scrcpy", "failed (" + Adb.lastState + "): " + e);
+        if (e instanceof Said) return e.getMessage();
+        String st = Adb.lastState;
+        if ("unauthorized".equals(st) || "asking".equals(st)) return L.t("Подтвердите на ТВ «Разрешить отладку» и повторите");
+        if ("closed".equals(st) && !STARTED.contains(host + ":" + port))
+            return live ? L.t("Для LIVE нужна отладка: Настройки → «Первые шаги».") : L.t("Нужна отладка по Wi‑Fi");
+        if ("unpaired".equals(st)) return L.t("ТВ просит код сопряжения.");
+        return L.t("ТВ не отвечает. Он включён и в той же сети?");
     }
 
     private static final class Impl implements Session {
@@ -142,7 +162,9 @@ final class Scrcpy {
         private long logTotal;                                     // chars ever appended to log
         private final Object sendLock = new Object();
         private volatile boolean closed;
-        private volatile int rtt = -1;
+        private volatile int rtt = -1, missed;
+        private volatile Runnable lost;
+        private boolean ended;
         private AdbLink link;
         private AdbLink.Stream shell, video, control;
         private final Header header = new Header();
@@ -155,6 +177,7 @@ final class Scrcpy {
 
         void start(Options o) throws Exception {
             String where = host + ":" + port;
+            if (o.ask) { adb.promptNow(host); o.asking = adb; }
             link = AdbLink.open(adb, host, port);
             if (!STARTED.contains(where)) ensureServer(serverJar(ctx));   // already ran from there in this run: no check
             try { startServer(o); }
@@ -189,8 +212,8 @@ final class Scrcpy {
             byte[] id = new byte[4];
             video.readFully(id);
             header.codecId = ScrcpyProto.readU32(id, 0);
-            if (header.codecId == 0) throw new IOException(L.t("ТВ отключил видео."));
-            if (header.codecId == 1) throw new IOException(L.t("ТВ не смог настроить видео."));
+            if (header.codecId == 0) throw new VideoError(L.t("ТВ отключил видео."));
+            if (header.codecId == 1) throw new VideoError(L.t("ТВ не смог настроить видео."));
             mime = ScrcpyProto.mime(header.codecId);
             if (mime == null) throw new IOException("codec 0x" + Integer.toHexString(header.codecId));
             byte[] h = new byte[ScrcpyProto.HEADER_SIZE];
@@ -213,8 +236,8 @@ final class Scrcpy {
             }
             Thread.sleep(300);                                      // let its last words arrive
             String why = lastLogLine();
-            throw new IOException(why != null ? L.f("ТВ не запустил scrcpy: %s", why)
-                    : last != null ? last.getMessage() : "scrcpy");
+            if (why != null) throw new Said(L.f("ТВ не запустил scrcpy: %s", why));
+            throw new IOException(last != null ? last.getMessage() : "scrcpy");
         }
 
         /** Uploads the server only when the TV doesn't already hold this exact file. */
@@ -254,13 +277,33 @@ final class Scrcpy {
         private void drainControl() {
             byte[] b = new byte[4096];
             try { while (control.in.read(b, 0, b.length) > 0) { /* discard */ } } catch (Exception ignored) {}
+            synchronized (header) { ended = true; }
+            tellLost();
+        }
+
+        @Override public void whenLost(Runnable r) {
+            synchronized (header) { lost = r; }
+            tellLost();
+        }
+
+        private void tellLost() {
+            Runnable r;
+            synchronized (header) {
+                if (!ended || closed || lost == null) return;
+                r = lost;
+                lost = null;
+            }
+            r.run();
         }
 
         /** TCP connect time to adbd every 3 s: the path's round trip, without touching the TV. */
         private void measure() {
+            boolean answered = false;
             while (!closed) {
                 long ms = Tailnet.connectMs(host, port, 2000);
                 // 0 is a valid sub-ms connect; LiveActivity formats it as "<1 мс", never "0 мс".
+                if (ms >= 0) { missed = 0; answered = true; }
+                else if (answered) missed++;                        // a TV that never answered them says nothing by it
                 rtt = ms < 0 ? -1 : (int) ms;
                 try { Thread.sleep(3000); } catch (InterruptedException e) { return; }
             }
@@ -276,6 +319,7 @@ final class Scrcpy {
         @Override public String mime() { return mime; }
         @Override public InputStream video() { return video.in; }
         @Override public int rttMillis() { return rtt; }
+        @Override public int missed() { return missed; }
 
         @Override public long logged() { synchronized (log) { return logTotal; } }
 
@@ -363,7 +407,7 @@ final class Scrcpy {
             } finally { c.disconnect(); }
             b = out.toByteArray();
         } catch (IOException e) {
-            throw new IOException(L.t("Не удалось скачать scrcpy-server: ") + e.getMessage(), e);
+            throw new Said(L.t("Не удалось скачать scrcpy-server: ") + e.getMessage());
         }
         if (!sha256(b).equals(ScrcpyProto.SERVER_SHA256)) throw new SecurityException("checksum");
         File tmp = new File(f.getPath() + ".part");

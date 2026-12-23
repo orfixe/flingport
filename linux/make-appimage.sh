@@ -17,7 +17,7 @@
 # optional dbus / gi modules (KDE notifications, the Bluetooth remote run by /usr/bin/python3).
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
-VER="$(sed -n 's/^VERSION = "\(.*\)"/\1/p' "$REPO/desktop/fling_app.py")"
+VER="$(sed -n 's/^VERSION = "\([^"]*\)".*/\1/p' "$REPO/desktop/fling_app.py")"
 OUT="${1:-$REPO/dist}"
 ARCH="${ARCH:-$(uname -m)}"
 PYVER="${PYVER:-3.13}"
@@ -30,7 +30,6 @@ mkdir -p "$OUT"
 APPDIR="$OUT/Flingport.AppDir"
 rm -rf "$APPDIR"
 mkdir -p "$APPDIR/usr/share/flingport" "$APPDIR/usr/share/applications" "$APPDIR/usr/share/metainfo" \
-         "$APPDIR/usr/share/icons/hicolor/64x64/apps" "$APPDIR/usr/share/icons/hicolor/128x128/apps" \
          "$APPDIR/usr/share/doc/flingport"
 
 # ---------------------------------------------------------------- Python
@@ -77,9 +76,8 @@ install -m 644 "$WORK/stage/share/flingport.desktop" "$WORK/stage/share/flingpor
 install -m 644 "$WORK/stage/share/flingport.desktop" "$APPDIR/flingport.desktop"
 install -m 644 "$WORK/stage/share/io.github.orfixe.flingport.metainfo.xml" \
                "$APPDIR/usr/share/metainfo/io.github.orfixe.flingport.appdata.xml"
-install -m 644 "$WORK/stage/share/flingport-64.png" "$APPDIR/usr/share/icons/hicolor/64x64/apps/flingport.png"
-install -m 644 "$WORK/stage/share/flingport-128.png" "$APPDIR/usr/share/icons/hicolor/128x128/apps/flingport.png"
-install -m 644 "$WORK/stage/share/flingport-128.png" "$APPDIR/flingport.png"
+cp -r "$WORK/stage/share/icons" "$APPDIR/usr/share/"
+install -m 644 "$WORK/stage/share/icons/hicolor/128x128/apps/flingport.png" "$APPDIR/flingport.png"
 ln -sf flingport.png "$APPDIR/.DirIcon"
 install -m 644 "$WORK/stage"/doc/* "$APPDIR/usr/share/doc/flingport/"
 

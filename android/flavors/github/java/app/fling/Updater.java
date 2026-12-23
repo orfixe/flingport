@@ -54,7 +54,8 @@ import java.util.concurrent.Executors;
  *    background open a screen). The update goes over the old app (same signing key), keeping
  *    pairing and settings.
  *
- *  A public repository needs no token; a 404 asks for one (a private fork). */
+ *  A public repository needs no token: when its page is gone (404), that is said in plain words, once.
+ *  Only a fork, or a phone that already has a token, is asked for one (a private copy). */
 final class Updater {
     static final String REPO = "orfixe/flingport";               // was orfixe/flingport: GitHub redirects it
     private static final String API = "https://api.github.com/repos/" + REPO;
@@ -68,7 +69,7 @@ final class Updater {
     private final Ui ui;
     private final SharedPreferences prefs;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final ExecutorService bg = Executors.newSingleThreadExecutor();
+    private final ExecutorService bg = Atv.serial("updater");     // a thread kept for every rebuilt screen, else
     private boolean busy;
 
     Updater(Activity a, Ui ui, SharedPreferences prefs) {
@@ -128,6 +129,13 @@ final class Updater {
                 String have = installedVersion(a);
                 boolean skipped = c.rel != null && c.rel.version.equals(prefs.getString("upd_skip", ""));
                 if (c.rel != null && newer(c.rel.version, have) && (manual || !skipped)) offer(c.rel, have);
+                else if (c.gone) {
+                    long next = RepoGone.next(prefs.getLong("upd_gone", 0), System.currentTimeMillis(), manual);
+                    boolean say = manual || (next == RepoGone.SAID && prefs.getLong("upd_gone", 0) != RepoGone.SAID);
+                    prefs.edit().putLong("upd_gone", next).putLong("upd_checked", System.currentTimeMillis()).apply();   // once a day is enough; not in latest(): UpdateJob would put this count off
+                    if (say) ui.ask(a, L.t("Обновления"), L.t("Страница FlingPort на GitHub не открывается: обновлений пока не будет. Программа работает как раньше. Не скачивайте FlingPort с других сайтов."),
+                            null, new String[]{L.t("Понятно")}, new Runnable[]{null});
+                }
                 else if (!manual) return;
                 else if (c.rel != null) toast(L.f("У вас последняя версия (%s).", have));
                 else if (c.err == null && c.code == 403 && token(prefs).isEmpty())
@@ -245,19 +253,24 @@ final class Updater {
 
     // ================================================================ shared: UI, UpdateJob, UpdateService
 
-    static final class Check { Release rel; String err; int code; }
+    static final class Check { Release rel; String err; int code; boolean gone; }
 
     /** The newest release: the API, then the releases page when api.github.com can't be reached. */
     static Check latest(SharedPreferences prefs) {
         Check c = new Check();
         try {
             HttpURLConnection h = open(prefs, API + "/releases/latest", "application/vnd.github+json");
-            c.code = h.getResponseCode();
-            if (c.code == 200) c.rel = Release.parse(readAll(h.getInputStream()));
+            try (Limit all = new Limit(h::disconnect, 60_000)) {
+                c.code = h.getResponseCode();
+                if (c.code == 200) c.rel = Release.parse(readAll(h.getInputStream()));
+            }
             h.disconnect();
             if (c.rel == null && (c.code == 403 || c.code == 429)) {   // the API's hourly limit for this address
                 try { c.rel = Release.fromWeb(); c.code = 200; }
                 catch (Exception e2) { Diag.log("update", "github.com: " + e2); }
+            } else if (c.code == 404 && REPO.equals("orfixe/flingport") && token(prefs).isEmpty()) {
+                try { c.rel = Release.fromWeb(); c.code = 200; }
+                catch (Exception e2) { c.gone = "HTTP 404".equals(e2.getMessage()); }   // the website says so too
             }
         } catch (Exception e) {
             Diag.log("update", "api.github.com: " + e);
@@ -265,7 +278,7 @@ final class Updater {
             catch (Exception e2) { c.err = why(e, "api.github.com"); Diag.log("update", "github.com: " + e2); }
         }
         Diag.log("update", "latest: " + (c.rel != null ? c.rel.version : "none (HTTP " + c.code + ")"));
-        if (c.rel != null) prefs.edit().putLong("upd_checked", System.currentTimeMillis()).apply();
+        if (c.rel != null) prefs.edit().putLong("upd_checked", System.currentTimeMillis()).remove("upd_gone").apply();
         return c;
     }
 
@@ -385,6 +398,7 @@ final class Updater {
                 if (stop.now()) throw new InterruptedException();
                 o.write(buf, 0, n);
                 done += n;
+                if (size > 0 && done > size) throw new java.io.IOException("larger than the release says");   // the phone's storage isn't filled
                 int pct = total > 0 ? (int) Math.min(100, 100 * done / total) : 0;
                 if (pct != last) { last = pct; p.at(pct); }
             }
@@ -395,7 +409,10 @@ final class Updater {
         try (InputStream i = in) {
             ByteArrayOutputStream b = new ByteArrayOutputStream();
             byte[] buf = new byte[16 * 1024]; int n;
-            while ((n = i.read(buf)) > 0) b.write(buf, 0, n);
+            while ((n = i.read(buf)) > 0) {
+                if (b.size() > 4 << 20) throw new java.io.IOException("too long");
+                b.write(buf, 0, n);
+            }
             return b.toString("UTF-8");
         }
     }

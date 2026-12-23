@@ -25,9 +25,8 @@ needs FlingPort. This project is not connected with the MagicMirror² project.
 
 You need a FlingPort version with mini apps and climate settings.
 
-1. Get `MMM-FlingPortClimate.zip`, or make it with `python scripts/pack.py`.
-2. In FlingPort: Settings → Mini apps → add from file.
-3. Press **Set up** on the mini app and connect Home Assistant or, on a Mac, Shortcuts.
+1. In FlingPort: Settings → Mini apps → Included with FlingPort → Climate → **Add**.
+2. Press **Set up** on the mini app and connect Home Assistant or, on a Mac, Shortcuts.
 
 ## Home Assistant (Windows, Linux, Android, macOS)
 
@@ -97,16 +96,15 @@ They are the module's `config`:
 
 ## Development
 
-There is no build step and there are no dependencies. You need Node 22 or newer, and Python for the zip.
+There is no build step and there are no dependencies. You need Node 22 or newer for the tests and Python for the preview.
+In FlingPort's source folder:
 
-    node mock/serve.mjs PATH_TO_MM_RUNTIME      the mini app in a browser with made-up thermostats
-    node --test test/model.test.mjs             the logic
-    npm test                                    the logic, and the mini app in headless Chrome or Edge
-    python scripts/pack.py                      dist/MMM-FlingPortClimate.zip
+    python widgets/mm-runtime/mock/serve.py desktop/mm/modules
+    node --test desktop/mm/modules/MMM-FlingPortClimate/test/model.test.mjs
 
-`PATH_TO_MM_RUNTIME` is FlingPort's mini app runtime, with its `mock` folder. `npm test` takes it from the `MM_RUNTIME` variable
-and skips the browser tests without it. The made-up states are listed in `mock/climate.js`: open `/index.html?climate=range`,
-and add `&lang=ru`, `&dark=0` or `&perms=climate`.
+The first one shows the card with a made-up thermostat, dark and light: open
+<http://127.0.0.1:8765/mock/cards.html?module=MMM-FlingPortClimate>. Add `&lang=ru`, `&perms=climate` or, to change the
+thermostat, `&climate={"mode":"off","current":null}`.
 
 ## Licence
 

@@ -113,15 +113,20 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs 
 
 #ifndef SetupCheck
 [Icons]
-Name: "{userprograms}\FlingPort"; Filename: "{app}\Fling.exe"; Parameters: "show"; WorkingDir: "{app}"
-Name: "{userdesktop}\FlingPort"; Filename: "{app}\Fling.exe"; Parameters: "show"; WorkingDir: "{app}"; Tasks: desktopicon
+; AppUserModelID: the one the program gives itself (fling_platform.prepare_qt_env), so its windows stand on
+; the pinned icon instead of beside it, and Windows' media controls and notices know its name
+Name: "{userprograms}\FlingPort"; Filename: "{app}\Fling.exe"; Parameters: "show"; WorkingDir: "{app}"; \
+  AppUserModelID: "Fling.Fling"
+Name: "{userdesktop}\FlingPort"; Filename: "{app}\Fling.exe"; Parameters: "show"; WorkingDir: "{app}"; \
+  AppUserModelID: "Fling.Fling"; Tasks: desktopicon
 ; Explorer: right-click any files -> Send to -> FlingPort (installs APKs, plays media, copies the rest)
 Name: "{usersendto}\{cm:SendToTv}"; Filename: "{app}\Fling.exe"; Parameters: "send"; WorkingDir: "{app}"
 
 [Registry]
 ; Start with Windows (FlingPort's own tray switch writes the same value)
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Fling"; \
-  ValueData: """{app}\Fling.exe"" tray --login"; Tasks: autostart; Flags: uninsdeletevalue
+  ValueData: """{app}\Fling.exe"" tray --login"; Tasks: autostart; Flags: uninsdeletevalue; \
+  Check: AutostartWanted
 ; Explorer: right-click an .apk -> Install on TV
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.apk\shell\FlingInstallApk"; Tasks: apkmenu; \
   Flags: uninsdeletekey
@@ -149,6 +154,9 @@ Filename: "{app}\Fling.exe"; Parameters: "tray"; Flags: nowait; Check: RelaunchA
 Filename: "{app}\Fling.exe"; Parameters: "quit"; Flags: runhidden waituntilterminated; RunOnceId: "QuitFling"
 Filename: "{sys}\reg.exe"; Parameters: "delete HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v Fling /f"; \
   Flags: runhidden; RunOnceId: "DropAutostart"
+Filename: "{sys}\reg.exe"; \
+  Parameters: "delete HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run /v Fling /f"; \
+  Flags: runhidden; RunOnceId: "DropAutostartSwitch"
 #endif
 
 [Code]
@@ -314,6 +322,37 @@ begin
     Result := FmtMessage(CustomMessage('InUse'), [Result]);
 end;
 
+{ An automatic update asks nothing and takes the answers of the first install: "Start with Windows",
+  switched off in FlingPort since then, came back with every update. It keeps what is there now. }
+function AutostartWanted: Boolean;
+begin
+  Result := not (WizardSilent and Quit)
+    or RegValueExists(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Fling');
+end;
+
+{ "Cast to TV with FlingPort" in Explorer's menu: switched on inside FlingPort (desktop\fling_explorer.py),
+  so the setup has no list of its keys. They all have one name, whatever file types they are on. }
+procedure RemoveCastMenu;
+var
+  Types: TArrayOfString;
+  I: Integer;
+  Root, Verb: String;
+begin
+  Root := 'Software\Classes\SystemFileAssociations';
+  if not RegGetSubkeyNames(HKEY_CURRENT_USER, Root, Types) then
+    exit;
+  for I := 0 to GetArrayLength(Types) - 1 do
+  begin
+    Verb := Root + '\' + Types[I] + '\shell\FlingPortCast';
+    if RegKeyExists(HKEY_CURRENT_USER, Verb) then
+    begin
+      RegDeleteKeyIncludingSubkeys(HKEY_CURRENT_USER, Verb);
+      RegDeleteKeyIfEmpty(HKEY_CURRENT_USER, Root + '\' + Types[I] + '\shell');
+      RegDeleteKeyIfEmpty(HKEY_CURRENT_USER, Root + '\' + Types[I]);
+    end;
+  end;
+end;
+
 function NeedsAddPath(Dir: string): Boolean;
 var
   Path: string;
@@ -347,5 +386,10 @@ end;
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usPostUninstall then
+  begin
     RemoveFromPath(ExpandConstant('{app}'));
+#ifndef SetupCheck
+    RemoveCastMenu;
+#endif
+  end;
 end;

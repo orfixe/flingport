@@ -11,6 +11,8 @@ enum RUCasting {
         "Now on TV": "Сейчас на ТВ",
         "Not a media file: %@": "Не отправлю %@: это не видео, музыка или фото",
         "Nothing to play": "Нечего воспроизвести",
+        "The TV hasn't asked for the file. If this Mac's firewall is on, allow FlingPort in it: System Settings → Network → Firewall.":
+            "ТВ не запросил файл. Если на этом Mac включён брандмауэр, разрешите в нём FlingPort: Системные настройки → Сеть → Брандмауэр.",
         "No photos in this folder": "В папке нет фото",
         "Slideshow “%@”: a new photo every %d s": "Слайд-шоу «%@»: смена каждые %d с",
         "Queue: %d items — starting with “%@”": "Очередь: %d — начинаю с «%@»",
@@ -89,6 +91,9 @@ enum RUCasting {
             "Видит вкладку, помнит место в видео, добавляет кнопку. Нужен перезапуск.",
         "The bridge couldn't start: %@": "Связь с расширением не запустилась: %@",
         "Listening on 127.0.0.1:%d — this Mac only.": "Слушаю 127.0.0.1:%d — только этот Mac.",
+        "Let a browser extension into FlingPort?": "Пустить расширение браузера в FlingPort?",
+        "It wants to see what is playing and control the TV. Allow it only if you installed the FlingPort extension yourself.": "Оно хочет видеть, что играет, и управлять ТВ. Разрешайте, только если сами установили расширение FlingPort.",
+        "Ask about extensions again": "Снова спросить о расширениях",
         "Install the extension": "Установка расширения",
         "Chrome, Edge, Brave, Opera, Vivaldi: open the browser's extensions page, turn on Developer mode, press Load unpacked and choose the “chrome” folder.":
             "Chrome, Edge, Brave, Opera, Vivaldi: откройте страницу расширений браузера, включите режим разработчика, нажмите «Загрузить распакованное» и выберите папку «chrome».",

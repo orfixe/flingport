@@ -217,6 +217,10 @@ struct WidgetLibraryTests {
                                       notNeeded: ["b.example.com"]))
         #expect(demo.kind == nil)
         #expect(demo.offline == nil)
+        let de = BundledWidget.read(catalog: Data(#"{"modules":[{"module":"A","title":{"en":"Back","ru":"Назад"},"config":{"en":{"x":1},"ru":{"x":2}}},{"module":"B","title":{"en":"New"}}]}"#.utf8),
+                                    language: "de", words: ["Back": "Zurück"])
+        #expect(de["A"]?.title == "Zurück" && de["B"]?.title == "New", "the catalog has only English and Russian")
+        #expect(WidgetJSON.object(de["A"]?.config ?? "")?["x"] as? Int == 1)
         #expect(BundledWidget.read(catalog: nil, language: "en").isEmpty)
 
         let root = FakeModule.tempFolder()
@@ -331,5 +335,24 @@ struct WidgetLibraryTests {
         #expect(WidgetKV(file: file).get("b") == nil)
         #expect(kv.set("a", nil))
         #expect(kv.get("a") == nil)
+    }
+
+    /// The Mac's own card speaks every language of FlingPort, line for line.
+    @Test func theWiFiCardIsTranslated() throws {
+        let macos = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        // the tree, or its build copy in .work/fling
+        let roots = [macos, macos.deletingLastPathComponent().deletingLastPathComponent()].map { $0.appendingPathComponent("widgets/modules/MMM-FlingportWiFi") }
+        let dir = try #require(roots.first { FileManager.default.fileExists(atPath: $0.path) })
+        func lines(_ l: String) throws -> [String: String] {
+            try JSONDecoder().decode([String: String].self, from: Data(contentsOf: dir.appendingPathComponent("translations/\(l).json")))
+        }
+        let en = try lines("en"), js = try String(contentsOf: dir.appendingPathComponent("MMM-FlingportWiFi.js"), encoding: .utf8)
+        let named = try #require(js.firstMatch(of: #/const all = "([a-z ]+)"/#)).1.split(separator: " ").map(String.init)
+        #expect(named.count == 31 && named.first == "en")
+        for l in named where l != "en" {
+            let t = try lines(l)
+            #expect(Set(t.keys) == Set(en.keys), "\(l)")
+            #expect(t.filter { $0.value.isEmpty || ($0.value == en[$0.key] && $0.key != "WPA" && !(l == "it" && $0.key == "PASSWORD")) }.isEmpty, "\(l)")
+        }
     }
 }

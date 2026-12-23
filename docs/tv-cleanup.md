@@ -2,7 +2,7 @@
 
 *Russian: [tv-cleanup.ru.md](tv-cleanup.ru.md)*
 
-**Connect TV → ADB commands → Optimise TV…** shows which of the maker's ad, promo and telemetry
+**Connection… → the TV's card → Optimise…** (with ADB connected; also in the Android TV keys behind the Android icon) shows which of the maker's ad, promo and telemetry
 preinstalls are on the selected Android TV / Google TV, and lets you switch the ones you choose off.
 
 > **Everything you do here is at your own risk.** FlingPort has not been tested on your TV, and things

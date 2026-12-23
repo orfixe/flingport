@@ -85,7 +85,7 @@ func fullMatch(_ pattern: String, _ s: String, group: String? = nil) -> String? 
 }
 
 func jsonObject(_ d: Data) throws -> [String: Any] {
-    guard let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else {
+    guard let o = try? SafeJSON.object(with: d) as? [String: Any] else {
         throw CatalogError(CatalogText.offline)
     }
     return o

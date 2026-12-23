@@ -1,7 +1,10 @@
 /* SPDX-License-Identifier: MIT */
 
+/* Any language: a line runs the way its own letters do */
+.MMM-FlingPortVolStep .fpvs-card, .MMM-FlingPortVolStep .fpvs-card * { unicode-bidi: plaintext }
+
 .MMM-FlingPortVolStep .fpvs-card {
-  text-align: left;
+  text-align: start;
   font-size: 13px;
   line-height: 1.3;
   color: var(--color-text);
@@ -9,18 +12,30 @@
 
 .MMM-FlingPortVolStep [hidden] { display: none !important }
 
+.fpvs-now { margin-bottom: 8px }
+
 .fpvs-cur {
-  font-size: 22px;
-  font-weight: 300;
   color: var(--color-text-bright);
   font-variant-numeric: tabular-nums;
 }
 
 /* the TV is there and keeps its volume to itself */
-.fpvs-cur.fpvs-dim {
-  font-size: inherit;
-  font-weight: inherit;
-  color: var(--color-text-dimmed);
+.fpvs-cur.fpvs-dim { color: var(--color-text-dimmed) }
+
+/* How loud it is now, of 100 */
+.fpvs-bar {
+  position: relative;
+  height: 6px;
+  margin-top: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: rgba(127, 127, 127, 0.28);
+}
+
+.fpvs-fill {
+  height: 100%;
+  border-radius: 3px;
+  background: var(--color-accent, #4a7dd6);
 }
 
 .fpvs-row {
@@ -28,33 +43,47 @@
   gap: 6px;
 }
 
-.fpvs-cur:not([hidden]) + .fpvs-row { margin-top: 8px }
-
 .fpvs-btn {
+  position: relative;
+  z-index: 0;
+  overflow: hidden;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
   box-sizing: border-box;
   border: 0;
   flex: 1 1 0;
   min-width: 0;
   margin: 0;
-  min-height: 40px;
-  padding: 8px 10px;
-  border-radius: 8px;
+  min-height: 64px;
+  padding: 8px 6px;
+  border-radius: 12px;
   font: inherit;
+  text-align: center;
+  overflow-wrap: anywhere;
   cursor: pointer;
   color: var(--color-text-bright);
-  background: rgba(127, 127, 127, 0.22);
+  background: transparent;
+}
+
+/* The tile's colour: a soft layer of the accent */
+.fpvs-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--color-accent, #4a7dd6);
+  opacity: 0.2;
 }
 
 /* The key's picture: a drawing in the colour of its text */
 .fpvs-btn::before {
   content: "";
   flex: none;
-  width: 18px;
-  height: 18px;
+  width: 24px;
+  height: 24px;
   background: currentColor;
 }
 
@@ -68,7 +97,7 @@
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9h4l5-4v14l-5-4H4zM16.5 9.5a3.5 3.5 0 0 1 0 5M19 7a7 7 0 0 1 0 10'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
-.fpvs-btn:hover:not(:disabled) { background: rgba(127, 127, 127, 0.32) }
+.fpvs-btn:hover:not(:disabled)::after { opacity: 0.32 }
 
 .fpvs-btn:focus-visible { outline: 2px solid var(--color-accent, #4a7dd6) }
 

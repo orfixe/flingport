@@ -27,7 +27,7 @@ struct VolumeChainView: View {
                     Text(verbatim: VolumeText.title(main))
                         .font(.system(size: 10.5, weight: .medium))
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .lineLimit(1).help(VolumeText.title(main))
                         .padding(.horizontal, 14).padding(.top, 8)
                 }
                 if chain.waiting {
@@ -47,10 +47,7 @@ struct VolumeChainView: View {
         // a TV / receiver behind the box over its own network remote: its level, read while shown
         .task(id: chain.hops.compactMap(\.host).joined(separator: ",")) {
             guard chain.hops.contains(where: { $0.host != nil }) else { return }
-            while !Task.isCancelled {
-                await state.refreshNetworkHops()
-                try? await Task.sleep(for: .seconds(8))
-            }
+            await state.watchNetworkHops()
         }
         .onDisappear { state.leaveNetworkHops() }
     }
@@ -93,12 +90,12 @@ struct VolumeChainView: View {
                     animate(.easeOut(duration: 0.15)) { othersOpen = !open }
                 } label: {
                     HStack(spacing: 4) {
-                        Image(systemName: "chevron.right")
+                        Image(systemName: "chevron.forward")
                             .font(.system(size: 8, weight: .semibold))
                             .rotationEffect(.degrees(open ? 90 : 0))
                         Text(verbatim: VolumeText.line(hop))
                             .font(.system(size: 10.5).monospacedDigit())
-                            .lineLimit(1)
+                            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)   // the level is at its end
                         Spacer(minLength: 0)
                     }
                     .foregroundStyle(.secondary)
@@ -137,13 +134,13 @@ struct VolumeChainView: View {
             Text(verbatim: VolumeText.readOnlyLine(hop))
                 .font(.system(size: 10.5).monospacedDigit())
                 .foregroundStyle(.secondary)
-                .lineLimit(1)
+                .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
             if state.askingToAllow(hop) {
                 Text(verbatim: VolumeText.pressAllow)
                     .font(.system(size: 10.5))
                     .foregroundStyle(.orange)
-                    .lineLimit(1)
+                    .fixedSize(horizontal: false, vertical: true)
             } else if state.canAllowControl(hop) {
                 Button(VolumeText.allowControl) { state.allowControl(of: hop) }
                     .buttonStyle(LookLinkStyle())
@@ -226,7 +223,7 @@ private struct HopSliderRow: View {
             }
             .buttonStyle(.plain)
             .help(tr("Sound: click to mute / unmute"))
-            .accessibilityLabel(VolumeText.mute)
+            .accessibilityLabel(VolumeText.mute).accessibilityAddTraits(muted ? .isSelected : [])
 
             StepSlider(value: shown, max: hop.max, name: VolumeText.title(hop),
                        label: { "\(pct($0))%" },
@@ -316,6 +313,7 @@ struct StepSlider: View {
     @State private var dragging = false
     @State private var start: CGFloat?           // where the click went down; nil: no click
     @State private var grabbed = false           // following the pointer (on the handle, or moved)
+    @Environment(\.layoutDirection) private var direction
     private let knob: CGFloat = 11
 
     var body: some View {
@@ -350,15 +348,17 @@ struct StepSlider: View {
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { g in
-                        let centre = x + knob / 2
+                        let centre = x + knob / 2, turned = direction == .rightToLeft
+                        let from = RightToLeft.along(g.startLocation.x, width: w, turned: turned)
+                        let at = RightToLeft.along(g.location.x, width: w, turned: turned)
                         if start == nil {
-                            start = g.startLocation.x
-                            grabbed = !VolumeStep.isStep(distance: Double(g.startLocation.x - centre), handle: Double(knob))
+                            start = from
+                            grabbed = !VolumeStep.isStep(distance: Double(from - centre), handle: Double(knob))
                         }
-                        if !grabbed, abs(g.location.x - (start ?? 0)) > 3 { grabbed = true }
+                        if !grabbed, abs(at - (start ?? 0)) > 3 { grabbed = true }
                         guard grabbed else { return }
                         if !dragging { animate(.easeOut(duration: 0.1)) { dragging = true } }
-                        let f = Swift.min(1, Swift.max(0, g.location.x / Swift.max(w, 1)))
+                        let f = Swift.min(1, Swift.max(0, at / Swift.max(w, 1)))
                         apply(Int((Double(f) * Double(max)).rounded()))
                     }
                     .onEnded { _ in
@@ -373,15 +373,13 @@ struct StepSlider: View {
             )
         }
         .frame(height: knob)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(name)
-        .accessibilityValue(label(value))
-        .accessibilityAdjustableAction { direction in
-            switch direction {
-            case .increment: apply(VolumeStep.next(level: value, max: max, up: true)); onEnd()
-            case .decrement: apply(VolumeStep.next(level: value, max: max, up: false)); onEnd()
-            @unknown default: break
-            }
+        // VoiceOver: a slider as macOS's own; a drawn shape gets no role. One step at a time, as a click.
+        .accessibilityRepresentation {
+            Slider(value: Binding(get: { Double(value) }, set: { v in
+                guard Int(v.rounded()) != value else { return }
+                apply(VolumeStep.next(level: value, max: max, up: v > Double(value))); onEnd()
+            }), in: 0...Double(Swift.max(max, 1))) { Text(verbatim: name) }
+            .accessibilityValue(label(value))
         }
     }
 
@@ -397,7 +395,10 @@ struct StepSlider: View {
 
 /// The volume block's words, English / Russian (Lang), with the devices' own names.
 enum VolumeText {
-    private static var ru: Bool { Lang.isRussian }
+    /// The Russian words are here; the other languages' are in the common tables, under the English ones.
+    private static func w(_ en: String, _ ru: String, _ values: [String: String] = [:]) -> String {
+        Template.fill(Lang.isRussian ? ru : tr(en), values)
+    }
 
     /// A hop's name: its own, else "TV LG" / "Sound system Denon", else what it is; with the
     /// output the sound leaves by: "Demo Speaker (Bluetooth)", "Soundbar (optical)", "HDMI ARC".
@@ -407,10 +408,10 @@ enum VolumeText {
         if hop.kind == .speaker, let p = hop.port { return speakerWord(p) }
         let what: String
         switch hop.kind {
-        case .tv: what = ru ? "Телевизор" : "TV"
-        case .receiver: what = ru ? "Звуковая система" : "Sound system"
-        case .box: what = ru ? "Приставка" : "Box"
-        case .itself, .speaker: what = ru ? "Телевизор" : "TV"
+        case .tv: what = w("TV", "Телевизор")
+        case .receiver: what = w("Sound system", "Звуковая система")
+        case .box: what = w("Box", "Приставка")
+        case .itself, .speaker: what = w("TV", "Телевизор")
         }
         if hop.kind == .receiver, hop.maker == nil, let port { return port }     // "HDMI ARC"
         let named = hop.maker.map { "\(what) \($0)" } ?? what
@@ -422,9 +423,9 @@ enum VolumeText {
         switch p {
         case .bluetooth: return "Bluetooth"
         case .usb: return "USB"
-        case .optical: return ru ? "оптика" : "optical"
-        case .line: return ru ? "линейный выход" : "line out"
-        case .headphones: return ru ? "наушники" : "headphones"
+        case .optical: return w("optical", "оптика")
+        case .line: return w("line out", "линейный выход")
+        case .headphones: return w("headphones", "наушники")
         case .hdmiARC: return "HDMI ARC"
         case .hdmiEARC: return "HDMI eARC"
         case .hdmi, .speaker, .other: return nil
@@ -434,52 +435,48 @@ enum VolumeText {
     /// A speaker with no name of its own, by its output.
     static func speakerWord(_ p: AudioOutput.Port) -> String {
         switch p {
-        case .bluetooth: return ru ? "Bluetooth-колонка" : "Bluetooth speaker"
-        case .usb: return ru ? "USB-аудио" : "USB audio"
-        case .optical: return ru ? "Саундбар (оптика)" : "Soundbar (optical)"
-        case .line: return ru ? "Колонки (линейный выход)" : "Speakers (line out)"
-        case .headphones: return ru ? "Наушники" : "Headphones"
+        case .bluetooth: return w("Bluetooth speaker", "Bluetooth-колонка")
+        case .usb: return w("USB audio", "USB-аудио")
+        case .optical: return w("Soundbar (optical)", "Саундбар (оптика)")
+        case .line: return w("Speakers (line out)", "Колонки (линейный выход)")
+        case .headphones: return w("Headphones", "Наушники")
         case .hdmiARC: return "HDMI ARC"
         case .hdmiEARC: return "HDMI eARC"
         case .hdmi: return "HDMI"
-        case .speaker, .other: return ru ? "Динамики" : "Speakers"
+        case .speaker, .other: return w("Speakers", "Динамики")
         }
     }
 
     /// A fixed-volume output: the volume is set on the speaker / soundbar itself.
     static func fixedLine(_ hop: AudioChain.Hop) -> String {
         if let n = hop.name, !n.isEmpty {
-            return ru ? "Громкость меняется на самом устройстве: \(n)" : "The volume is set on \(n) itself"
+            return w("The volume is set on {name} itself", "Громкость меняется на самом устройстве: {name}", ["name": n])
         }
-        return ru ? "Громкость меняется на самой колонке или саундбаре" : "The volume is set on the speaker or soundbar itself"
+        return w("The volume is set on the speaker or soundbar itself", "Громкость меняется на самой колонке или саундбаре")
     }
 
-    static var evenOut: String { ru ? "Выровнять" : "Even out" }
+    static var evenOut: String { w("Even out", "Выровнять") }
 
     static func evenOutHelp(_ hop: AudioChain.Hop) -> String {
-        ru ? "\(title(hop)) не на максимуме, поэтому звук тише. Выровнять: \(title(hop)) на максимум, а главная громкость тише на столько же — громкость в комнате не изменится."
-           : "\(title(hop)) is below its top, so it is quieter. Even out: \(title(hop)) to its top and the main volume down by as much — the room sounds the same."
+        w("{name} is below its top, so it is quieter. Even out: {name} to its top and the main volume down by as much — the room sounds the same.",
+          "{name} не на максимуме, поэтому звук тише. Выровнять: {name} на максимум, а главная громкость тише на столько же — громкость в комнате не изменится.",
+          ["name": title(hop)])
     }
 
     /// "<box> volume: 60%".
     static func line(_ hop: AudioChain.Hop) -> String {
         let n = title(hop)
-        guard hop.known else { return ru ? "Громкость: \(n)" : "\(n) volume" }
-        return ru ? "Громкость \(n): \(hop.percent)%" : "\(n) volume: \(hop.percent)%"
+        guard hop.known else { return w("{name} volume", "Громкость: {name}", ["name": n]) }
+        return w("{name} volume: {n}%", "Громкость {name}: {n}%", ["name": n, "n": "\(hop.percent)"])
     }
 
     static func keysHelp(_ hop: AudioChain.Hop, onScreen: Bool) -> String {
         let n = title(hop)
-        switch (onScreen, ru) {
-        case (true, true): return "Громкость: \(n)"
-        case (true, false): return "\(n) volume"
-        case (false, true) where hop.via == .network: return "Громкость \(n): по сети, через его собственный пульт"
-        case (false, false) where hop.via == .network: return "\(n) volume: over the network, its own remote"
-        case (false, true) where hop.kind == .speaker: return "Громкость: \(n)"
-        case (false, false) where hop.kind == .speaker: return "\(n) volume"
-        case (false, true): return "Громкость \(n): кнопки идут через HDMI-CEC"
-        case (false, false): return "\(n) volume: the keys go over HDMI-CEC"
+        if onScreen || (hop.kind == .speaker && hop.via != .network) { return w("{name} volume", "Громкость: {name}", ["name": n]) }
+        if hop.via == .network {
+            return w("{name} volume: over the network, its own remote", "Громкость {name}: по сети, через его собственный пульт", ["name": n])
         }
+        return w("{name} volume: the keys go over HDMI-CEC", "Громкость {name}: кнопки идут через HDMI-CEC", ["name": n])
     }
 
     /// A TV behind the box whose level is only read: "Samsung TV: 8%".
@@ -488,14 +485,14 @@ enum VolumeText {
         return hop.known ? "\(n): \(hop.percent)%" : n
     }
 
-    static var allowControl: String { ru ? "Разрешить управление…" : "Allow control…" }
+    static var allowControl: String { w("Allow control…", "Разрешить управление…") }
     static var allowControlHelp: String {
-        ru ? "Телевизор спросит, можно ли FlingPort им управлять; после «Разрешить» его громкость меняется отсюда"
-           : "The TV asks whether FlingPort may control it; after Allow its volume is set from here"
+        w("The TV asks whether FlingPort may control it; after Allow its volume is set from here",
+          "Телевизор спросит, можно ли FlingPort им управлять; после «Разрешить» его громкость меняется отсюда")
     }
-    static var pressAllow: String { ru ? "Нажмите «Разрешить» на телевизоре" : "Press Allow on the TV" }
+    static var pressAllow: String { w("Press Allow on the TV", "Нажмите «Разрешить» на телевизоре") }
 
-    static var mute: String { ru ? "Без звука" : "Mute" }
-    static var shown: String { ru ? "открыто" : "shown" }
-    static var hidden: String { ru ? "скрыто" : "hidden" }
+    static var mute: String { w("Mute", "Без звука") }
+    static var shown: String { w("shown", "открыто") }
+    static var hidden: String { w("hidden", "скрыто") }
 }

@@ -11,6 +11,9 @@ const api = globalThis.browser ?? globalThis.chrome;
 const DEFAULTS = { port: 47613, shareTabs: true, pauseAfterCast: true, keepRecent: true, recent: [],
                    askYoutube: true, ytOfferDismissed: false };
 const RECENT_MAX = 8;
+// What this extension and FlingPort may ask of each other (API in desktop/fling_browser.py). FlingPort
+// says its number in "browser_api"; a bigger one there means this extension is the older of the two.
+const BROWSER_API = 1;
 const VOL_STEP = 5;
 
 // ------------------------------------------------------------ settings
@@ -39,10 +42,14 @@ function browserName() {
 // ------------------------------------------------------------ the desktop app
 // Before anything is sent, the program on the port must say it is FlingPort (/v1/ping →
 // "app": "fling"): another program that happens to listen there gets only that GET, never
-// a tab's address. FlingPort takes 47613, or the next free port up to 47622 if another program
+// a tab's address, and no answer may send the browser on to another address. FlingPort takes 47613, or the next free port up to 47622 if another program
 // has it; a port set by hand in the options is the only one asked.
 
 const PORT_RANGE = 10;
+// Reading goes with POST: the browser puts this extension's name on a POST only, and FlingPort answers
+// nobody it doesn't know. A FlingPort before 1.0 knows these paths with GET alone (404).
+const READS = ["/v1/status", "/v1/recent"];
+let readsWithGet = false;
 let bridge = null;                       // { port, at } of the FlingPort found last
 
 // Only this computer, only a port in range: the address is never taken from a page or a message.
@@ -64,11 +71,15 @@ function fromWebPage(sender) {
   return !url.startsWith(api.runtime.getURL(""));
 }
 
+// To FlingPort alone, and without cookies: 127.0.0.1 has one jar for all its ports, so the login of any
+// other program with a page there would go along.
+const ASK = { cache: "no-store", redirect: "error", credentials: "omit" };
+
 async function isFling(port, ms = 700) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), ms);
   try {
-    const r = await fetch(bridgeUrl(port, "/v1/ping"), { cache: "no-store", signal: ctl.signal });
+    const r = await fetch(bridgeUrl(port, "/v1/ping"), { ...ASK, signal: ctl.signal });
     if (!r.ok) return false;
     const d = await r.json();
     return d && d.app === "fling";
@@ -83,7 +94,7 @@ async function flingPort() {
   const set = validPort((await settings()).port);
   if (set !== DEFAULTS.port) return (await isFling(set)) ? set : null;          // set by hand
   if (bridge && Date.now() - bridge.at < 60000) return bridge.port;
-  if (bridge && await isFling(bridge.port)) { bridge.at = Date.now(); return bridge.port; }
+  if (bridge && await isFling(bridge.port, 3000)) { bridge.at = Date.now(); return bridge.port; }
   const ports = Array.from({ length: PORT_RANGE }, (_, i) => DEFAULTS.port + i);
   const hits = await Promise.all(ports.map((p) => isFling(p).then((ok) => (ok ? p : null))));
   const port = hits.find((p) => p) || null;
@@ -97,26 +108,45 @@ async function fling(path, body, timeoutMs = 3000) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
-    const init = body === undefined
-      ? { method: "GET", signal: ctl.signal, cache: "no-store" }
+    const reads = body === undefined && READS.includes(path) && !readsWithGet;
+    const init = reads
+      ? { ...ASK, method: "POST", signal: ctl.signal, headers: { "X-Fling": "1" } }
+      : body === undefined
+      ? { ...ASK, method: "GET", signal: ctl.signal }
       : {
-          method: "POST", signal: ctl.signal, cache: "no-store",
+          ...ASK, method: "POST", signal: ctl.signal,
           headers: { "Content-Type": "application/json", "X-Fling": "1" },
           body: JSON.stringify(body),
         };
     const href = bridgeUrl(port, path);
     if (!href.startsWith("http://127.0.0.1:")) return { ok: false, offline: true, error: "offline" };
     const r = await fetch(href, init);
+    if (reads && r.status === 404) { readsWithGet = true; return fling(path, undefined, timeoutMs); }
     const data = await r.json().catch(() => ({}));
-    if (!r.ok) return { ok: false, error: data.error || `HTTP ${r.status}` };
+    if (r.status === 503) return { ok: false, busy: true, error: "busy" };
+    if (!r.ok) return { ok: false, code: data.code || "", error: reason(data) || `HTTP ${r.status}` };
     return data;
   } catch (e) {
+    // connected and silent: FlingPort is there but hangs. "Not running" would send people looking for it
+    if (e && e.name === "AbortError") return { ok: false, busy: true, error: "busy" };
     bridge = null;                       // gone or moved: look again next time
+    readsWithGet = false;                // and it may come back newer
     return { ok: false, offline: true, error: "offline" };
   } finally {
     clearTimeout(timer);
   }
 }
+
+// What FlingPort refused, in this browser's language (its own text for these is for programmers)
+const REASONS = { queue_full: "errQueueFull", gone: "errGone", playing: "errGone", no_queue: "errNoQueue",
+                  no_device: "pickTv", not_web: "notWebPage", not_allowed: "errNotAllowed" };
+function reason(data) {
+  if (data && data.answered === true && data.error) return data.error;   // not allowed, and nothing asks any more: where to change it
+  const key = data && Object.hasOwn(REASONS, data.code) ? REASONS[data.code] : "";
+  return key ? api.i18n.getMessage(key) : data && data.error;
+}
+
+const can = (st, what) => !!st && Array.isArray(st.features) && st.features.includes(what);
 
 const isWeb = (u) => typeof u === "string" && /^https?:\/\//i.test(u);
 
@@ -165,6 +195,19 @@ function cleanUrl(raw) {
     if (JUNK_PARAMS.test(k)) { u.searchParams.delete(k); changed = true; }
   }
   return changed ? u.toString() : raw;
+}
+
+// What goes to FlingPort by itself, at every tab, is without the name and password of
+// https://name:password@site/. A cast the person asks for keeps them: the TV may need them.
+function withoutLogin(raw) {
+  try {
+    const u = new URL(raw);
+    if (!u.username && !u.password) return raw;
+    u.username = u.password = "";
+    return u.toString();
+  } catch (e) {
+    return "";
+  }
 }
 
 // An embedded player's frame address → the video's own page, which the app (yt-dlp, the TV's
@@ -240,9 +283,10 @@ async function reportActiveTab(force = false) {
   try { media = await probeTab(tab.id); } catch (e) { media = null; }   // the tab is reported either way
   const yt = media ? await youtubeChoices(tab) : {};
   const r = await fling("/v1/tab", {
-    url: castTarget(tab, media).url, title: tab.title || "", browser: browserName(),
+    url: withoutLogin(castTarget(tab, media).url), title: tab.title || "", browser: browserName(),
+    reads: "post",                       // a GET without a name isn't this extension's any more (fling_extgate)
     media: media ? {
-      time: media.time, duration: media.duration, paused: media.paused, ended: media.ended, src: media.src || "",
+      time: media.time, duration: media.duration, paused: media.paused, ended: media.ended, src: withoutLogin(media.src || ""),
       ...(yt.audio_track ? { audio_track: yt.audio_track } : {}),
       ...(yt.captions ? { captions: yt.captions } : {}),
     } : null,
@@ -316,7 +360,7 @@ async function offerYoutube(tabId) {
       target: { tabId },
       func: ytCard,
       args: [{
-        to: msg("ytTo"), cast: msg("ytCast"), later: msg("ytLater"), never: msg("ytNever"),
+        lang: msg("locale"), ask: msg("ytAsk"), to: msg("ytTo"), cast: msg("ytCast"), later: msg("ytLater"), never: msg("ytNever"),
         device: { name: String(st.device.name || st.device.ip).slice(0, 60), ip: String(st.device.ip || "") },
         devices,
       }],
@@ -331,42 +375,56 @@ function ytCard(t) {
   if (old) old.remove();
   const host = document.createElement("div");
   host.id = "fling-yt-offer";
-  host.style.cssText = "position:fixed;top:72px;right:24px;z-index:2147483647";
+  host.style.cssText = "position:fixed;top:72px;right:16px;z-index:2147483647";
+  host.lang = t.lang;
+  host.dir = t.lang === "ar" ? "rtl" : "ltr";
   const root = host.attachShadow({ mode: "closed" });
   const style = document.createElement("style");
+  // FlingPort's own greys, as in the popup; dark or light as YouTube itself is
+  const dark = document.documentElement.hasAttribute("dark");
   style.textContent = `
-    .c{font:14px/1.4 "Segoe UI",Roboto,Arial,sans-serif;color:#e8eaed;background:#1f2229;border:1px solid #3a3f4a;
-       border-radius:14px;padding:14px 14px 10px;width:300px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+    .c{--card:#fff;--fg:#1c1c1e;--on:#fff;--muted:rgba(28,28,30,.62);--chip:rgba(28,28,30,.06);--hover:rgba(28,28,30,.1);
+       font:14px/1.4 system-ui,"Segoe UI",Roboto,Arial,sans-serif;color:var(--fg);background:var(--card);border-radius:16px;
+       padding:14px;width:300px;max-width:calc(100vw - 32px);box-sizing:border-box;
+       box-shadow:0 0 0 1px var(--hover),0 10px 30px rgba(0,0,0,.35)}
+    .c.dark{--card:#333335;--fg:#f2f2f7;--on:#1c1c1e;--muted:rgba(242,242,247,.62);--chip:rgba(242,242,247,.09);--hover:rgba(242,242,247,.16)}
     .h{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px}
     .h svg{flex:none}
-    .x{margin-left:auto;background:none;border:0;color:#9aa0a8;font-size:18px;cursor:pointer;padding:0 2px}
-    .d{margin:8px 0 10px;display:flex;align-items:center;gap:8px;color:#9aa0a8;font-size:13px}
-    .d b{color:#e8eaed;font-weight:600}
-    select{flex:1;background:#2a2e37;color:#e8eaed;border:1px solid #3a3f4a;border-radius:8px;padding:5px 6px;font:inherit}
-    .b{display:flex;gap:8px}
-    button.p{flex:1;background:#3d7bfd;color:#fff;border:0;border-radius:9px;padding:8px 10px;font:600 14px/1 inherit;cursor:pointer}
-    button.s{background:#2a2e37;color:#e8eaed;border:0;border-radius:9px;padding:8px 12px;font:inherit;cursor:pointer}
-    .n{display:block;margin-top:8px;background:none;border:0;color:#8a9099;font-size:12px;cursor:pointer;padding:0}`;
+    .d{margin:8px 0 12px;display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}
+    .d b{color:var(--fg);font-weight:600;overflow-wrap:anywhere}
+    .d span{flex:none}
+    select{flex:1;min-width:0;background:var(--chip);color:var(--fg);border:0;border-radius:8px;padding:6px;font:inherit;text-overflow:ellipsis}
+    option{background:var(--card);color:var(--fg)}
+    .b{display:flex;flex-wrap:wrap;gap:8px}
+    button{font:inherit;color:inherit;border:0;cursor:pointer;border-radius:18px;min-height:36px;padding:6px 14px}
+    .p{flex:1 1 auto;font-weight:600;background:var(--fg);color:var(--on)}
+    .p:hover{opacity:.88}
+    .s{flex:1 1 auto;background:var(--chip)}
+    .s:hover{background:var(--hover)}
+    .n{display:block;margin:6px auto -6px;min-height:28px;padding:2px 8px;background:none;color:var(--muted);font-size:12px}
+    .n:hover{color:var(--fg)}
+    :focus-visible{outline:2px solid var(--fg);outline-offset:2px}`;
   const c = document.createElement("div");
-  c.className = "c";
+  c.className = dark ? "c dark" : "c";
+  c.setAttribute("role", "dialog");
+  c.setAttribute("aria-label", `FlingPort: ${t.ask}`);
   const head = document.createElement("div");
   head.className = "h";
   // built node by node: no HTML strings parsed into the page
   const NS = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(NS, "svg");
-  for (const [k, v] of Object.entries({ width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: "#3d7bfd",
-    "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round" })) svg.setAttribute(k, String(v));
+  for (const [k, v] of Object.entries({ width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor",
+    "stroke-width": 1.8, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" })) svg.setAttribute(k, String(v));
   const rect = document.createElementNS(NS, "rect");
   for (const [k, v] of Object.entries({ x: 3, y: 5, width: 18, height: 12, rx: 2 })) rect.setAttribute(k, String(v));
-  const stand = document.createElementNS(NS, "path");
-  stand.setAttribute("d", "M8 21h8");
-  svg.append(rect, stand);
-  head.append(svg);
+  const film = document.createElementNS(NS, "path");
+  film.setAttribute("d", "m10 8.5 5 3-5 3z");
+  film.setAttribute("fill", "currentColor");
+  film.setAttribute("stroke", "none");
+  svg.append(rect, film);
   const title = document.createElement("span");
-  title.textContent = t.cast + "?";
-  const x = document.createElement("button");
-  x.className = "x"; x.textContent = "×"; x.title = t.later;
-  head.append(title, x);
+  title.textContent = t.ask;
+  head.append(svg, title);
   const dev = document.createElement("div");
   dev.className = "d";
   let pick = null;
@@ -374,6 +432,7 @@ function ytCard(t) {
     const lab = document.createElement("span");
     lab.textContent = t.to;
     pick = document.createElement("select");
+    pick.setAttribute("aria-label", t.to);
     for (const d of t.devices) {
       const o = document.createElement("option");
       o.value = d.ip; o.textContent = d.name; o.selected = d.ip === t.device.ip;
@@ -382,11 +441,10 @@ function ytCard(t) {
     dev.append(lab, pick);
   } else {
     const lab = document.createElement("span");
-    lab.textContent = t.to + " ";
+    lab.textContent = t.to;
     const b = document.createElement("b");
     b.textContent = t.device.name;
-    lab.append(b);
-    dev.append(lab);
+    dev.append(lab, b);
   }
   const row = document.createElement("div");
   row.className = "b";
@@ -404,8 +462,11 @@ function ytCard(t) {
   const timer = setTimeout(close, 20000);
   const hold = () => clearTimeout(timer);                 // the person is choosing: stay
   c.addEventListener("mouseenter", hold);
-  if (pick) pick.addEventListener("focus", hold);
-  x.addEventListener("click", close);
+  c.addEventListener("focusin", hold);
+  c.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") close();
+    e.stopPropagation();                                  // YouTube's own keys (K, F, digits) stay out of the card
+  });
   later.addEventListener("click", close);
   never.addEventListener("click", () => { api.runtime.sendMessage({ type: "ytNever" }); close(); });
   go.addEventListener("click", () => {
@@ -521,6 +582,61 @@ function probeMedia(clicked) {
     } catch (e) { /* ignore */ }
   }
   return best;
+}
+
+// Runs inside the page like probeMedia: every player and known embedded player, for "Videos on this
+// page". Must be self-contained. Names come from the page, so they are only ever shown as text.
+function probeVideos() {
+  const known = /^https:\/\/(www\.)?(youtube\.com\/embed\/|youtube-nocookie\.com\/embed\/|player\.vimeo\.com\/video\/|vk\.com\/video_ext\.php|vkvideo\.ru\/video_ext\.php|rutube\.ru\/play\/embed\/|player\.twitch\.tv\/|(geo\.)?dailymotion\.com\/(embed|player)|dzen\.ru\/embed\/)/i;
+  const name = (el) => {
+    const box = el.closest("figure, article, li, section");
+    const near = box && box.querySelector("figcaption, h1, h2, h3, h4");
+    const s = el.title || el.getAttribute("aria-label") || (near && near.textContent) || "";
+    return Array.from(s.replace(/\s+/g, " ").trim()).slice(0, 120).join("");      // by characters: no half of an emoji
+  };
+  const all = [], out = [];
+  const walk = (root, depth) => {
+    for (const m of root.querySelectorAll("video, audio, iframe")) all.push(m);
+    if (depth > 4 || all.length > 200) return;
+    for (const el of root.querySelectorAll("*")) if (el.shadowRoot) walk(el.shadowRoot, depth + 1);
+  };
+  walk(document, 0);
+  for (const m of all) {
+    if (out.length >= 30) break;
+    const area = m.clientWidth * m.clientHeight;
+    if (m.tagName === "IFRAME") {
+      if (area >= 10000 && known.test(m.src || "")) out.push({ embed: m.src.slice(0, 2000), title: name(m), time: 0, duration: 0, area });
+      continue;
+    }
+    if (m.tagName === "VIDEO" && area < 10000 && !(m.currentTime > 0)) continue;       // thumbnails
+    if (m.muted && m.loop && !m.controls) continue;                                    // moving wallpaper
+    const src = m.currentSrc || m.src || "";
+    out.push({ src: /^https?:/i.test(src) ? src.slice(0, 4000) : "", title: name(m), time: m.currentTime || 0,
+      duration: Number.isFinite(m.duration) ? m.duration : 0, ended: m.ended, paused: m.paused, area });
+  }
+  return out;
+}
+
+// → [{url, title, host, duration, start, page}], [] when there is nothing to choose from. A player that
+// doesn't tell its address (blob:) can only be sent as the page itself: one such entry at most.
+function videoChoices(tab, frames) {
+  const seen = new Set(), out = [];
+  const found = frames.flatMap((r) => (r && Array.isArray(r.result) ? r.result.map((v) => ({ ...v, top: !r.frameId })) : []));
+  const own = found.filter((v) => v.top && !v.src && !v.embed).sort((a, b) => b.area - a.area)[0];
+  for (const v of found) {
+    const url = v.embed ? embedPage(v.embed) : v.src ? cleanUrl(v.src) : v === own ? cleanUrl(tab.url) : null;
+    if (!url || !isWeb(url) || seen.has(url)) continue;
+    seen.add(url);
+    let host = "", file = "";
+    try {
+      const u = new URL(url);
+      host = u.hostname.replace(/^www\./, "");
+      file = decodeURIComponent(u.pathname.split("/").pop() || "");
+    } catch (e) { /* a % that decodes to nothing: no name then */ }
+    out.push({ url, title: v.title || (v === own ? tab.title || "" : v.src ? file : ""), host,
+               duration: v.duration || 0, start: resumePoint(v), page: v === own });
+  }
+  return out.length > 1 ? out.slice(0, 20) : [];
 }
 
 function pauseMedia() {
@@ -652,9 +768,11 @@ async function flash(text, color, why) {
 }
 
 const failBadge = (r) => flash("!", "#ff453a",
-  r && r.error && r.error !== "offline" ? r.error : api.i18n.getMessage("offlineTitle"));
+  r && r.busy ? api.i18n.getMessage("busyTitle") : r && r.error && r.error !== "offline" ? r.error : api.i18n.getMessage("offlineTitle"));
 
-// ------------------------------------------------------------ recent casts (kept in this browser only)
+// ------------------------------------------------------------ recent casts
+// FlingPort keeps the list (it has the casts of every browser and its own). This one is for a FlingPort
+// that can't show it yet.
 
 async function remember(url, title, incognito) {
   const s = await settings();
@@ -670,19 +788,23 @@ let castBusy = false;
 
 // Sends the cast and waits until the app has finished it: the app answers as soon as it
 // accepts the request, so without waiting a failure would look like success.
-async function sendCast(body) {
+async function sendCast(body, action = "cast") {
   if (castBusy) return { ok: false, error: api.i18n.getMessage("casting") };
   castBusy = true;
   try {
     await flash("…", "#8e8e93");
-    const r = await fling("/v1/action", { action: "cast", ...body }, 5000);
+    const r = await fling("/v1/action", { action, ...body }, 5000);
     let last = r;
+    if (action === "queue_add" && r && r.ok && !r.started) {          // it waits its turn: nothing to wait for here
+      await flash("+", "#30d158");
+      return r;
+    }
     if (r && r.ok && !r.error) {
       let lost = 0;
       for (let i = 0; i < 120; i++) {                      // the app gives a slow TV up to two minutes
         await new Promise((res) => setTimeout(res, 1000));
         const st = await fling("/v1/status");
-        if (!st || st.offline) {
+        if (!st || st.offline || st.busy) {
           if (++lost < 5) continue;
           last = st || { ok: false, offline: true };       // the app is gone: that isn't "sent"
           break;
@@ -704,12 +826,14 @@ async function sendCast(body) {
 //       "start" — from the beginning;
 //       "now"   — exactly where the page's player is.
 // clicked: the player under a right-click; its own file goes to the TV when it is one.
-async function castTab(tab, mode = "auto", clicked = null) {
+// queue: behind what plays, instead of in its place.
+async function castTab(tab, mode = "auto", clicked = null, queue = false) {
   if (!tab || !isWeb(tab.url)) {
     const why = api.i18n.getMessage("notWebPage");
     await flash("!", "#ff9f0a", why);
     return { ok: false, error: why };
   }
+  if (queue && !(await queueReady())) return { ok: false, error: api.i18n.getMessage("needNewApp") };
   const media = await probeTab(tab.id, clicked);
   const target = clicked && clicked.file ? { url: clicked.src, embedded: false } : castTarget(tab, media);
   const start = startPoint(mode, media, target.embedded ? target.url : tab.url);
@@ -721,8 +845,9 @@ async function castTab(tab, mode = "auto", clicked = null) {
     start,
     media_src: media && media.src ? media.src : "",
     audio_track: yt.audio_track || null, captions: yt.captions || null,
-  });
-  if (r && r.ok && !r.error) {
+    private: await leaveNoTrace(tab.incognito),
+  }, queue ? "queue_add" : "cast");
+  if (r && r.ok && !r.error && !(queue && r.started === false)) {
     remember(target.url, target.embedded ? "" : tab.title, tab.incognito);
     const { pauseAfterCast } = await settings();
     if (pauseAfterCast && media && !media.paused) inject(tab.id, pauseMedia);
@@ -730,15 +855,32 @@ async function castTab(tab, mode = "auto", clicked = null) {
   return r;
 }
 
-async function castUrl(url, title, incognito) {
+// Nothing is to be remembered: a private window, or "Remember recent casts" is off
+async function leaveNoTrace(incognito) {
+  return !!incognito || !(await settings()).keepRecent;
+}
+
+// The queue is FlingPort's. An older one doesn't know it; a TV that isn't a Cast one has none.
+async function queueReady() {
+  const st = await fling("/v1/status");
+  if (st && st.ok && !can(st, "queue")) {
+    await flash("!", "#ff9f0a", api.i18n.getMessage("needNewApp"));
+    return false;
+  }
+  return true;                                             // anything else is said by the answer itself
+}
+
+async function castUrl(url, title, incognito, { queue = false, start = null } = {}) {
   if (!isWeb(url)) {
     const why = api.i18n.getMessage("notWebPage");
     await flash("!", "#ff9f0a", why);
     return { ok: false, error: why };
   }
+  if (queue && !(await queueReady())) return { ok: false, error: api.i18n.getMessage("needNewApp") };
   url = cleanUrl(url);
-  const r = await sendCast({ url, title: title || "", start: urlStart(url) });
-  if (r && r.ok && !r.error) remember(url, title, incognito);
+  const r = await sendCast({ url, title: String(title || ""), start: Number.isFinite(start) ? start : urlStart(url),
+                             private: await leaveNoTrace(incognito) }, queue ? "queue_add" : "cast");
+  if (r && r.ok && !r.error && !(queue && r.started === false)) remember(url, title, incognito);
   return r;
 }
 
@@ -804,6 +946,9 @@ async function buildMenus() {
     { id: "fling-video", title: m("menuCastMedia"), contexts: ["video"] },
     { id: "fling-audio", title: m("menuCastAudio"), contexts: ["audio"] },
     { id: "fling-media-now", title: m("menuCastFromHere"), contexts: ["video", "audio"] },
+    { id: "fling-queue-page", title: m("menuQueuePage"), contexts: ["page"] },
+    { id: "fling-queue-link", title: m("menuQueueLink"), contexts: ["link"] },
+    { id: "fling-queue-media", title: m("menuQueueMedia"), contexts: ["video", "audio"] },
     { id: "fling-text", title: m("menuTypeOnTv"), contexts: ["selection"] },
   ];
   for (const it of items) {
@@ -822,6 +967,10 @@ menus?.onClicked.addListener((info, tab) => {
     case "fling-audio":
       // a plain file: cast it; a blob:/MSE player: cast the page, resume position included
       return castTab(tab, "auto", { src: info.srcUrl || "", frameId: info.frameId || 0, file: isWeb(info.srcUrl) });
+    case "fling-queue-page": return castTab(tab, "auto", null, true);
+    case "fling-queue-link": return castUrl(info.linkUrl, info.linkText || "", incognito, { queue: true });
+    case "fling-queue-media":
+      return castTab(tab, "auto", { src: info.srcUrl || "", frameId: info.frameId || 0, file: isWeb(info.srcUrl) }, true);
     case "fling-text": return typeOnTv(info.selectionText);
     default: return undefined;
   }
@@ -846,17 +995,22 @@ api.runtime.onMessage.addListener((msg, sender, reply) => {
     switch (msg && msg.type) {
       case "status": return fling("/v1/status");
       case "action": return fling("/v1/action", msg.body, 5000);
-      case "castTab": return castTab(await focusedTab(), body.mode || "auto");
+      // The popup's files are read from disk at every opening, this one only when the extension
+      // starts: after FlingPort has updated them the popup can be newer than what answers it.
+      case "hello": return { ok: true, api: BROWSER_API };
+      case "castTab": return castTab(await focusedTab(), body.mode || "auto", null, body.queue === true);
       case "castUrl": {
         const tab = await focusedTab();
-        return castUrl(body.url, body.title, !!(tab && tab.incognito));
+        return castUrl(body.url, body.title, !!(tab && tab.incognito), { queue: body.queue === true, start: body.start });
       }
+      case "recast": return sendCast({ id: String(body.id || "") }, "recast");
       case "probe": {
         const tab = await focusedTab();
         if (!tab || !isWeb(tab.url)) return { tab: null };
-        const media = await probeTab(tab.id);
+        const [media, frames] = await Promise.all([probeTab(tab.id), inject(tab.id, probeVideos)]);
         const target = castTarget(tab, media);
         return {
+          videos: videoChoices(tab, frames || []),
           tab: { url: tab.url, title: tab.title, incognito: !!tab.incognito },
           embedded: target.embedded ? target.url : null,
           media, resume: resumePoint(media), now: exactPoint(media), linkStart: urlStart(tab.url),
@@ -864,9 +1018,15 @@ api.runtime.onMessage.addListener((msg, sender, reply) => {
       }
       case "recent": {
         const s = await settings();
+        const shared = s.keepRecent && can(await fling("/v1/status"), "recent") ? await fling("/v1/recent") : null;
+        if (shared && shared.ok && Array.isArray(shared.recent)) return { ok: true, keep: true, shared: true, recent: shared.recent };
         return { ok: true, keep: s.keepRecent, recent: Array.isArray(s.recent) ? s.recent : [] };
       }
-      case "clearRecent": await api.storage.local.set({ recent: [] }); return { ok: true };
+      case "clearRecent": {
+        await api.storage.local.set({ recent: [] });
+        if (can(await fling("/v1/status"), "recent")) return fling("/v1/action", { action: "recent_clear" });
+        return { ok: true };
+      }
       case "reportTab": await reportActiveTab(true); return { ok: true };
       // the YouTube card (it has a sender.tab; the popup and options pages don't)
       case "ytCast": return sender && sender.tab ? castFromOffer(sender.tab, String(body.ip || "")) : { ok: false };

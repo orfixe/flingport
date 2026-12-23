@@ -104,6 +104,9 @@ final class VideoDecoder {
         releaseCodec();
     }
 
+    /** At least one picture has reached the screen. */
+    boolean showed() { return rendered > 0; }
+
     /** Counters since the previous call (call about once a second, from one thread). */
     Stats sample() {
         long now = System.nanoTime();
@@ -227,7 +230,7 @@ final class VideoDecoder {
     // ------------------------------------------------------------ codec
 
     private void createCodec() throws IOException {
-        MediaCodec c;
+        MediaCodec c = null;
         try {
             c = MediaCodec.createDecoderByType(mime);
             try {
@@ -239,6 +242,7 @@ final class VideoDecoder {
             }
             c.start();
         } catch (Exception e) {
+            if (c != null) c.release();                             // a phone has only a few hardware decoders
             throw new CodecError(e);
         }
         synchronized (lock) {

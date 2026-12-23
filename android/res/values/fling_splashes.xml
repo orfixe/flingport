@@ -48,4 +48,37 @@
     <style name="FlingSplashGraphiteStill" parent="@style/FlingTheme">
         <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_graphite</item>
     </style>
+    <!-- a theme chosen in FlingPort, whatever the phone's own is -->
+    <style name="FlingSplashFling.Light"><item name="android:windowSplashScreenBackground">@color/page_light</item></style>
+    <style name="FlingSplashFling.Dark"><item name="android:windowSplashScreenBackground">@color/page_dark</item></style>
+    <style name="FlingSplashFlingStill.Light"><item name="android:windowSplashScreenBackground">@color/page_light</item></style>
+    <style name="FlingSplashFlingStill.Dark"><item name="android:windowSplashScreenBackground">@color/page_dark</item></style>
+    <style name="FlingSplashYou.Light"><item name="android:windowSplashScreenBackground">@color/page_light</item></style>
+    <style name="FlingSplashYou.Dark"><item name="android:windowSplashScreenBackground">@color/page_dark</item></style>
+    <style name="FlingSplashYouStill.Light"><item name="android:windowSplashScreenBackground">@color/page_light</item></style>
+    <style name="FlingSplashYouStill.Dark"><item name="android:windowSplashScreenBackground">@color/page_dark</item></style>
+    <style name="FlingSplashNight.Light"><item name="android:windowSplashScreenBackground">@color/page_light</item></style>
+    <style name="FlingSplashNight.Dark"><item name="android:windowSplashScreenBackground">@color/page_dark</item></style>
+    <style name="FlingSplashNightStill.Light"><item name="android:windowSplashScreenBackground">@color/page_light</item></style>
+    <style name="FlingSplashNightStill.Dark"><item name="android:windowSplashScreenBackground">@color/page_dark</item></style>
+    <style name="FlingSplashPaper.Light"><item name="android:windowSplashScreenBackground">@color/page_light</item></style>
+    <style name="FlingSplashPaper.Dark"><item name="android:windowSplashScreenBackground">@color/page_dark</item></style>
+    <style name="FlingSplashPaperStill.Light"><item name="android:windowSplashScreenBackground">@color/page_light</item></style>
+    <style name="FlingSplashPaperStill.Dark"><item name="android:windowSplashScreenBackground">@color/page_dark</item></style>
+    <style name="FlingSplashSea.Light"><item name="android:windowSplashScreenBackground">@color/page_light</item></style>
+    <style name="FlingSplashSea.Dark"><item name="android:windowSplashScreenBackground">@color/page_dark</item></style>
+    <style name="FlingSplashSeaStill.Light"><item name="android:windowSplashScreenBackground">@color/page_light</item></style>
+    <style name="FlingSplashSeaStill.Dark"><item name="android:windowSplashScreenBackground">@color/page_dark</item></style>
+    <style name="FlingSplashSunset.Light"><item name="android:windowSplashScreenBackground">@color/page_light</item></style>
+    <style name="FlingSplashSunset.Dark"><item name="android:windowSplashScreenBackground">@color/page_dark</item></style>
+    <style name="FlingSplashSunsetStill.Light"><item name="android:windowSplashScreenBackground">@color/page_light</item></style>
+    <style name="FlingSplashSunsetStill.Dark"><item name="android:windowSplashScreenBackground">@color/page_dark</item></style>
+    <style name="FlingSplashForest.Light"><item name="android:windowSplashScreenBackground">@color/page_light</item></style>
+    <style name="FlingSplashForest.Dark"><item name="android:windowSplashScreenBackground">@color/page_dark</item></style>
+    <style name="FlingSplashForestStill.Light"><item name="android:windowSplashScreenBackground">@color/page_light</item></style>
+    <style name="FlingSplashForestStill.Dark"><item name="android:windowSplashScreenBackground">@color/page_dark</item></style>
+    <style name="FlingSplashGraphite.Light"><item name="android:windowSplashScreenBackground">@color/page_light</item></style>
+    <style name="FlingSplashGraphite.Dark"><item name="android:windowSplashScreenBackground">@color/page_dark</item></style>
+    <style name="FlingSplashGraphiteStill.Light"><item name="android:windowSplashScreenBackground">@color/page_light</item></style>
+    <style name="FlingSplashGraphiteStill.Dark"><item name="android:windowSplashScreenBackground">@color/page_dark</item></style>
 </resources>

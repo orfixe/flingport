@@ -200,7 +200,7 @@ class Settings(unittest.TestCase):
         w._save = lambda **kw: self.saved.append(kw)
         w._restart_into = lambda page: None
         w._set_lang = lambda code: S.SettingsWindow._set_lang(w, code)
-        for n in ("_set_notify_tv", "_set_stay_open", "_set_compact", "_set_tabs", "_open_climate"):
+        for n in ("_set_notify_tv", "_set_stay_open", "_set_tabs", "_open_climate"):
             setattr(w, n, lambda *a: None)
         with mock.patch.object(F, "login_enabled", lambda: False), system("kk"):
             page = S.SettingsWindow._page_general(w)

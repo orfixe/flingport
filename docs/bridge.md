@@ -15,6 +15,8 @@ There are two ways in, with the same actions.
 - Only this computer can reach it. A `POST` needs the header `X-Fling: 1` and a JSON body.
 - `GET /v1/status` — what FlingPort is doing. `"protocol": 2` and `"features": [...]` say what this
   version can do. No `features`: an older FlingPort, use `volume` and `key` only.
+- `browser_api`, `queue` and `/v1/recent` are for FlingPort's own browser extension (see
+  [Architecture](architecture.md#browser-bridge)).
 - `GET /v1/actions` — the list to show to the user. It answers without a TV chosen as well.
 - `POST /v1/action` — carry one out.
 
@@ -57,6 +59,13 @@ power actions. An action with no choices yet (no saved scenes) stays in the list
 | `sleep_timer` | `minutes`: 0…600, 0 cancels |
 | `launch` | `pkg`: one of the apps on the remote |
 | `scene` | `name`: a saved scene |
+| `scene_stop` | — |
+| `group_up` `group_down` `group_mute` `group_unmute` `group_pause` `group_off` | — (the TVs ticked in “Several TVs…”) |
+| `group_volume` | `level`: 0…100 |
+
+`GET /v1/status` tells how it went. `"scene"`: `{"name", "state": "running" / "done" / "stopped", "step",
+"steps", "text"}`; `text` says why it stopped. `"group"`: `{"command", "busy", "tvs": [{"name", "ip", "result"}]}`,
+where `result` is `ok`, `busy`, `silent`, `off` (already), `cant`, `unpaired` or `failed`. Both are `null` until used.
 
 Installing an APK, the ADB console, files and typing are not in this list.
 
@@ -79,6 +88,7 @@ A request that is not carried out is `{"ok": false, "error": "…", "code": "…
 | `unknown_action` | 400 | no such action |
 | `bad_param` | 400 | a value is missing, out of range, or names a scene / app that is gone |
 | `no_device` | 409 | no TV is chosen in FlingPort |
+| `no_group` | 409 | no TVs are ticked in “Several TVs…” |
 | `unavailable` | 409 | the TV does not take keys now |
 | `too_fast` | 429 | more than 60 volume steps in a second |
 

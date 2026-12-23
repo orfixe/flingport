@@ -142,7 +142,10 @@ class PinnedRemote(QWidget):
         for g, tip, name, rep in (("spk_minus", "Громкость −  (− / [)", "vol_down", True),
                                   ("spk_slash", "Без звука  (M)", "mute", False),
                                   ("spk_plus", "Громкость +  (+ / ])", "vol_up", True)):
-            b = F.KeyButton(g, size=30, on=k(name), repeat=rep)
+            b = F.KeyButton(g, size=30, on=None if rep else k(name))
+            if rep:
+                b.setAutoRepeat(True); b.setAutoRepeatDelay(350); b.setAutoRepeatInterval(110)
+                b.hold = F.VK.Hold(state, b, F.KEY[name])
             b.setToolTip(tip)
             vk.addWidget(b)
             self._vkeys.append(b)
@@ -238,6 +241,10 @@ class PinnedRemote(QWidget):
         self._rescale()
         self._save_t.start()
 
+    def showEvent(self, e):
+        super().showEvent(e)
+        self.state.tva.watch(self)               # the level here is kept fresh while the panel is closed
+
     def moveEvent(self, e):
         super().moveEvent(e)
         self._save_t.start()
@@ -250,7 +257,9 @@ class PinnedRemote(QWidget):
         self.grid.setVisible(not bt_only)
         if self.isVisible():
             self.grid.sync()
-        tv_vol = F.tv_volume_known(s) is not None
+        tv_vol = F.tv_volume_known(s) is not None or F.volume_asked(s)
+        if self.isVisible() and tv_vol == self.vol.isHidden():
+            QTimer.singleShot(0, self._rescale)              # the slider is lower than the keys
         self.vol.setVisible(tv_vol)
         self.vol_keys.setVisible(not tv_vol)
         if tv_vol:
@@ -330,6 +339,9 @@ class PinnedRemote(QWidget):
         self.hide()
         if panel is None:
             return
+        if self.state.conf.get("studio") is True:        # no panel to grow into
+            panel.show_panel()
+            return
         panel.sync()
         panel.place()
         rb = QRect(panel.pos(), panel.size())
@@ -364,7 +376,7 @@ class PinnedRemote(QWidget):
         if b is None or not b.isVisible():
             return
         b.setDown(True)
-        QTimer.singleShot(120, lambda: b.setDown(False))
+        F.soon(b, 120, lambda: b.setDown(False))
 
     def wheelEvent(self, e):
         panel = getattr(self.state, "_panel_ref", None)

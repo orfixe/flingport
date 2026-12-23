@@ -1,0 +1,369 @@
+{
+  "locale": {
+    "message": "ja"
+  },
+  "extName": {
+    "message": "FlingPort — テレビにキャスト"
+  },
+  "extDesc": {
+    "message": "このタブをChromecast / Google TVにキャストし、テレビを操作します。FlingPortアプリ（Windows、macOS、Linux）が必要です。"
+  },
+  "cmdCastTab": {
+    "message": "このタブをテレビにキャスト"
+  },
+  "menuCastLink": {
+    "message": "このリンクをキャスト"
+  },
+  "menuCastMedia": {
+    "message": "この動画をキャスト"
+  },
+  "menuCastPage": {
+    "message": "このページをキャスト"
+  },
+  "notWebPage": {
+    "message": "ウェブページではありません"
+  },
+  "offlineTitle": {
+    "message": "FlingPortアプリが起動していません"
+  },
+  "offlineBody": {
+    "message": "この拡張機能はFlingPortアプリと連携します。このパソコンでFlingPortを起動すると、自動的に接続します。"
+  },
+  "offlineGuide": {
+    "message": "FlingPortのインストール方法 →"
+  },
+  "retry": {
+    "message": "再試行"
+  },
+  "back30": {
+    "message": "30秒戻る"
+  },
+  "fwd30": {
+    "message": "30秒進む"
+  },
+  "playPause": {
+    "message": "再生 / 一時停止（スペース）"
+  },
+  "stop": {
+    "message": "キャストを停止"
+  },
+  "playing": {
+    "message": "再生中"
+  },
+  "castTab": {
+    "message": "このタブをキャスト"
+  },
+  "castTabInstead": {
+    "message": "代わりにこのタブをキャスト"
+  },
+  "casting": {
+    "message": "キャスト中…"
+  },
+  "resumeAt": {
+    "message": "テレビで$1から再生"
+  },
+  "openVideoPage": {
+    "message": "このブラウザでウェブページを開いてから、もう一度お試しください。"
+  },
+  "needCatt": {
+    "message": "FlingPortにはcattが必要です。FlingPortのパネルを開いてください。"
+  },
+  "pairHint": {
+    "message": "先にFlingPortでテレビをペアリングしてください。"
+  },
+  "openPanel": {
+    "message": "FlingPortのパネルを開く"
+  },
+  "settings": {
+    "message": "設定"
+  },
+  "searching": {
+    "message": "デバイスを検索中…"
+  },
+  "noDevice": {
+    "message": "デバイスが見つかりません"
+  },
+  "rescan": {
+    "message": "もう一度検索"
+  },
+  "optionsTitle": {
+    "message": "FlingPort拡張機能の設定"
+  },
+  "optShareTabs": {
+    "message": "開いているタブをFlingPortに知らせる"
+  },
+  "optShareTabsHint": {
+    "message": "パネルの「このタブをキャスト」とシステム全体のショートカットがこのブラウザで使えるようになります。アドレスはこのパソコンのFlingPortアプリ（127.0.0.1）にだけ送られ、インターネットには送られません。プライベートウィンドウのタブは共有されません。"
+  },
+  "optPause": {
+    "message": "キャスト後にこちらの動画を一時停止"
+  },
+  "optPauseHint": {
+    "message": "音が二重に再生されないようにします。"
+  },
+  "optPort": {
+    "message": "FlingPortアプリのポート"
+  },
+  "optPortHint": {
+    "message": "47613のままにしてください。他のプログラムがこのポートを使っている場合、FlingPortは次の空きポートを使い、拡張機能がそれを見つけます。fling.jsonでbridge_portを設定した場合だけ、別の番号にします。"
+  },
+  "optConnected": {
+    "message": "FlingPort $1（$2）に接続済み · テレビ：$3"
+  },
+  "credit": {
+    "message": "FlingPortはFling（Damion Rashford、Tatiana）の移植版です。"
+  },
+  "optNotify": {
+    "message": "動画が変わったら通知"
+  },
+  "optNotifyHint": {
+    "message": "新しいタイトルをFlingPortアプリが通知します。FlingPortのパネルの「動画が変わったら通知」と同じ設定です。"
+  },
+  "cmdCastNow": {
+    "message": "このタブを現在の位置からキャスト"
+  },
+  "cmdPlayPause": {
+    "message": "テレビで再生 / 一時停止"
+  },
+  "cmdSeekBack": {
+    "message": "30秒戻る"
+  },
+  "cmdSeekForward": {
+    "message": "30秒進む"
+  },
+  "cmdVolUp": {
+    "message": "テレビの音量を上げる"
+  },
+  "cmdVolDown": {
+    "message": "テレビの音量を下げる"
+  },
+  "menuCastAudio": {
+    "message": "この音声をキャスト"
+  },
+  "menuCastFromHere": {
+    "message": "この時点からキャスト"
+  },
+  "menuTypeOnTv": {
+    "message": "テレビに「%s」と入力"
+  },
+  "seekHint": {
+    "message": "クリックしてこの位置へ移動"
+  },
+  "prevVideo": {
+    "message": "前の動画 (P)"
+  },
+  "nextVideo": {
+    "message": "次の動画 (N)"
+  },
+  "castFromStart": {
+    "message": "最初からキャスト"
+  },
+  "castFrom": {
+    "message": "このタブを$1からキャスト"
+  },
+  "recent": {
+    "message": "最近"
+  },
+  "clear": {
+    "message": "クリア"
+  },
+  "optCasting": {
+    "message": "キャスト"
+  },
+  "optPrivacy": {
+    "message": "プライバシー"
+  },
+  "optShortcuts": {
+    "message": "キーボードショートカット"
+  },
+  "optConnection": {
+    "message": "接続"
+  },
+  "optEditShortcuts": {
+    "message": "ショートカットを変更…"
+  },
+  "optNoShortcut": {
+    "message": "未設定"
+  },
+  "optShortcutsFirefox": {
+    "message": "about:addonsを開き、歯車アイコンをクリックして「拡張機能のショートカットキーの管理」を選んでください。"
+  },
+  "optShortcutsManual": {
+    "message": "ブラウザの拡張機能ページを開き、「キーボードショートカット」を探してください。"
+  },
+  "optCheck": {
+    "message": "保存して確認"
+  },
+  "optPortBad": {
+    "message": "1024から65535までの数字を入力してください。"
+  },
+  "optRecent": {
+    "message": "最近のキャストを記憶する"
+  },
+  "optRecentHint": {
+    "message": "ブラウザのFlingPortボタンの下に、FlingPort自体がこのパソコンからキャストしたものと一緒に表示されます。オフにすると、このブラウザからのキャストは記憶されません。プライベートウィンドウの内容は保存されません。「今すぐ消去」を押すとFlingPortの一覧も消えます。"
+  },
+  "clearRecent": {
+    "message": "今すぐ消去"
+  },
+  "clearSure": {
+    "message": "もう一度押すと消去します"
+  },
+  "cleared": {
+    "message": "消去しました"
+  },
+  "optExtId": {
+    "message": "拡張機能ID（fling.jsonのbridge_extension_ids用）："
+  },
+  "ytTo": {
+    "message": "送信先："
+  },
+  "ytCast": {
+    "message": "テレビにキャスト"
+  },
+  "ytLater": {
+    "message": "今はしない"
+  },
+  "ytNever": {
+    "message": "今後表示しない"
+  },
+  "ytOffer": {
+    "message": "YouTube動画のテレビへのキャストを提案する"
+  },
+  "ytOfferOn": {
+    "message": "オンにする"
+  },
+  "optAskYoutube": {
+    "message": "YouTube動画のテレビへのキャストを提案する"
+  },
+  "optAskYoutubeHint": {
+    "message": "YouTubeの動画ページに、デバイスを選べる小さなカード「テレビにキャストしますか？」が表示されます。youtube.comへのアクセスが必要です（ブラウザが一度だけ確認します）。ページのアドレスはこのパソコンのFlingPortにだけ送られます。"
+  },
+  "pickTv": {
+    "message": "テレビが選ばれていません。上で選んでください。"
+  },
+  "embeddedVideo": {
+    "message": "このページの$HOST$の動画",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "noTvHint": {
+    "message": "まだテレビが見つかりません。電源が入っていて同じネットワークにあることを確認し、「もう一度検索」を押してください。"
+  },
+  "volumeAria": {
+    "message": "音量"
+  },
+  "deviceAria": {
+    "message": "テレビ"
+  },
+  "queueAdd": {
+    "message": "キューに追加"
+  },
+  "queue": {
+    "message": "キュー"
+  },
+  "queuePlay": {
+    "message": "キューを再生"
+  },
+  "queueNow": {
+    "message": "再生中"
+  },
+  "queueMore": {
+    "message": "…ほか$1件"
+  },
+  "queueUp": {
+    "message": "上へ移動"
+  },
+  "queueDown": {
+    "message": "下へ移動"
+  },
+  "queueRemove": {
+    "message": "キューから外す"
+  },
+  "queueItemPlay": {
+    "message": "今すぐ再生"
+  },
+  "menuQueuePage": {
+    "message": "このページをキューに追加"
+  },
+  "menuQueueLink": {
+    "message": "このリンクをキューに追加"
+  },
+  "menuQueueMedia": {
+    "message": "この動画または音声をキューに追加"
+  },
+  "videosHere": {
+    "message": "このページの動画"
+  },
+  "videoNo": {
+    "message": "動画 $1"
+  },
+  "fileOnPc": {
+    "message": "このパソコンのファイル"
+  },
+  "busyTitle": {
+    "message": "FlingPortが応答しません"
+  },
+  "busyBody": {
+    "message": "このパソコンで起動していますが、処理中です。少しお待ちください。続く場合はFlingPortを再起動してください。"
+  },
+  "tvSilent": {
+    "message": "「$NAME$」が応答しません。",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "tvSilentShort": {
+    "message": "応答なし"
+  },
+  "why_no_network": {
+    "message": "このパソコンは家のネットワークにつながっていません。Wi-Fiをオンにするか、ケーブルを接続してください。"
+  },
+  "why_other_network": {
+    "message": "テレビは別のネットワークにあるようです。パソコンとテレビを同じルーターに接続してください。"
+  },
+  "why_vpn": {
+    "message": "VPNが家のネットワークを使っています。VPNでローカルネットワークへのアクセスを許可するか、VPNをオフにしてください。"
+  },
+  "why_vpn_or_off": {
+    "message": "テレビの電源が切れているか、VPNが妨げています。テレビを確認してから、VPNでローカルネットワークへのアクセスを許可してください。"
+  },
+  "why_off": {
+    "message": "パソコンのネットワークは正常です。テレビの電源が切れているか、接続が切れている可能性があります。"
+  },
+  "needNewApp": {
+    "message": "このFlingPortは拡張機能より古いバージョンです。キューと共通の「最近」を使うにはFlingPortを更新してください。"
+  },
+  "needNewExt": {
+    "message": "拡張機能がFlingPortより古いバージョンです。再起動してください。この行が消えない場合は、ブラウザで更新してください。"
+  },
+  "restartExt": {
+    "message": "再起動"
+  },
+  "errQueueFull": {
+    "message": "キューがいっぱいです。"
+  },
+  "errGone": {
+    "message": "一覧が変わったばかりです。もう一度お試しください。"
+  },
+  "errNoQueue": {
+    "message": "このテレビではキューを再生できません。"
+  },
+  "errNotAllowed": {
+    "message": "この拡張機能を許可するかどうか、FlingPortがパソコンの画面で確認しています。そこで「許可」を押してください。"
+  },
+  "notAllowedTitle": {
+    "message": "この拡張機能を許可してください"
+  },
+  "noTv": {
+    "message": "テレビが選ばれていません"
+  },
+  "ytAsk": {
+    "message": "テレビにキャストしますか？"
+  }
+}

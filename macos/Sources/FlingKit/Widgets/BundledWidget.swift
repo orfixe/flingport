@@ -37,19 +37,22 @@ public struct BundledWidget: Equatable, Sendable {
         self.offline = offline
     }
 
-    /// By module name; `language`: "ru" or "en".
-    public static func read(catalog: Data?, language: String) -> [String: BundledWidget] {
+    /// By module name; `language`: FlingPort's language ("de", "ar"…). The catalog has English and Russian, the others come
+    /// from `words`, the runtime's words/<language>.json (English line → translation); what it lacks stays English.
+    public static func read(catalog: Data?, language: String, words: [String: String] = [:]) -> [String: BundledWidget] {
         func pick(_ any: Any?) -> Any? {
             let o = any as? [String: Any]
             return o?[language] ?? o?["en"]
         }
         var out: [String: BundledWidget] = [:]
-        let root = catalog.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+        let root = catalog.flatMap { try? SafeJSON.object(with: $0) } as? [String: Any]
         for m in root?["modules"] as? [[String: Any]] ?? [] {
             guard let name = m["module"] as? String else { continue }
             let config = (pick(m["config"]) as? [String: Any]).flatMap { WidgetJSON.text($0) } ?? "{}"
+            let titles = m["title"] as? [String: Any]
+            let title = titles?[language] as? String ?? (titles?["en"] as? String).map { words[$0] ?? $0 }
             let kind = (m["kind"] as? String).flatMap(Kind.init(rawValue:))
-            out[name] = BundledWidget(title: pick(m["title"]) as? String ?? name, config: config,
+            out[name] = BundledWidget(title: title ?? name, config: config,
                                       height: m["height"] as? Int ?? 0, hosts: m["hosts"] as? [String] ?? [],
                                       notNeeded: m["hostsNotNeeded"] as? [String] ?? [],
                                       kind: kind, offline: m["offline"] as? Bool)
@@ -62,9 +65,9 @@ public extension BundledWidget {
     /// Modules that came with FlingPort once and no longer do: a card added then keeps the name people
     /// know it by ("Погода", not "Weather" made up from the folder's name) and the hosts it never needed
     /// stay unasked. Not offered again: "Included with FlingPort" lists the folders that are there.
-    /// `language`: "ru" or "en". Weather came with 0.13.5 and left in 0.13.6.
-    static func retired(language: String) -> [String: BundledWidget] {
-        ["weather": BundledWidget(title: language == "ru" ? "Погода" : "Weather", config: "{}", height: 0,
+    /// Weather came with 0.13.5 and left in 0.13.6.
+    static func retired(language: String, words: [String: String] = [:]) -> [String: BundledWidget] {
+        ["weather": BundledWidget(title: language == "ru" ? "Погода" : words["Weather"] ?? "Weather", config: "{}", height: 0,
                                   hosts: ["api.open-meteo.com"], notNeeded: ["api.bigdatacloud.net"], kind: .module)]
     }
 
@@ -77,6 +80,18 @@ public extension BundledWidget {
 
     /// FlingPort's own mini apps (MMM-FlingPort…): the ones a new FlingPort brings newer versions of.
     static func isOwn(_ module: String) -> Bool { module.hasPrefix("MMM-FlingPort") }
+
+    /// The four modules FlingPort had as MMM-Flingport… up to 0.13.4, exactly as it installed them (WidgetPackage.digest;
+    /// the PC's OWN_RENAMED): a copy with one of these is untouched and may be replaced.
+    static let shippedUnderOldName: Set<String> = [
+        "a13670c86b51efd05c3572a67186638dce9a18b67a17fa68ec636fc91b7036f6",      // Keys 1.0.0
+        "14a6e56e8a6953303599271e5a248d2fdaa5c0bb700f2838884a55dbfdebaec1",      // Climate 1.0.0
+        "82bbeb26500f10bbe79a87ba4554d111bc30918ce097f8536a2ef829a492f344",      // About 1.0.0
+        "45466cc7a88db9b67c7f997d9cd358eba235a8b39e4b17c6e4bf211c6972abe5",      // Favorites 1.0.0
+    ]
+
+    /// The version they all had; a higher one was put there by `upgrade`.
+    static let oldNameVersion = "1.0.0"
 
     /// "1.1.0" after "1.0.9", "1.10" after "1.9", "1.1" the same as "1.1.0"; a version that isn't numbers is never newer.
     static func isNewer(_ version: String, than old: String) -> Bool {

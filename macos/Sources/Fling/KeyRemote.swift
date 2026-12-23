@@ -31,12 +31,13 @@ final class KeyRemote {
     private weak var popover: FlingPanel?
     private var enabledSink: AnyCancellable?
     private var stateSink: AnyCancellable?
+    private var walk = ControlWalk()
 
     // Virtual key codes (layout-independent, so a Russian layout works the same)
     private enum K {
         static let left: UInt16 = 123, right: UInt16 = 124, down: UInt16 = 125, up: UInt16 = 126
         static let ret: UInt16 = 36, enter: UInt16 = 76, delete: UInt16 = 51, fwdDelete: UInt16 = 117
-        static let space: UInt16 = 49, home: UInt16 = 115
+        static let space: UInt16 = 49, tab: UInt16 = 48, home: UInt16 = 115
         static let equal: UInt16 = 24, minus: UInt16 = 27, padPlus: UInt16 = 69, padMinus: UInt16 = 78
         static let escape: UInt16 = 53, v: UInt16 = 9, c: UInt16 = 8, period: UInt16 = 47
         // WASD scheme (+ E = OK, Q = Back); key positions, so any layout works
@@ -156,6 +157,7 @@ final class KeyRemote {
     /// window (onboarding, …) is still open.
     private func panelClosed() {
         KeyCapture.shared.on = false
+        walk = ControlWalk()
         state.panelIsOpen = false
         guard activatedByUs else { return }
         activatedByUs = false
@@ -168,6 +170,7 @@ final class KeyRemote {
     /// ⌘⇧C and ⌘. by key position, so a Russian layout works too. Handled
     /// before the text-field check: they mean the same while typing.
     private func handleShortcut(_ event: NSEvent) -> Bool {
+        if HotkeyCenter.shared.suspended { return false }        // a combination is being recorded: the recorder's
         let mods = event.modifierFlags.intersection([.command, .control, .option, .shift])
         if mods == [.command, .shift] && event.keyCode == K.c {
             if !event.isARepeat { Task { await state.castFrontmostTab() } }
@@ -207,6 +210,7 @@ final class KeyRemote {
             return true
         }
         if event.modifierFlags.intersection([.command, .control, .option]) != [] { return false }
+        if walk.takes(tab: event.keyCode == K.tab, space: event.keyCode == K.space, navigation: NSApp.isFullKeyboardAccessEnabled) { return false }
         let key = Self.remap(event.keyCode, KeyCapture.shared.scheme)
         if key == K.none { return false }
         let shift = event.modifierFlags.contains(.shift)

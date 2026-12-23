@@ -14,7 +14,7 @@ class Done:
 class Keep(unittest.TestCase):
     def test_both_xiaomi_suspend_switches_are_turned_off(self):
         sent = []
-        K.keep(lambda args, timeout: sent.append(args) or Done(), "192.168.50.238")
+        K.keep(lambda args, timeout: sent.append(args) or Done(), "192.168.50.22")
         text = " ".join(a[-1] for a in sent)
         self.assertIn("settings put global sleep_mode_mitv_go_suspend 0", text)   # Mi TV Stick
         self.assertIn("settings put global mitv_go_suspend 0", text)              # Mi Box S
@@ -24,7 +24,7 @@ class Keep(unittest.TestCase):
             self.assertIn('[ "$v" = "1" ] &&', args[-1])
 
     def test_a_refused_command_is_not_reported_as_done(self):
-        done = K.keep(lambda args, timeout: Done("Exception: no such setting", 1), "192.168.50.238")
+        done = K.keep(lambda args, timeout: Done("Exception: no such setting", 1), "192.168.50.22")
         self.assertEqual(done, [])
 
 

@@ -4,7 +4,7 @@
 """Catalog: extra modules from official sources only (the "Каталог" tab of the Tools window).
 
   * TV apps — Android apps that fit a casting and remote tool (VLC, Kodi, Jellyfin, Moonlight,
-    LocalSend, Tailscale, F-Droid, Material Files; ezMod, a store of app mods). FlingPort downloads the
+    LocalSend, Tailscale, F-Droid, Material Files). FlingPort downloads the
     APK built for the TV's processor from the project's own channel, verifies it and
     installs it over ADB; shows which are already on the TV, opens and removes them;
   * PC programs — registered as ordinary toolkit tools (fling_tools.Tool, catalog=True),
@@ -25,9 +25,6 @@ how far it is trusted:
   F-Droid     f-droid.org's index: entry.jar is signed with the F-Droid repository key
               (pinned below); it gives the SHA-256 of index-v2.json, and that index gives
               the SHA-256, size and signer of every APK.
-  Direct      one fixed APK link on the publisher's site that publishes no checksum or version
-              (ezMod). The weakest: the pinned signing key is the only check — a file signed by
-              anyone else is refused; the card says so.
 
 On top of the checksum, every APK must be signed by the developer's own certificate
 (pinned per app below, or the signer the signed F-Droid index lists) and must carry the
@@ -57,6 +54,7 @@ from typing import Callable
 from urllib.parse import urlparse
 
 import fling_platform as P
+import fling_tiles as TL
 import fling_tools as K
 from fling_tools import Release, ToolError, parse_version
 
@@ -697,29 +695,6 @@ class Tailscale(Source):
         return Release(ver, url, name, size, sha256=sha, page=self.page, abi="")
 
 
-class Direct(Source):
-    """One APK at a fixed link on the publisher's own site, no checksum and no version published
-    (ezMod). Redirects are refused; the size and date come from a HEAD request. Release.trust =
-    "signer": the download is then checked only by the developer's pinned key (check_apk)."""
-
-    def __init__(self, name: str, page: str, url: str):
-        self.name, self.page, self.url = name, page, url
-
-    def latest(self, abis, j=None):
-        size, date = 0, ""
-        req = urllib.request.Request(self.url, method="HEAD", headers={"User-Agent": P.UA})
-        with _strict().open(req, timeout=15) as r:
-            size = int(r.headers.get("Content-Length") or 0)
-            lm = r.headers.get("Last-Modified") or ""
-        try:
-            from email.utils import parsedate_to_datetime
-            date = parsedate_to_datetime(lm).strftime("%d.%m.%Y") if lm else ""
-        except (TypeError, ValueError):
-            date = ""
-        name = os.path.basename(urlparse(self.url).path) or "app.apk"
-        return Release("", self.url, name, size, sha256=None, page=self.page, abi="", trust="signer", date=date)
-
-
 def short_version(v: str) -> str:
     """"1.104.7-tfb3b9b296-g226f029a3" → "1.104.7" for display (build tags stay in the log)."""
     m = re.match(r"\d+(?:\.\d+)+", v or "")
@@ -740,7 +715,6 @@ class TvApp:
     source: Source
     signers: tuple = ()               # SHA-256 of the developer's signing certificate(s)
     tile: tuple = ("?", "#888888")
-    friend: str = ""                  # a ♥ by the name, with this as the tooltip (Russian)
 
     @property
     def source_url(self) -> str:
@@ -836,18 +810,6 @@ add(TvApp(
 ))
 
 add(TvApp(
-    key="ezmod", title="ezMod", pkg="com.blackmods.ezmod",
-    purpose="Магазин приложений и модов для Android TV и телефонов. Сайт не публикует контрольную сумму — "
-            "FlingPort проверяет только ключ подписи разработчика.",
-    license="Закрытая, есть платная версия", license_url="https://ezmod.ru/terms.html",
-    homepage="https://ezmod.ru/",
-    source=Direct("ezmod.ru", "https://ezmod.ru/", "https://ezmod.ru/release_build/ezmod.apk"),
-    # read from ezmod.apk 2.4.3.9 (2026-11-25) and the same app already on a TV: one key
-    signers=("6d9f6c67335a80dc838791970ed2b76b5190a381527e533326920409be9cc751",), tile=("ez", "#7cb342"),
-    friend="Разработчик ezMod помогает проекту FlingPort",
-))
-
-add(TvApp(
     key="smarttube", title="SmartTube", pkg="org.smarttube.stable",
     purpose="YouTube для Android TV без рекламы, с пропуском спонсорских вставок и выбором качества до 8K.",
     license="MIT", license_url="https://github.com/yuliskov/SmartTube/blob/master/LICENSE",
@@ -903,7 +865,7 @@ add(TvApp(
 add(TvApp(
     key="nova", title="Nova Video Player", pkg="org.courville.nova",
     purpose="Плеер для домашней коллекции: SMB, UPnP и NFS, обложки и описания фильмов и сериалов.",
-    license="Apache-2.0", license_url="https://github.com/nova-video-player/aos-AVP/blob/nova/LICENSE",
+    license="Apache-2.0", license_url="https://github.com/nova-video-player/aos-AVP/blob/nova/LICENSE.txt",
     homepage="https://github.com/nova-video-player/aos-AVP",
     source=GitHub("nova-video-player/aos-AVP", {
         "arm64-v8a": r"org\.courville\.nova-\d+-[\d.]+-[\d.]+-arm64-v8a-release\.apk",
@@ -970,7 +932,8 @@ def _ffmpeg_latest() -> Release:
     import platform
     m = platform.machine().lower()
     arm = m in ("arm64", "aarch64")
-    host = ("winarm64" if arm else "win64") if P.IS_WIN else None if P.IS_MAC else ("linuxarm64" if arm else "linux64")
+    host = ("winarm64" if arm else "win64") if P.IS_WIN else None if P.IS_MAC else (
+        "linuxarm64" if arm else "linux64" if m in ("x86_64", "amd64") else None)
     if not host:
         raise ToolError("для этого компьютера нет готовой сборки — установите программу из пакетов")
     ext = r"\.zip" if P.IS_WIN else r"\.tar\.xz"
@@ -1100,7 +1063,7 @@ def peek(app: TvApp, abis: list[str], fresh: bool = False) -> Release:
             old = Release(**cached["rel"])
         except Exception:
             old = None
-    if old and time.time() - cached.get("t", 0) < (600 if fresh else PEEK_TTL):
+    if old and 0 <= time.time() - cached.get("t", 0) < (600 if fresh else PEEK_TTL):
         return old
     try:
         rel = app.source.peek(abis)
@@ -1276,7 +1239,6 @@ def install_on_tv(key: str, state=None, on_done: Callable[[bool, str], None] | N
 # ---- texts
 
 EN_PHRASES = [
-    ("Разработчик ezMod помогает проекту FlingPort", "ezMod's developer helps the FlingPort project"),
     ("YouTube для Android TV без рекламы, с пропуском спонсорских вставок и выбором качества до 8K.",
      "YouTube for Android TV without ads, skipping sponsor segments, quality up to 8K."),
     ("YouTube, SoundCloud и PeerTube без рекламы и аккаунта; фоновое воспроизведение и загрузки.",
@@ -1298,13 +1260,6 @@ EN_PHRASES = [
      "Apps from Google Play without a Google account — when the TV has no Play Store or a cut-down one."),
     ("Галерея фото и видео: посмотреть на ТВ то, что FlingPort скопировал в папку Download.",
      "A photo and video gallery: see on the TV what FlingPort copied to the Download folder."),
-    ("Файл на сайте от {d}", "The file on the site is from {d}"), ("файл на сайте от {d}", "the file on the site is from {d}"),
-    ("Версию сайт не сообщает", "The site doesn't say the version"), ("Обновить с сайта", "Update from the site"),
-    ("Магазин приложений и модов для Android TV и телефонов. Сайт не публикует контрольную сумму — "
-     "FlingPort проверяет только ключ подписи разработчика.",
-     "A store of apps and mods for Android TV and phones. The site publishes no checksum — FlingPort checks "
-     "only the developer's signing key."),
-    ("Закрытая, есть платная версия", "Closed source, with a paid version"),
     ("Только из официальных источников, с проверкой контрольной суммы и ключа разработчика.",
      "Only from official sources, with the checksum and the developer's key verified."),
     ("Приложения для ТВ", "TV apps"),
@@ -1406,7 +1361,7 @@ EN_PHRASES = [
 # ---- UI (Qt)
 
 from PyQt6.QtCore import QSize, Qt, QTimer                                # noqa: E402
-from PyQt6.QtGui import QColor, QFont                                     # noqa: E402
+from PyQt6.QtGui import QFont                                             # noqa: E402
 from PyQt6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QMessageBox,    # noqa: E402
                              QVBoxLayout, QWidget)
 
@@ -1416,26 +1371,19 @@ def _tr(text: str) -> str:
 
 
 def app_icon(app: TvApp, size: int = 0):
-    """The card's picture: the icon FlingPort ships (fling_catalog_icons), the TV's own once the app is
-    on it (fling_tvicons), else the lettered tile. Rounded like the tiles, crisp at any scale."""
+    """The card's picture: the TV's own icon once the app is on it (fling_tvicons), else the lettered tile.
+    Rounded like the tiles, crisp at any scale."""
     from PyQt6.QtCore import QRectF
     from PyQt6.QtGui import QGuiApplication, QImage, QPainter, QPainterPath, QPixmap
     size = size or K.TILE
     img = QImage()
     try:
-        import fling_catalog_icons as CI
-        if app.key in CI.ICONS:
-            img.loadFromData(base64.b64decode("".join(CI.ICONS[app.key])))
+        import fling_tvicons as TI
+        p = os.path.join(TI.DIR, app.pkg + ".png")
+        if os.path.isfile(p):
+            img.load(p)
     except Exception:
         pass
-    if img.isNull():
-        try:
-            import fling_tvicons as TI
-            p = os.path.join(TI.DIR, app.pkg + ".png")
-            if os.path.isfile(p):
-                img.load(p)
-        except Exception:
-            pass
     if img.isNull():
         return K.tile_pixmap(*app.tile, size=size)
     scr = QGuiApplication.primaryScreen()
@@ -1470,15 +1418,12 @@ class AppCard(QFrame):
         self.icon.setPixmap(app_icon(app))
         top.addWidget(self.icon, 0, Qt.AlignmentFlag.AlignVCenter)
         top.addWidget(F.label(app.title, 13.5, weight=QFont.Weight.DemiBold), 0, Qt.AlignmentFlag.AlignVCenter)
-        if app.friend:
-            heart = F.label("♥", 14, QColor("#e53950"), QFont.Weight.Bold)
-            heart.setToolTip(_tr(app.friend))
-            top.addWidget(heart, 0, Qt.AlignmentFlag.AlignVCenter)
         top.addStretch(1)
         self.pill_box = QHBoxLayout(); self.pill_box.setContentsMargins(0, 0, 0, 0)
         top.addLayout(self.pill_box)
         v.addLayout(top)
         v.addWidget(F.label(app.purpose, 11.5, T.fg_a(0.6), wrap=True))
+        v.addStretch(1)                          # the buttons of two cards side by side stand level
         self.info = F.label("", 11.5, T.fg_a(0.85), wrap=True)
         v.addWidget(self.info)
         self.prog_box = QWidget()
@@ -1496,7 +1441,7 @@ class AppCard(QFrame):
         self.result = F.label("", 11, T.fg_a(0.65), wrap=True)
         self.result.hide()
         v.addWidget(self.result)
-        self.actions = QHBoxLayout(); self.actions.setSpacing(6); self.actions.setContentsMargins(0, 6, 0, 0)
+        self.actions = F.SMALL.Flow(6); self.actions.setContentsMargins(0, 6, 0, 0)
         v.addLayout(self.actions)
         self.lic = F.label("", 10.5, T.fg_a(0.45), wrap=True)
         self.lic.setOpenExternalLinks(True)
@@ -1522,8 +1467,6 @@ class AppCard(QFrame):
             if rel and rel.version:
                 newer = bool(have) and parse_version(rel.version) > parse_version(short_version(have))
                 line += " · " + (_tr("доступна {v}").format(v=rel.version) if newer else _tr("это последняя версия"))
-        elif rel and rel.trust == "signer":
-            line = _tr("Файл на сайте от {d}").format(d=rel.date) if rel.date else _tr("Версию сайт не сообщает")
         elif rel and rel.version:
             line = _tr("Последняя версия {v}").format(v=rel.version)
             if rel.abi and tv.abis:
@@ -1537,12 +1480,8 @@ class AppCard(QFrame):
         K._clear(self.actions)
         can = known and not running
         if not running:
-            direct = bool(rel and rel.trust == "signer")
-            if direct and have is not None and rel.date:
-                self.info.setText(F.typo_ru(line + " · " + _tr("файл на сайте от {d}").format(d=rel.date)))
-            if have is None or newer or direct:
-                b = K._primary(_tr("Обновить с сайта") if direct and have is not None else
-                               _tr("Обновить до {v}").format(v=rel.version) if newer else _tr("Установить"),
+            if have is None or newer:
+                b = K._primary(_tr("Обновить до {v}").format(v=rel.version) if newer else _tr("Установить"),
                                self._install)
                 b.setEnabled(can)
                 if not can:                        # the strip above says what to do
@@ -1659,8 +1598,9 @@ class CatalogPage(QWidget):
         v.addSpacing(4)
         v.addWidget(self._section("Приложения для ТВ"))
         self.cards = {k: AppCard(self, a) for k, a in APPS.items()}
-        for c in self.cards.values():
-            v.addWidget(c)
+        shelf = TL.Cards(2, 240, gap=8)
+        shelf.set_cards(self.cards.values())
+        v.addWidget(shelf)
         v.addSpacing(4)
         v.addWidget(self._section("Программы для компьютера"))
         self.pc = K.ToolsPage(tools=[k for k, t in K.TOOLS.items() if t.catalog], header=False, embedded=True)
@@ -1728,6 +1668,9 @@ class CatalogPage(QWidget):
 
     def _connect(self):
         s = state()
+        if s and not s.ip and getattr(s, "_panel_ref", None) is not None:
+            K._F.D.open_picker(s._panel_ref, by=self.connect_btn)
+            return
         if not s or not s.ip:
             return
         self._connecting = True
@@ -1758,10 +1701,10 @@ class CatalogPage(QWidget):
             if tv.error:
                 text += " · " + _tr(tv.error)
         self.tv_text.setText(F.typo_ru(text))
-        self.connect_btn.setVisible(bool(tv.ip) and not tv.adb)
+        self.connect_btn.setVisible(not tv.adb)
         if not self._connecting:
             self.connect_btn.setEnabled(True)
-            self.connect_btn.setText(_tr("Подключить ADB"))
+            self.connect_btn.setText(_tr("Подключить ADB" if tv.ip else "Выбрать ТВ"))
         for k, c in self.cards.items():
             c.render(tv, self.rel.get(k), self.err.get(k, ""), self._probing)
         self._rev = K.REVISION[0]

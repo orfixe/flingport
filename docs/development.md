@@ -33,6 +33,15 @@ build in `about:debugging`. The installed app already carries the extension in i
 `extension` folder. With the desktop app running the popup shows the TV; `curl
 http://127.0.0.1:47613/v1/status` shows what the extension sees.
 
+## Pictures
+
+```sh
+python docs/screenshots/retake.py          # every picture of the PC panel and the extension, about a minute
+```
+
+On Windows, with the app's Python packages, Pillow, and Chrome or Edge. Demo data only. Look at every picture before
+it goes to GitHub. The phone: `make_hero_gif.py --phone` with a debug build on an emulator. The Mac: `shoot_mac.sh` and `shoot_mac_hero.sh`.
+
 ## Linux
 
 ```sh
@@ -59,7 +68,7 @@ current build-tools (`ANDROID_HOME`, default `~/Android/Sdk`).
 
 ```sh
 cd android && ./build.sh       # Gradle (assembleGithubRelease) → zipalign → apksigner
-adb install -r Flingport.apk
+adb install -r Fling.apk
 ```
 
 On Windows the same script runs in Git Bash with a portable JDK 17 and the SDK in
@@ -86,7 +95,8 @@ Every new user-visible string needs English and Russian:
 
 - **Desktop:** strings are written in Russian in `desktop/fling_app.py`; add the English text to
   `EN_PHRASES` in the same file. The built-in guide is `desktop/fling_help.py`.
-- **Extension:** `_locales/en/messages.json` and `_locales/ru/messages.json`.
+- **Extension:** `extension/src/_locales/*/messages.json`, all 31 languages of the app: the tests refuse a missing one. `pt_BR` and
+  `pt_PT` are the same file, and so are `zh_CN` and `zh` (browsers set to another kind of Chinese fall back to it).
 - **Android:** wrap the string in `L.t(...)` and add the pair to `L.java`; labels used
   in the manifest live in `res/values/strings.xml` and `res/values-ru/strings.xml`.
 
@@ -94,12 +104,17 @@ Every new user-visible string needs English and Russian:
 
 1. Update `CHANGELOG.md` (move items from *Unreleased* to a new version).
    Bump `VERSION` in `desktop/fling_app.py` and `extension/build.py`, and the
-   Android `versionName` / `versionCode` in `android/build.gradle.kts`.
+   Android `versionName` / `versionCode` in `android/build.gradle.kts`. The same version goes into
+   `macos/Info.plist` (with the versionCode as its build number), `linux/aur/PKGBUILD`, the metainfo file
+   in `linux/` and `android/fastlane/…/changelogs/<versionCode>.txt` (en-US, ru-RU): `test_versions.py` checks them.
 2. Build what you are shipping and open it: `windows\build.ps1 -Official` for the setup
    (builds fling-guard and signs `fling.manifest`), `linux/make-run.sh` for the Linux
    installer, `macos/build-installer.sh` for the Mac zip, `python extension/build.py` so the
    apps can carry the extension, `windows\android-key.ps1 -Build` for the APK (runs
    `android/build.sh` with the release key — keep it, or phones can't update).
+   `windows\release.ps1` signs the Mac files only with a proof of their origin: the CI build with
+   GitHub's attestation (the `attest` job of `macos-fling.yml`), files built on a Mac with the commit
+   and code that `bash macos/tools/release-code.sh` shows there (`-MacDir … -MacCommit … -MacCode …`).
    Then sign `SHA256SUMS.txt` with `fling-sign` — see
    [SECURITY.md → For the maintainer](../SECURITY.md#for-the-maintainer-releasing).
 3. Make sure no personal data is in the code, screenshots or the APK

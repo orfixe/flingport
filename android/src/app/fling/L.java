@@ -158,7 +158,7 @@ final class L {
         e("Соединение с %s обрывается: возможно, его блокирует сеть или провайдер. Попробуйте другую сеть (Wi‑Fi ↔ мобильный интернет) или VPN, либо скачайте в браузере.",
           "The connection to %s keeps dropping: the network or the provider may be blocking it. Try another network (Wi‑Fi ↔ mobile data) or a VPN, or download in the browser.");
         // Smart View for Samsung (Samsung.java)
-        e("Зеркалировать экран", "Mirror screen");
+        e("Повтор экрана", "Mirror screen");
         e("Включить по сети", "Turn on over the network");
         e("Выберите телевизор в списке «Smart View»", "Choose the TV in the Smart View list");
         e("Нажмите «Разрешить» на экране ТВ", "Press Allow on the TV screen");
@@ -215,6 +215,8 @@ final class L {
         e("Убрать %s", "Remove %s");
         e("Перетащите плитку, чтобы переставить", "Drag a tile to move it");
         e("Плитки сброшены", "Tiles reset");
+        e("Ещё %d", "%d more");
+        e("Свернуть", "Show less");
         e("По умолчанию", "Default");
         e("Загружаю приложения с ТВ…", "Loading the TV's apps…");
         e("Для списка приложений нужна отладка на ТВ.", "The app list needs debugging on the TV.");
@@ -252,6 +254,7 @@ final class L {
         e("Микрофон недоступен.", "The microphone is unavailable.");
         e("Остановить трансляцию", "Stop casting");
         e("Ссылка", "Link");
+        e("Трансляция", "Casting");
         e("Отправить", "Cast");
         e("Вставить ссылку из буфера", "Paste copied link");
         e("В буфере обмена нет ссылки.", "There's no link on the clipboard.");
@@ -325,11 +328,10 @@ final class L {
         e("FlingPort сделает новый ключ пульта и забудет связанные ТВ. Чтобы снова управлять телевизором, нажмите «Связать» и введите код с его экрана.",
           "FlingPort makes a new remote key and forgets the paired TVs. To control a TV again, tap “Pair” and enter the code from its screen.");
         e("Сбросить", "Reset");
-        e("Новый ключ ADB", "New ADB key");
-        e("Сделать новый ключ ADB?", "Make a new ADB key?");
+        e("Сбросить ключ отладки", "Reset the debugging key");
+        e("Сбросить ключ отладки?", "Reset the debugging key?");
         e("Старый ключ будет удалён. При следующем подключении ТВ снова спросит «Разрешить отладку?», а для беспроводной отладки понадобится новый код.",
           "The old key is deleted. On the next connection the TV asks “Allow debugging?” again, and Wireless debugging needs a new code.");
-        e("Сделать", "Make");
         e("Забыть разрешения", "Forget permissions");
         e("Забыть разрешения телевизоров?", "Forget TV permissions?");
         e("При следующем подключении телевизор снова спросит разрешение на своём экране.",
@@ -347,6 +349,7 @@ final class L {
         e("В версии %s нет файла Flingport.apk.", "Version %s has no Flingport.apk file.");
         e("Позже", "Later");
         e("Токен не подошёл", "The token didn't work");
+        e("Страница FlingPort на GitHub не открывается: обновлений пока не будет. Программа работает как раньше. Не скачивайте FlingPort с других сайтов.", "FlingPort's page on GitHub can't be found, so there are no updates for now. The program keeps working. Don't download FlingPort from other sites.");
         e("Нужен токен GitHub", "A GitHub token is needed");
         e("GitHub не отдаёт обновление без токена: так бывает с приватной копией репозитория. github.com → Settings → Developer settings → Fine-grained tokens → Generate: Repository access — только этот репозиторий, Permissions → Contents — Read-only. Токен хранится только на этом телефоне.", "GitHub doesn't give the update without a token: that happens with a private copy of the repository. github.com → Settings → Developer settings → Fine-grained tokens → Generate: Repository access — only this repository, Permissions → Contents — Read-only. The token is kept on this phone only.");
         e("Сохранить и проверить", "Save and check");
@@ -404,9 +407,10 @@ final class L {
         e("Пауза", "Pause");
         e("Воспроизвести", "Play");
         e("Отправляю на ТВ…", "Sending to the TV…");
+        e("Продолжаю с %s: %s", "Resuming at %s: %s");
         e("Отправляю файлы на ТВ (%d)…", "Sending %d files to the TV…");
         e("На телефоне нет приложения для выбора файлов.", "This phone has no app for picking files.");
-        e("Файл с телефона", "File from this phone");
+        e("Файл на ТВ", "File to TV");
         e("На ТВ уходят только видео, музыка и фото.", "Only video, music and photos go to the TV.");
         e("Не удалось прочитать фото.", "Couldn't read the photo.");
         e("Таймер сна", "Sleep timer");
@@ -420,7 +424,7 @@ final class L {
         e("в %s", "at %s");
         e("выкл.", "off");
         e("Настройки", "Settings");
-        e("Play Игры", "Play Games");                       // TV app names (MainActivity.KNOWN_APPS)
+        e("Play Игры", "Play Games");                       // TV app names (TvApps.KNOWN_APPS)
         e("%s Гц", "%s Hz");
         e("Назад", "Back");
         e("Светлая", "Light");
@@ -472,6 +476,7 @@ final class L {
         e("Пользовательские", "User");
         e("Системные", "System");
         e("Отключённые", "Disabled");
+        e("Порядок", "Sort by");
         e("Имя", "Name");
         e("Дата", "Date");
         e("Размер", "Size");
@@ -484,7 +489,6 @@ final class L {
         e("Версия", "Version");
         e("Установлено", "Installed");
         e("Обновлено", "Updated");
-        e("Тип", "Type");
         e("Системное", "System");
         e("Пользовательское", "User");
         e("Отключено", "Disabled");
@@ -545,7 +549,6 @@ final class L {
         e("Вернуть всё", "Restore all");
         e("Смотрю, что установлено на ТВ…", "Looking at what's installed on the TV…");
         e("Неизвестный ТВ", "Unknown TV");
-        e("Профили: ", "Profiles: ");
         e("FlingPort не проверялся на этом ТВ, возможны сбои. Любое изменение отменяет кнопка «Вернуть всё».", "FlingPort hasn't been tested on this TV; things may break. “Restore all” undoes any change.");
         e("Безопасно", "Safe");
         e("Осторожно", "Caution");
@@ -591,10 +594,10 @@ final class L {
         e("Спросить ещё раз", "Ask again");
         e("Названия и иконки приложений ТВ.", "Names and icons of the TV's apps.");
         e("Янтарный", "Amber");
-        e("Телефон не подключён к Wi‑Fi.", "The phone isn't connected to Wi‑Fi.");
-        e("VPN не пускает в домашнюю сеть. Разрешите в нём доступ к локальной сети.",
-                "The VPN blocks the home network. Allow local network access in it.");
-        e("Телефон и ТВ в разных сетях Wi‑Fi.", "The phone and the TV are on different Wi‑Fi networks.");
+        e("Телефон не подключён к домашней сети. Включите Wi‑Fi.", "The phone isn't on your home network. Turn on Wi‑Fi.");
+        e("ТВ выключен или его закрывает VPN. Проверьте ТВ, затем разрешите в VPN доступ к локальной сети.",
+                "The TV is off or a VPN is in the way. Check the TV, then allow local network access in the VPN.");
+        e("Похоже, ТВ в другой сети. Подключите телефон и ТВ к одному роутеру.", "The TV seems to be on another network. Connect the phone and the TV to the same router.");
         e("ТВ не отвечает: выключен или спит.", "The TV doesn't answer: off or asleep.");
         e("ТВ не отвечает через %s.", "The TV doesn't answer over %s.");
         e("Без помощника", "Skip the helper");
@@ -603,7 +606,7 @@ final class L {
         e("На этот ТВ уходит только первый файл", "Only the first file goes to this TV");
         e("Поставить", "Install");
         e("Показывает названия и иконки приложений ТВ.", "Shows the names and icons of the TV's apps.");
-        e("Чёткий LIVE", "Sharp LIVE");
+        e("Чёткая картинка в LIVE", "Sharper picture in LIVE");
         e("Вибрация", "Vibration");
         e("Подключаю геймпад…", "Connecting the gamepad…");
         e("Геймпад работает через отладку по Wi‑Fi.", "The gamepad works over Wi‑Fi debugging.");
@@ -643,7 +646,6 @@ final class L {
         e("Показать код", "Show the code");
         e("Всё готово", "All set");
         e("Помощник на ТВ", "The helper on the TV");
-        e("Помощник", "Helper");
         e("Начать", "Start");
         e("Проверить", "Check");
         e("Кнопками ±30 с", "Keys ±30 s");
@@ -662,14 +664,14 @@ final class L {
         e("Скорость", "Speed");
         e("Ссылка с текущим моментом скопирована.", "Link to this moment copied.");
         e("Ссылка скопирована.", "Link copied.");
-        e("Уведомление с кнопками", "Playback notification");
+        e("Уведомление о воспроизведении", "Playback notification");
         e("Пульт ТВ", "TV remote");
         e("Питание", "Power");
         e("Тише", "Volume down");
         e("Громче", "Volume up");
         e("Пауза / пуск", "Play / pause");
         e("Кнопки громкости телефона", "Phone volume keys");
-        e("О проекте", "About the project");
+        e("О программе", "About");
         // Settings → About → Open-source licences (Licences)
         e("Лицензии открытого ПО", "Open-source licences");
         e("FlingPort распространяется по лицензии MIT и использует компоненты с открытым кодом. Нажмите на файл, чтобы прочитать его.",
@@ -682,9 +684,8 @@ final class L {
         e("Apache 2.0: AndroidX, Material, scrcpy-server", "Apache 2.0: AndroidX, Material, scrcpy-server");
         e("BSD 3-Clause: корневые сертификаты Cast (openscreen)", "BSD 3-Clause: Cast root certificates (openscreen)");
         e("Не удалось открыть файл", "Couldn't open the file");
-        e("Версия", "Version");
         e("FlingPort — порт Fling (Damion Rashford, Tatiana). Разработка: orfixe. Лицензия MIT.",
-          "FlingPort is a port of Fling (Damion Rashford, Tatiana). Developed by orfixe. MIT License.");
+          "FlingPort is a port of Fling (Damion Rashford, Tatiana). Developed by orfixe. MIT licence.");
         e("Проверить обновления", "Check for updates");
 
         // TV chooser (DevicePicker)
@@ -737,7 +738,6 @@ final class L {
 
         // LIVE: scrcpy session (Scrcpy)
         e("Файл scrcpy-server не совпал с контрольной суммой, поэтому он не запущен.", "The scrcpy-server file didn't match its checksum, so it wasn't started.");
-        e("Подтвердите на ТВ «Разрешить отладку» и нажмите LIVE ещё раз.", "Accept “Allow debugging” on the TV, then tap LIVE again.");
         e("Для LIVE нужна отладка на ТВ.", "LIVE needs debugging on the TV.");
         e("Для LIVE нужна отладка: Настройки → «Первые шаги».", "LIVE needs debugging: Settings → \"First steps\".");
         // an error's repair, on the bar beside it
@@ -769,10 +769,6 @@ final class L {
         e("Повторить", "Retry");
         e("Видео с ТВ прервалось.", "The video from the TV stopped.");
         e("Телефон не может показать видео с этого ТВ.", "This phone can't play the video from this TV.");
-        e("Управляйте прямо по картинке", "Control it on the picture");
-        e("Громкость, пауза, клавиатура и мышь. С мышью палец двигает курсор на ТВ.", "Volume, pause, keyboard and mouse. With the mouse on, your finger moves the TV's cursor.");
-        e("Скрывает и возвращает кнопки.", "Hides the keys and brings them back.");
-        e("Если что-то не так", "If something is off");
         e("Здесь видна задержка. Чёрное видео в YouTube или Netflix — защита от записи, меню при этом видно.", "The delay shows here. Black video in YouTube or Netflix is copy protection; the menus still show.");
         e("Касание — OK, свайп — стрелки, удержание — «Назад»", "Tap for OK, swipe for the arrows, press and hold for Back");
         e("Домой", "Home");
@@ -819,25 +815,21 @@ final class L {
 
     static {
         // arranging the remote (MainActivity, RemoteLayout)
-        e("Настроить пульт", "Arrange the remote");
         e("Классический", "Classic");
         e("Компактный", "Compact");
         e("Крупные кнопки", "Large keys");
         e("Плиток в ряд", "Tiles per row");
-        e("Размер кнопок", "Key size");
-        e("Перетащить", "Drag");
+        e("Размер кнопок", "Button size");
         e("Все изменения вы вносите на свой риск. FlingPort и его авторы не несут ответственности за последствия любых ваших действий с телевизором, включая сбои в работе и потерю функций.",
                 "You make all changes at your own risk. FlingPort and its authors accept no liability for the consequences of anything you do to your TV, including malfunctions and lost features.");
         e("Аналоговый пульт", "Analog remote");
-        e("Круг вместо кнопок-стрелок.", "A circle instead of the arrow keys.");
         // Settings → the remote keys' look (the same words as the desktop app)
         // Settings → the main screen's layout (the desktop app's "Вид панели")
         e("Вид панели", "Panel layout");
-        e("Шаблон", "Preset");
+        e("Шаблон", "Template");
         e("Наборы", "Presets");
-        e("Блоки", "Blocks");
-        e("Стиль кнопок", "Key style");
-        e("Форма кнопок", "Key shape");
+        e("Стиль кнопок", "Button style");
+        e("Форма кнопок", "Button shape");
         e("Сбросить вид панели", "Reset panel layout");
         e("Блоки можно перетаскивать и на главном экране: карандаш над пультом.", "Blocks can also be dragged on the main screen: the pencil above the remote.");
         e("Стиль", "Style");
@@ -849,7 +841,6 @@ final class L {
         e("Круг", "Round");
         e("Скруглённые", "Rounded");
         e("Квадрат", "Square");
-        e("Так будут выглядеть кнопки пульта", "How the remote's keys will look");
         e("Край круга — стрелки, центр — OK, удержание — «Назад». Кнопки возвращаются в Настройках → «Пульт».",
                 "The edge of the circle is the arrows, the centre is OK, hold it for Back. The keys come back in Settings → Remote.");
         e("Плитки приложений ТВ. Удерживайте плитку и тяните, чтобы переставить.", "Tiles of the TV's apps. Hold a tile and drag to move it.");
@@ -858,6 +849,7 @@ final class L {
         e("Текст уходит в поле, открытое на ТВ. Микрофон: удерживайте и говорите.", "The text goes into the field open on the TV. Mic: hold and speak.");
         e("Клавиша пульта, приложение, текст или уровень громкости. Добавляются в настройке пульта — карандаш.", "A remote key, an app, text or a volume level. Added while arranging the remote (the pencil).");
         e("Пульт сохранён", "Remote saved");
+        e("Изменения не сохранены", "Changes not saved");
         e("Выше", "Up");
         e("Ниже", "Down");
         e("Приложения", "Apps");
@@ -930,7 +922,6 @@ final class L {
         e("Нужно число от 0 до 100.", "Enter a number from 0 to 100.");
         e("Громкость %s", "Volume %s");
         e("Ввод текста", "Typing");
-        e("Выбрать другой файл", "Choose another file");
         // self-check (Guard)
         e("Эта копия FlingPort изменена и не работает с ТВ.", "This copy of FlingPort was modified and won't work with a TV.");
         e("Скачать FlingPort с GitHub", "Get FlingPort from GitHub");
@@ -969,7 +960,7 @@ final class L {
         e("Для перемотки нажмите «Связать» ниже.", "Tap Pair below to seek.");
         e("Свяжите телефон с ТВ — заработают пульт, текст и ссылки.", "Pair the phone with the TV for the remote, text and links.");
         e("Связь с ТВ добавит ссылки и текст на любом языке.", "Pairing adds links and text in any language.");
-        e("В YouTube или браузере: «Поделиться» → «На телевизор».", "In YouTube or a browser: Share → To TV.");
+        e("В YouTube или браузере: «Поделиться» → «На телевизор».", "In YouTube or a browser: Share → “Cast to TV”.");
         e("Кнопки телефона: %s", "Phone keys: %s");
         e("Работают и кнопки телефона", "Phone keys work too");
         e("Если ТВ молчит — выключите.", "Turn off if the TV is silent.");
@@ -977,11 +968,8 @@ final class L {
         e("Снимок чёрный: это видео защищено.", "Black screenshot: this video is protected.");
         e("Здесь видна задержка. Чёрное видео в YouTube или Netflix — защита от записи, меню при этом видно.",
           "Latency shows here. Black video in YouTube or Netflix is copy protection; menus still show.");
-        e("Чёрное видео — DRM. Пульт работает; SmartTube обычно зеркалится без чёрного экрана.",
-          "Black video is DRM. The remote still works; SmartTube usually mirrors without a black screen.");
         e("Добавьте кнопку — «+»", "Add a button with +");
         e("Край — стрелки · центр — OK · удержание — «Назад»", "Edge — arrows · centre — OK · hold — Back");
-        e("Тяните за точки. Нажмите блок, чтобы открыть.", "Drag the dots. Tap a block to open it.");
         e("Кнопка напечатает его на ТВ.", "The button types it on the TV.");
         e("От 0 до 100.", "0 to 100.");
         e("Сначала добавьте приложение на плитки.", "Add the app to the tiles first.");
@@ -994,7 +982,7 @@ final class L {
         e("Не гасить экран", "Keep the screen on");
         e("Автообновление", "Auto-update");
         e("Чётче, но менее плавно.", "Sharper, less smooth.");
-        e("Без задержки, через отладку.", "No delay, over debugging.");
+        e("Нажатия доходят сразу. На ТВ должна быть включена отладка.", "Presses arrive at once. Debugging must be on on the TV.");
         e("Чувствительность", "Sensitivity");
         e("Подключено: %s", "Connected: %s");
         e("Если ТВ перестал слушаться.", "If the TV stopped responding.");
@@ -1005,7 +993,6 @@ final class L {
         e("ТВ не выбран", "No TV selected");
         e("Адрес из настроек сети ТВ", "Address from the TV's network settings");
         e("В системе анимации выключены.", "Animations are off in the system.");
-        e("Внешний вид", "Appearance");
         e("Обновления", "Updates");
         e("Справка", "Help");
         e("Не отвечает", "Not answering");
@@ -1022,7 +1009,7 @@ final class L {
         e("Кнопка", "Key");
         e("Перемотка назад", "Rewind");
         e("Перемотка вперёд", "Fast forward");
-        e("Приложения появятся, когда вы откроете FlingPort", "Apps appear once you open FlingPort");
+        e("Список приложений появится после связи с ТВ.", "The app list appears once the TV is connected.");
         e("Сообщать о нажатиях", "Say when a key was sent");
         e("Короткое сообщение, когда кнопка ушла на ТВ.", "A short message once a key has left for the TV.");
         e("Раз в сутки.", "Once a day.");
@@ -1061,25 +1048,35 @@ final class L {
         e("Заменить на «%s»?", "Replace with “%s”?");
         e("Заменить", "Replace");
         e("Сбросить вид панели?", "Reset the panel layout?");
-        e("Ваш порядок блоков, скрытые блоки и размер кнопок не сохранятся.", "Your block order, hidden blocks and key size will be lost.");
+        e("Ваш порядок блоков, скрытые блоки и размер кнопок не сохранятся.", "Your block order, hidden blocks and button size will be lost.");
         // a home-screen widget's own setup (WidgetConfigActivity)
         e("Настроить виджет", "Set up the widget");
         e("Виджеты", "Widgets");
         e("Как в приложении", "As in the app");
-        e("Главная кнопка", "Main button");
+        e("Выделенная кнопка", "Highlighted button");
         e("Кнопка питания", "Power button");
         e("Назад и Домой", "Back and Home");
         e("Любимые приложения", "Favourite apps");
         e("До четырёх. Ничего не выбрано — как в приложении.", "Up to four. None chosen: the same as in the app.");
         e("Показывать", "Show");
         e("Название ТВ", "TV name");
-        e("Связь", "Connection");
+        e("Подключение", "Connection");
         e("Что открыто", "What is open");
-        e("Оформление", "Look");
+        e("Оформление", "Appearance");
         e("Цвет", "Colour");
         e("Прозрачность фона", "Background transparency");
         e("Компактный вид", "Compact view");
         e("Без подписей, текст мельче.", "No labels, smaller text.");
+        e("%s не отвечает",
+                "%s doesn't answer");
+        e("Тот, что выбран в приложении",
+                "The one chosen in the app");
+        e("Чёрный фон",
+                "Pure black");
+        e("Чтобы управлять ТВ не из дома, нужно бесплатное приложение на телефоне и домашнем компьютере.",
+                "To control the TV away from home, you need a free app on the phone and on a home computer.");
+        e("Телевизор только что включили? Подождите минуту и нажмите «Искать снова».",
+                "Just turned the TV on? Wait a minute and tap “Search again”.");
         e("Этого ТВ больше нет в приложении", "This TV is no longer in the app");
         e("Тему и цвет виджета можно менять с Android 12.", "The widget's theme and colour can be changed from Android 12.");
         e("Виджетов на экране пока нет.", "No widgets on the home screen yet.");

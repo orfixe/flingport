@@ -17,6 +17,7 @@ enum HelperGlue {
         let helper = shared
         let adb = ADBGlue.shared
         helper.onMessage = { [weak state] line in state?.lastError = line }
+        helper.watching = { [weak state] in Live.screen.running != nil || state?.status.hasMedia == true }
         adb.$ip.removeDuplicates().receive(on: RunLoop.main)
             .sink { helper.tvChanged(ip: $0) }
             .store(in: &cancellables)
@@ -24,6 +25,14 @@ enum HelperGlue {
             .sink { [weak state] link in
                 guard case .connected = link, let state else { return }
                 let favs = RemoteExtrasController.of(state).favorites.map(\.package)
+                Task { await helper.connected(favorites: favs) }
+            }
+            .store(in: &cancellables)
+        // an app added to the tiles later, or tiles that came after the link
+        let extras = RemoteExtrasController.of(state)
+        extras.$favoritesRevision.dropFirst().debounce(for: .seconds(1), scheduler: RunLoop.main)
+            .sink { [weak extras] _ in
+                guard adb.isConnected, let favs = extras?.favorites.map(\.package) else { return }
                 Task { await helper.connected(favorites: favs) }
             }
             .store(in: &cancellables)

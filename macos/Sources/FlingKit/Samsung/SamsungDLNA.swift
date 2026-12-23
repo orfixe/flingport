@@ -87,12 +87,12 @@ public enum SamsungDLNA {
     public static func findControl(ip: String, location: String?, port: Int = SamsungProtocol.dlnaPort,
                                    session: URLSession = TVHTTP.session) async -> URL? {
         let candidates = [location, "http://\(ip):\(port)/dmr"].compactMap { $0 }.compactMap(URL.init(string:))
-        for loc in candidates {
+        for loc in candidates where loc.host == ip {        // any device can answer a search: only the TV's own address
             var req = URLRequest(url: loc, timeoutInterval: 3)
             req.httpMethod = "GET"
             guard let (data, resp) = try? await fetch(req, session),
                   (resp as? HTTPURLResponse)?.statusCode == 200,
-                  let control = controlURL(description: data, base: loc) else { continue }
+                  let control = controlURL(description: data, base: loc), control.host == ip else { continue }
             return control
         }
         return nil

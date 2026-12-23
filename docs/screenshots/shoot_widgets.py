@@ -23,7 +23,7 @@ import fling_widgets as W  # noqa: E402
 from shoot_popup import BROWSERS  # noqa: E402
 
 # module → its English config (as Settings → Widgets adds it)
-MODULES = ["MMM-FlingportKeys", "MMM-FlingportFavorites"]
+MODULES = ["MMM-FlingPortKeys", "MMM-FlingPortFavorites"]
 
 
 def config(name):
@@ -39,18 +39,20 @@ def config(name):
 BRIDGE = """<style>html,body{width:%(w)dpx!important;overflow:hidden}</style><script>
 (() => {
 const look = %(look)s, cfg = %(cfg)s, name = %(name)s;
-const state = Object.assign({tv: {name: "Living room", online: true}, app: "YouTube", title: "Big Buck Bunny",
-                             playing: true, volume: 24}, look);
+const state = Object.assign({tv: {name: %(tv)s, online: true}, app: "YouTube", title: "Big Buck Bunny",
+                             playing: true, volume: %(vol)d}, look);
 const answers = {boot: () => Object.assign({module: name, config: cfg, height: 0}, look),
-                 state: () => state, "store.get": () => null, "climate.get": () => ({configured: false, sources: []})};
+                 state: () => state, "store.get": () => null, "climate.get": () => ({configured: false, sources: []}),
+                 "sleep.get": () => ({until: null, fired: false}),
+                 "tools.get": () => ({actions: ["screenshot", "input", "settings", "optimize", "reboot"], online: true})};
 globalThis.__flingportCall = async (method, args) => JSON.stringify(answers[method] ? answers[method]() : null);
 })();
 </script>"""
 
 
-def shoot(out_dir, width=280, scheme="dark", accent="#4a7dd6", modules=MODULES):
+def shoot(out_dir, width=280, scheme="dark", accent="#4a7dd6", modules=MODULES, lang="en", tv="Living room", vol=24):
     os.makedirs(out_dir, exist_ok=True)
-    look = {"lang": "en", "theme": {"dark": scheme == "dark", "accent": accent}, "motion": False}
+    look = {"lang": lang, "theme": {"dark": scheme == "dark", "accent": accent}, "motion": False}
     current = {}
 
     class Handler(http.server.BaseHTTPRequestHandler):
@@ -65,7 +67,7 @@ def shoot(out_dir, width=280, scheme="dark", accent="#4a7dd6", modules=MODULES):
                 return
             kind, data = got
             if kind.startswith("text/html"):
-                bridge = BRIDGE % {"look": json.dumps(look), "cfg": json.dumps(config(name)), "name": json.dumps(name), "w": width}
+                bridge = BRIDGE % {"look": json.dumps(look), "cfg": json.dumps(config(name)), "name": json.dumps(name), "w": width, "tv": json.dumps(tv), "vol": vol}
                 data = data.decode("utf-8").replace("<script", bridge + "<script", 1).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", kind)

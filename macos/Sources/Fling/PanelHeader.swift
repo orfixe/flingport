@@ -6,7 +6,7 @@ import SwiftUI
 import FlingKit
 
 /// Port: the panel's header, as on the PC (desktop/fling_app.py `Panel`): LIVE, the mouse on the
-/// TV, a menu (Connect TV…, Tools…, Quit) and Settings. What used to be rows at the bottom of a
+/// TV and a menu (Tools…, Quit); the connection, the theme and Settings are at the foot. What used to be rows at the bottom of a
 /// long panel lives here or in its own window, so the panel fits on the screen.
 struct PanelHeader: View {
     @ObservedObject var state: AppState
@@ -33,10 +33,11 @@ struct PanelHeader: View {
             Spacer(minLength: 4)
             Menu {
                 Button(tr("Cast clipboard URL")) { Task { await PortServices.shared.castClipboard() } }
-                Button(tr("Send files…")) { PortServices.shared.pickFiles() }
-                Button(tr("Photo slideshow…")) { PortServices.shared.pickFiles(slideshow: true) }
+                if state.takesFiles {
+                    Button(tr("Send files…")) { PortServices.shared.pickFiles() }
+                    Button(tr("Photo slideshow…")) { PortServices.shared.pickFiles(slideshow: true) }
+                }
                 Divider()
-                Button(tr("Connection…")) { ConnectWindowController.shared.show(state: state) }
                 Button(tr("Tools…")) { ToolsWindowController.shared.show(state: state) }
                 SamsungMirror.menuItem(state)           // port: macOS's own tool, off the panel
                 Button(tr("Take the tour again")) { FirstRunCenter.shared.replay() }
@@ -52,8 +53,6 @@ struct PanelHeader: View {
             // A tonal pill with its name, so it doesn't pass for one of the icons: what it hides is there.
             SideWindowPill(column: column, playing: state.panel == .casting || adb.nowPlaying.isLive)
                 .tourSpot(.side)
-            icon("gearshape", "Settings…") { PortServices.shared.openSettings() }
-                .tourSpot(.settings)
             icon("arrow.down.right.and.arrow.up.left", "Mini view") { mini = true }
         }
         .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 4)

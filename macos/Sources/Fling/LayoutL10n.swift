@@ -8,6 +8,8 @@ import Foundation
 enum LayoutRU {
     static let exact: [String: String] = [
         "Panel layout": "Вид панели",
+        "File to TV": "Файл на ТВ",
+        "Choose videos, music or photos": "Выбрать видео, музыку или фото",
         "Preset": "Шаблон",
         "Classic": "Классический",
         "Compact": "Компактный",
@@ -40,6 +42,10 @@ enum LayoutRU {
         "Arrows and modes": "Стрелки и режимы",
         "Volume": "Громкость",
         "Keyboard": "Клавиатура",
+        "Control from the keyboard": "Управлять с клавиатуры",
+        "Keyboard is the remote · Esc closes": "Клавиатура — пульт · Esc — выход",
+        "Keyboard is the remote": "Клавиатура — пульт",
+        "Keyboard is free": "Клавиатура свободна",
         "Up": "Выше",
         "Down": "Ниже",
         "Tiles per row": "Плиток в ряд",
@@ -49,6 +55,8 @@ enum LayoutRU {
         "Medium": "Средние",
         "Large": "Крупные",
         "Default": "По умолчанию",
+        "Drag a block to its place, or click it and press ↑ or ↓.":
+            "Перетащите блок на место или щёлкните по нему и нажимайте ↑ или ↓.",
         "Tile order: right-click a tile in the panel.": "Порядок плиток — правый щелчок по плитке в панели.",
         "The ADB and TV-screen blocks, the menu rows and the TV chooser always stay.":
             "Блоки ADB и «Экран ТВ», строки меню и выбор ТВ остаются всегда.",

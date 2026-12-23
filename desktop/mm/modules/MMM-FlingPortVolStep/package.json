@@ -1,6 +1,6 @@
 {
   "name": "mmm-flingportvolstep",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Volume up/down steps. Needs FlingPort keys.",
   "license": "MIT",
   "author": "orfixe",

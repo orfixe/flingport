@@ -14,6 +14,10 @@ let volDragging = false;
 let busyCast = false;
 
 let recent = [];
+let shared = false;       // the recent list is FlingPort's, not this browser's
+// What this popup needs of the background and of FlingPort (BROWSER_API in background.js)
+const BROWSER_API = 1;
+let stale = false;        // the background is older than this popup: it runs from before an update
 
 function send(type, body) {
   return api.runtime.sendMessage({ type, body });
@@ -29,10 +33,11 @@ for (const el of document.querySelectorAll("[data-i18n-title]")) {
 }
 for (const el of document.querySelectorAll("[data-i18n-aria]")) el.setAttribute("aria-label", t(el.dataset.i18nAria));
 for (const el of document.querySelectorAll("[data-i18n-placeholder]")) el.placeholder = t(el.dataset.i18nPlaceholder);
-const uiLang = (api.i18n.getUILanguage() || "").toLowerCase();
-document.documentElement.lang = uiLang.startsWith("ru") ? "ru" : "en";
+// The language of the texts themselves: the browser's own may be one the extension doesn't speak
+document.documentElement.lang = t("locale");
+document.documentElement.dir = t("locale") === "ar" ? "rtl" : "ltr";
 const guide = document.getElementById("guide");
-if (guide && uiLang.startsWith("ru")) {
+if (guide && t("locale") === "ru") {
   guide.href = "https://github.com/orfixe/flingport/blob/main/docs/install-windows.ru.md";
 }
 
@@ -53,6 +58,7 @@ function hostOf(u) {
 async function act(body) {
   const r = await send("action", body);
   if (r && r.ok) render(r);
+  else if (r && (r.offline || r.busy)) render(r);
   else holdError(r && r.error);
   return r;
 }
@@ -66,14 +72,21 @@ function holdError(msg) {
 
 function showError(msg) {
   const e = $("error");
-  e.textContent = msg && msg !== "offline" ? msg : "";
-  e.hidden = !e.textContent;
+  const text = msg && msg !== "offline" ? msg : "";
+  if (e.textContent === text) return;               // asked every second: a screen reader says it once
+  e.textContent = text;
+  e.hidden = !text;
+  if (text) e.scrollIntoView({ block: "nearest" });
 }
 
 // ------------------------------------------------------------ render
 
 function render(s) {
   if (!s || s.offline || !s.ok) {
+    const there = !!s && !s.offline;             // it runs, but hangs or answers with an error
+    $("offTitle").textContent = t(!there ? "offlineTitle" : s.code === "not_allowed" ? "notAllowedTitle" : "busyTitle");
+    $("offBody").textContent = !there ? t("offlineBody") : s.busy || !s.error ? t("busyBody") : s.error;
+    $("guide").hidden = there;
     $("offline").hidden = false;
     $("main").hidden = true;
     return;
@@ -92,8 +105,8 @@ function render(s) {
     if (m.image && $("art").getAttribute("src") !== m.image) $("art").src = m.image;
     if (!m.image) $("art").removeAttribute("src");
     $("art").parentElement.hidden = !m.image;          // no picture: no empty grey box either
-    $("nowTitle").textContent = m.title || t("playing");
-    $("nowSub").textContent = m.subtitle || m.app || "";
+    $("nowTitle").textContent = $("nowTitle").title = m.title || t("playing");
+    $("nowSub").textContent = $("nowSub").title = m.subtitle || m.app || "";
     const pct = m.elapsed && m.duration ? Math.min(100, (m.elapsed / m.duration) * 100) : 0;
     $("bar").style.width = `${pct}%`;
     $("progress").setAttribute("aria-valuenow", String(Math.round(pct)));
@@ -104,11 +117,18 @@ function render(s) {
     $("icoPause").hidden = !playing;
     $("icoPlay").hidden = playing;
     $("prev").hidden = $("next").hidden = !s.yt_live;     // YouTube through the TV link
-    $("progress").classList.toggle("seekable", !!(m.duration && m.elapsed != null));
+    const timed = !!(m.duration && m.elapsed != null);
+    $("progress").classList.toggle("seekable", timed);
+    $("progress").hidden = !timed;                        // a live stream has no place to jump to
+    $("times").hidden = m.elapsed == null;
   }
 
-  // this tab
+  // this tab, the page's videos, the queue
   renderTab();
+  renderVideos();
+  renderQueue();
+  renderRecent();
+  renderVersions();
 
   // volume: the Cast slider, next to what plays (the TV's own remote is in FlingPort's panel, not here)
   $("volRow").hidden = !live || (s.cast_volume != null && !s.cast_volume);
@@ -116,12 +136,13 @@ function render(s) {
     $("volume").disabled = s.volume == null;                    // not said yet: "…", not a made-up 50
     $("volume").value = s.volume ?? 0;
     $("volVal").textContent = s.volume ?? "…";
+    volFill();
   }
 
   if (s.error || Date.now() > heldUntil) showError(s.error);
 
   // footer
-  $("dot").classList.toggle("on", !!s.device);
+  $("dot").classList.toggle("on", !!s.device && s.device.online !== false);
   const sel = $("device");
   const want = JSON.stringify([s.devices, s.device && s.device.ip, s.scanning]);
   if (sel.dataset.sig !== want) {
@@ -130,14 +151,23 @@ function render(s) {
     if (!s.devices.length) {
       sel.add(new Option(s.scanning ? t("searching") : t("noDevice"), ""));
     }
-    for (const d of s.devices) sel.add(new Option(d.name, d.ip, false, s.device && d.ip === s.device.ip));
+    // a TV chosen and gone from the list, or none chosen: said, or the first one would look chosen
+    if (s.devices.length && !s.devices.some((d) => s.device && d.ip === s.device.ip)) {
+      sel.add(new Option(s.device ? s.device.name : t("noTv"), "", true, true));
+    }
+    for (const d of s.devices) {
+      const own = !!s.device && d.ip === s.device.ip;          // the chosen one: its dot and the line below say it
+      sel.add(new Option(d.online === false && !own ? `${d.name} · ${t("tvSilentShort")}` : d.name, d.ip, false, own));
+    }
     sel.add(new Option(t("rescan"), "__rescan"));
+    sel.title = s.device ? s.device.name : "";
   }
 }
 
 function renderTab() {
   const tab = probe && probe.tab;
   $("tabTitle").textContent = tab ? (tab.title || tab.url) : probed ? t("notWebPage") : "";
+  $("tabTitle").title = tab ? $("tabTitle").textContent : "";
   $("tabHost").textContent = tab ? hostOf(tab.url) : "";
   // the page's only player is another site's (a YouTube video in an article): that video goes
   const emb = $("tabEmbed");
@@ -151,17 +181,165 @@ function renderTab() {
     : resume ? t("resumeAt", clock(resume))
     : linkAt ? t("castFrom", clock(linkAt))
     : (st && st.panel === "casting") ? t("castTabInstead") : t("castTab");
+  fitKey();
   const start = $("castStart");
   start.hidden = !tab || !(resume || linkAt);
   start.disabled = btn.disabled;
-  for (const b of $("recentList").children) b.disabled = busyCast || !(st && st.device);
+  $("queueTab").hidden = !tab || !queueHere();
+  $("queueTab").disabled = btn.disabled;
   const why = $("castWhy");
-  why.textContent = !probed ? ""
+  why.textContent = st && st.device && st.device.online === false ? tvSilent(st.device)
+    : !probed ? ""
     : !tab ? t("openVideoPage")
     : (st && !st.device) ? (st.scanning ? t("searching") : (st.devices || []).length ? t("pickTv") : t("noTvHint"))
     : (st && !st.catt) ? t("needCatt") : "";
   why.hidden = !why.textContent;
+  // looking for a TV isn't a fault; and a missing one can be looked for again right here
+  const looking = !!st && !!st.scanning;
+  why.classList.toggle("muted", looking && !!tab && !st.device);
+  $("lookAgain").hidden = looking || !probed || !tab || !st
+    || !(st.device ? st.device.online === false : !(st.devices || []).length);
 }
+$("lookAgain").addEventListener("click", () => act({ action: "rescan" }));
+
+// The shortcut is written on the key only where the words leave it room; the tooltip always has it
+let shortcut = "";
+function fitKey() {
+  const label = $("castLabel"), kbd = $("castKey");
+  const sig = `${label.textContent}|${shortcut}`;
+  $("castTab").title = shortcut;
+  if (!label.offsetHeight || kbd.dataset.sig === sig) return;      // not shown yet, or nothing new
+  kbd.dataset.sig = sig;
+  kbd.textContent = shortcut;
+  kbd.hidden = !shortcut;
+  const line = parseFloat(getComputedStyle(label).lineHeight) || 18;
+  if (label.offsetHeight > line * 1.5 || kbd.offsetHeight > line * 1.5) kbd.hidden = true;
+}
+
+const WHY = ["no_network", "other_network", "vpn", "vpn_or_off", "off"];      // fling_nettv.why_silent
+function tvSilent(d) {
+  return t("tvSilent", d.name) + (WHY.includes(d.why) ? ` ${t(`why_${d.why}`)}` : "");
+}
+
+const can = (what) => !!st && Array.isArray(st.features) && st.features.includes(what);
+const queueHere = () => !stale && can("queue") && !!st.queue;      // null: this TV has none
+
+// One quiet line, and only when something is missing because of it. The Mac app has no queue yet at
+// any version: "update" would be no help there.
+function renderVersions() {
+  const extOld = stale || (st && st.browser_api > BROWSER_API);
+  const appOld = !extOld && !!st && st.os !== "macOS" && !can("queue");
+  $("versions").hidden = !extOld && !appOld;
+  $("versionsText").textContent = extOld ? t("needNewExt") : appOld ? t("needNewApp") : "";
+  $("restartExt").hidden = !extOld;
+}
+$("restartExt").addEventListener("click", () => api.runtime.reload());
+
+// ------------------------------------------------------------ lists: videos, queue, recent
+
+const ICONS = {
+  add: "M12 5v14M5 12h14", up: "m6 14 6-6 6 6", down: "m6 10 6 6 6-6", remove: "M6 6l12 12M18 6 6 18",
+};
+function mini(name, title, on) {
+  const NS = "http://www.w3.org/2000/svg";
+  const b = document.createElement("button");
+  b.className = "mini";
+  b.title = title;
+  b.setAttribute("aria-label", title);
+  b.dataset.key = name;
+  const svg = document.createElementNS(NS, "svg"), p = document.createElementNS(NS, "path");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  p.setAttribute("d", ICONS[name]);
+  svg.append(p);
+  b.append(svg);
+  b.addEventListener("click", on);
+  return b;
+}
+
+// A row: the name and a line under it, pressed as one button (on: null — not a button), then small ones.
+function item(title, sub, tip, on, ...buttons) {
+  const row = document.createElement("div");
+  row.className = "item";
+  const what = document.createElement(on ? "button" : "div");
+  what.className = "what";
+  what.title = tip;
+  if (on) { what.dataset.key = "what"; what.addEventListener("click", on); }
+  for (const [cls, text] of [["name", title], ["sub", sub]]) {
+    if (!text) continue;
+    const s = document.createElement("span");
+    s.className = cls;
+    s.dir = "auto";
+    s.textContent = text;
+    what.append(s);
+  }
+  row.append(what, ...buttons);
+  return row;
+}
+
+// The status comes every second: a list is built again only when something in it has changed, and the
+// keyboard stays on the button it was on (moving an item up takes several presses).
+function fill(list, sig, rows) {
+  const s = JSON.stringify(sig);
+  if (list.dataset.sig === s) return;
+  const at = document.activeElement && list.contains(document.activeElement) ? document.activeElement : null;
+  const id = at && at.closest(".item").dataset.id, key = at && at.dataset.key;
+  list.dataset.sig = s;
+  list.replaceChildren(...rows());
+  if (id) {
+    const row = [...list.children].find((r) => r.dataset.id === id);
+    const all = row ? [...row.querySelectorAll("button:not(:disabled)")] : [];
+    (all.find((b) => b.dataset.key === key) || all[0])?.focus();
+  }
+}
+
+function renderVideos() {
+  const all = (probe && Array.isArray(probe.videos) && probe.videos) || [];
+  const off = busyCast || !(st && st.device), q = queueHere();
+  $("videosBox").hidden = all.length < 2;
+  $("videosCount").textContent = String(all.length);
+  fill($("videosList"), [off, q, all.map((v) => [v.url, v.title, v.duration])], () => all.map((v, i) => {
+    const name = v.title || t("videoNo", String(i + 1));
+    const go = (queue) => (v.page ? castWith("castTab", { mode: "auto", queue })
+      : castWith("castUrl", { url: v.url, title: v.title, start: v.start, queue }));
+    const row = item(name, [v.host, v.duration ? clock(v.duration) : ""].filter(Boolean).join(" · "), v.url,
+                     () => go(false), ...(q ? [mini("add", t("queueAdd"), () => go(true))] : []));
+    row.dataset.id = v.url;
+    for (const b of row.querySelectorAll("button")) b.disabled = off;
+    return row;
+  }));
+}
+
+function renderQueue() {
+  const q = queueHere() ? st.queue : null;
+  const items = (q && q.items) || [];
+  const waits = !!q && q.phase === "stopped";
+  // one item that plays is not a queue; one that waits for a press is
+  $("queueBox").hidden = !(items.length > 1 || (items.length && (waits || items[0].waiting)));
+  if ($("queueBox").hidden) { $("queueList").replaceChildren(); $("queueList").dataset.sig = ""; return; }
+  $("queuePlay").hidden = !waits;
+  const more = q.count - q.index - items.length;
+  $("queueMore").hidden = more <= 0;
+  $("queueMore").textContent = more > 0 ? t("queueMore", String(more)) : "";
+  const first = items.findIndex((x) => !x.now), last = items.findLastIndex((x) => !x.now && !x.waiting);
+  fill($("queueList"), [items, more], () => items.map((x, i) => {
+    const host = x.host || t("fileOnPc");
+    const row = item(x.title, x.now ? `${t("queueNow")} · ${host}` : host, x.title,
+                     x.now || x.waiting ? null : () => act({ action: "queue_play", id: x.id }));
+    row.dataset.id = String(x.id);
+    row.classList.toggle("now", !!x.now);
+    if (x.now) return row;
+    row.firstChild.setAttribute("aria-label", `${t("queueItemPlay")}: ${x.title}`);
+    const up = mini("up", t("queueUp"), () => act({ action: "queue_move", id: x.id, by: -1 }));
+    const down = mini("down", t("queueDown"), () => act({ action: "queue_move", id: x.id, by: 1 }));
+    up.disabled = i === first || !!x.waiting;
+    down.disabled = (i >= last && more <= 0) || !!x.waiting;
+    row.append(up, down, mini("remove", t("queueRemove"), () => act({ action: "queue_remove", id: x.id })));
+    return row;
+  }));
+}
+$("queuePlay").addEventListener("click", () => act({ action: "queue_play" }));
+$("queueClear").addEventListener("click", () => act({ action: "queue_clear" }));
 
 // ------------------------------------------------------------ wiring
 
@@ -179,17 +357,24 @@ document.addEventListener("click", (e) => {
 
 async function castWith(type, body) {
   busyCast = true;
-  renderTab();
-  const r = await send(type, body);
+  redraw();
+  const r = await send(type, body).catch(() => null);
   busyCast = false;
   if (r && r.ok) render(r);
   else holdError(r && r.error);
-  renderTab();
+  redraw();
   loadRecent();
+}
+
+function redraw() {
+  renderTab();
+  renderVideos();
+  renderRecent();
 }
 
 $("castTab").addEventListener("click", () => castWith("castTab", { mode: "auto" }));
 $("castStart").addEventListener("click", () => castWith("castTab", { mode: "start" }));
+$("queueTab").addEventListener("click", () => castWith("castTab", { mode: "auto", queue: true }));
 
 // click on the progress bar = jump there (the app only knows relative seeks)
 function seekTo(ratio) {
@@ -216,42 +401,56 @@ $("progress").addEventListener("keydown", (e) => {
 // ------------------------------------------------------------ recent casts
 
 function renderRecent() {
-  const box = $("recentBox"), list = $("recentList");
-  box.hidden = !recent.length;
-  list.textContent = "";
-  for (const item of recent) {
-    const b = document.createElement("button");
-    b.className = "row recent";
-    b.title = item.url;
-    const title = document.createElement("span");
-    title.className = "rtitle";
-    title.textContent = item.title || item.url;
-    const host = document.createElement("span");
-    host.className = "muted small rhost";
-    host.textContent = hostOf(item.url);
-    b.append(title, host);
-    b.disabled = busyCast || !(st && st.device);
-    b.addEventListener("click", () => castWith("castUrl", { url: item.url, title: item.title }));
-    list.appendChild(b);
-  }
+  const off = busyCast || !(st && st.device), q = queueHere();
+  $("recentBox").hidden = !recent.length;
+  fill($("recentList"), [off, q, recent.map((x) => [x.id, x.url, x.title])], () => recent.map((x) => {
+    const again = () => (shared ? castWith("recast", { id: x.id }) : castWith("castUrl", { url: x.url, title: x.title }));
+    const row = item(x.title || x.url, x.url ? hostOf(x.url) : t("fileOnPc"), x.url || x.title, again,
+                     ...(q && x.url ? [mini("add", t("queueAdd"),
+                                            () => castWith("castUrl", { url: x.url, title: x.title, queue: true }))] : []));
+    row.dataset.id = x.id || x.url;
+    for (const b of row.querySelectorAll("button")) b.disabled = off;
+    return row;
+  }));
 }
 
 async function loadRecent() {
   const r = await send("recent").catch(() => null);
   recent = r && r.keep && Array.isArray(r.recent) ? r.recent : [];
+  shared = !!(r && r.shared);
   renderRecent();
+}
+
+// The first press only asks: this list is FlingPort's own too. True on the second one within 4 s.
+function sure(b) {
+  if (b.dataset.sure) {
+    b.textContent = b.dataset.sure;
+    delete b.dataset.sure;
+    return true;
+  }
+  b.dataset.sure = b.textContent;
+  b.textContent = t("clearSure");
+  setTimeout(() => {
+    if (!b.dataset.sure) return;
+    b.textContent = b.dataset.sure;
+    delete b.dataset.sure;
+  }, 4000);
+  return false;
 }
 
 $("clearRecent").addEventListener("click", async (e) => {
   e.preventDefault();          // don't toggle the <details>
   e.stopPropagation();
+  if (!sure(e.currentTarget)) return;
   await send("clearRecent");
   recent = [];
   renderRecent();
 });
 
+const volFill = () => $("volume").style.setProperty("--v", `${$("volume").value}%`);
 $("volume").addEventListener("input", (e) => {
   volDragging = true;
+  volFill();
   $("volVal").textContent = e.target.value;
 });
 $("volume").addEventListener("change", async (e) => {
@@ -269,9 +468,15 @@ $("device").addEventListener("change", (e) => {
 $("opts").addEventListener("click", () => api.runtime.openOptionsPage());
 $("retry").addEventListener("click", tick);
 
-// keyboard: Space = play/pause, ←/→ = ±30 s (not while typing)
+// keyboard: Space = play/pause, ←/→ = ±30 s (not while typing). Someone who walks the window with Tab
+// presses the button they are on with Space; after a mouse click the focus on a button means nothing.
+let walking = false;
+document.addEventListener("pointerdown", () => { walking = false; }, true);
 document.addEventListener("keydown", (e) => {
+  if (e.key === "Tab") walking = true;
+  if (e.ctrlKey || e.altKey || e.metaKey) return;
   if (e.target.matches("input, select") || e.target.closest("#progress")) return;
+  if (walking && e.code === "Space" && e.target.closest("button, a")) return;
   const casting = st && st.panel === "casting";
   if (e.target.closest("details > summary") && (e.code === "Space" || e.key === "Enter")) return;
   if (e.code === "Space" && casting) { e.preventDefault(); act({ action: "play_pause" }); }
@@ -284,7 +489,8 @@ document.addEventListener("keydown", (e) => {
 // shortcut label from the browser's own settings
 api.commands?.getAll?.().then((cmds) => {
   const c = (cmds || []).find((x) => x.name === "cast-tab");
-  $("castKey").textContent = c && c.shortcut ? c.shortcut : "";
+  shortcut = (c && c.shortcut) || "";
+  fitKey();
 }).catch(() => {});
 
 // ------------------------------------------------------------ polling
@@ -312,11 +518,13 @@ $("ytOfferNo").addEventListener("click", async () => {
 
 (async () => {
   send("reportTab");
+  const hi = await send("hello").catch(() => null);
+  stale = !hi || !(hi.api >= BROWSER_API);
   // the app's answer first: reading the page's player may take a couple of seconds on heavy pages
-  const probing = send("probe").catch(() => null).then((p) => { probe = p; probed = true; renderTab(); });
+  const probing = send("probe").catch(() => null).then((p) => { probe = p; probed = true; redraw(); });
   await tick();
   await probing;
   loadRecent();
   setInterval(tick, 1000);
-  setInterval(async () => { probe = await send("probe").catch(() => probe); renderTab(); }, 4000);
+  setInterval(async () => { probe = await send("probe").catch(() => probe); redraw(); }, 4000);
 })();

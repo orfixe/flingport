@@ -17,9 +17,7 @@ enum ToolsTab: String { case tools, catalog }
 
 /// "{name}" style templates: translate the template, then fill it in.
 func trf(_ template: String, _ values: [String: String]) -> String {
-    var s = tr(template)
-    for (k, v) in values { s = s.replacingOccurrences(of: "{\(k)}", with: v) }
-    return s
+    Template.fill(tr(template), values)
 }
 
 @MainActor
@@ -50,6 +48,8 @@ final class ToolsWindowController: NSObject, NSWindowDelegate {
             window = w
             tools.refresh()
             catalog.refresh()
+        } else if let catalog, catalog.tv.ip != state.selectedDevice?.ip ?? "" {
+            catalog.refresh()                        // another TV was chosen since: apps went to the one before
         }
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
@@ -263,7 +263,7 @@ struct ToolCard: View {
 
     @ViewBuilder func status(_ row: ToolsModel.Row, _ use: ToolCopy?) -> some View {
         if row.running != nil { Text(tr("Installing…")).font(.caption).foregroundStyle(.blue) }
-        else if use == nil, !row.scanning { Text(verbatim: Lang.isRussian ? "Не найден" : "Not found")     /* the device list has this line as "Не найдено" */.font(.caption).foregroundStyle(.red) }
+        else if use == nil, !row.scanning { Text(verbatim: Lang.isRussian ? "Не найден" : tr("Not found"))     /* the device list has this line as "Не найдено" */.font(.caption).foregroundStyle(.red) }
         else if let use, !use.compatible { Text(tr("Outdated")).font(.caption).foregroundStyle(.orange) }
         else if use != nil { Text(tr("Found")).font(.caption).foregroundStyle(.green) }
     }
@@ -303,7 +303,7 @@ struct ToolCard: View {
                     }
                     .buttonStyle(.borderedProminent)
                     Text(trf("Runs: {cmd}", ["cmd": cmd.display])).font(.system(.caption2, design: .monospaced))
-                        .foregroundStyle(.secondary).lineLimit(2)
+                        .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)     // what will run, whole
                 }
             } else {
                 Text(tr(spec.manual)).font(.caption).fixedSize(horizontal: false, vertical: true)
@@ -492,7 +492,7 @@ struct AppCard: View {
                 if onTV != nil { Text(tr("Installed")).font(.caption).foregroundStyle(.green) }
             }
             Text(tr(app.purpose)).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            infoLine(onTV, rel)
+            if onTV != nil || rel != nil || model.latestError[app.key] != nil { infoLine(onTV, rel) }          // an empty line stood there
             if let job, let step = job.step {
                 HStack(spacing: 6) { BusyMark(); Text(stepText(step)).font(.caption) }
                 if case .download(let d, let t) = step, t > 0 { ProgressView(value: Double(d), total: Double(t)) }

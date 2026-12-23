@@ -9,9 +9,9 @@ MINI = (
     "MMM-FlingPortMute",
     "MMM-FlingPortChannels", "MMM-FlingPortHome", "MMM-FlingPortBack",
     "MMM-FlingPortPlay", "MMM-FlingPortVolStep", "MMM-FlingPortInfo",
-    "MMM-FlingPortSource", "MMM-FlingPortSleep",
+    "MMM-FlingPortSource", "MMM-FlingPortSleep", "MMM-FlingPortTools",
 )
-NOT_ON_MAC = ()                            # a card the Mac's bridge can't run yet: macos/build.sh removes it
+NOT_ON_MAC = ("MMM-FlingPortTools",)                            # a card the Mac's bridge can't run yet: macos/build.sh removes it
 TITLES = {
     "MMM-FlingPortNow": ("Сейчас на ТВ", "Now on TV"),
     "MMM-FlingPortBreak": ("Перерыв", "Break"),
@@ -25,6 +25,7 @@ TITLES = {
     "MMM-FlingPortInfo": ("Инфо", "Info"),
     "MMM-FlingPortSource": ("Источник", "Input"),
     "MMM-FlingPortSleep": ("Таймер сна", "Sleep timer"),
+    "MMM-FlingPortTools": ("Инструменты ТВ", "TV tools"),
 }
 
 
@@ -94,8 +95,8 @@ class MiniAppsCatalog(unittest.TestCase):
             self.assertEqual(start.get("kind"), "miniapp", name)
             self.assertIs(start.get("offline"), True, name)
 
-    def test_komplekte_list_offers_everything_miniapps_first(self):
-        """«В комплекте» offers every bundled module that is not installed, once; `kind` only orders."""
+    def test_komplekte_list_offers_everything_in_order(self):
+        """«В комплекте» offers every bundled module that is not installed, once, as the catalogs order them."""
         lib = W.Library(tempfile.mkdtemp(prefix="fling-mini-"))
         names = [os.path.basename(p) for p in U.offered(lib)]
         self.assertEqual(sorted(names), sorted(os.path.basename(p) for p in W.bundled()))
@@ -103,14 +104,18 @@ class MiniAppsCatalog(unittest.TestCase):
         for name in own_modules():                           # all of own.json, mini app or not
             self.assertIn(name, names)
         self.assertNotIn("weather", names)                   # no longer comes with FlingPort (0.13.6)
-        mini = [n for n in names if U.catalog_kind(os.path.join(modules_dir(), n)) == "miniapp"]
-        self.assertEqual(names[:len(mini)], mini)            # every mini app before the other modules
+        mini = [n for n in names if U.catalog_entry(n).get("kind") == "miniapp"]
+        self.assertEqual(names, [m["module"] for m in W.catalog_entries()])
+        for m in W.catalog_entries():                        # each with a short line about it
+            for lang in ("en", "ru"):
+                self.assertTrue(0 < len(m["desc"][lang]) <= 60, (m["module"], lang))
+                self.assertFalse(m["desc"][lang].endswith("."), m["module"])
         self.assertTrue(set(MINI) <= set(mini))
         for name in MINI:
-            self.assertEqual(U.catalog_kind(os.path.join(modules_dir(), name)), "miniapp", name)
+            self.assertEqual(U.catalog_entry(name).get("kind"), "miniapp", name)
         for name in ("MMM-FlingPortKeys", "MMM-FlingPortClimate", "MMM-FlingPortAbout", "MMM-FlingPortFavorites"):
-            self.assertEqual(U.catalog_kind(os.path.join(modules_dir(), name)), "module", name)
-        self.assertIsNone(U.catalog_kind(os.path.join(modules_dir(), "not-in-catalog")))
+            self.assertEqual(U.catalog_entry(name).get("kind"), "module", name)
+        self.assertIsNone(U.catalog_entry("not-in-catalog").get("kind"))
         path = os.path.join(modules_dir(), "MMM-FlingPortKeys")
         pkg = W.Package(W.read_package(path))
         lib.install(pkg, [], [], W.bundled_start(path, "en"))
@@ -133,6 +138,7 @@ class MiniAppsPackage(unittest.TestCase):
             "MMM-FlingPortInfo": ["state", "keys"],
             "MMM-FlingPortSource": ["state", "keys"],
             "MMM-FlingPortSleep": ["state", "sleep"],
+            "MMM-FlingPortTools": ["tools"],
         }
         for name, perms in expect.items():
             path = os.path.join(modules_dir(), name)

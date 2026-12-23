@@ -17,14 +17,19 @@ import socket
 import sys
 import time
 
-import dbus
-import dbus.exceptions
-import dbus.mainloop.glib
-import dbus.service
-from gi.repository import GLib
+try:
+    import dbus
+    import dbus.exceptions
+    import dbus.mainloop.glib
+    import dbus.service
+    from gi.repository import GLib
+except ImportError as e:
+    sys.exit(f"The Bluetooth remote needs dbus-python and PyGObject ({e}).\n"
+             "Debian, Ubuntu: python3-dbus python3-gi. Fedora: python3-dbus python3-gobject. Arch: python-dbus python-gobject.")
 
 NAME = "FlingPort Remote"
-SOCK = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "fling-bt.sock")
+# never in /tmp, which every account shares: somebody else could wait there for what is typed (fling_app.BT_SOCK)
+SOCK = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or os.path.expanduser("~/.cache/fling"), "fling-bt.sock")
 STATE_FILE = os.path.expanduser("~/.local/share/fling/bt_state.json")
 
 BLUEZ = "org.bluez"
@@ -392,8 +397,11 @@ class Remote:
         except FileNotFoundError:
             pass
         srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        srv.bind(SOCK)
-        os.chmod(SOCK, 0o600)
+        mask = os.umask(0o177)                 # private from the first moment, also in /tmp
+        try:
+            srv.bind(SOCK)
+        finally:
+            os.umask(mask)
         srv.listen(8)
         srv.setblocking(False)
 
@@ -447,13 +455,25 @@ def client(cmd: str, timeout=3.0):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1 and sys.argv[1] != "serve":
-        print(json.dumps(client(" ".join(sys.argv[1:]))))
+    if sys.argv[1:2] in (["-h"], ["--help"], ["help"]):
+        print(__doc__.strip())
         sys.exit(0)
+    if len(sys.argv) > 1 and sys.argv[1] != "serve":
+        try:
+            answer = client(" ".join(sys.argv[1:]))
+        except OSError:
+            sys.exit("The Bluetooth remote is not running. In FlingPort: Connection → Connect as Bluetooth remote.")
+        print(json.dumps(answer))
+        sys.exit(0 if answer.get("ok", True) else 1)
     try:
         client("status", 0.5)
         print("already running")
         sys.exit(0)
     except OSError:
         pass
-    Remote().serve()
+    try:
+        os.makedirs(os.path.dirname(SOCK), mode=0o700, exist_ok=True)
+        remote = Remote()
+    except (dbus.exceptions.DBusException, RuntimeError) as e:
+        sys.exit(f"bt: no Bluetooth to work with: {e}")     # no bluetoothd, no adapter, or one without LE
+    remote.serve()

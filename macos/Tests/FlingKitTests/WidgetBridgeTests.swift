@@ -124,6 +124,15 @@ struct WidgetBridgeTests {
         return try #require(WidgetJSON.object(text))
     }
 
+    /// The page itself (boot) gets the real language; `state` keeps docs/widgets-guide.md's "en" or "ru".
+    @Test func theLanguageAPageIsTold() async throws {
+        for (lang, state) in [("de", "en"), ("ar", "en"), ("ru", "ru"), ("en", "en")] {
+            tv.state.look.lang = lang
+            #expect(try object(await bridge([]).call("boot", "{}"))["lang"] as? String == lang)
+            #expect(try object(await bridge([.state]).call("state", "{}"))["lang"] as? String == state)
+        }
+    }
+
     @Test func stateHasNoAddresses() async throws {
         tv.state.tvName = "192.0.2.44"
         tv.state.title = "http://192.0.2.4:8010/a.mp4"
@@ -179,6 +188,19 @@ struct WidgetBridgeTests {
     @Test func climateProvider() async {
         let r = await bridge([.climateSet], provider: FakeClimate()).call("climate.set", #"{"id":"a","target":20}"#)
         #expect(r == .json(#"{"id":"a","name":"Hall","target":20}"#))
+    }
+
+    /// "+" and the panel closed at once: the thermostat still gets it; nothing else, and not later.
+    @Test func theLastTapStillGoesWhenThePanelCloses() async {
+        let b = bridge([.climate, .climateSet], provider: FakeClimate())
+        b.closing()
+        let set = #"{"id":"a","target":20}"#
+        #expect(await b.call("climate.set", set) == .json(#"{"id":"a","name":"Hall","target":20}"#))
+        #expect(await b.call("climate.get", "{}") == .error(No.paused))
+        clock.now += 1.1
+        #expect(await b.call("climate.set", set) == .error(No.paused))
+        b.closing()                                               // closed already: no new moment
+        #expect(await b.call("climate.set", set) == .error(No.paused))
     }
 
     @Test func providerRunsOnlyWhileAWidgetMayRead() throws {

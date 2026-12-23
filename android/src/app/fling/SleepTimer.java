@@ -13,6 +13,8 @@ import android.os.Build;
 
 /** Sleep timer: an alarm that turns the paired TV off, even with FlingPort closed and the phone asleep. */
 public class SleepTimer extends BroadcastReceiver {
+    /** It ran out while the phone was restarting: still turn the TV off, if only this much later. */
+    private static final long LATE_MS = 10 * 60_000L;
 
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences("fling", Context.MODE_PRIVATE); }
 
@@ -36,6 +38,10 @@ public class SleepTimer extends BroadcastReceiver {
         long at = System.currentTimeMillis() + minutes * 60_000L;
         prefs(c).edit().putLong("sleepAt", at).putString("sleepHost", host).apply();
         // Samsung: its own remote powers it off (MainActivity sets "sleepSamsung" for those TVs)
+        arm(c, at);
+    }
+
+    private static void arm(Context c, long at) {
         AlarmManager am = c.getSystemService(AlarmManager.class);
         if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms())
             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi(c));   // may come a few minutes late
@@ -51,6 +57,12 @@ public class SleepTimer extends BroadcastReceiver {
     /** Turns the TV off the way it can be reached: the paired remote, else the TV's own remote (TvLink),
      *  else ADB (KEYCODE_SLEEP) — before, an unpaired TV silently stayed on. */
     @Override public void onReceive(Context c, Intent i) {
+        if (Intent.ACTION_BOOT_COMPLETED.equals(i.getAction())) {      // Android forgets every alarm at a restart
+            long at = prefs(c).getLong("sleepAt", 0), late = System.currentTimeMillis() - at;
+            if (at == 0) return;
+            if (late < 0) { arm(c, at); return; }
+            if (late > LATE_MS) { cancel(c); return; }                 // long past: somebody may be watching again
+        }
         L.init(c);
         String host = prefs(c).getString("sleepHost", null);
         boolean samsung = prefs(c).getBoolean("sleepSamsung", false);

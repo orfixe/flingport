@@ -1,0 +1,369 @@
+{
+  "locale": {
+    "message": "uk"
+  },
+  "extName": {
+    "message": "FlingPort — на телевізор"
+  },
+  "extDesc": {
+    "message": "Надсилає вкладку на Chromecast / Google TV і керує телевізором. Потрібен застосунок FlingPort (Windows, macOS, Linux)."
+  },
+  "cmdCastTab": {
+    "message": "Надіслати цю вкладку на ТВ"
+  },
+  "menuCastLink": {
+    "message": "Надіслати це посилання"
+  },
+  "menuCastMedia": {
+    "message": "Надіслати це відео"
+  },
+  "menuCastPage": {
+    "message": "Надіслати цю сторінку"
+  },
+  "notWebPage": {
+    "message": "Це не вебсторінка"
+  },
+  "offlineTitle": {
+    "message": "Застосунок FlingPort не запущено"
+  },
+  "offlineBody": {
+    "message": "Це розширення працює із застосунком FlingPort. Запустіть FlingPort на цьому комп'ютері — воно під'єднається саме."
+  },
+  "offlineGuide": {
+    "message": "Як установити FlingPort →"
+  },
+  "retry": {
+    "message": "Повторити"
+  },
+  "back30": {
+    "message": "Назад 30 с"
+  },
+  "fwd30": {
+    "message": "Вперед 30 с"
+  },
+  "playPause": {
+    "message": "Відтворення / Пауза (Пробіл)"
+  },
+  "stop": {
+    "message": "Зупинити трансляцію"
+  },
+  "playing": {
+    "message": "Відтворюється"
+  },
+  "castTab": {
+    "message": "Надіслати цю вкладку"
+  },
+  "castTabInstead": {
+    "message": "Надіслати замість поточного"
+  },
+  "casting": {
+    "message": "Надсилаю…"
+  },
+  "resumeAt": {
+    "message": "Продовжити на ТВ з $1"
+  },
+  "openVideoPage": {
+    "message": "Відкрийте вебсторінку в цьому браузері й спробуйте ще раз."
+  },
+  "needCatt": {
+    "message": "FlingPort потребує catt — відкрийте панель FlingPort."
+  },
+  "pairHint": {
+    "message": "Спершу зв'яжіть ТВ у FlingPort."
+  },
+  "openPanel": {
+    "message": "Відкрити панель FlingPort"
+  },
+  "settings": {
+    "message": "Налаштування"
+  },
+  "searching": {
+    "message": "Шукаю пристрої…"
+  },
+  "noDevice": {
+    "message": "Пристрій не знайдено"
+  },
+  "rescan": {
+    "message": "Шукати знову"
+  },
+  "optionsTitle": {
+    "message": "Налаштування розширення FlingPort"
+  },
+  "optShareTabs": {
+    "message": "Показувати FlingPort, яка вкладка відкрита"
+  },
+  "optShareTabsHint": {
+    "message": "Тоді «Надіслати цю вкладку» на панелі та загальносистемне сполучення клавіш працюватимуть із цим браузером. Адреса передається лише застосунку FlingPort на цьому комп'ютері (127.0.0.1) і ніколи — в інтернет. Вкладки з приватних вікон не передаються."
+  },
+  "optPause": {
+    "message": "Ставити відео тут на паузу після надсилання"
+  },
+  "optPauseHint": {
+    "message": "Щоб звук не грав двічі."
+  },
+  "optPort": {
+    "message": "Порт застосунку FlingPort"
+  },
+  "optPortHint": {
+    "message": "Залиште 47613: якщо цей порт зайнятий іншою програмою, FlingPort візьме наступний вільний, а розширення його знайде. Інший номер — лише якщо у fling.json задано bridge_port."
+  },
+  "optConnected": {
+    "message": "Під'єднано до FlingPort $1 ($2) · ТВ: $3"
+  },
+  "credit": {
+    "message": "FlingPort — порт Fling (Damion Rashford, Tatiana)."
+  },
+  "optNotify": {
+    "message": "Сповіщати про зміну відео"
+  },
+  "optNotifyHint": {
+    "message": "Сповіщення від застосунку FlingPort з новою назвою. Це той самий перемикач, що й «Сповіщати про зміну відео» на панелі FlingPort."
+  },
+  "cmdCastNow": {
+    "message": "Надіслати цю вкладку з поточного моменту"
+  },
+  "cmdPlayPause": {
+    "message": "Відтворення / пауза на ТВ"
+  },
+  "cmdSeekBack": {
+    "message": "Назад 30 с"
+  },
+  "cmdSeekForward": {
+    "message": "Вперед 30 с"
+  },
+  "cmdVolUp": {
+    "message": "Зробити ТВ гучнішим"
+  },
+  "cmdVolDown": {
+    "message": "Зробити ТВ тихішим"
+  },
+  "menuCastAudio": {
+    "message": "Надіслати це аудіо"
+  },
+  "menuCastFromHere": {
+    "message": "Надіслати з цього моменту"
+  },
+  "menuTypeOnTv": {
+    "message": "Надрукувати «%s» на ТВ"
+  },
+  "seekHint": {
+    "message": "Натисніть, щоб перейти до цього місця"
+  },
+  "prevVideo": {
+    "message": "Попереднє відео (P)"
+  },
+  "nextVideo": {
+    "message": "Наступне відео (N)"
+  },
+  "castFromStart": {
+    "message": "Надіслати з початку"
+  },
+  "castFrom": {
+    "message": "Надіслати цю вкладку з $1"
+  },
+  "recent": {
+    "message": "Недавні"
+  },
+  "clear": {
+    "message": "Очистити"
+  },
+  "optCasting": {
+    "message": "Трансляція"
+  },
+  "optPrivacy": {
+    "message": "Конфіденційність"
+  },
+  "optShortcuts": {
+    "message": "Сполучення клавіш"
+  },
+  "optConnection": {
+    "message": "Підключення"
+  },
+  "optEditShortcuts": {
+    "message": "Змінити сполучення…"
+  },
+  "optNoShortcut": {
+    "message": "не задано"
+  },
+  "optShortcutsFirefox": {
+    "message": "Відкрийте about:addons, натисніть на шестерню й виберіть «Керувати комбінаціями клавіш розширень»."
+  },
+  "optShortcutsManual": {
+    "message": "Відкрийте в браузері сторінку розширень і знайдіть «Сполучення клавіш»."
+  },
+  "optCheck": {
+    "message": "Зберегти й перевірити"
+  },
+  "optPortBad": {
+    "message": "Введіть число від 1024 до 65535."
+  },
+  "optRecent": {
+    "message": "Запам'ятовувати недавно надіслане"
+  },
+  "optRecentHint": {
+    "message": "Воно з'являється під кнопкою FlingPort у браузері разом із тим, що надсилав сам FlingPort із цього комп'ютера. Якщо вимкнути, надіслане з цього браузера не запам'ятовується. З приватних вікон нічого не зберігається. «Очистити зараз» очищає і список у FlingPort."
+  },
+  "clearRecent": {
+    "message": "Очистити зараз"
+  },
+  "clearSure": {
+    "message": "Натисніть ще раз"
+  },
+  "cleared": {
+    "message": "Очищено"
+  },
+  "optExtId": {
+    "message": "ID розширення (для bridge_extension_ids у fling.json):"
+  },
+  "ytTo": {
+    "message": "На пристрій:"
+  },
+  "ytCast": {
+    "message": "Надіслати на ТВ"
+  },
+  "ytLater": {
+    "message": "Не зараз"
+  },
+  "ytNever": {
+    "message": "Більше не питати"
+  },
+  "ytOffer": {
+    "message": "Пропонувати надсилати відео YouTube на ТВ"
+  },
+  "ytOfferOn": {
+    "message": "Увімкнути"
+  },
+  "optAskYoutube": {
+    "message": "Пропонувати надсилати відео YouTube на ТВ"
+  },
+  "optAskYoutubeHint": {
+    "message": "На сторінках відео YouTube з'являється маленька картка «Надіслати на ТВ?» з вибором пристрою. Потрібен доступ до youtube.com — браузер запитає один раз; адреси сторінок надходять лише у FlingPort на цьому комп'ютері."
+  },
+  "pickTv": {
+    "message": "ТВ не вибрано — виберіть його вгорі."
+  },
+  "embeddedVideo": {
+    "message": "Відео з $HOST$ на цій сторінці",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "noTvHint": {
+    "message": "ТВ ще не знайдено — перевірте, що він увімкнений і в тій самій мережі, і натисніть «Шукати знову»."
+  },
+  "volumeAria": {
+    "message": "Гучність"
+  },
+  "deviceAria": {
+    "message": "Телевізор"
+  },
+  "queueAdd": {
+    "message": "Додати до черги"
+  },
+  "queue": {
+    "message": "Черга"
+  },
+  "queuePlay": {
+    "message": "Увімкнути чергу"
+  },
+  "queueNow": {
+    "message": "Зараз"
+  },
+  "queueMore": {
+    "message": "…і ще $1"
+  },
+  "queueUp": {
+    "message": "Вище"
+  },
+  "queueDown": {
+    "message": "Нижче"
+  },
+  "queueRemove": {
+    "message": "Прибрати з черги"
+  },
+  "queueItemPlay": {
+    "message": "Увімкнути зараз"
+  },
+  "menuQueuePage": {
+    "message": "Додати цю сторінку до черги"
+  },
+  "menuQueueLink": {
+    "message": "Додати це посилання до черги"
+  },
+  "menuQueueMedia": {
+    "message": "Додати це відео чи аудіо до черги"
+  },
+  "videosHere": {
+    "message": "Відео на цій сторінці"
+  },
+  "videoNo": {
+    "message": "Відео $1"
+  },
+  "fileOnPc": {
+    "message": "Файл на цьому комп'ютері"
+  },
+  "busyTitle": {
+    "message": "FlingPort не відповідає"
+  },
+  "busyBody": {
+    "message": "Він запущений на цьому комп'ютері, але зайнятий. Зачекайте трохи. Якщо не мине, перезапустіть FlingPort."
+  },
+  "tvSilent": {
+    "message": "«$NAME$» не відповідає.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "tvSilentShort": {
+    "message": "не відповідає"
+  },
+  "why_no_network": {
+    "message": "Комп'ютер не в домашній мережі. Увімкніть Wi-Fi або під'єднайте кабель."
+  },
+  "why_other_network": {
+    "message": "Схоже, ТВ в іншій мережі. Підключіть комп'ютер і ТВ до одного роутера."
+  },
+  "why_vpn": {
+    "message": "Домашню мережу перехоплює VPN. Дозвольте в ньому доступ до локальної мережі або вимкніть його."
+  },
+  "why_vpn_or_off": {
+    "message": "ТВ вимкнено або його закриває VPN. Перевірте ТВ, потім дозвольте у VPN доступ до локальної мережі."
+  },
+  "why_off": {
+    "message": "Мережа комп'ютера в порядку. Найімовірніше, ТВ вимкнено або він від'єднався від мережі."
+  },
+  "needNewApp": {
+    "message": "FlingPort старіший за розширення. Оновіть FlingPort, щоб працювали черга і спільний список недавніх."
+  },
+  "needNewExt": {
+    "message": "Розширення старіше за FlingPort. Перезапустіть його; якщо рядок залишиться, оновіть його в браузері."
+  },
+  "restartExt": {
+    "message": "Перезапустити"
+  },
+  "errQueueFull": {
+    "message": "Черга заповнена."
+  },
+  "errGone": {
+    "message": "Список щойно змінився. Спробуйте ще раз."
+  },
+  "errNoQueue": {
+    "message": "На цьому телевізорі черга не працює."
+  },
+  "errNotAllowed": {
+    "message": "FlingPort питає на екрані комп'ютера, чи впустити це розширення. Натисніть там «Дозволити»."
+  },
+  "notAllowedTitle": {
+    "message": "Дозвольте це розширення"
+  },
+  "noTv": {
+    "message": "ТВ не вибрано"
+  },
+  "ytAsk": {
+    "message": "Надіслати на ТВ?"
+  }
+}

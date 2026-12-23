@@ -19,8 +19,9 @@ final class AppIcon {
     static final class Look {
         final String id, entry, theme, accent;
         final boolean black;
-        final int icon, animation, splash, still;
-        Look(String id, String theme, String accent, String entry, int icon, int animation, int splash, int still) {
+        final int icon, animation;
+        final int[] splash, still;                                    // in the phone's theme, light, dark (Ui.THEMES)
+        Look(String id, String theme, String accent, String entry, int icon, int animation, int[] splash, int[] still) {
             this.theme = theme;
             this.accent = accent;
             this.black = "night".equals(id);
@@ -37,23 +38,33 @@ final class AppIcon {
         }
     }
 
+    private static int[] themed(int system, int light, int dark) { return new int[]{system, light, dark}; }
+
     static final Look[] ALL = {
             new Look("fling", "system", "blue", "MainActivity", R.mipmap.ic_launcher,
-                    R.drawable.ic_fling_splash, R.style.FlingSplashFling, R.style.FlingSplashFlingStill),
+                    R.drawable.ic_fling_splash, themed(R.style.FlingSplashFling, R.style.FlingSplashFling_Light, R.style.FlingSplashFling_Dark),
+                    themed(R.style.FlingSplashFlingStill, R.style.FlingSplashFlingStill_Light, R.style.FlingSplashFlingStill_Dark)),
             new Look("you", "system", "you", "IconYou", R.mipmap.ic_launcher_you,
-                    R.drawable.ic_fling_splash_you, R.style.FlingSplashYou, R.style.FlingSplashYouStill),
+                    R.drawable.ic_fling_splash_you, themed(R.style.FlingSplashYou, R.style.FlingSplashYou_Light, R.style.FlingSplashYou_Dark),
+                    themed(R.style.FlingSplashYouStill, R.style.FlingSplashYouStill_Light, R.style.FlingSplashYouStill_Dark)),
             new Look("night", "dark", "purple", "IconNight", R.mipmap.ic_launcher_night,
-                    R.drawable.ic_fling_splash_night, R.style.FlingSplashNight, R.style.FlingSplashNightStill),
+                    R.drawable.ic_fling_splash_night, themed(R.style.FlingSplashNight, R.style.FlingSplashNight_Light, R.style.FlingSplashNight_Dark),
+                    themed(R.style.FlingSplashNightStill, R.style.FlingSplashNightStill_Light, R.style.FlingSplashNightStill_Dark)),
             new Look("paper", "light", "blue", "IconPaper", R.mipmap.ic_launcher_paper,
-                    R.drawable.ic_fling_splash_paper, R.style.FlingSplashPaper, R.style.FlingSplashPaperStill),
+                    R.drawable.ic_fling_splash_paper, themed(R.style.FlingSplashPaper, R.style.FlingSplashPaper_Light, R.style.FlingSplashPaper_Dark),
+                    themed(R.style.FlingSplashPaperStill, R.style.FlingSplashPaperStill_Light, R.style.FlingSplashPaperStill_Dark)),
             new Look("sea", "system", "teal", "IconSea", R.mipmap.ic_launcher_sea,
-                    R.drawable.ic_fling_splash_sea, R.style.FlingSplashSea, R.style.FlingSplashSeaStill),
+                    R.drawable.ic_fling_splash_sea, themed(R.style.FlingSplashSea, R.style.FlingSplashSea_Light, R.style.FlingSplashSea_Dark),
+                    themed(R.style.FlingSplashSeaStill, R.style.FlingSplashSeaStill_Light, R.style.FlingSplashSeaStill_Dark)),
             new Look("sunset", "light", "pink", "IconSunset", R.mipmap.ic_launcher_sunset,
-                    R.drawable.ic_fling_splash_sunset, R.style.FlingSplashSunset, R.style.FlingSplashSunsetStill),
+                    R.drawable.ic_fling_splash_sunset, themed(R.style.FlingSplashSunset, R.style.FlingSplashSunset_Light, R.style.FlingSplashSunset_Dark),
+                    themed(R.style.FlingSplashSunsetStill, R.style.FlingSplashSunsetStill_Light, R.style.FlingSplashSunsetStill_Dark)),
             new Look("forest", "dark", "green", "IconForest", R.mipmap.ic_launcher_forest,
-                    R.drawable.ic_fling_splash_forest, R.style.FlingSplashForest, R.style.FlingSplashForestStill),
+                    R.drawable.ic_fling_splash_forest, themed(R.style.FlingSplashForest, R.style.FlingSplashForest_Light, R.style.FlingSplashForest_Dark),
+                    themed(R.style.FlingSplashForestStill, R.style.FlingSplashForestStill_Light, R.style.FlingSplashForestStill_Dark)),
             new Look("graphite", "system", "graphite", "IconGraphite", R.mipmap.ic_launcher_graphite,
-                    R.drawable.ic_fling_splash_graphite, R.style.FlingSplashGraphite, R.style.FlingSplashGraphiteStill)};
+                    R.drawable.ic_fling_splash_graphite, themed(R.style.FlingSplashGraphite, R.style.FlingSplashGraphite_Light, R.style.FlingSplashGraphite_Dark),
+                    themed(R.style.FlingSplashGraphiteStill, R.style.FlingSplashGraphiteStill_Light, R.style.FlingSplashGraphiteStill_Dark))};
 
     static String name(String id) {
         switch (id) {
@@ -79,6 +90,13 @@ final class AppIcon {
         for (Look l : ALL)
             if (c.getPackageManager().getComponentEnabledSetting(of(c, l)) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) return l;
         return ALL[0];
+    }
+
+    /** The settings are new ("Clear data", a first start) but the launcher still has the icon chosen
+     *  before them: back to FlingPort's own, as Settings show it. */
+    static void fresh(Context c) {
+        android.content.SharedPreferences p = c.getSharedPreferences("fling", Context.MODE_PRIVATE);
+        if (!p.contains("welcome_done") && !p.contains("host") && !p.contains("icon_want") && shown(c) != ALL[0]) set(c, ALL[0]);
     }
 
     /** Chosen now, switched in the launcher once the app is off the screen: Android closes an app
@@ -130,11 +148,12 @@ final class AppIcon {
         if (Build.VERSION.SDK_INT < 31) return;
         Look look = now(activity);
         boolean still = !Motion.on(activity);
-        String key = look.id + (still ? ":still" : ":motion");
+        int theme = Math.max(0, java.util.Arrays.asList(Ui.THEMES).indexOf(Ui.theme(activity)));
+        String key = look.id + (still ? ":still" : ":motion") + (theme == 0 ? "" : ":" + Ui.THEMES[theme]);
         android.content.SharedPreferences prefs = activity.getSharedPreferences("fling", Context.MODE_PRIVATE);
         if (key.equals(prefs.getString("splash_v2", null))) return;
         try {
-            activity.getSplashScreen().setSplashScreenTheme(still ? look.still : look.splash);
+            activity.getSplashScreen().setSplashScreenTheme((still ? look.still : look.splash)[theme]);
             prefs.edit().putString("splash_v2", key).apply();
         } catch (RuntimeException unavailable) {
             android.util.Log.w("FlingPort", "Cannot persist splash theme", unavailable);

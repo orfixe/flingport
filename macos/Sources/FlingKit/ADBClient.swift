@@ -279,12 +279,26 @@ public final class ADBClient: @unchecked Sendable {
 
     /// nil on success, else a plain-words reason. Several files = one split app.
     public func install(ip: String, apks: [String]) -> String? {
+        installing(ip: ip, apks: apks)?.words
+    }
+
+    /// Why an install didn't work: in plain words, and Android's own code for a decision (nil: the TV gave none).
+    public struct InstallFailure: Equatable, Sendable {
+        public var words: String
+        public var code: String?
+        /// Nobody answered the TV's question.
+        public var noAnswer = false
+    }
+
+    /// nil on success.
+    public func installing(ip: String, apks: [String], timeout: TimeInterval = 600) -> InstallFailure? {
         let cmd = apks.count > 1 ? ["install-multiple", "-r"] : ["install", "-r"]
-        guard let r = try? adb(["-s", serial(ip)] + cmd + apks, timeout: 600) else {
-            return "adb didn't start"
+        guard let r = try? adb(["-s", serial(ip)] + cmd + apks, timeout: timeout) else {
+            return InstallFailure(words: "adb didn't start")
         }
-        if r.timedOut { return "The TV didn't answer in 10 minutes." }
-        return ADBParse.installFailure(exitCode: r.exitCode, output: r.stdout + "\n" + r.stderr)
+        if r.timedOut { return InstallFailure(words: "The TV didn't answer in 10 minutes.", noAnswer: true) }
+        let out = r.stdout + "\n" + r.stderr
+        return ADBParse.installFailure(exitCode: r.exitCode, output: out).map { InstallFailure(words: $0, code: ADBParse.installCode(out)) }
     }
 
     /// Stops FlingPort's own adb server (its own port) — never someone else's.

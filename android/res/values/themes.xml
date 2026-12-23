@@ -11,4 +11,6 @@
         <item name="android:windowSplashScreenBackground">@color/page</item>
     </style>
     <color name="page">#F2F2F7</color>
+    <color name="page_light">#F2F2F7</color>
+    <color name="page_dark">#000000</color>
 </resources>

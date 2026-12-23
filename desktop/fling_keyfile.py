@@ -18,6 +18,8 @@ import os
 import re
 import unicodedata
 
+import fling_tvtrust as TR
+
 FORMAT, VERSION, KDF = "flingport-keys", 1, "PBKDF2-HMAC-SHA256"
 AAD = b"flingport-keys:1"
 ITER, ITER_MIN, ITER_MAX = 600_000, 100_000, 5_000_000
@@ -162,6 +164,9 @@ def clean(content) -> dict:
             s = _text(t[k].get(field), 1000) if isinstance(t.get(k), dict) else ""
             if s:
                 rec[k] = {field: s}
+        at = {k: v for k, v in TR.clean(t.get("at")).items() if k in rec}
+        if at:
+            rec["at"] = at
         if (rec["ids"] or rec.get("ip")) and any(k in rec for k in ("atv", "samsung", "lg")):
             tvs.append(rec)
     return {"adb": adb, "tvs": tvs}

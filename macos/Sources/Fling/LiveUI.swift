@@ -27,10 +27,9 @@ enum Live {
             // the keyboard goes to the TV as soon as the picture opens: bring scrcpy's window
             // forward (FlingPort is a menu-bar app, so the new window would open behind)
             Task { @MainActor in
-                for wait in [0.8, 1.2, 2.0] {
-                    try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
-                    NSRunningApplication(processIdentifier: pid)?.activate()
-                }
+                await TVScreen.bringForward(
+                    isActive: { NSRunningApplication(processIdentifier: pid)?.isActive == true },
+                    activate: { NSRunningApplication(processIdentifier: pid)?.activate() })
             }
         }
         // stop it cleanly on quit — only the scrcpy FlingPort started itself
@@ -117,7 +116,7 @@ enum Live {
         case .failedToStart(let why):
             return tr("The TV screen didn't open: ") + why
         case .closed(let why):
-            return tr("The TV screen closed: ") + why
+            return tr("The TV screen closed: ") + tr(why)
         }
     }
 

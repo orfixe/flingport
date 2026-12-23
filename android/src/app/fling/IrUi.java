@@ -34,7 +34,7 @@ final class IrUi {
     static void add(Activity a, Ui ui, IrRemote ir, Consumer<Discovery.Device> done) {
         Dialog dlg = new Dialog(a, android.R.style.Theme_DeviceDefault_NoActionBar);
         dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        ScrollView sv = new ScrollView(a);
+        ScrollView sv = ui.new Page();
         sv.setFillViewport(true);
         sv.setOnApplyWindowInsetsListener((v, ins) -> {
             if (android.os.Build.VERSION.SDK_INT >= 30) {
@@ -47,8 +47,11 @@ final class IrUi {
             return ins;
         });
         LinearLayout root = ui.col();
-        root.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(24));
-        sv.addView(root);
+        root.setPadding(ui.dim(R.dimen.page_pad), ui.dim(R.dimen.page_pad_top), ui.dim(R.dimen.page_pad), ui.dp(24));
+        android.widget.FrameLayout mid = new android.widget.FrameLayout(a);
+        mid.addView(root, new android.widget.FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_HORIZONTAL));
+        ui.column(root, 560);
+        sv.addView(mid);
         dlg.setContentView(sv);
         Window w = dlg.getWindow();
         if (w != null) {
@@ -56,6 +59,12 @@ final class IrUi {
             w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
             w.setStatusBarColor(ui.page);
             w.setNavigationBarColor(ui.page);
+            if (android.os.Build.VERSION.SDK_INT >= 30) {               // dark signs on a light page: a dialog doesn't take them from its screen
+                w.getDecorView();
+                android.view.WindowInsetsController c = w.getInsetsController();
+                int light = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                if (c != null) c.setSystemBarsAppearance(ui.dark ? 0 : light, light);
+            } else if (!ui.dark) w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         }
         Flow f = new Flow(a, ui, ir, dlg, root, done);
         dlg.setOnKeyListener((d, code, e) -> {
@@ -91,11 +100,12 @@ final class IrUi {
             root.removeAllViews();
             LinearLayout h = ui.row();
             h.setGravity(Gravity.CENTER_VERTICAL);
-            View bk = ui.key("back", null, 40, false, v -> back());
+            h.setPadding(0, ui.dp(6), ui.dp(4), 0);
+            View bk = ui.key("left", null, 36, false, v -> back());
             bk.setContentDescription(L.t("Назад"));
             h.addView(bk);
-            TextView t = ui.text(title, 22, ui.fg, true);
-            t.setPadding(ui.dp(12), 0, 0, 0);
+            TextView t = ui.text(title, 26, ui.fg, true);
+            t.setPadding(ui.dp(10), 0, 0, 0);
             h.addView(t, Ui.lpW(1));
             root.addView(h, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 16));
         }
@@ -103,20 +113,38 @@ final class IrUi {
         void brands() {
             step = 0;
             head(L.t("Добавить по ИК"));
+            EditText find = ui.field(L.t("Поиск"), false);          // some forty of them
+            root.addView(find, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 12));
+            LinearLayout grid = ui.col();
+            root.addView(grid, Ui.lp(-1, -2));
+            show(grid, "");
+            find.addTextChangedListener(new android.text.TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence s, int i, int c, int n) {}
+                @Override public void onTextChanged(CharSequence s, int i, int c, int n) {}
+                @Override public void afterTextChanged(android.text.Editable s) { show(grid, s.toString().trim().toLowerCase(java.util.Locale.ROOT)); }
+            });
+        }
+
+        /** The brands with these letters, two in a line. */
+        private void show(LinearLayout grid, String letters) {
+            grid.removeAllViews();
+            List<View> cells = new ArrayList<>();
             for (String b : IrProto.brands()) {
-                LinearLayout c = ui.card();
-                LinearLayout r = ui.row();
-                r.setGravity(Gravity.CENTER_VERTICAL);
-                r.setPadding(ui.dp(14), ui.dp(14), ui.dp(14), ui.dp(14));
-                r.addView(ui.icon("tv_play", ui.fgA(0.7f), 22), Ui.lp(ui.dp(24), ui.dp(24)));
-                TextView n = ui.text(b, 16, ui.fg, true);
-                n.setPadding(ui.dp(12), 0, 0, 0);
-                r.addView(n, Ui.lpW(1));
-                c.addView(r);
-                c.setForeground(ui.rippleRound(0, 14));
-                c.setOnClickListener(v -> { brand = b; variant = 1; test(); });
-                root.addView(c, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 8));
+                if (!b.toLowerCase(java.util.Locale.ROOT).contains(letters)) continue;
+                TextView n = ui.new Fit(b, 16, ui.onTonal, true, 2);
+                n.setGravity(Gravity.CENTER);
+                n.setMinHeight(ui.dp(60));
+                n.setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10));
+                n.setBackground(ui.rippleRound(ui.tonal, 16));
+                n.setOnClickListener(v -> { brand = b; variant = 1; test(); });
+                cells.add(n);
             }
+            if (cells.isEmpty()) {
+                grid.addView(ui.text(L.t("Устройства не найдены"), 14, ui.mute, false), ui.margins(Ui.lp(-1, -2), 12, 4, 12, 0));
+                return;
+            }
+            if (cells.size() % 2 == 1) cells.add(new android.widget.Space(a));         // the last alone keeps its half
+            ui.grid(grid, cells, 2, 0);
         }
 
         void test() {

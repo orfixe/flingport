@@ -69,6 +69,10 @@ final class Viera extends NetTv {
         PauseTurn.reset(prefs);
     }
 
+    @Override public int player(String h) throws IOException {
+        return ServeRule.upnp(call(h, NetTvProto.VIERA_DMR_PATH, NetTvProto.soap(NetTvProto.UPNP_AVT, "GetTransportInfo", "InstanceID", "0")));
+    }
+
     /** No app list over this remote: an empty one, so the app doesn't ask for ADB. */
     @Override public List<String[]> apps(String h) { return new ArrayList<>(); }
     @Override public boolean noApps() { return true; }

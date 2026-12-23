@@ -18,9 +18,9 @@ exceptions: they build from the source tag).
 | **Chrome Web Store / Edge Add-ons / Firefox AMO** | ready to upload | — | `extension\dist\fling-chrome-<v>.zip`, `extension\dist\fling-firefox-<v>.zip` after a build (not GitHub release files) |
 | Google Play | existing (flavour `play`) | `android/flavors/play` | `Fling-play.aab` |
 | Docker / GHCR | existing (`docker.yml`) | `linux/Dockerfile` | — |
-| **Linux .deb** | recipe, needs a first real build | `linux/deb/` | builds from the tag |
-| **Linux AppImage** | recipe, needs a first real build | `linux/make-appimage.sh`, `linux/appimage/` | builds from the tag |
-| **AUR** | draft PKGBUILD | `linux/aur/PKGBUILD` | builds from the tag |
+| **Linux .deb** | not published; builds, installs and is removed cleanly on Ubuntu 24.04 | `linux/deb/` | builds from the tag |
+| **Linux AppImage** | not published; builds and starts on Ubuntu 24.04 (needs its `libxcb-cursor0`) | `linux/make-appimage.sh`, `linux/appimage/` | builds from the tag |
+| **AUR** | not published: draft PKGBUILD, never built | `linux/aur/PKGBUILD` | builds from the tag |
 
 ## Filling in the manifests
 
@@ -147,7 +147,7 @@ AppImage moved, the package removed and installed as an AppImage) is rewritten a
 `linux/fling` takes `FLING_APP_DIR`, `FLING_PYTHON` and `FLING_FOREGROUND` from the package's wrapper.
 
 All three use the same files: `linux/stage-app.sh DIR` collects what the `.run` ships (`desktop/*.py`
-without comments, `bt_remote.py`, `mm/`, `tv-icons.dex`, `tv-agent.apk`, `tv_adb_howto.webp`, the launchers, the notices)
+without comments, `bt_remote.py`, `mm/`, `tv-icons.dex`, `tv-agent.apk`, `tv_adb_howto.webp`, `tv_adb_howto_en.webp`, the launchers, the notices)
 plus `linux/flingport.desktop`, `flingport-cast-tab.desktop`, the icons and the AppStream file
 `linux/io.github.orfixe.flingport.metainfo.xml`. The packages' command is `flingport` (the `.run` keeps
 `fling`); both can be installed side by side, they share settings (`~/.config/fling.json`) and data.
@@ -169,7 +169,7 @@ never bundled: the system's are used, or FlingPort downloads the official builds
 
 `linux/deb/build-deb.sh [OUT_DIR]` → `dist/flingport_<v>-1_<arch>.deb`:
 `/opt/flingport/{app,bin,venv}`, `/usr/bin/flingport` (`linux/deb/flingport`), the two `.desktop`
-entries, hicolor icons (64, 128), metainfo, `/usr/share/doc/flingport/{copyright,changelog.gz,…}`.
+entries, hicolor icons (16 to 128, 512), metainfo, `/usr/share/doc/flingport/{copyright,changelog.Debian.gz,…}`.
 The venv is created inside the package tree with `--system-site-packages`, everything in
 `linux/requirements.txt` + catt is installed into it (`--reinstall` / `--ignore-installed`, so nothing
 is borrowed from the build machine), then every path to the build folder is rewritten to
@@ -225,8 +225,8 @@ new minor version.
 
 Flatpak (Flathub wants every Python dependency as a module source, host networking for mDNS, BlueZ
 D-Bus, the Firefox profile and KDE shortcut config — reviewed closely), Snap, .rpm (the .deb recipe
-ports to a spec file the same way: /opt/flingport + venv + Requires on python3-pyqt6), and none of the
-recipes above has been built for real yet.
+ports to a spec file the same way: /opt/flingport + venv + Requires on python3-pyqt6). The AUR recipe
+has not been built for real yet.
 
 ## Browser stores
 

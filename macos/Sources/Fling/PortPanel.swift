@@ -54,7 +54,7 @@ struct PortPanelRows: View {
                 Image(systemName: queue.isSlideshow ? "photo.on.rectangle" : "list.bullet")
                     .font(.system(size: 11)).foregroundStyle(.secondary)
                 Text(queue.positionLabel).font(.system(size: 11).monospacedDigit()).foregroundStyle(.secondary)
-                Text(queue.current?.name ?? "").font(.system(size: 11.5)).lineLimit(1)
+                Text(queue.current?.name ?? "").font(.system(size: 11.5)).lineLimit(1).help(queue.current?.name ?? "")
                 Spacer(minLength: 4)
                 button("backward.end.fill", tr("Previous")) { queue.previous() }
                 if queue.isSlideshow {
@@ -76,7 +76,7 @@ struct PortPanelRows: View {
 
     private func button(_ icon: String, _ help: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) { Image(systemName: icon).font(.system(size: 10.5)) }
-            .buttonStyle(.borderless).help(help)
+            .buttonStyle(.borderless).named(help)
     }
 
     private var extensionHint: some View {

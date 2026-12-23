@@ -198,6 +198,10 @@ public enum MediaFiles {
             return String(data: data, encoding: .utf16) ?? ""
         }
         if let s = String(data: data, encoding: .utf8) { return s }
+        // UTF-8 with a few broken bytes, or cut in the middle of a letter: only they are lost
+        let loose = String(decoding: data, as: UTF8.self)
+        let broken = loose.unicodeScalars.lazy.filter { $0 == "\u{FFFD}" }.count
+        if loose.unicodeScalars.lazy.filter({ !$0.isASCII }).count > broken * 3 { return loose }
         if let cyr = String(data: data, encoding: .windowsCP1251) {
             let letters = cyr.unicodeScalars.filter { CharacterSet.letters.contains($0) }
             let cyrillic = letters.filter { (0x400...0x4FF).contains($0.value) }
@@ -214,10 +218,17 @@ public enum MediaFiles {
         let stem = prettyTitle(video).lowercased()
         let here = (video as NSString).deletingLastPathComponent
         let dirs = [here, "\(here)/Subs", "\(here)/Subtitles", "\(here)/subs", "\(here)/Subs/\(prettyTitle(video))"]
+        /// "Film 1.srt", "Film 1.ru.srt", not "Film 10.srt".
+        func belongs(_ n: String) -> Bool {
+            let t = prettyTitle(n).lowercased()
+            guard t.hasPrefix(stem) else { return false }
+            guard let next = t.dropFirst(stem.count).first, next.isNumber else { return true }
+            return stem.last?.isNumber != true
+        }
         var found: [String] = []
         for d in dirs {
             guard let names = try? FileManager.default.contentsOfDirectory(atPath: d) else { continue }
-            for n in names where subs.contains(ext(n)) && (n.lowercased().hasPrefix(stem) || d.hasSuffix(prettyTitle(video))) {
+            for n in names where subs.contains(ext(n)) && (belongs(n) || d.hasSuffix("/" + prettyTitle(video))) {
                 found.append((d as NSString).appendingPathComponent(n))
             }
         }
@@ -237,7 +248,7 @@ public enum MediaFiles {
         var t = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
         if t.hasPrefix("\u{FEFF}") { t.removeFirst() }
         if ext == "ass" || ext == "ssa" { return assToVTT(t) }
-        if ext == "vtt" || t.hasPrefix("WEBVTT") { return t }
+        if t.hasPrefix("WEBVTT") { return t }                  // a .vtt without its first line: the TV takes none of it
         let fixed = t.replacingOccurrences(of: #"(\d{1,2}:\d{2}:\d{2}),(\d{3})"#, with: "$1.$2",
                                            options: .regularExpression)
         return "WEBVTT\n\n" + fixed.drop(while: { $0.isWhitespace })
@@ -265,7 +276,7 @@ public enum MediaFiles {
                 for (k, v) in zip(fmt, parts) { d[k] = String(v) }
                 let body = (d["text"] ?? "")
                     .replacingOccurrences(of: #"\{[^}]*\}"#, with: "", options: .regularExpression)
-                    .replacingOccurrences(of: "\\N", with: "\n").replacingOccurrences(of: "\\n", with: "\n")
+                    .replacingOccurrences(of: #"(\\[Nn]\s*)+"#, with: "\n", options: .regularExpression)   // an empty line would end the cue
                     .trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !body.isEmpty, let a = d["start"].flatMap(ts), let b = d["end"].flatMap(ts) else { continue }
                 cues.append((a, b, body))

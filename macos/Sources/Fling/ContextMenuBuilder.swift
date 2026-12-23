@@ -47,10 +47,10 @@ struct ContextMenuBuilder {
 
         menu.addItem(action(state.status.isPlaying ? "Pause" : "Play",
                             enabled: casting) { Task { await state.togglePlayPause() } })
-        menu.addItem(action("Back \(AppState.seekStep)s", enabled: casting) {
+        menu.addItem(action(translated: trf("Back {n}s", ["n": "\(AppState.seekStep)"]), enabled: casting) {
             Task { await state.seek(by: -AppState.seekStep) }
         })
-        menu.addItem(action("Forward \(AppState.seekStep)s", enabled: casting) {
+        menu.addItem(action(translated: trf("Forward {n}s", ["n": "\(AppState.seekStep)"]), enabled: casting) {
             Task { await state.seek(by: AppState.seekStep) }
         })
 
@@ -99,7 +99,15 @@ struct ContextMenuBuilder {
                         modifiers: NSEvent.ModifierFlags = [],
                         enabled: Bool = true,
                         handler: @escaping () -> Void) -> NSMenuItem {
-        let item = NSMenuItem(title: tr(title), action: #selector(Trampoline.fire), keyEquivalent: key)
+        action(translated: tr(title), key: key, modifiers: modifiers, enabled: enabled, handler: handler)
+    }
+
+    private func action(translated title: String,
+                        key: String = "",
+                        modifiers: NSEvent.ModifierFlags = [],
+                        enabled: Bool = true,
+                        handler: @escaping () -> Void) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: #selector(Trampoline.fire), keyEquivalent: key)
         item.keyEquivalentModifierMask = modifiers
         item.isEnabled = enabled
         let trampoline = Trampoline(handler)

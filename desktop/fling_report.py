@@ -12,7 +12,7 @@ Settings → About → "Report for the developer", the tray menu, or `fling repo
 The user attaches the zip to a GitHub issue (or sends it to whoever asked for it).
 
 Nothing leaves the computer by itself, and before the zip is written everything is cleaned:
-passwords, tokens, keys and cookies (by name and by shape: GitHub tokens, Bearer, token=…),
+the recent links and files (only how many), passwords, tokens, keys and cookies (by name and by shape: GitHub tokens, Bearer, token=…),
 e-mail addresses, MAC addresses (all but the last two bytes), public IP addresses (local
 ones stay: they explain network problems) and the user name in paths."""
 from __future__ import annotations
@@ -28,11 +28,14 @@ import zipfile
 
 import fling_platform as P
 
-_SECRET_NAME = re.compile(r"(token|secret|passw|pass_?word|key|cookie|auth|pat\b|credential)", re.I)
+_SECRET_NAME = re.compile(r"(token|secret|passw|pass_?word|key|cookie|auth|pat\b|credential|psk)", re.I)
+_WATCHED = ("history", "positions")       # links and files the user opened: a report needs only how many
 _RULES = [
     (re.compile(r"\b(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})"), "<token>"),
     (re.compile(r"(?i)\b(bearer|token|basic)(\s+|=|:\s*)[A-Za-z0-9._~+/=-]{8,}"), r"\1\2<hidden>"),
-    (re.compile(r"(?i)([?&](?:token|key|sig|signature|auth|access_token|code)=)[^&\s\"']+"), r"\1<hidden>"),
+    (re.compile(r"(?i)([?&](?:[\w.-]*(?:token|key|sig|signature|auth|passw(?:or)?d?|pwd|secret|session|sid|hdnts|policy|credential)|code)=)[^&\s\"']+"),
+     r"\1<hidden>"),
+    (re.compile(r"(?i)\b([a-z][a-z0-9+.-]*://)[^/\s\"'@]+@"), r"\1<login>@"),          # user:password@host
     (re.compile(r"(?i)(\"(?:token|tokens|password|secret|key|auth|cookie)\"\s*:\s*)\"[^\"]*\""), r'\1"<hidden>"'),
     (re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b"), "<email>"),
     (re.compile(r"\b((?:[0-9A-Fa-f]{2}[:-]){4})([0-9A-Fa-f]{2}[:-][0-9A-Fa-f]{2})\b"), r"xx:xx:xx:xx:\2"),
@@ -62,17 +65,20 @@ def clean(text: str) -> str:
     text = _IP.sub(_mask_ip, text)
     home = os.path.expanduser("~")
     user = os.path.basename(home.rstrip("\\/"))
-    if home and len(home) > 3:
-        text = text.replace(home, "~").replace(home.replace("\\", "/"), "~")
-    if len(user) >= 3:
-        text = re.sub(r"(?i)(\\Users\\|/Users/|/home/)" + re.escape(user) + r"\b", r"\1<user>", text)
+    parts = [p for p in re.split(r"[\\/]+", home) if p]
+    if len(home) > 3 and parts:                 # in any case and spelling: / or \, doubled in JSON and repr()
+        lead = "" if re.match(r"[A-Za-z]:", home) else r"[\\/]+"
+        text = re.sub("(?i)" + lead + r"[\\/]+".join(map(re.escape, parts)) + r"(?!\w)", "~", text)
+    if user:
+        text = re.sub(r"(?i)([\\/](?:Users|home)[\\/]+)" + re.escape(user) + r"(?!\w)", r"\1<user>", text)
     return text
 
 
 def _clean_obj(o):
     """Settings: values under secret-looking names are dropped, the rest is cleaned text."""
     if isinstance(o, dict):
-        return {k: ("<hidden>" if _SECRET_NAME.search(str(k)) else _clean_obj(v)) for k, v in o.items()}
+        return {clean(str(k)): (f"<{len(v)} entries>" if k in _WATCHED and isinstance(v, (list, dict)) else
+                                "<hidden>" if _SECRET_NAME.search(str(k)) else _clean_obj(v)) for k, v in o.items()}
     if isinstance(o, list):
         return [_clean_obj(v) for v in o]
     if isinstance(o, str):
@@ -152,6 +158,9 @@ def make(F=None, state=None) -> str:
             conf = json.load(f)
     except Exception as e:
         conf = {"<error>": repr(e)}
+    if isinstance(conf, dict):                    # what the person watches is nobody's business: only how much
+        conf.update({k: f"<{len(conf[k])}>" for k in ("history", "positions", "seen", "library")
+                     if isinstance(conf.get(k), (dict, list))})
     sys.stdout.flush() if sys.stdout else None
     report = "FlingPort report — attach this file to an issue: https://github.com/orfixe/flingport/issues\n"
     report += _section("system", _system(F))

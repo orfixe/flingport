@@ -157,7 +157,7 @@ func tr<S: StringProtocol>(_ s: S) -> String {
     }
     // Thin packs for a few non-ru codes; everything else stays English.
     if Lang.current != "en", !text.isEmpty, let hit = ExtraL10n.lookup(text, lang: Lang.current) {
-        return hit
+        return Lang.current == "ar" ? RightToLeft.marked(hit) : hit
     }
     return text
 }
@@ -210,6 +210,10 @@ extension Lang {
     }
     /// Every phrase that is translated anywhere: what a language is measured against.
     private static var allPhrases: Set<String> { all.reduce(into: russianPhrases) { $0.formUnion(ExtraL10n.phrases($1)) } }
+    #if DEBUG
+    /// ShotFit.swift: the same phrases.
+    static var phrasesForChecks: Set<String> { allPhrases }
+    #endif
     private static func translated(_ code: String) -> Set<String> { code == "ru" ? russianPhrases : ExtraL10n.phrases(code) }
 
     /// Development (the harness): the phrases this language has no words for yet, sorted.
@@ -260,6 +264,11 @@ private enum RU {
     static let exact: [String: String] = [
         "Allow ⌘⇧C in other apps…": "Разрешить ⌘⇧C в других приложениях…",
         "Space": "Пробел",
+        "Back {n}s": "Назад {n} с",
+        "Forward {n}s": "Вперёд {n} с",
+        "Now: {app}": "Сейчас: {app}",
+        "Turn on {browser} ▸ Develop ▸ Allow JavaScript from Apple Events to resume videos where you left off.":
+            "Включите в {browser} ▸ Разработка ▸ «Разрешить JavaScript из событий Apple», чтобы видео продолжалось с того же места.",
         // panel
         "FlingPort needs permission": "FlingPort нужно разрешение",
         "Grant access": "Дать доступ",
@@ -389,18 +398,13 @@ private enum RU {
     ]
 
     static let patterns: [(NSRegularExpression, String)] = [
-        (#"^Back (\d+)s$"#, "Назад $1 с"),
-        (#"^Forward (\d+)s$"#, "Вперёд $1 с"),
         (#"^Volume — (\d+)%$"#, "Громкость — $1%"),
-        (#"^Now: (.+)$"#, "Сейчас: $1"),
         (#"^Resume on TV at (.+)$"#, "Возобновить на ТВ с $1"),
         (#"^Couldn't reach the TV \((.*)\)\.$"#, "Не удалось связаться с ТВ ($1)."),
         (#"^catt failed \(exit (-?\d+)\)$"#, "Ошибка catt (код $1)"),
         (#"^Another TV now answers at the address of “(.+)”\. Choose your TV\.$"#,
          "По адресу ТВ «$1» теперь отвечает другой ТВ. Выберите свой ТВ."),
         (#"^Certificate problem \((.*)\)\.$"#, "Проблема с сертификатом ($1)."),
-        (#"^Turn on (.+) ▸ Develop ▸ Allow JavaScript from Apple Events to resume videos where you left off\.$"#,
-         "Включите в $1 ▸ Разработка ▸ «Разрешить JavaScript из событий Apple», чтобы видео продолжалось с того же места."),
         (#"^macOS asks separately for each app\. FlingPort needs (.+) so it can read the address of your frontmost tab\.$"#,
          "macOS спрашивает отдельно для каждого приложения. FlingPort нужен доступ к $1, чтобы читать адрес открытой вкладки."),
     ].map { (try! NSRegularExpression(pattern: $0.0, options: [.dotMatchesLineSeparators]), $0.1) }

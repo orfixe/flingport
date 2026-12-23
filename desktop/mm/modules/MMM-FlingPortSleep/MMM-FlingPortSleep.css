@@ -1,6 +1,9 @@
 /* SPDX-License-Identifier: MIT */
+/* Any language: a line runs the way its own letters do */
+.MMM-FlingPortSleep .fpsl-card, .MMM-FlingPortSleep .fpsl-card * { unicode-bidi: plaintext }
+
 .MMM-FlingPortSleep .fpsl-card {
-  text-align: left;
+  text-align: start;
   font-size: 13px;
   line-height: 1.3;
   color: var(--color-text);
@@ -10,62 +13,124 @@
 
 .fpsl-label { color: var(--color-text-dimmed) }
 
+/* running: the moon, the time left, and the way out beside it */
+.fpsl-run {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.fpsl-time { flex: 1 1 100px; min-width: 0 }
+
 .fpsl-face {
-  font-size: 36px;
+  font-size: 34px;
   font-weight: 300;
-  line-height: 1.1;
+  line-height: 1.15;
   color: var(--color-text-bright);
   font-variant-numeric: tabular-nums;
 }
 
-.fpsl-presets, .fpsl-actions, .fpsl-step {
-  display: flex;
-  flex-wrap: wrap;
+.fpsl-presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
   margin-top: 8px;
 }
 
 .fpsl-chip, .fpsl-act {
+  position: relative;
+  z-index: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  box-sizing: border-box;
   border: 0;
+  min-width: 0;
   margin: 0;
-  min-height: 32px;
-  padding: 6px 10px;
-  border-radius: 8px;
+  min-height: 48px;
+  padding: 6px 3px;
+  border-radius: 12px;
   font: inherit;
+  text-align: center;
+  overflow-wrap: anywhere;
   cursor: pointer;
   color: var(--color-text-bright);
-  background: rgba(127, 127, 127, 0.22);
+  background: transparent;
+}
+
+/* The tile's colour: a soft layer of the accent */
+.fpsl-chip::after, .fpsl-act::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--color-accent, #4a7dd6);
+  opacity: 0.2;
+}
+
+.fpsl-chip { font-size: 11px; line-height: 1.2 }
+.fpsl-chip b { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums }
+.fpsl-act { min-height: 56px; font-size: 12px; line-height: 1.2 }
+
+/* Pictures of what a tile does */
+.fpsl-tune::before, .fpsl-act::before {
+  content: "";
+  flex: none;
+  width: 20px;
+  height: 20px;
+  background: currentColor;
+}
+
+.fpsl-tune::before {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8h9M17 8h3M4 16h3M11 16h9M15 6v4M9 14v4'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8h9M17 8h3M4 16h3M11 16h9M15 6v4M9 14v4'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
 .fpsl-chip:focus-visible, .fpsl-act:focus-visible {
   outline: 2px solid var(--color-accent, #4a7dd6);
 }
 
-.fpsl-chip:hover:not(:disabled), .fpsl-act:hover:not(:disabled) { background: rgba(127, 127, 127, 0.32) }
+.fpsl-chip:hover:not(:disabled)::after, .fpsl-act:hover:not(:disabled)::after { opacity: 0.32 }
 
-.fpsl-act {
-  min-height: 36px;
-  padding: 8px 14px;
-}
-
-/* "Custom" while its keys are open, and the key that starts the timer */
-.fpsl-chip[aria-pressed="true"], .fpsl-chip[aria-pressed="true"]:hover:not(:disabled), .fpsl-go, .fpsl-go:hover:not(:disabled) {
-  background: var(--color-accent, #4a7dd6);
-  color: #fff;
-}
+/* the chosen length, and the key that starts the timer */
+.fpsl-chip[aria-pressed="true"], .fpsl-go { box-shadow: inset 0 0 0 2px var(--color-accent, #4a7dd6) }
+.fpsl-chip[aria-pressed="true"]::after, .fpsl-go::after { opacity: 0.36 }
 
 .fpsl-chip:disabled, .fpsl-act:disabled {
   opacity: 0.45;
   cursor: default;
 }
 
-.fpsl-step { align-items: center }
+/* minutes, by five and by one */
+.fpsl-step {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(52px, auto) repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.fpsl-step .fpsl-chip { min-height: 36px; font-size: 14px }
 
 .fpsl-stepval {
-  min-width: 64px;
   text-align: center;
   color: var(--color-text-bright);
   font-variant-numeric: tabular-nums;
+}
+
+.fpsl-cancel { flex: 0 1 auto; min-width: 72px; padding: 6px 10px }
+.fpsl-go { width: 100%; margin-top: 6px }
+.fpsl-cancel::before {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.fpsl-go::before {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
 .fpsl-note {

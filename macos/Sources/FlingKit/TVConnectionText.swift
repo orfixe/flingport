@@ -61,6 +61,12 @@ public enum TVConnectionText {
         }
     }
 
+    /// The same while pairing: nothing connects again by itself then, so `dropped` would promise it.
+    public static func pairingMessage(for error: Error) -> String {
+        let line = message(for: error)
+        return line == dropped ? generic : line ?? generic
+    }
+
     /// The remote session isn't open and couldn't be opened (refused, closed, the TV forgot this
     /// Mac): what was to be sent certainly didn't go. A timeout is not that: it may have arrived.
     public static func remoteIsDown(_ error: Error) -> Bool {

@@ -8,7 +8,7 @@ MINI = (
     "MMM-FlingPortMute",
     "MMM-FlingPortChannels", "MMM-FlingPortHome", "MMM-FlingPortBack",
     "MMM-FlingPortPlay", "MMM-FlingPortVolStep", "MMM-FlingPortInfo",
-    "MMM-FlingPortSource", "MMM-FlingPortSleep",
+    "MMM-FlingPortSource", "MMM-FlingPortSleep", "MMM-FlingPortTools",
 )
 
 

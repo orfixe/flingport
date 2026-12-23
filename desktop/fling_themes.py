@@ -332,6 +332,9 @@ class SystemWatch(QObject):
         # a hidden widget gets ThemeChange / PaletteChange without a costly app-wide event filter
         self._probe = _Probe(lambda: QTimer.singleShot(500, self._check))
         import sys
+        if sys.platform.startswith("linux"):
+            import fling_linux
+            fling_linux.on_scheme(lambda: QTimer.singleShot(500, self._check))
         if sys.platform == "win32":
             self._slow = QTimer(self, interval=60000)
             self._slow.timeout.connect(self._check)

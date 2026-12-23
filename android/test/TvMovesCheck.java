@@ -60,6 +60,7 @@ public final class TvMovesCheck {
 
         String neigh = "192.168.1.77 dev wlan0 lladdr a4:30:7a:11:22:33 REACHABLE\n"
                 + "192.168.1.9 dev wlan0  FAILED\n"
+                + "192.168.1.8 dev wlan0 lladdr 11:22:33:44:55:66 FAILED\n"      // where the TV was: it answers there no more
                 + "fe80::1 dev wlan0 lladdr 10:20:30:40:50:60 router STALE\n"
                 + "192.168.1.1 dev wlan0 lladdr 10:20:30:40:50:60 router STALE\n";
         Map<String, String> n = TvMoves.neigh(neigh);

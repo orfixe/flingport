@@ -71,6 +71,12 @@ final class Tiles {
         return out;
     }
 
+    /** How many of the `apps` tiles show: all of them when the tiles (with "+", `all`) fit into `lines` rows of
+     *  `cols` or the person opened them, else what is left there beside the "more" tile. */
+    static int seen(int apps, int all, int cols, int lines, boolean open) {
+        return open || all <= cols * lines ? apps : Math.min(apps, cols * lines - 1);
+    }
+
     /** The answer to `pm path <pkg>; echo __END__`: true only when the TV answered in full and has no such package. */
     static boolean missing(String out) {
         return out != null && out.contains(END) && !out.contains("package:");

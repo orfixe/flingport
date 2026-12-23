@@ -45,31 +45,56 @@ public enum TVIcons {
         return got
     }
 
-    /// Runs the helper with `args`, pushing it first when the TV has another copy (or none).
-    /// Blocking: call off the main actor.
-    public static func runHelper(_ args: String, ip: String, adb: ADBClient, dex: String,
-                                 timeout: TimeInterval = 60) throws -> String {
+    /// What one run brought, and why it may not be all.
+    public struct Reading: Equatable, Sendable {
+        public var entries: [Entry]
+        public var problem: String?
+    }
+
+    /// Runs the helper with `args`, pushing it first when the TV has another copy (or none), and once more when the
+    /// TV says that it isn't there after all. Blocking: call off the main actor.
+    static func runHelper(_ args: String, ip: String, adb: ADBClient, dex: String,
+                          timeout: TimeInterval = 60) throws -> (out: String, problem: String?) {
         guard let local = FileManager.default.contents(atPath: dex) else { throw TVAgentError("tv-icons.dex is missing from this FlingPort") }
         let want = SHA256.hash(data: local).map { String(format: "%02x", $0) }.joined()
         let have = (try? adb.shell(ip, "sha256sum \(devicePath) 2>/dev/null", timeout: 8))?.stdout ?? ""
-        if !have.trimmingCharacters(in: .whitespaces).hasPrefix(want) {
+        func push() throws {
             let r = try adb.adb(["-s", adb.serial(ip), "push", dex, devicePath], timeout: 30)
             guard r.succeeded else { throw TVAgentError(ADBParse.lastLine(r.stderr + r.stdout) ?? "adb push failed") }
         }
-        return try adb.shell(ip, run + args, timeout: timeout).stdout
+        if !have.trimmingCharacters(in: .whitespaces).hasPrefix(want) { try push() }
+        var r = try adb.shell(ip, run + args, timeout: timeout)
+        if ["ClassNotFoundException", "inaccessible or not found"].contains(where: (r.stdout + r.stderr).contains) {
+            try push()
+            r = try adb.shell(ip, run + args, timeout: timeout)
+        }
+        if r.timedOut {                                        // the last line is cut anywhere: only whole ones count
+            let whole = r.stdout.lastIndex(where: \.isNewline).map { String(r.stdout[..<$0]) } ?? ""
+            return (whole, "no end after \(Int(timeout)) s")
+        }
+        return (r.stdout, r.exitCode == 0 ? nil : ADBParse.lastLine(r.stderr) ?? "exit \(r.exitCode)")
+    }
+
+    private static func read(_ args: String, only: Set<String>?, ip: String, adb: ADBClient, dex: String,
+                             timeout: TimeInterval) throws -> Reading {
+        let (out, problem) = try runHelper(args, ip: ip, adb: adb, dex: dex, timeout: timeout)
+        let entries = parse(out, only: only)
+        // nothing at all: what it said instead
+        let said = entries.isEmpty ? ADBParse.lastLine(out).map { String($0.prefix(200)) } : nil
+        return Reading(entries: entries, problem: problem ?? said)
     }
 
     /// Names and icons of these packages from the TV.
-    public static func fetch(_ packages: [String], ip: String, adb: ADBClient, dex: String) throws -> [Entry] {
+    public static func fetch(_ packages: [String], ip: String, adb: ADBClient, dex: String) throws -> Reading {
         var seen = Set<String>()
         let ok = packages.filter { isPackage($0) && seen.insert($0).inserted }
-        guard !ok.isEmpty else { return [] }
-        return parse(try runHelper(([String(size)] + ok).joined(separator: " "), ip: ip, adb: adb, dex: dex), only: Set(ok))
+        guard !ok.isEmpty else { return Reading(entries: [], problem: nil) }
+        return try read(([String(size)] + ok).joined(separator: " "), only: Set(ok), ip: ip, adb: adb, dex: dex, timeout: 60)
     }
 
     /// Every app the TV's launcher lists, in its order, with names and icons.
-    public static func allApps(ip: String, adb: ADBClient, dex: String) throws -> [Entry] {
-        parse(try runHelper("apps \(size)", ip: ip, adb: adb, dex: dex, timeout: 90))
+    public static func allApps(ip: String, adb: ADBClient, dex: String) throws -> Reading {
+        try read("apps \(size)", only: nil, ip: ip, adb: adb, dex: dex, timeout: 90)
     }
 }
 

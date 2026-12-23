@@ -203,7 +203,7 @@ enum GoogleTVProbe {
 
     /// Cast's own /setup/eureka_info; nil for any other JSON.
     static func about(_ json: Data) -> About? {
-        guard let o = try? JSONSerialization.jsonObject(with: json) as? [String: Any],
+        guard let o = try? SafeJSON.object(with: json) as? [String: Any],
               let name = o["name"] as? String, !name.isEmpty else { return nil }
         let info = o["device_info"] as? [String: Any], detail = o["detail"] as? [String: Any]
         let udn = (o["ssdp_udn"] ?? info?["ssdp_udn"]) as? String

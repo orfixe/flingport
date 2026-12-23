@@ -1,0 +1,369 @@
+{
+  "locale": {
+    "message": "zh"
+  },
+  "extName": {
+    "message": "FlingPort — 投屏到电视"
+  },
+  "extDesc": {
+    "message": "将此标签页投屏到 Chromecast / Google TV 并控制电视。需要 FlingPort 应用（Windows、macOS、Linux）。"
+  },
+  "cmdCastTab": {
+    "message": "将此标签页投屏到电视"
+  },
+  "menuCastLink": {
+    "message": "投屏此链接"
+  },
+  "menuCastMedia": {
+    "message": "投屏此视频"
+  },
+  "menuCastPage": {
+    "message": "投屏此页面"
+  },
+  "notWebPage": {
+    "message": "不是网页"
+  },
+  "offlineTitle": {
+    "message": "FlingPort 应用未运行"
+  },
+  "offlineBody": {
+    "message": "此扩展与 FlingPort 应用配合使用。在这台电脑上启动 FlingPort，扩展会自动连接。"
+  },
+  "offlineGuide": {
+    "message": "如何安装 FlingPort →"
+  },
+  "retry": {
+    "message": "重试"
+  },
+  "back30": {
+    "message": "后退 30 秒"
+  },
+  "fwd30": {
+    "message": "前进 30 秒"
+  },
+  "playPause": {
+    "message": "播放 / 暂停（空格）"
+  },
+  "stop": {
+    "message": "停止投屏"
+  },
+  "playing": {
+    "message": "正在播放"
+  },
+  "castTab": {
+    "message": "投屏此标签页"
+  },
+  "castTabInstead": {
+    "message": "改为投屏此标签页"
+  },
+  "casting": {
+    "message": "正在投屏…"
+  },
+  "resumeAt": {
+    "message": "在电视上从 $1 继续"
+  },
+  "openVideoPage": {
+    "message": "请在此浏览器中打开网页，然后重试。"
+  },
+  "needCatt": {
+    "message": "FlingPort 需要 catt，请打开 FlingPort 面板。"
+  },
+  "pairHint": {
+    "message": "请先在 FlingPort 中配对电视。"
+  },
+  "openPanel": {
+    "message": "打开 FlingPort 面板"
+  },
+  "settings": {
+    "message": "设置"
+  },
+  "searching": {
+    "message": "正在查找设备…"
+  },
+  "noDevice": {
+    "message": "未找到设备"
+  },
+  "rescan": {
+    "message": "再次搜索"
+  },
+  "optionsTitle": {
+    "message": "FlingPort 扩展设置"
+  },
+  "optShareTabs": {
+    "message": "让 FlingPort 知道打开了哪个标签页"
+  },
+  "optShareTabsHint": {
+    "message": "这样面板中的“投屏此标签页”和全局快捷键就能用于此浏览器。网址只发送给这台电脑上的 FlingPort 应用（127.0.0.1），绝不会发送到互联网。隐私窗口中的标签页绝不会共享。"
+  },
+  "optPause": {
+    "message": "投屏后暂停此处的视频"
+  },
+  "optPauseHint": {
+    "message": "避免声音重复播放。"
+  },
+  "optPort": {
+    "message": "FlingPort 应用端口"
+  },
+  "optPortHint": {
+    "message": "保持 47613 即可：如果该端口被其他程序占用，FlingPort 会使用下一个空闲端口，扩展会自动找到它。仅当 fling.json 中设置了 bridge_port 时才填写其他数字。"
+  },
+  "optConnected": {
+    "message": "已连接到 FlingPort $1（$2）· 电视：$3"
+  },
+  "credit": {
+    "message": "FlingPort 移植自 Fling（Damion Rashford、Tatiana）。"
+  },
+  "optNotify": {
+    "message": "视频变化时通知"
+  },
+  "optNotifyHint": {
+    "message": "FlingPort 应用会通知新的标题。与 FlingPort 面板中的“视频变化时通知”是同一个开关。"
+  },
+  "cmdCastNow": {
+    "message": "从当前位置投屏此标签页"
+  },
+  "cmdPlayPause": {
+    "message": "在电视上播放 / 暂停"
+  },
+  "cmdSeekBack": {
+    "message": "后退 30 秒"
+  },
+  "cmdSeekForward": {
+    "message": "前进 30 秒"
+  },
+  "cmdVolUp": {
+    "message": "调高电视音量"
+  },
+  "cmdVolDown": {
+    "message": "调低电视音量"
+  },
+  "menuCastAudio": {
+    "message": "投屏此音频"
+  },
+  "menuCastFromHere": {
+    "message": "从此刻开始投屏"
+  },
+  "menuTypeOnTv": {
+    "message": "在电视上输入“%s”"
+  },
+  "seekHint": {
+    "message": "点击跳转到此处"
+  },
+  "prevVideo": {
+    "message": "上一个视频 (P)"
+  },
+  "nextVideo": {
+    "message": "下一个视频 (N)"
+  },
+  "castFromStart": {
+    "message": "从头投屏"
+  },
+  "castFrom": {
+    "message": "从 $1 投屏此标签页"
+  },
+  "recent": {
+    "message": "最近"
+  },
+  "clear": {
+    "message": "清除"
+  },
+  "optCasting": {
+    "message": "投屏"
+  },
+  "optPrivacy": {
+    "message": "隐私"
+  },
+  "optShortcuts": {
+    "message": "键盘快捷键"
+  },
+  "optConnection": {
+    "message": "连接"
+  },
+  "optEditShortcuts": {
+    "message": "更改快捷键…"
+  },
+  "optNoShortcut": {
+    "message": "未设置"
+  },
+  "optShortcutsFirefox": {
+    "message": "打开 about:addons，点击齿轮图标，然后选择“管理扩展快捷键”。"
+  },
+  "optShortcutsManual": {
+    "message": "打开浏览器的扩展页面，找到“键盘快捷键”。"
+  },
+  "optCheck": {
+    "message": "保存并检查"
+  },
+  "optPortBad": {
+    "message": "请输入 1024 到 65535 之间的数字。"
+  },
+  "optRecent": {
+    "message": "记住最近的投屏"
+  },
+  "optRecentHint": {
+    "message": "它们显示在浏览器的 FlingPort 按钮下，与 FlingPort 自己从这台电脑投屏的内容放在一起。关闭后，不会记住从此浏览器投屏的内容。隐私窗口中的内容不会保存。“立即清除”也会清空 FlingPort 的列表。"
+  },
+  "clearRecent": {
+    "message": "立即清除"
+  },
+  "clearSure": {
+    "message": "再按一次即可清除"
+  },
+  "cleared": {
+    "message": "已清除"
+  },
+  "optExtId": {
+    "message": "扩展 ID（用于 fling.json 中的 bridge_extension_ids）："
+  },
+  "ytTo": {
+    "message": "设备："
+  },
+  "ytCast": {
+    "message": "投屏到电视"
+  },
+  "ytLater": {
+    "message": "暂不"
+  },
+  "ytNever": {
+    "message": "不再询问"
+  },
+  "ytOffer": {
+    "message": "提示将 YouTube 视频投屏到电视"
+  },
+  "ytOfferOn": {
+    "message": "开启"
+  },
+  "optAskYoutube": {
+    "message": "提示将 YouTube 视频投屏到电视"
+  },
+  "optAskYoutubeHint": {
+    "message": "YouTube 视频页面上会显示一个小卡片“投屏到电视吗？”，可在其中选择设备。需要访问 youtube.com，浏览器只会询问一次；页面网址只发送给这台电脑上的 FlingPort。"
+  },
+  "pickTv": {
+    "message": "未选择电视，请在顶部选择。"
+  },
+  "embeddedVideo": {
+    "message": "此页面上来自 $HOST$ 的视频",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "noTvHint": {
+    "message": "尚未找到电视。请确认电视已开机并在同一网络中，然后按“再次搜索”。"
+  },
+  "volumeAria": {
+    "message": "音量"
+  },
+  "deviceAria": {
+    "message": "电视"
+  },
+  "queueAdd": {
+    "message": "加入队列"
+  },
+  "queue": {
+    "message": "队列"
+  },
+  "queuePlay": {
+    "message": "播放队列"
+  },
+  "queueNow": {
+    "message": "正在播放"
+  },
+  "queueMore": {
+    "message": "…还有 $1 个"
+  },
+  "queueUp": {
+    "message": "上移"
+  },
+  "queueDown": {
+    "message": "下移"
+  },
+  "queueRemove": {
+    "message": "从队列中移除"
+  },
+  "queueItemPlay": {
+    "message": "立即播放"
+  },
+  "menuQueuePage": {
+    "message": "将此页面加入队列"
+  },
+  "menuQueueLink": {
+    "message": "将此链接加入队列"
+  },
+  "menuQueueMedia": {
+    "message": "将此视频或音频加入队列"
+  },
+  "videosHere": {
+    "message": "此页面上的视频"
+  },
+  "videoNo": {
+    "message": "视频 $1"
+  },
+  "fileOnPc": {
+    "message": "这台电脑上的文件"
+  },
+  "busyTitle": {
+    "message": "FlingPort 无响应"
+  },
+  "busyBody": {
+    "message": "它正在这台电脑上运行，但处于忙碌状态。请稍等。如果一直这样，请重启 FlingPort。"
+  },
+  "tvSilent": {
+    "message": "“$NAME$”无响应。",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "tvSilentShort": {
+    "message": "无响应"
+  },
+  "why_no_network": {
+    "message": "这台电脑不在家庭网络中。请打开 Wi-Fi 或插上网线。"
+  },
+  "why_other_network": {
+    "message": "电视似乎在另一个网络中。请将电脑和电视连接到同一个路由器。"
+  },
+  "why_vpn": {
+    "message": "VPN 接管了家庭网络。请在 VPN 中允许访问本地网络，或关闭 VPN。"
+  },
+  "why_vpn_or_off": {
+    "message": "电视已关机，或被 VPN 阻挡。请检查电视，然后在 VPN 中允许访问本地网络。"
+  },
+  "why_off": {
+    "message": "电脑的网络正常。电视可能已关机或断开了网络。"
+  },
+  "needNewApp": {
+    "message": "此 FlingPort 比扩展旧。请更新 FlingPort 以使用队列和共享的最近列表。"
+  },
+  "needNewExt": {
+    "message": "扩展比 FlingPort 旧。请重新启动扩展；如果此行仍在，请在浏览器中更新扩展。"
+  },
+  "restartExt": {
+    "message": "重新启动"
+  },
+  "errQueueFull": {
+    "message": "队列已满。"
+  },
+  "errGone": {
+    "message": "列表刚刚发生变化，请重试。"
+  },
+  "errNoQueue": {
+    "message": "这台电视无法播放队列。"
+  },
+  "errNotAllowed": {
+    "message": "FlingPort 正在电脑屏幕上询问是否允许此扩展。请在那里按“允许”。"
+  },
+  "notAllowedTitle": {
+    "message": "请允许此扩展"
+  },
+  "noTv": {
+    "message": "未选择电视"
+  },
+  "ytAsk": {
+    "message": "投屏到电视吗？"
+  }
+}

@@ -44,3 +44,24 @@ jobs:
             macos/dist/Info.plist
             macos/dist/Flingport-*-mac.zip
           if-no-files-found: error
+
+  # GitHub's word that these files came out of this workflow at this commit: windows/release.ps1 signs
+  # no Mac file without it. A job of its own: the right to attest never meets the code being built.
+  attest:
+    needs: build
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: Fling-macOS-private
+          path: files
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            files/Fling.app.zip
+            files/Flingport-*-mac.zip

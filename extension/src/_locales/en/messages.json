@@ -1,4 +1,7 @@
 {
+  "locale": {
+    "message": "en"
+  },
   "extName": {
     "message": "FlingPort — cast to TV"
   },
@@ -105,7 +108,7 @@
     "message": "Leave 47613: if another program has that port, FlingPort takes the next free one and the extension finds it. Another number only if bridge_port is set in fling.json."
   },
   "optConnected": {
-    "message": "✓ Connected to FlingPort $1 on $2 · TV: $3"
+    "message": "Connected to FlingPort $1 on $2 · TV: $3"
   },
   "credit": {
     "message": "FlingPort is a port of Fling (Damion Rashford, Tatiana)."
@@ -198,10 +201,13 @@
     "message": "Remember recent casts"
   },
   "optRecentHint": {
-    "message": "They appear under the FlingPort toolbar button, so you can cast them again. Stored only in this browser; nothing from private windows is saved."
+    "message": "They appear under the FlingPort toolbar button, together with what FlingPort itself has cast from this computer. When off, casts from this browser aren't remembered. Nothing from private windows is saved. “Clear now” empties FlingPort's list too."
   },
   "clearRecent": {
     "message": "Clear now"
+  },
+  "clearSure": {
+    "message": "Press again to clear"
   },
   "cleared": {
     "message": "Cleared"
@@ -234,7 +240,7 @@
     "message": "A small “Cast to the TV?” card shows on YouTube's video pages, with the device to pick. Needs access to youtube.com — the browser asks once; page addresses go only to FlingPort on this computer."
   },
   "pickTv": {
-    "message": "No TV chosen — pick one below."
+    "message": "No TV chosen — pick one at the top."
   },
   "embeddedVideo": {
     "message": "Video from $HOST$ on this page",
@@ -245,12 +251,119 @@
     }
   },
   "noTvHint": {
-    "message": "No TV found yet — make sure it's on and on the same network, then pick “Search again” below."
+    "message": "No TV found yet — make sure it's on and on the same network, then press “Search again”."
   },
   "volumeAria": {
     "message": "Volume"
   },
   "deviceAria": {
     "message": "TV"
+  },
+  "queueAdd": {
+    "message": "Add to the queue"
+  },
+  "queue": {
+    "message": "Queue"
+  },
+  "queuePlay": {
+    "message": "Play the queue"
+  },
+  "queueNow": {
+    "message": "Now"
+  },
+  "queueMore": {
+    "message": "…and $1 more"
+  },
+  "queueUp": {
+    "message": "Move up"
+  },
+  "queueDown": {
+    "message": "Move down"
+  },
+  "queueRemove": {
+    "message": "Remove from the queue"
+  },
+  "queueItemPlay": {
+    "message": "Play now"
+  },
+  "menuQueuePage": {
+    "message": "Add this page to the queue"
+  },
+  "menuQueueLink": {
+    "message": "Add this link to the queue"
+  },
+  "menuQueueMedia": {
+    "message": "Add this video or audio to the queue"
+  },
+  "videosHere": {
+    "message": "Videos on this page"
+  },
+  "videoNo": {
+    "message": "Video $1"
+  },
+  "fileOnPc": {
+    "message": "File on this computer"
+  },
+  "busyTitle": {
+    "message": "FlingPort isn't answering"
+  },
+  "busyBody": {
+    "message": "It is running on this computer but is busy. Wait a moment. If this stays, restart FlingPort."
+  },
+  "tvSilent": {
+    "message": "“$NAME$” isn't answering.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "tvSilentShort": {
+    "message": "not answering"
+  },
+  "why_no_network": {
+    "message": "This computer isn't on the home network. Turn on Wi-Fi or plug in the cable."
+  },
+  "why_other_network": {
+    "message": "The TV seems to be on another network. Connect the computer and the TV to the same router."
+  },
+  "why_vpn": {
+    "message": "A VPN takes over the home network. Allow local network access in it or turn it off."
+  },
+  "why_vpn_or_off": {
+    "message": "The TV is off or a VPN is in the way. Check the TV, then allow local network access in the VPN."
+  },
+  "why_off": {
+    "message": "This computer's network is fine. The TV is probably off or has lost its connection."
+  },
+  "needNewApp": {
+    "message": "This FlingPort is older than the extension. Update FlingPort to get the queue and shared recent casts."
+  },
+  "needNewExt": {
+    "message": "The extension is older than FlingPort. Restart it; if this line stays, update it in the browser."
+  },
+  "restartExt": {
+    "message": "Restart"
+  },
+  "errQueueFull": {
+    "message": "The queue is full."
+  },
+  "errGone": {
+    "message": "The list has just changed. Try again."
+  },
+  "errNoQueue": {
+    "message": "This TV can't play a queue."
+  },
+  "errNotAllowed": {
+    "message": "FlingPort asks on the computer's screen whether to let this extension in. Press “Allow” there."
+  },
+  "notAllowedTitle": {
+    "message": "Let this extension in"
+  },
+  "noTv": {
+    "message": "No TV selected"
+  },
+  "ytAsk": {
+    "message": "Cast to the TV?"
   }
 }

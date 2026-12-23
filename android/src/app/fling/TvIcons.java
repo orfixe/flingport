@@ -178,7 +178,7 @@ final class TvIcons {
     }
 
     private static String run(Context c, Adb adb, String host, String args, int timeoutMs) throws Exception {
-        if (!allowed(c)) throw new java.io.IOException("the TV helper is off");
+        if (!allowed(c)) throw new java.io.IOException(L.t("Помощник FlingPort на ТВ выключен."));
         byte[] dex = asset(c);
         try (AdbLink link = AdbLink.open(adb, host, 5555)) {
             if (!CHECKED.contains(host)) push(link, dex);          // once per run and TV: then it is known good
@@ -244,7 +244,7 @@ final class TvIcons {
     static String appLabel(Context c, String pkg) {
         String l = label(c, pkg);                       // the TV's own name ("Спящий режим" for Dreamx)
         if (l != null) return l;
-        for (String[] a : MainActivity.TV_APPS) if (a[2].equals(pkg)) return a[0];
+        for (String[] a : TvApps.TV_APPS) if (a[2].equals(pkg)) return a[0];
         String tail = pkg.substring(pkg.lastIndexOf('.') + 1);
         return tail.isEmpty() ? pkg : Character.toUpperCase(tail.charAt(0)) + tail.substring(1);
     }

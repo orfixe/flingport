@@ -26,7 +26,7 @@ final class HotkeyCenter: ObservableObject {
     private var handler: EventHandlerRef?
     private var castTab: (() -> Void)?
     private let held = KeyRepeater()
-    private var suspended = false
+    private(set) var suspended = false
 
     private init() { installHandler() }
 
@@ -56,6 +56,9 @@ final class HotkeyCenter: ObservableObject {
     /// While a combination is being recorded the hot keys are off, so the keys reach the recorder.
     func suspend(_ on: Bool) {
         suspended = on
+        // ⌃⌥⌘C too: pressed as a new combination it cast the tab instead of saying it is taken
+        if on { if let ref = refs.removeValue(forKey: Self.castTabID) { UnregisterEventHotKey(ref) } }
+        else if castTab != nil, refs[Self.castTabID] == nil { _ = register(HotkeyBindings.castTabCombo, id: Self.castTabID) }
         apply()
     }
 

@@ -40,6 +40,7 @@ struct KeyboardHelp: View {
             HStack(spacing: 2) {
                 ForEach(KeyboardDemo.Step.allCases, id: \.self) { s in step(s, now: f.step == s) }
             }
+            .fixedSize(horizontal: false, vertical: true)
             Text(tr("Works while this panel is open"))
                 .font(.system(size: 10)).foregroundStyle(.secondary)
             if let close {
@@ -56,6 +57,9 @@ struct KeyboardHelp: View {
         .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
+    /// A fifth of the narrowest panel, less the edges.
+    static let stepWidth = (PanelGeometry.widths["s"]! - 28 - 20 - 8) / 5 - 2
+
     private func step(_ s: KeyboardDemo.Step, now: Bool) -> some View {
         Button {
             chosen = s
@@ -64,10 +68,12 @@ struct KeyboardHelp: View {
             VStack(spacing: 2) {
                 Text(verbatim: Self.keys(s, scheme)).font(.system(size: 11, weight: .semibold, design: .rounded))
                     .foregroundStyle(now ? Color.accentColor : .primary.opacity(0.75))
-                Text(tr(Self.name(s))).font(.system(size: 10)).foregroundStyle(now ? .primary : .secondary)
+                    .lineLimit(s == .pause ? WordSize.lines(Self.keys(s, scheme)) : 1).multilineTextAlignment(.center)
+                Text(tr(Self.name(s))).font(.system(size: WordSize.of(tr(Self.name(s)), size: 10, width: Self.stepWidth, least: 0.75))).foregroundStyle(now ? .primary : .secondary)
+                    .lineLimit(WordSize.lines(tr(Self.name(s)))).multilineTextAlignment(.center)
             }
-            .lineLimit(1).minimumScaleFactor(0.75)
-            .padding(.horizontal, 2).frame(maxWidth: .infinity).frame(height: 36)
+            .minimumScaleFactor(0.75)
+            .padding(.horizontal, 1).padding(.vertical, 3).frame(maxWidth: .infinity, minHeight: 36, maxHeight: .infinity)
             .background(now ? Color.accentColor.opacity(0.16) : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .contentShape(Rectangle())
         }

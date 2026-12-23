@@ -17,12 +17,14 @@ import android.view.WindowManager;
  *
  *  The level is kept (prefs "dim") and comes back when the agent starts after a reboot.
  *  Needs "draw over other apps" (appops SYSTEM_ALERT_WINDOW, set by FlingPort over ADB), as the
- *  cursor does. 80 % at most, so the picture never goes black by mistake. */
+ *  cursor does. 80 % at most, so the picture never goes black by mistake. It stays when FlingPort
+ *  goes away: the person asked for a darker picture. The agent's notification on the TV says so
+ *  and takes it off, for when the computer or the phone isn't at hand. */
 final class Dim {
     static final int MAX = 80;
     private static final Handler ui = new Handler(Looper.getMainLooper());
     private static View view;
-    private static int level;
+    private static volatile int level;
 
     private Dim() {}
 
@@ -45,6 +47,7 @@ final class Dim {
         prefs(ctx).edit().putInt("level", v).apply();
         level = v;
         ui.post(() -> apply(ctx, v));
+        AgentService.dimmed();
         return v;
     }
 
@@ -56,11 +59,19 @@ final class Dim {
             view = null;
             return;
         }
-        int color = ((v * 255 / 100) << 24);              // black at v %
-        if (view != null) { view.setBackgroundColor(color); return; }
+        // black, and the window itself v % opaque: Android 12+ drops the clicks (LIVE's mouse) that go
+        // through another app's window more than 80 % opaque, and counts a see-through picture in a
+        // solid window as solid
+        float alpha = Math.min(0.795f, v / 100f);
         try {
+            if (view != null) {
+                WindowManager.LayoutParams now = (WindowManager.LayoutParams) view.getLayoutParams();
+                now.alpha = alpha;
+                wm.updateViewLayout(view, now);
+                return;
+            }
             View dim = new View(ctx);
-            dim.setBackgroundColor(color);
+            dim.setBackgroundColor(0xFF000000);
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
                     WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
                     Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -68,11 +79,13 @@ final class Dim {
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
                             | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                     PixelFormat.TRANSLUCENT);
+            lp.alpha = alpha;
             wm.addView(dim, lp);
             view = dim;
         } catch (Throwable e) {                             // overlays not allowed on this TV
             view = null;
             level = 0;
+            AgentService.dimmed();
         }
     }
 }

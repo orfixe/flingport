@@ -86,7 +86,7 @@ struct RemoteAccessView: View {
             }
             .buttonStyle(.borderless)
             .disabled(model.loading)
-            .help(tr("Refresh"))
+            .named(tr("Refresh"))
         }
     }
 
@@ -193,7 +193,7 @@ struct RemoteAccessView: View {
                 Divider()
                 ForEach(saved, id: \.ip) { tv in
                     HStack {
-                        Text(tv.name).font(.system(size: 12)).lineLimit(1)
+                        Text(tv.name).font(.system(size: 12)).lineLimit(1).help(tv.name)
                         Text(tv.ip).font(.system(size: 10.5)).foregroundStyle(.secondary)
                         if !tv.cast {
                             Text(tr("no casting")).font(.system(size: 10.5)).foregroundStyle(.orange)
@@ -309,7 +309,7 @@ struct TailnetBadge: View {
 
     private var label: String {
         if monitor.link.online == false { return tr("via Tailscale · no connection") }
-        if let ping = monitor.link.ping { return tr("via Tailscale · \(ping.wholeMs) ms") }
+        if let ping = monitor.link.ping { return trf("via Tailscale · {n} ms", ["n": ping.wholeMs]) }
         return tr("via Tailscale")
     }
 
@@ -319,7 +319,8 @@ struct TailnetBadge: View {
         }
         guard let p = monitor.link.ping else { return tr("Tailscale: checking the connection to the TV…") }
         if !p.relay.isEmpty {
-            return tr("Tailscale: through the \(p.relay.uppercased()) relay, so the delay is higher than with a direct connection.")
+            return trf("Tailscale: through the {relay} relay, so the delay is higher than with a direct connection.",
+                       ["relay": p.relay.uppercased()])
         }
         return tr(p.direct == true ? "Tailscale: a direct connection to the TV." : "Tailscale: the TV answers.")
     }

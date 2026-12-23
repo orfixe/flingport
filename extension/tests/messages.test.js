@@ -8,11 +8,13 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-function load() {
+function load({ status = {}, tab = {}, conf = {}, post = null, fetchFn = null } = {}) {
   let onMessage = null;
   const fetches = [];
+  const posts = [], menu = [], badges = [];
+  let onMenu = null;
   const store = { port: 47613, shareTabs: true, pauseAfterCast: true, keepRecent: true, recent: [],
-                  askYoutube: true, ytOfferDismissed: false };
+                  askYoutube: true, ytOfferDismissed: false, ...conf };
   const api = {
     runtime: {
       id: "extid",
@@ -27,16 +29,16 @@ function load() {
       set: async (s) => { Object.assign(store, s); },
     } },
     tabs: {
-      query: async () => [{ id: 1, url: "https://vimeo.com/1", title: "Clip", active: true }],
+      query: async () => [{ id: 1, url: "https://vimeo.com/1", title: "Clip", active: true, ...tab }],
       onActivated: { addListener() {} },
       onUpdated: { addListener() {} },
       onRemoved: { addListener() {} },
       get: async () => null,
     },
     windows: { onFocusChanged: { addListener() {} }, getLastFocused: async () => ({ focused: true }), WINDOW_ID_NONE: -1 },
-    action: { setBadgeBackgroundColor: async () => {}, setBadgeText: async () => {}, setTitle: async () => {} },
+    action: { setBadgeBackgroundColor: async () => {}, setBadgeText: async (b) => { badges.push(b.text); }, setTitle: async () => {} },
     commands: { onCommand: { addListener() {} } },
-    contextMenus: { removeAll: async () => {}, create() {}, onClicked: { addListener() {} } },
+    contextMenus: { removeAll: async () => {}, create(it) { menu.push(it.id); }, onClicked: { addListener(fn) { onMenu = fn; } } },
     alarms: { create() {}, onAlarm: { addListener() {} } },
     i18n: { getMessage: (k) => k },
     permissions: { contains: async () => false },
@@ -44,20 +46,24 @@ function load() {
   };
   const ctx = {
     chrome: api, navigator: { userAgent: "Chrome/130" }, URL, URLSearchParams,
-    AbortController, setTimeout, clearTimeout, console,
-    fetch: async (url) => {
+    AbortController, setTimeout: (f, ms) => setTimeout(f, ms).unref(), clearTimeout, console,      // no waiting for the badge to go
+    fetch: async (url, init) => {
       fetches.push(String(url));
+      if (init && init.body) posts.push(JSON.parse(init.body));
+      if (fetchFn) return fetchFn(String(url), init);
       const u = String(url);
       if (u.includes("/v1/ping")) return { ok: true, json: async () => ({ app: "fling" }) };
-      if (u.includes("/v1/status")) return { ok: true, json: async () => ({ ok: true, device: { name: "Living room", ip: "192.0.2.20" }, devices: [] }) };
+      if (u.includes("/v1/status")) return { ok: true, json: async () => ({ ok: true, device: { name: "Living room", ip: "192.0.2.20" }, devices: [], ...status }) };
+      if (u.includes("/v1/recent")) return { ok: true, json: async () => ({ ok: true, recent: [{ id: "r1", title: "Film", kind: "file" }] }) };
+      if (post) return { ok: post.http === undefined, status: post.http || 200, json: async () => post };
       return { ok: true, json: async () => ({ ok: true }) };
     },
   };
   ctx.globalThis = ctx;
   vm.createContext(ctx);
   const code = fs.readFileSync(path.join(__dirname, "..", "src", "background.js"), "utf8");
-  vm.runInContext(code + "\n;globalThis.__t = { bridgeUrl, fromThisExtension, isFling, fling };", ctx);
-  return { api, ctx, fetches, send(msg, sender) {
+  vm.runInContext(code + "\n;globalThis.__t = { bridgeUrl, fromThisExtension, isFling, fling, videoChoices, probeVideos };", ctx);
+  return { api, ctx, fetches, posts, badges, store, menu, click: (info, t) => onMenu(info, t), send(msg, sender) {
     return new Promise((resolve) => {
       const async = onMessage(msg, sender, resolve);
       if (async !== true) resolve({ refused: true, async });
@@ -128,4 +134,125 @@ test("isFling talks only to 127.0.0.1 and only accepts app fling", async () => {
   const env = load();
   assert.equal(await env.ctx.__t.isFling(47613), true);
   assert.deepEqual(env.fetches, ["http://127.0.0.1:47613/v1/ping"]);
+});
+
+// ------------------------------------------------------------ the queue, recent casts, states
+
+const NEW = { features: ["queue", "recent"], browser_api: 1, queue: { items: [] } };
+
+test("adding to the queue does not wait for the video to start", async () => {
+  const env = load({ status: NEW, post: { ok: true, started: false } });
+  const r = await env.send({ type: "castTab", body: { mode: "auto", queue: true } }, own);
+  assert.equal(r.started, false);
+  const sent = env.posts.at(-1);
+  assert.deepEqual([sent.action, sent.url, sent.title, sent.private], ["queue_add", "https://vimeo.com/1", "Clip", false]);
+  assert.ok(env.badges.includes("+"));
+  assert.equal(env.store.recent.length, 0);              // it has not been cast yet
+});
+
+test("an older FlingPort is not asked for a queue", async () => {
+  const env = load({ status: { features: ["actions"] } });
+  const r = await env.send({ type: "castUrl", body: { url: "https://example.com/a", queue: true } }, own);
+  assert.deepEqual([r.ok, r.error, env.posts.length], [false, "needNewApp", 0]);
+});
+
+test("a private window, or remembering switched off, is said with the cast", async () => {
+  for (const [opts, want] of [[{ tab: { incognito: true } }, true], [{ conf: { keepRecent: false } }, true], [{}, false]]) {
+    const env = load({ status: NEW, post: { ok: true, started: false }, ...opts });
+    await env.send({ type: "castUrl", body: { url: "https://example.com/a", queue: true } }, own);
+    assert.equal(env.posts.at(-1).private, want);
+  }
+});
+
+test("right-click: a link goes to the queue", async () => {
+  const env = load({ status: NEW, post: { ok: true, started: false } });
+  await env.click({ menuItemId: "fling-queue-link", linkUrl: "https://example.com/v?utm_source=x", linkText: "V" }, { id: 1 });
+  assert.deepEqual([env.posts.at(-1).action, env.posts.at(-1).url], ["queue_add", "https://example.com/v"]);
+});
+
+test("a chosen video keeps its place; an address that is not a web one is refused", async () => {
+  const env = load({ status: NEW, post: { ok: true, started: false } });
+  await env.send({ type: "castUrl", body: { url: "https://cdn.example/a.mp4", start: 120, queue: true } }, own);
+  assert.equal(env.posts.at(-1).start, 120);
+  for (const url of ["file:///c:/x.mp4", "javascript:1", null]) {
+    assert.equal((await env.send({ type: "castUrl", body: { url } }, own)).ok, false);
+  }
+  assert.equal(env.posts.length, 1);
+});
+
+test("the recent list is FlingPort's when it has one, else this browser's", async () => {
+  const mine = [{ url: "https://example.com/", title: "Old" }];
+  let env = load({ status: NEW, conf: { recent: mine } });
+  let r = await env.send({ type: "recent" }, own);
+  assert.deepEqual([r.shared, r.recent[0].title], [true, "Film"]);
+  await env.send({ type: "clearRecent" }, own);
+  assert.deepEqual([env.store.recent.length, env.posts.at(-1).action], [0, "recent_clear"]);
+  env = load({ conf: { recent: mine } });
+  r = await env.send({ type: "recent" }, own);
+  assert.deepEqual([r.shared, r.recent[0].title], [undefined, "Old"]);
+  env = load({ status: NEW, conf: { keepRecent: false } });
+  r = await env.send({ type: "recent" }, own);
+  assert.deepEqual([r.keep, r.recent.length], [false, 0]);
+});
+
+test("a refusal is told in the browser's language", async () => {
+  const env = load({ post: { http: 409, ok: false, code: "queue_full", error: "the queue is full" } });
+  const r = await env.send({ type: "action", body: { action: "queue_move" } }, own);
+  assert.equal(r.error, "errQueueFull");
+});
+
+test("busy is not the same as not running", async () => {
+  const ping = { ok: true, json: async () => ({ app: "fling" }) };
+  let env = load({ fetchFn: async (u) => (u.includes("ping") ? ping : { ok: false, status: 503, json: async () => ({}) }) });
+  let r = await env.send({ type: "status" }, own);
+  assert.deepEqual([r.busy, r.offline], [true, undefined]);
+  env = load({ fetchFn: async (u) => { if (u.includes("ping")) return ping; throw Object.assign(new Error("x"), { name: "AbortError" }); } });
+  r = await env.send({ type: "status" }, own);
+  assert.equal(r.busy, true);
+  env = load({ fetchFn: async () => { throw new TypeError("refused"); } });
+  r = await env.send({ type: "status" }, own);
+  assert.equal(r.offline, true);
+});
+
+test("nothing may send the browser on from FlingPort's address", async () => {
+  const seen = [];
+  const env = load({ fetchFn: async (u, init) => { seen.push(init.redirect); return { ok: true, status: 200, json: async () => ({ ok: true, app: "fling" }) }; } });
+  await env.send({ type: "status" }, own);
+  await env.send({ type: "action", body: { action: "stop" } }, own);
+  assert.ok(seen.length >= 3 && seen.every((x) => x === "error"));
+});
+
+test("several videos on a page: each once, the page's own player as the page", () => {
+  const { ctx } = load();
+  const tab = { url: "https://news.example/story?utm_source=x", title: "Story" };
+  const v = (o) => ({ src: "", title: "", time: 0, duration: 0, area: 90000, ...o });
+  const frames = [
+    { frameId: 0, result: [
+      v({ title: "Main", duration: 600, time: 100 }), v({ area: 20000 }),              // two that hide their address
+      v({ src: "https://cdn.example/%E0%A4%A.mp4" }), v({ src: "https://cdn.example/clip.mp4", title: "Clip" }),
+      v({ embed: "https://www.youtube.com/embed/dQw4w9WgXcQ", title: "Song" }), v({ embed: "https://ads.example/x" }),
+    ] },
+    { frameId: 7, result: [v({}), v({ src: "https://cdn.example/clip.mp4" })] }, null, { frameId: 9, result: null },
+  ];
+  const got = JSON.parse(JSON.stringify(ctx.__t.videoChoices(tab, frames)));
+  assert.deepEqual(got.map((x) => [x.url, x.title, x.page, x.start]), [
+    ["https://news.example/story", "Main", true, 100],
+    ["https://cdn.example/%E0%A4%A.mp4", "", false, null],
+    ["https://cdn.example/clip.mp4", "Clip", false, null],
+    ["https://www.youtube.com/watch?v=dQw4w9WgXcQ", "Song", false, null],
+  ]);
+  assert.equal(ctx.__t.videoChoices(tab, [{ frameId: 0, result: [v({ title: "Only" })] }]).length, 0);
+});
+
+test("no cookies of 127.0.0.1 go along, and no login of a page's address", async () => {
+  const seen = [];
+  const env = load({ tab: { url: "https://name:secret@nas.example/film?x=1" }, fetchFn: async (u, init) => {
+    seen.push(init.credentials);
+    return { ok: true, status: 200, json: async () => ({ ok: true, app: "fling" }) };
+  } });
+  await env.send({ type: "status" }, own);
+  await env.send({ type: "reportTab" }, own);
+  assert.ok(seen.length >= 3 && seen.every((x) => x === "omit"));
+  const tab = env.posts.at(-1);
+  assert.deepEqual([tab.url, tab.reads], ["https://nas.example/film?x=1", "post"]);
 });

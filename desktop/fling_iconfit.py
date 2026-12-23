@@ -10,6 +10,7 @@ from PyQt6.QtGui import QImage, QPainter
 GROW = 1.2
 _N = 96                           # the test drawing's size, px
 _K: dict = {}
+_INKED = bytes(a > 24 for a in range(256))      # alpha → 1 where there is ink
 
 
 def reach(paint) -> float:
@@ -32,11 +33,11 @@ def _ink(img: QImage) -> float:
     data = bytes(ptr)
     stride, far = img.bytesPerLine(), 0.0
     for y in range(h):
-        alpha = data[y * stride + 3:y * stride + w * 4:4]      # BGRA in memory: the 4th byte
-        xs = [x for x, a in enumerate(alpha) if a > 24]
-        if xs:
+        row = data[y * stride + 3:y * stride + w * 4:4].translate(_INKED)      # BGRA in memory: the 4th byte
+        left = row.find(1)
+        if left >= 0:
             far = max(far, abs(y + .5 - h / 2) / (h / 2),
-                      abs(xs[0] - w / 2) / (w / 2), abs(xs[-1] + 1 - w / 2) / (w / 2))
+                      abs(left - w / 2) / (w / 2), abs(row.rfind(1) + 1 - w / 2) / (w / 2))
     return far
 
 

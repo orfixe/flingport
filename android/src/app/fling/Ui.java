@@ -40,6 +40,9 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 /** Theme, drawn icons and the small custom widgets of the FlingPort look. */
 final class Ui {
     final Context ctx;
@@ -272,12 +275,8 @@ final class Ui {
     // ------------------------------------------------------------ text
 
     TextView text(String s, float sp, int color, boolean bold) {
-        TextView t = new TextView(ctx);
-        t.setText(s);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
-        t.setTextColor(color);
-        t.setTypeface(Typeface.create("sans-serif" + (bold ? "-medium" : ""), Typeface.NORMAL));
-        t.setIncludeFontPadding(false);
+        TextView t = new Fit(s, sp, color, bold, Integer.MAX_VALUE);     // no word is ever cut in two
+        t.setEllipsize(null);
         return t;
     }
 
@@ -292,6 +291,13 @@ final class Ui {
 
     /** The least a text may get smaller to make room for a whole word: under this it is hard to read. */
     private static final float FIT_MIN = 0.8f;
+    /** With a large system font the letters may give back more of what it added, down to this many dp. */
+    private static final int FIT_LEAST = 12;
+
+    /** Scripts written without spaces: a line may end between words that only a dictionary knows. Pieces
+     *  this long stand for them. (After a hyphen Android doesn't always break: such a word counts whole.) */
+    private static final Pattern PIECES = Pattern.compile("[\\p{IsThai}\\p{IsHan}\\p{IsHiragana}\\p{IsKatakana}]{1,10}|[^\\s\\u200B\\p{IsThai}\\p{IsHan}\\p{IsHiragana}\\p{IsKatakana}]+");
+    private static final Pattern HYPHEN = Pattern.compile("(?<=\\p{L}{3}-)(?=\\p{L}{3})");
 
     /** The widest word of the text as the view draws it, in px: the width under which a word is cut in two. */
     static float widestWord(TextView t) {
@@ -300,7 +306,7 @@ final class Ui {
         if (cs == null) return 0;
         android.text.TextPaint p = new android.text.TextPaint(t.getPaint());
         float w = 0;
-        for (String word : cs.toString().split("\\s+")) w = Math.max(w, p.measureText(word));
+        for (Matcher m = PIECES.matcher(cs); m.find(); ) w = Math.max(w, p.measureText(m.group()));
         return w;
     }
 
@@ -308,7 +314,15 @@ final class Ui {
      *  when the widest word (with one line: the whole text) is wider than the place, the text gets
      *  smaller, to 80 % at most; then it wraps at spaces up to `lines` lines, then ends with "…". */
     final class Fit extends TextView {
-        private final float basePx;
+        /** Can't every word of these stand whole in `room` dp, even in the smallest letters? Then fewer go side by side. */
+        static boolean tooLong(Ui ui, java.util.List<String> labels, float room) {
+            float word = 0;
+            for (String s : labels) word = Math.max(word, widestWord(ui.text(s, 12, ui.fg, true)));
+            return word * Math.min(0.8f, 1 / ui.ctx.getResources().getConfiguration().fontScale) > ui.dp(room);
+        }
+
+        private float basePx;                // the size asked for
+        private boolean fitting;
         private int lines;
 
         Fit(String s, float sp, int color, boolean bold, int lines) {
@@ -320,7 +334,11 @@ final class Ui {
             setIncludeFontPadding(false);
             setMaxLines(lines);
             setEllipsize(TextUtils.TruncateAt.END);
-            basePx = getTextSize();
+        }
+
+        @Override public void setTextSize(int unit, float size) {
+            super.setTextSize(unit, size);
+            if (!fitting) basePx = getTextSize();
         }
 
         @Override public void setMaxLines(int n) { super.setMaxLines(n); lines = n; }
@@ -330,10 +348,20 @@ final class Ui {
 
         @Override protected void onMeasure(int w, int h) {
             if (MeasureSpec.getMode(w) != MeasureSpec.UNSPECIFIED) {
-                float room = MeasureSpec.getSize(w) - getPaddingLeft() - getPaddingRight();
-                float need = need();
-                float px = need > room && room > 0 ? Math.max(basePx * FIT_MIN, (float) Math.floor(basePx * room / need)) : basePx;
-                if (Math.abs(px - getTextSize()) >= 1f) setTextSize(TypedValue.COMPLEX_UNIT_PX, px);
+                int wide = getMaxWidth() > 0 ? Math.min(getMaxWidth(), MeasureSpec.getSize(w)) : MeasureSpec.getSize(w);
+                float room = wide - getPaddingLeft() - getPaddingRight();
+                if (lines > 1 && need() * 1.02f > room && HYPHEN.matcher(getText()).find()) {     // a compound word: it may end the line at its own hyphen
+                    fitting = true;
+                    setText(HYPHEN.matcher(getText()).replaceAll("\u200B"));
+                    fitting = false;
+                }
+                float need = need() * (lines == 1 ? 1 : 1.02f);         // letters are rounded to whole pixels on a coarse screen
+                float px = need > room && room > 0 ? Math.max(Math.min(basePx * FIT_MIN, dp(FIT_LEAST)), (float) Math.floor(basePx * room / need)) : basePx;
+                if (Math.abs(px - getTextSize()) >= 1f) {
+                    fitting = true;
+                    setTextSize(TypedValue.COMPLEX_UNIT_PX, px);
+                    fitting = false;
+                }
             }
             super.onMeasure(w, h);
         }
@@ -503,11 +531,12 @@ final class Ui {
             ic.setLayoutParams(ip);
             ic.setVisibility(iconName == null ? GONE : VISIBLE);
             title = text(t, 16, fg, false);
-            title.setMaxLines(2);                            // a long name at a large font: a second line, not "…"
+            title.setMaxLines(5);                            // a long name at a large font: more lines, not "…"
             title.setEllipsize(TextUtils.TruncateAt.END);
             trailing = text(trail == null ? "" : trail, 14, mute, false);
             trailing.setPadding(dp(8), 0, 0, 0);
-            trailing.setSingleLine(true);                    // a long value ("Home Assistant") ends with "…": the name keeps its room
+            trailing.setMaxLines(3);                         // a long value ("Home Assistant") takes a second line: the name keeps its room
+            trailing.setGravity(Gravity.END);
             trailing.setEllipsize(TextUtils.TruncateAt.END);
             addView(ic);
             addView(title, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
@@ -516,7 +545,11 @@ final class Ui {
         }
 
         @Override protected void onMeasure(int w, int h) {
-            if (MeasureSpec.getMode(w) != MeasureSpec.UNSPECIFIED) trailing.setMaxWidth(Math.round(MeasureSpec.getSize(w) * 0.36f));
+            if (MeasureSpec.getMode(w) != MeasureSpec.UNSPECIFIED) {    // beside a short title the value has all the rest
+                int all = MeasureSpec.getSize(w), icon = ic.getVisibility() == GONE ? 0 : dp(32);
+                int rest = all - getPaddingLeft() - getPaddingRight() - icon - (int) Math.ceil(title.getPaint().measureText(title.getText().toString())) - dp(4);
+                trailing.setMaxWidth(Math.max(Math.round(all * 0.36f), rest));
+            }
             super.onMeasure(w, h);
         }
 
@@ -843,6 +876,70 @@ final class Ui {
     /** Touches up to 48 dp around `key` are its own, as far as `box` (any view around it) goes. */
     void reach(ViewGroup box, View key) { Reach.in(box, key, dim(R.dimen.tap)); }
 
+    /** A screen that scrolls. What scrolls away goes under the clock and the icons: covered there, their words ran into each other. */
+    final class Page extends android.widget.ScrollView {
+        private final Paint cover = new Paint();
+
+        Page() { super(ctx); cover.setColor(page); }
+
+        @Override protected void dispatchDraw(Canvas c) {
+            super.dispatchDraw(c);
+            if (getPaddingTop() > 0) c.drawRect(0, getScrollY(), getWidth(), getScrollY() + getPaddingTop(), cover);
+        }
+    }
+
+    /** Keys side by side, as many as the line holds, the rest on the next line. `fill`: each line to its end. */
+    final class Wrap extends ViewGroup {
+        private final int gap = dp(6);
+        private final boolean fill;
+
+        Wrap(boolean fill) { super(ctx); this.fill = fill; }
+
+        @Override protected void onMeasure(int w, int h) {
+            final int room = MeasureSpec.getMode(w) == MeasureSpec.UNSPECIFIED ? Integer.MAX_VALUE / 2 : MeasureSpec.getSize(w) - getPaddingLeft() - getPaddingRight();
+            int any = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), widest = 0, y = 0;
+            for (int from = 0, to; from < getChildCount(); from = to) {
+                int line = 0, tall = 0;
+                for (to = from; to < getChildCount(); to++) {
+                    View c = getChildAt(to);
+                    c.measure(any, any);
+                    int more = c.getMeasuredWidth() + (to > from ? gap : 0);
+                    if (to > from && line + more > room) break;
+                    line += more;
+                }
+                int spare = fill && room > line && room < Integer.MAX_VALUE / 2 ? (room - line) / (to - from) : 0;
+                for (int i = from; i < to; i++) {
+                    View c = getChildAt(i);
+                    c.measure(MeasureSpec.makeMeasureSpec(Math.min(room, c.getMeasuredWidth() + spare), MeasureSpec.EXACTLY), any);
+                    tall = Math.max(tall, c.getMeasuredHeight());
+                }
+                for (int i = from; i < to; i++) {                    // as tall as the tallest of the line
+                    View c = getChildAt(i);
+                    c.measure(MeasureSpec.makeMeasureSpec(c.getMeasuredWidth(), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(tall, MeasureSpec.EXACTLY));
+                }
+                widest = Math.max(widest, Math.min(room, line));
+                y += tall + (to < getChildCount() ? gap : 0);
+            }
+            setMeasuredDimension(MeasureSpec.getMode(w) == MeasureSpec.EXACTLY ? MeasureSpec.getSize(w) : widest + getPaddingLeft() + getPaddingRight(),
+                    y + getPaddingTop() + getPaddingBottom());
+        }
+
+        @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            final boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
+            final int room = r - l - getPaddingLeft() - getPaddingRight();
+            int x = 0, y = getPaddingTop(), tall = 0;
+            for (int i = 0; i < getChildCount(); i++) {
+                View c = getChildAt(i);
+                int cw = c.getMeasuredWidth(), ch = c.getMeasuredHeight();
+                if (x > 0 && x + cw > room) { x = 0; y += tall + gap; tall = 0; }
+                int at = getPaddingLeft() + (rtl ? room - x - cw : x);
+                c.layout(at, y, at + cw, y + ch);
+                x += cw + gap;
+                tall = Math.max(tall, ch);
+            }
+        }
+    }
+
     /** Equal chips in one row; when a word of one would be cut even at the smallest size (three
      *  long names on a narrow screen), the chips go one under another, each the full width. */
     final class Chips extends LinearLayout {
@@ -1009,8 +1106,8 @@ final class Ui {
 
     // ------------------------------------------------------------ questions
 
-    /** A question in FlingPort's own look: a rounded card in the page colours, the main answer as a
-     *  tonal accent button (like OK and LIVE), the others below it. The system AlertDialog under
+    /** A question in FlingPort's own look: a rounded card in the page colours, the main answer filled,
+     *  the others beside or below it; many alike as a menu; closing is a ✕ where there is more than a yes and a no. The system AlertDialog under
      *  this app's platform theme is Android 5's — square, ALL-CAPS buttons, system colours.
      *  labels[0] is the main answer; a null action just closes. `extra` (a field) goes under the text. */
     Dialog ask(Activity a, String title, String message, View extra, String[] labels, Runnable[] actions) {
@@ -1039,6 +1136,10 @@ final class Ui {
             if (list == null) {
                 scroll = new android.widget.ScrollView(ctx);
                 scroll.addView(words, new FrameLayout.LayoutParams(-1, -2));
+                scroll.setPaddingRelative(0, 0, dp(12), 0);              // the scroll bar in the margin, not over the words
+                scroll.setScrollBarStyle(View.SCROLLBARS_OUTSIDE_OVERLAY);
+                scroll.setDefaultFocusHighlightEnabled(false);           // with a keyboard it greyed the whole text
+                p.setMarginEnd(-dp(12));
                 addView(scroll, p);
             } else {
                 scroll = null;
@@ -1084,24 +1185,31 @@ final class Ui {
         if (card == page) bg.setStroke(Math.max(1, dp(1)), fgA(0.16f));   // AMOLED: black on black needs an edge
         box.setBackground(bg);
         box.setPadding(dp(24), dp(24), dp(24), dp(16));
-        words.addView(text(title, 20, fg, true));
+        int n = labels.length;
+        // the answer that only closes is a ✕ on top: under a list, and beside two answers or more
+        boolean shut = title != null && n > 0 && (n == 1 ? extra != null && actions[0] == null
+                : (n > 2 || own) && (labels[n - 1].equals(L.t("Отмена")) || labels[n - 1].equals(L.t("Закрыть"))));
+        if (title != null) {                                              // null: `extra` has its own head
+            d.setTitle(title);                                            // not drawn: TalkBack says it as the window opens
+            TextView t = text(title, 20, fg, true);
+            if (shut) words.addView(head(t, d, actions[--n])); else words.addView(t);
+        }
         if (message != null && !message.isEmpty()) {
             TextView m = text(message, 15, fgA(0.72f), false);
             m.setLineSpacing(dp(3), 1f);
-            words.addView(m, margins(lp(-1, -2), 0, 12, 0, 0));
+            words.addView(m, margins(lp(-1, -2), 0, shut ? 4 : 12, 0, 0));
         }
-        if (extra != null && !own) words.addView(extra, margins(lp(-1, -2), 0, 16, 0, 0));
-        for (int i = 0; i < labels.length; i++) {
-            final Runnable act = actions[i];
-            boolean main = i == 0, warn = main && risky;
-            TextView b = text(labels[i], 15, warn ? redInk : main ? accentInk : fg, main);
-            b.setGravity(Gravity.CENTER);
-            b.setMinHeight(dim(R.dimen.tap));
-            b.setPadding(dp(16), dp(12), dp(16), dp(12));
-            b.setBackground(rippleRound(main && !warn ? accA(dark ? 0.22f : 0.14f) : tonal, dimDp(R.dimen.btn_radius)));
-            b.setOnClickListener(v -> { d.dismiss(); if (act != null) act.run(); });
-            keys.addView(b, margins(lp(-1, -2), 0, main ? 20 : 8, 0, 0));
+        if (extra != null && !own) words.addView(extra, margins(lp(-1, -2), 0, title == null ? 0 : shut ? 8 : 16, 0, 0));
+        if (own) {                                                        // its scroll bar in the dialog's margin, not over the rows
+            extra.setPaddingRelative(0, 0, dp(12), 0);
+            extra.setDefaultFocusHighlightEnabled(false);
+            extra.setScrollBarStyle(View.SCROLLBARS_OUTSIDE_OVERLAY);
+            ((LinearLayout.LayoutParams) extra.getLayoutParams()).setMarginEnd(-dp(12));
+            if (shut) ((LinearLayout.LayoutParams) extra.getLayoutParams()).topMargin = dp(8);
         }
+        int wide = Math.min(ctx.getResources().getDisplayMetrics().widthPixels - dp(32), dp(420)) - 2 * dp(24);
+        if (n > 4 || n > 2 && shut && extra == null) choices(d, keys, labels, actions, n, risky);
+        else if (n > 0) answers(d, keys, labels, actions, n, risky, wide);
         d.setContentView(box);
         Window w = d.getWindow();
         if (w != null) {
@@ -1111,6 +1219,197 @@ final class Ui {
         }
         d.show();
         return d;
+    }
+
+    /** A dialog's title (or its own head) with the ✕ at the end; `act`: what "Cancel" would do, or null. */
+    LinearLayout head(View title, Dialog d, Runnable act) {
+        LinearLayout h = row();
+        h.setGravity(Gravity.TOP);
+        h.addView(title, margins(lpW(1), 0, title instanceof TextView ? 8 : 0, 8, 0));
+        View x = key("close", null, 40, false, v -> { d.dismiss(); if (act != null) act.run(); });
+        x.setContentDescription(L.t("Закрыть"));
+        h.addView(x);
+        return h;
+    }
+
+    /** One to four answers: the main one filled; two that fit stand side by side, the main one at the end. */
+    private void answers(Dialog d, LinearLayout keys, String[] labels, Runnable[] actions, int n, boolean risky, int wide) {
+        TextView[] b = new TextView[n];
+        for (int i = 0; i < n; i++) {
+            final Runnable act = actions[i];
+            boolean main = i == 0, warn = main && risky;
+            b[i] = new Fit(labels[i], 15, warn ? redInk : main ? onAccent : n > 2 ? accentInk : onTonal, main, 5);
+            b[i].setGravity(Gravity.CENTER);
+            b[i].setMinHeight(dim(R.dimen.tap));
+            b[i].setPadding(dp(12), dp(12), dp(12), dp(12));
+            b[i].setBackground(rippleRound(warn ? alpha(red, dark ? 0.16f : 0.1f) : main ? accent : n > 2 ? 0 : tonal, dimDp(R.dimen.btn_radius)));
+            b[i].setOnClickListener(v -> { d.dismiss(); if (act != null) act.run(); });
+        }
+        int from = n == 3 ? 1 : 0;                                        // the main one of three has a line of its own
+        boolean pair = n > 1 && n < 4;
+        for (int i = from; i < n && pair; i++) pair = b[i].getPaint().measureText(labels[i]) + dp(26) <= (wide - dp(8)) / 2f;
+        if (!pair || from == 1) keys.addView(b[0], margins(lp(-1, -2), 0, 20, 0, 0));
+        if (pair) {
+            LinearLayout line = row();
+            line.addView(b[from + 1], lpW(1));
+            line.addView(b[from], margins(lpW(1), 8, 0, 0, 0));
+            keys.addView(line, margins(lp(-1, -2), 0, from == 1 ? 4 : 20, 0, 0));
+        } else for (int i = 1; i < n; i++) keys.addView(b[i], margins(lp(-1, -2), 0, n > 2 ? 4 : 8, 0, 0));
+    }
+
+    /** Many answers alike: short ones as a grid, the others as a menu. A dangerous first one stands apart at the end. */
+    private void choices(Dialog d, LinearLayout keys, String[] labels, Runnable[] actions, int n, boolean risky) {
+        boolean tiny = true;
+        for (int i = risky ? 1 : 0; i < n; i++) tiny &= labels[i].length() < 7;
+        java.util.List<View> cells = new java.util.ArrayList<>();
+        LinearLayout menu = col();
+        menu.setBackground(round(fgA(0.05f), 16));
+        for (int i = 0; i < n; i++) {
+            final Runnable act = actions[i];
+            View.OnClickListener on = v -> { d.dismiss(); if (act != null) act.run(); };
+            if (i == 0 && risky) continue;
+            if (tiny) {
+                TextView t = new Fit(labels[i], 16, onTonal, true, 1);
+                t.setGravity(Gravity.CENTER);
+                t.setMinHeight(dp(56));
+                t.setBackground(rippleRound(tonal, 16));
+                t.setOnClickListener(on);
+                cells.add(t);
+            } else menu.addView(row(labels[i], null, null, false, on));
+        }
+        if (tiny) grid(keys, cells, 3, 20); else keys.addView(menu, margins(lp(-1, -2), 0, 16, 0, 0));
+        if (risky) keys.addView(danger(labels[0], v -> { d.dismiss(); if (actions[0] != null) actions[0].run(); }), margins(lp(-1, -2), 0, 10, 0, 0));
+        keys.setPadding(0, 0, 0, dp(8));
+    }
+
+    // ------------------------------------------------------------ tiles and facts
+
+    /** Two cells in a line where their words fit. */
+    int across() {
+        Configuration f = ctx.getResources().getConfiguration();
+        return f.fontScale > 1.3f || f.screenWidthDp < 300 ? 1 : 2;
+    }
+
+    /** Cells side by side, a line as tall as its tallest; an odd last one takes the whole line. */
+    void grid(LinearLayout into, java.util.List<? extends View> cells, int across, float top) {
+        for (int i = 0; i < cells.size(); i += across) {
+            LinearLayout line = row();
+            for (int k = i; k < Math.min(i + across, cells.size()); k++)
+                line.addView(cells.get(k), margins(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1), k == i ? 0 : 8, 0, 0, 0));
+            into.addView(line, margins(lp(-1, -2), 0, i == 0 ? top : 8, 0, 0));
+        }
+    }
+
+    /** Something to do: its picture over its name. `main`: the one mostly wanted. */
+    LinearLayout tile(String glyph, String name, boolean main, View.OnClickListener on) {
+        LinearLayout c = col();
+        c.setGravity(Gravity.CENTER);
+        c.setMinimumHeight(dp(72));
+        c.setPadding(dp(8), dp(10), dp(8), dp(10));
+        c.setBackground(rippleRound(main ? accent : tonal, 16));
+        c.addView(icon(glyph, main ? onAccent : onTonal, 22), lp(dp(22), dp(22)));
+        Fit t = new Fit(name, 13, main ? onAccent : onTonal, main, 3);
+        t.setGravity(Gravity.CENTER);
+        c.addView(t, margins(lp(-1, -2), 0, 6, 0, 0));
+        c.setFocusable(true);
+        c.setContentDescription(name);
+        c.setOnClickListener(on);
+        return c;
+    }
+
+    /** Instead of a list there is nothing to show in: a picture, what happened, and what to do about it (null: nothing, it goes on by itself). */
+    LinearLayout state(String glyph, String words, String action, Runnable go) {
+        LinearLayout c = card();
+        c.setGravity(Gravity.CENTER_HORIZONTAL);
+        c.setPadding(dp(20), dp(28), dp(20), dp(20));
+        ImageView i = icon(glyph, onTonal, 64);
+        i.setBackground(oval(tonal));
+        i.setPadding(dp(17), dp(17), dp(17), dp(17));
+        c.addView(i, lp(dp(64), dp(64)));
+        TextView t = text(words, 16, fg, false);
+        t.setGravity(Gravity.CENTER);
+        t.setLineSpacing(0, 1.15f);
+        c.addView(t, margins(lp(-1, -2), 0, 16, 0, action == null ? 8 : 20));
+        if (action == null) return c;
+        TextView b = new Fit(action, 15, onAccent, true, 3);
+        b.setGravity(Gravity.CENTER);
+        b.setMinHeight(dim(R.dimen.tap));
+        b.setPadding(dp(16), dp(12), dp(16), dp(12));
+        b.setBackground(rippleRound(accent, dimDp(R.dimen.btn_radius)));
+        b.setOnClickListener(v -> go.run());
+        c.addView(b, lp(-1, -2));
+        return c;
+    }
+
+    /** No TV chosen: the main screen is where one is. */
+    LinearLayout noTv(Activity a) {
+        return state("tv_play", L.t("ТВ не выбран"), L.t("Выберите ТВ"), () -> {
+            a.startActivity(new android.content.Intent(a, Flingport.class)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP));
+            a.finish();
+        });
+    }
+
+    /** The one dangerous action: apart from the others, in red. */
+    TextView danger(String name, View.OnClickListener on) {
+        TextView t = new Fit(name, 15, redInk, true, 3);
+        t.setGravity(Gravity.CENTER);
+        t.setMinHeight(dim(R.dimen.tap));
+        t.setPadding(dp(16), dp(10), dp(16), dp(10));
+        t.setBackground(rippleRound(0, 16));
+        t.setFocusable(true);
+        t.setOnClickListener(on);
+        return t;
+    }
+
+    /** A fact: its name over it. */
+    LinearLayout fact(String name, String value) {
+        LinearLayout c = col();
+        c.setBackground(round(surfVar, 16));
+        c.setPadding(dp(12), dp(9), dp(12), dp(10));
+        c.addView(new Fit(name, 12, onSurfVar, false, 2), lp(-1, -2));
+        c.addView(new Fit(value, 14, fg, false, 4), margins(lp(-1, -2), 0, 4, 0, 0));
+        c.setFocusable(true);
+        c.setContentDescription(name + ": " + value);
+        return c;
+    }
+
+    /** An icon on a soft round ground, at the start of a row. */
+    ImageView disc(String glyph, int ink, int ground) {
+        ImageView i = icon(glyph, ink, 40);
+        i.setBackground(oval(ground));
+        i.setPadding(dp(10), dp(10), dp(10), dp(10));
+        return i;
+    }
+
+    /** A round tick: this one is picked. */
+    final class Tick extends View {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        boolean on;
+
+        Tick() { super(ctx); setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO); }
+
+        void set(boolean v) { on = v; invalidate(); }
+
+        @Override protected void onMeasure(int w, int h) { setMeasuredDimension(dp(24), dp(24)); }
+
+        @Override protected void onDraw(Canvas c) {
+            float m = getWidth() / 2f, r = dp(11);
+            p.setStrokeWidth(dp(2));
+            p.setStrokeCap(Paint.Cap.ROUND);
+            p.setStrokeJoin(Paint.Join.ROUND);
+            p.setColor(on ? accent : fgA(isEnabled() ? 0.45f : 0.2f));
+            p.setStyle(on ? Paint.Style.FILL : Paint.Style.STROKE);
+            c.drawCircle(m, m, on ? r : r - dp(1), p);
+            if (!on) return;
+            p.setStyle(Paint.Style.STROKE);
+            p.setColor(onAccent);
+            Path k = new Path();
+            k.moveTo(m - dp(4.5f), m + dp(0.5f));
+            k.lineTo(m - dp(1.2f), m + dp(3.6f));
+            k.lineTo(m + dp(4.8f), m - dp(3f));
+            c.drawPath(k, p);
+        }
     }
 
     // ------------------------------------------------------------ drawn icons (SF-Symbols-like)
@@ -1305,11 +1604,92 @@ final class Ui {
                     else c.drawPath(a, p);
                     break;
                 }
+                case "minus": poly(c, false, s, .22f, .5f, .78f, .5f); break;
+                case "close": poly(c, false, s, .27f, .27f, .73f, .73f); poly(c, false, s, .73f, .27f, .27f, .73f); break;
+                case "apps":                        // four tiles
+                    for (float x : new float[]{.2f, .56f}) for (float y : new float[]{.2f, .56f})
+                        c.drawRoundRect(s * x, s * y, s * (x + .24f), s * (y + .24f), s * .06f, s * .06f, p);
+                    break;
+                case "broom":                       // clear the cache
+                    c.drawLine(s * .78f, s * .18f, s * .54f, s * .44f, p);
+                    poly(c, true, s, .43f, .37f, .63f, .55f, .5f, .82f, .18f, .62f);
+                    c.drawLine(s * .34f, s * .72f, s * .42f, s * .62f, p);
+                    break;
                 case "edit": {                      // a pencil: arrange the remote
                     poly(c, true, s, .2f, .8f, .25f, .61f, .63f, .23f, .77f, .37f, .39f, .75f);
                     c.drawLine(s * .55f, s * .31f, s * .69f, s * .45f, p);
                     break;
                 }
+                case "trash":
+                    poly(c, false, s, .2f, .28f, .8f, .28f);
+                    poly(c, false, s, .4f, .28f, .4f, .17f, .6f, .17f, .6f, .28f);
+                    poly(c, false, s, .28f, .28f, .32f, .84f, .68f, .84f, .72f, .28f);
+                    break;
+                case "download": case "upload": {
+                    boolean in = name.equals("download");
+                    c.drawLine(m, s * .16f, m, s * .62f, p);
+                    if (in) poly(c, false, s, .32f, .45f, .5f, .63f, .68f, .45f);
+                    else poly(c, false, s, .32f, .33f, .5f, .15f, .68f, .33f);
+                    poly(c, false, s, .2f, .68f, .2f, .83f, .8f, .83f, .8f, .68f);
+                    break;
+                }
+                case "shield": {                    // permissions
+                    Path a = new Path();
+                    a.moveTo(m, s * .14f);
+                    a.lineTo(s * .78f, s * .25f);
+                    a.lineTo(s * .78f, s * .48f);
+                    a.quadTo(s * .76f, s * .74f, m, s * .87f);
+                    a.quadTo(s * .24f, s * .74f, s * .22f, s * .48f);
+                    a.lineTo(s * .22f, s * .25f);
+                    a.close();
+                    c.drawPath(a, p);
+                    poly(c, false, s, .38f, .5f, .47f, .59f, .63f, .41f);
+                    break;
+                }
+                case "off":                         // switched off: a barred circle
+                    c.drawCircle(m, m, s * .34f, p);
+                    c.drawLine(s * .26f, s * .26f, s * .74f, s * .74f, p);
+                    break;
+                case "key":
+                    c.drawCircle(s * .33f, s * .67f, s * .17f, p);
+                    c.drawLine(s * .45f, s * .55f, s * .82f, s * .18f, p);
+                    poly(c, false, s, .66f, .34f, .78f, .46f);
+                    break;
+                case "bell": {
+                    Path a = new Path();
+                    a.moveTo(s * .2f, s * .7f);
+                    a.quadTo(s * .3f, s * .6f, s * .3f, s * .44f);
+                    a.cubicTo(s * .3f, s * .1f, s * .7f, s * .1f, s * .7f, s * .44f);
+                    a.quadTo(s * .7f, s * .6f, s * .8f, s * .7f);
+                    a.close();
+                    c.drawPath(a, p);
+                    c.drawArc(new RectF(s * .41f, s * .7f, s * .59f, s * .88f), 0, 180, false, p);
+                    break;
+                }
+                case "sun":
+                    c.drawCircle(m, m, s * .15f, p);
+                    for (int i = 0; i < 8; i++) {
+                        double a = i * Math.PI / 4;
+                        float x = (float) Math.cos(a), y = (float) Math.sin(a);
+                        c.drawLine(m + x * s * .33f, m + y * s * .33f, m + x * s * .4f, m + y * s * .4f, p);
+                    }
+                    break;
+                case "bolt": poly(c, true, s, .56f, .12f, .24f, .56f, .46f, .56f, .42f, .88f, .76f, .42f, .53f, .42f); break;
+                case "chat":
+                    poly(c, true, s, .16f, .2f, .84f, .2f, .84f, .68f, .46f, .68f, .3f, .84f, .3f, .68f, .16f, .68f);
+                    break;
+                case "buzz":                        // the phone vibrates
+                    c.drawRoundRect(new RectF(s * .34f, s * .18f, s * .66f, s * .82f), s * .07f, s * .07f, p);
+                    c.drawLine(s * .21f, s * .34f, s * .21f, s * .66f, p);
+                    c.drawLine(s * .79f, s * .34f, s * .79f, s * .66f, p);
+                    c.drawLine(s * .09f, s * .43f, s * .09f, s * .57f, p);
+                    c.drawLine(s * .91f, s * .43f, s * .91f, s * .57f, p);
+                    break;
+                case "sort":
+                    poly(c, false, s, .18f, .3f, .82f, .3f);
+                    poly(c, false, s, .3f, .5f, .7f, .5f);
+                    poly(c, false, s, .42f, .7f, .58f, .7f);
+                    break;
                 case "moon": {                      // sleep timer
                     Path a = new Path();
                     a.addCircle(m, m, s * .32f, Path.Direction.CW);
@@ -1925,7 +2305,7 @@ final class Ui {
         r.addView(icon(glyph, onSurfVar, 20), lp(dp(22), dp(22)));
         TextView t = text(title, 16, fg, false);
         t.setPadding(dp(14), 0, dp(10), 0);
-        t.setMaxLines(2);
+        t.setMaxLines(5);
         t.setEllipsize(TextUtils.TruncateAt.END);
         r.addView(t, lpW(1));
         // a narrow phone or large text (the Settings column: screen − 28 dp page − 12 card − 24 row − 22 icon):
@@ -1978,26 +2358,35 @@ final class Ui {
                 for (int i = 0; i < n; i++) {
                     TextView t = (TextView) getChildAt(i);
                     Typeface own = t.getTypeface();
-                    t.getPaint().setTypeface(medium);                    // the chosen segment is drawn in medium: the wider of the two
-                    need[i] = (float) Math.ceil(widestWord(t) * basePx / t.getTextSize()) + 1;
+                    t.getPaint().setTypeface(medium);                    // the chosen segment is drawn in medium, mostly the wider of the two
+                    float word = widestWord(t);
+                    t.getPaint().setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));      // on a coarse screen letters are rounded to whole pixels
+                    word = Math.max(word, widestWord(t));
                     t.getPaint().setTypeface(own);
+                    need[i] = (float) Math.ceil(word * basePx / t.getTextSize() * 1.02f) + 1;
                     sum += need[i];
                     widest = Math.max(widest, need[i]);
                 }
                 int pad = dp(14);
                 float scale = 1;
-                boolean equal = widest + 2 * pad <= room / n;
+                boolean equal = widest + 2 * pad <= room / n, under = false;
                 if (!equal) {
                     pad = (int) Math.max(dp(4), Math.min(dp(14), (room - sum) / (2f * n)));
-                    if (sum + 2 * n * pad > room) scale = Math.max(FIT_MIN, (room - 2f * n * pad) / sum);
+                    if (sum + 2 * n * pad > room) {
+                        scale = (room - 2f * n * pad) / sum;
+                        float least = Math.min(FIT_MIN, dp(FIT_LEAST) / basePx);
+                        under = scale < least;                          // words would be cut in two: one under another
+                        if (under) { scale = 1; equal = false; pad = dp(14); }
+                    }
                 }
+                setOrientation(under ? VERTICAL : HORIZONTAL);
                 int spare = equal ? 0 : (int) Math.max(0, (room - sum * scale - 2 * n * pad) / n);
                 for (int i = 0; i < n; i++) {
                     TextView t = (TextView) getChildAt(i);
                     if (t.getPaddingLeft() != pad) t.setPadding(pad, t.getPaddingTop(), pad, t.getPaddingBottom());
                     if (Math.abs(t.getTextSize() - basePx * scale) >= 1f) t.setTextSize(TypedValue.COMPLEX_UNIT_PX, basePx * scale);
                     LayoutParams p = (LayoutParams) t.getLayoutParams();
-                    p.width = equal ? 0 : (int) (need[i] * scale) + 2 * pad + spare;
+                    p.width = under ? LayoutParams.MATCH_PARENT : equal ? 0 : (int) (need[i] * scale) + 2 * pad + spare;
                     p.weight = equal ? 1 : 0;
                 }
             }
@@ -2035,6 +2424,13 @@ final class Ui {
         t.setTextColor(on ? onPrimC : onSurfVar);
         t.setElevation(0);
         t.setTypeface(Typeface.create(on ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));
+    }
+
+    /** Room for two columns side by side: a tablet held sideways, a large one held upright, a desktop
+     *  window. A phone never, however it is held. */
+    static boolean wide(Context c) {
+        Configuration f = c.getResources().getConfiguration();
+        return f.screenWidthDp >= 840 && f.smallestScreenWidthDp >= 600;
     }
 
     /** Tablets and landscape: a centred column no wider than `maxDp`; the full width again when there is less. */

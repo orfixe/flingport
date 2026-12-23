@@ -193,7 +193,7 @@ abstract class NetTv implements TvLink {
 
     protected static byte[] httpBytes(String method, String url, String body, String type, String[] headers, int timeoutMs, int limit) throws IOException {
         HttpURLConnection c = Lan.open(new URL(url));
-        try {
+        try (Limit all = new Limit(c::disconnect, 3L * timeoutMs)) {
             c.setConnectTimeout(timeoutMs);
             c.setReadTimeout(timeoutMs);
             c.setInstanceFollowRedirects(false);

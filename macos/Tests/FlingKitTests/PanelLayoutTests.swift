@@ -142,4 +142,78 @@ struct PanelLayoutTests {
         #expect(side.maxX == panel.minX - PanelGeometry.gap)
         #expect(side.height == panel.height && side.minY == panel.minY)
     }
+
+    // MARK: the board (PanelBoard.swift)
+
+    @Test func boardShowsThePanelFromTheTop() {
+        #expect(PanelLayout.standard.board == ["cast", "tv", "apps", "modes", "volume", "keyboard", "widgets"])
+        #expect(PanelLayout.standard.tray.isEmpty)
+        let d = PanelLayout.preset("dpad")
+        #expect(d.board == ["tv", "modes", "volume", "widgets"] && d.tray == ["cast", "apps", "keyboard"])
+        // stored with casting among the remote's blocks: the panel shows it below, so does the board
+        let mixed = PanelLayout(preset: nil, order: ["tv", "cast", "apps", "modes", "volume", "keyboard", "widgets"],
+                                hidden: [], tiles: 0, keys: "m").normalized()
+        #expect(mixed.board == ["tv", "apps", "modes", "volume", "keyboard", "cast", "widgets"])
+    }
+
+    @Test func aDroppedBlockTakesItsPlace() {
+        let l = PanelLayout.standard
+        let v = l.placing("volume", at: 1)
+        #expect(v.board == ["cast", "volume", "tv", "apps", "modes", "keyboard", "widgets"] && v.preset == nil)
+        // a remote block stays among the remote's, on its nearer edge
+        #expect(l.placing("volume", at: 0).board == v.board)
+        #expect(l.placing("tv", at: 6).board == ["cast", "apps", "modes", "volume", "keyboard", "tv", "widgets"])
+        // casting never stops inside the remote
+        #expect(l.placing("cast", at: 2) == l)
+        #expect(l.placing("cast", at: 3).board == ["tv", "apps", "modes", "volume", "keyboard", "cast", "widgets"])
+        #expect(l.placing("cast", at: 6).board == ["tv", "apps", "modes", "volume", "keyboard", "widgets", "cast"])
+        #expect(l.placing("widgets", at: 0).board.first == "widgets")
+        #expect(l.placing("widgets", at: 1).board.prefix(2) == ["cast", "widgets"])
+        // the same place, a wrong place, not a block
+        #expect(l.placing("modes", at: 3) == l && l.placing("modes", at: 3).preset == "classic")
+        #expect(l.placing("widgets", at: 99) == l && l.placing("cast", at: -5) == l && l.placing("menu", at: 1) == l)
+    }
+
+    /// Whatever is dropped wherever: every block once, what is taken off stays off, the board is what is stored.
+    @Test func everyDropKeepsEveryBlock() {
+        for p in PanelLayout.presetIDs {
+            let l = PanelLayout.preset(p)
+            for b in l.board {
+                for i in 0...l.board.count {
+                    let n = l.placing(b, at: i)
+                    #expect(Set(n.order) == Set(PanelLayout.ids) && n.order.count == PanelLayout.ids.count)
+                    #expect(Set(n.hidden) == Set(l.hidden) && n.tiles == l.tiles && n.keys == l.keys && n.pad == l.pad)
+                    #expect(n.normalized() == n)
+                    #expect(n.board.filter { $0 != b } == l.board.filter { $0 != b })
+                }
+            }
+        }
+    }
+
+    @Test func aTakenOffBlockComesBackToItsPlace() {
+        let l = PanelLayout.standard.toggling("apps").placing("volume", at: 1)
+        #expect(l.board == ["cast", "volume", "tv", "modes", "keyboard", "widgets"])
+        #expect(l.toggling("apps").board == ["cast", "volume", "tv", "apps", "modes", "keyboard", "widgets"])
+    }
+
+    @Test func theKeyboardReachesEveryPlace() {
+        var l = PanelLayout.standard
+        l = l.stepping("cast", by: 1)
+        #expect(l.board == ["tv", "apps", "modes", "volume", "keyboard", "cast", "widgets"])
+        l = l.stepping("cast", by: 1)
+        #expect(l.board.last == "cast" && l.stepping("cast", by: 1) == l)
+        l = l.stepping("cast", by: -1).stepping("cast", by: -1)
+        #expect(l.board.first == "cast")
+        #expect(l.stepping("tv", by: -1) == l, "above it is only casting")
+        #expect(l.stepping("tv", by: 1).board == ["cast", "apps", "tv", "modes", "volume", "keyboard", "widgets"])
+    }
+
+    @Test func aDragPassesABlockAtItsMiddle() {
+        let board = ["a", "b", "c"], h: [String: CGFloat] = ["a": 100, "b": 20, "c": 40]
+        func at(_ b: String, _ dy: CGFloat) -> Int { PanelLayout.dropIndex(b, dy: dy, board: board, heights: h, gap: 4) }
+        #expect(at("a", 0) == 0 && at("a", 13) == 0 && at("a", 15) == 1 && at("a", 200) == 2)
+        #expect(at("c", 0) == 2 && at("c", -13) == 2 && at("c", -15) == 1 && at("c", -70) == 1 && at("c", -90) == 0)
+        #expect(at("b", 0) == 1 && at("b", -500) == 0 && at("b", 500) == 2)
+        #expect(PanelLayout.top(of: "c", board: board, heights: h, gap: 4) == 128)
+    }
 }

@@ -12,6 +12,7 @@ public extension AppState {
         netTV = hub
         hub.onChange = { [weak self] in self?.netTVChanged() }
         hub.onMessage = { [weak self] line in self?.netTVMessage(line) }
+        hub.isSeen = { [weak self] in self?.remoteIsSeen ?? false }
         if let tv = selectedNetTV { hub.select(ip: tv.ip, asking: false) }      // remembered from the last run
     }
 
@@ -22,6 +23,9 @@ public extension AppState {
     }
 
     var isNetTVSelected: Bool { selectedNetTV != nil }
+
+    /// Files and slideshows go through the Cast engine: a Samsung, LG, Roku… chosen by its own link can't take them.
+    var takesFiles: Bool { !isSamsungSelected && !isNetTVSelected }
 
     /// The selected TV is Kodi: live typing sends it the whole field (LiveTyping).
     var netTVTypingSetsWholeField: Bool { selectedNetTV?.kind.textSetsWholeField ?? false }
@@ -144,6 +148,7 @@ public extension AppState {
                 // an LG's remote is a WebSocket, which a VPN that took the home network carries away
                 line = selectedNetTV?.kind == .webos && vpnTakes(ip) ? TVFindText.vpnBlocks : NetTVText.remoteOffNote
             }
+            if let ip = selectedDevice?.ip { line = plainer(line, ip: ip) }
             lastError = line
         } else if let e = lastError, Self.netTVLines.contains(e) {
             lastError = nil
@@ -151,7 +156,7 @@ public extension AppState {
     }
 
     private static let netTVLines: Set<String> = Set([
-        NetTVText.pressAllow, NetTVText.denied, NetTVText.noAnswer, NetTVText.remoteOffNote, NetTVText.refused, NetTVText.noText,
+        TVKeyText.again, NetTVText.pressAllow, NetTVText.denied, NetTVText.noAnswer, NetTVText.remoteOffNote, NetTVText.refused, NetTVText.noText,
         NetTVText.noApp, NetTVText.noApps, NetTVText.noLinks, NetTVText.noWake, NetTVText.noMAC, "Turning the TV on…", TVFindText.vpnBlocks,
-    ]).union(MediaTVText.all)                             // port: Kodi, DLNA, Fire TV
+    ]).union(MediaTVText.all).union(TVSilence.allCases.map(\.text))                             // port: Kodi, DLNA, Fire TV
 }

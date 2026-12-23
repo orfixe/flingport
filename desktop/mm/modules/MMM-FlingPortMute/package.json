@@ -1,6 +1,6 @@
 {
   "name": "mmm-flingportmute",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Mute / unmute the selected TV. Needs FlingPort keys.",
   "license": "MIT",
   "author": "orfixe",

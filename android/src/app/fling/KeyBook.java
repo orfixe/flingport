@@ -30,6 +30,9 @@ import java.util.TreeSet;
  *  A TV is known by what doesn't change (ids): the Cast id, the MAC, LG's UPnP id, a serial number.
  *  Its address is only a fallback: a TV at a new address keeps its record, and another TV at an old
  *  address never gets the old one's secrets once the ids are known to differ (observe, at).
+ *  Those ids are the device's own word: they find the record, they don't open it. A Samsung token or an
+ *  LG key is sent only to the address where the TV last took it (home, sendable); anywhere else the TV
+ *  asks on its screen again. The certificates can't tell: sets of one make share theirs.
  *  Plain Java: KeyVault keeps it in a file, test/KeysCheck.java checks the rules. */
 final class KeyBook {
     /** The certificate and key an Android TV knows a remote by. */
@@ -47,6 +50,9 @@ final class KeyBook {
         /** Its certificate pins (port → SHA-256) while it is at no address (Tls keeps them by address). */
         final Map<String, String> pins = new LinkedHashMap<>();
         String name = "", samsung = "", lg = "";
+        /** "samsung" / "lg" → the addresses its key may be sent to: one at home, one in the tailnet. */
+        final Map<String, List<String>> home = new HashMap<>();
+        String key(String kind) { return kind.equals("samsung") ? samsung : lg; }
         Atv atv;
         /** "Forget": no secrets here, and this phone's own certificate isn't tried on it by itself. */
         boolean forgot;
@@ -56,6 +62,7 @@ final class KeyBook {
 
     /** "mac2" (a second network card) and "uuid" (UPnP, LG) are this app's own: the others skip them. */
     private static final String[] IDS = {"mac", "cast", "mdns", "serial", "mac2", "uuid"};
+    private static final String[] KEYS = {"samsung", "lg"};
     private static final String[] NAMES = {"cast", "mdns", "serial", "uuid"};   // all but the MACs
 
     final List<byte[]> adb = new ArrayList<>();                    // PKCS#8; the first is the phone's, the rest still open TVs
@@ -147,6 +154,44 @@ final class KeyBook {
         return t;
     }
 
+    /** The key ("samsung" | "lg") that may be sent to this address, or "". */
+    String sendable(String kind, String host) {
+        Tv t = at(host);
+        return t != null && t.home.getOrDefault(kind, Collections.emptyList()).contains(host) ? t.key(kind) : "";
+    }
+
+    /** This TV was allowed once, here or at another address (as it calls itself). */
+    boolean knows(String kind, String host) {
+        Tv t = at(host);
+        return t != null && !t.key(kind).isEmpty();
+    }
+
+    /** The TV at this address let us in and gave this key. */
+    void letIn(String kind, String host, String key) {
+        Tv t = make(host);
+        if (kind.equals("samsung")) t.samsung = key; else t.lg = key;
+        List<String> l = new ArrayList<>(Collections.singletonList(host));
+        for (String x : t.home.getOrDefault(kind, Collections.emptyList())) if (tailnet(x) != tailnet(host)) l.add(x);
+        t.home.put(kind, l);
+    }
+
+    /** This address shows another certificate than the TV did: its keys don't go there any more. */
+    void doubt(String host) {
+        Tv t = at(host);
+        if (t != null) for (List<String> l : t.home.values()) l.remove(host);
+    }
+
+    /** Tailscale proves by itself who is there, so an address in it isn't given up for one at home. */
+    private static boolean tailnet(String host) {
+        return host.matches("100\\.(6[4-9]|[7-9]\\d|1[01]\\d|12[0-7])\\..*") || host.endsWith(".ts.net");
+    }
+
+    /** A key kept by a version that didn't remember where it works: the addresses it has count, once. */
+    private static void settle(Tv t, boolean all) {
+        for (String kind : KEYS) if (!t.key(kind).isEmpty() && !t.home.containsKey(kind))
+            t.home.put(kind, new ArrayList<>(all || t.ips.isEmpty() ? t.ips : t.ips.subList(0, 1)));
+    }
+
     /** Where the certificate pins are (Tls): address → {port → SHA-256}. */
     interface Pins {
         Map<String, String> get(String host);
@@ -217,6 +262,7 @@ final class KeyBook {
         boolean better = from.atv != null && (to.atv == null || from.atv.paired && !to.atv.paired);
         if (better) to.atv = from.atv;
         if (better || from.atv != null && (!from.atv.paired || from.atv.same(to.atv))) from.atv = null;
+        for (String kind : KEYS) if (to.key(kind).isEmpty() && from.home.containsKey(kind)) to.home.put(kind, from.home.get(kind));
         if (to.samsung.isEmpty()) to.samsung = from.samsung;
         if (to.samsung.equals(from.samsung)) from.samsung = "";
         if (to.lg.isEmpty()) to.lg = from.lg;
@@ -253,6 +299,7 @@ final class KeyBook {
         t.atv = null;
         t.samsung = t.lg = "";
         t.pins.clear();
+        t.home.clear();
         t.forgot = true;
     }
 
@@ -283,6 +330,13 @@ final class KeyBook {
             if (t.atv != null) o.put("atv", json(t.atv));
             if (!t.samsung.isEmpty()) o.put("samsung", obj("token", t.samsung));
             if (!t.lg.isEmpty()) o.put("lg", obj("client_key", t.lg));
+            Map<String, Object> at = new LinkedHashMap<>();        // the desktop's form (fling_tvtrust.py)
+            for (String kind : KEYS) if (!t.key(kind).isEmpty() && t.home.containsKey(kind)) {
+                List<Object> l = new ArrayList<>();
+                for (String ip : t.home.get(kind)) l.add(obj("ip", ip, "pin", ""));
+                at.put(kind, l);
+            }
+            if (!at.isEmpty()) o.put("at", at);
             if (all) {
                 o.put("ips", new ArrayList<>(t.ips));
                 if (!t.pins.isEmpty()) o.put("pins", new LinkedHashMap<>(t.pins));
@@ -339,10 +393,20 @@ final class KeyBook {
             t.atv = atv(o.get("atv"), mine);
             t.samsung = text(WebOsProto.Json.obj(o.get("samsung")).get("token"), 1000);
             t.lg = text(WebOsProto.Json.obj(o.get("lg")).get("client_key"), 1000);
+            for (String kind : KEYS) if (WebOsProto.Json.obj(o.get("at")).get(kind) instanceof List && !t.key(kind).isEmpty()) {
+                List<String> l = new ArrayList<>();
+                for (Object e : list(WebOsProto.Json.obj(o.get("at")).get(kind))) {
+                    String at = e instanceof Map ? text(WebOsProto.Json.obj(e).get("ip"), 253) : "";
+                    if (!at.isEmpty() && l.size() < 2) l.add(at);
+                }
+                t.home.put(kind, l);
+            }
+            if (!mine) settle(t, false);
             if (mine) {
                 for (Object a : list(o.get("ips"))) if (a instanceof String && !t.ips.contains(a)) t.ips.add((String) a);
                 for (Map.Entry<String, Object> e : WebOsProto.Json.obj(o.get("pins")).entrySet()) t.pins.put(e.getKey(), String.valueOf(e.getValue()));
                 t.forgot = Boolean.TRUE.equals(o.get("forgot"));
+                settle(t, true);
                 b.tvs.add(t);
             } else if (!t.empty() && !(t.ids.isEmpty() && t.ips.isEmpty())) b.tvs.add(t);
         }
@@ -437,6 +501,7 @@ final class KeyBook {
             if (m.name.isEmpty()) m.name = t.name;
             if (m.ips.isEmpty()) m.ips.addAll(t.ips);
             String name = m.name.isEmpty() ? m.ip() : m.name;
+            String samsung = m.samsung, lg = m.lg;
             if (t.atv != null) {
                 if (m.atv == null || t.atv.paired && !m.atv.paired) { m.atv = t.atv; r.added++; }
                 else if (t.atv.paired && !t.atv.same(m.atv) && r.take(replace, "atv" + i, "atv", name)) m.atv = t.atv;
@@ -449,9 +514,18 @@ final class KeyBook {
                 if (m.lg.isEmpty()) { m.lg = t.lg; r.added++; }
                 else if (r.take(replace, "lg" + i, "lg", name)) m.lg = t.lg;
             }
+            if (!m.samsung.equals(samsung)) homeOf(m, "samsung", t);
+            if (!m.lg.equals(lg)) homeOf(m, "lg", t);
             if (!m.empty()) m.forgot = false;
         }
         return r;
+    }
+
+    /** An imported key works where the file says, unless another TV lives there here. */
+    private void homeOf(Tv m, String kind, Tv t) {
+        List<String> l = new ArrayList<>(t.home.getOrDefault(kind, Collections.emptyList()));
+        for (Tv x : tvs) if (x != m) l.removeAll(x.ips);
+        if (!l.isEmpty() || !m.home.containsKey(kind)) m.home.put(kind, l);
     }
 
     // ------------------------------------------------------------ the keys of versions up to 0.10.9
@@ -490,6 +564,7 @@ final class KeyBook {
             if (key.startsWith("paired_") && Boolean.TRUE.equals(o.atv.get(key)))
                 b.old(Collections.emptyMap(), key.substring(7), "").atv = b.own.paired(true);
         for (Tv t : b.tvs) if (t.name.isEmpty() && o.names.containsKey(t.ip())) t.name = o.names.get(t.ip());
+        for (Tv t : b.tvs) settle(t, true);
         if (!str(o.yt.get("screen")).isEmpty())
             for (String k : new String[]{"screen", "token", "name"}) if (!str(o.yt.get(k)).isEmpty()) b.yt.put(k, str(o.yt.get(k)));
         return b;

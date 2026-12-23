@@ -17,6 +17,9 @@ private final class FakeHA: @unchecked Sendable {
         var status = 0             // answer everything with this
         var serviceStatus = 0
         var lag = false            // services run, the state stays as it was
+        var running: String?       // /api/config's "state"; nil: a version without it
+        var hangsUp = false        // the port is open, nobody is behind it yet (Docker)
+        var broken: Set<String> = []        // entities that answer 500
     }
     let state: Locked<State>
     let server: FakeHTTPServer
@@ -30,6 +33,7 @@ private final class FakeHA: @unchecked Sendable {
         self.state = state
         server = try await FakeHTTPServer { req in
             let now = state.get()
+            if now.hangsUp { return (0, "") }
             if now.status != 0 { return (now.status, "{}") }
             if req.headers["authorization"] != "Bearer " + demoToken { return (401, "401: Unauthorized") }
             return FakeHA.answer(state, req)
@@ -42,9 +46,14 @@ private final class FakeHA: @unchecked Sendable {
 
     private static func answer(_ state: Locked<State>, _ req: FakeHTTPServer.Request) -> (Int, String) {
         let now = state.get()
-        if req.path == "/api/config" { return (200, text(["unit_system": ["temperature": now.unit]])) }
+        if req.path == "/api/config" {
+            var c: [String: Any] = ["unit_system": ["temperature": now.unit]]
+            c["state"] = now.running
+            return (200, text(c))
+        }
         if req.path == "/api/states" { return (200, text(Array(now.entities.values))) }
         if req.path.hasPrefix("/api/states/") {
+            if now.broken.contains(String(req.path.dropFirst("/api/states/".count))) { return (500, "{}") }
             guard let e = now.entities[String(req.path.dropFirst("/api/states/".count))] else { return (404, "{}") }
             return (200, text(e))
         }
@@ -170,6 +179,12 @@ private func urlCode(_ text: String) -> ClimateError.Code? {
         #expect(ClimateProto.num("21.456") == 21.46)
     }
 
+    @Test func anAbsurdNumberDoesNotTakeTheAnswerAway() throws {
+        let hall = ecobee("heat", ["current_temperature": "1e308", "temperature": 1e308])
+        #expect(WidgetJSON.text(ClimateProto.thermostat(hall, unit: "C", now: 1).json) != nil)
+        #expect(WidgetJSON.text(try ShortcutsClimate.parse("{\"current\": 1e308}", id: "c", unit: "C", canSet: false, now: 1).json) != nil)
+    }
+
     @Test func changes() throws {
         #expect(try ClimateChange(json: ["target": 21]) == .target(21))
         #expect(try ClimateChange(json: ["low": 20, "high": 24]) == .range(low: 20, high: 24))
@@ -186,7 +201,7 @@ private func urlCode(_ text: String) -> ClimateError.Code? {
         #expect(JSONSerialization.isValidJSONObject(d))
         let s = try #require((d["sources"] as? [[String: Any]])?.first)
         #expect(Set(s.keys) == ["id", "name", "current", "target", "low", "high", "min", "max", "step", "unit", "humidity",
-                                "mode", "modes", "canSet", "readAt", "error"])
+                                "mode", "modes", "canSet", "readAt", "error", "kind"])
         #expect(s["low"] is NSNull)
     }
 }
@@ -220,7 +235,7 @@ private func urlCode(_ text: String) -> ClimateError.Code? {
         let ha = try await FakeHA([ecobee()])
         defer { ha.server.stop() }
         #expect(await code { _ = try await client(ha, token: "demo.wrong-token").read(now: 1) } == .auth)
-        for (status, want) in [(302, ClimateError.Code.redirect), (403, .blocked), (429, .busy), (500, .unreachable), (418, .notHA)] {
+        for (status, want) in [(302, ClimateError.Code.redirect), (403, .blocked), (429, .busy), (500, .starting), (503, .starting), (418, .notHA)] {
             ha.state.mutate { $0.status = status }
             #expect(await code { _ = try await client(ha).read(now: 1) } == want)
         }
@@ -332,6 +347,301 @@ private func urlCode(_ text: String) -> ClimateError.Code? {
         #expect(!none.configured && none.sources.isEmpty)
         let locked = await ClimateHub(load: { throw ClimateError(.locked) }).get()
         #expect(locked.configured && locked.sources[0].error == .locked)
+    }
+}
+
+// MARK: - a restart, a bad connection, the form
+
+@Suite struct ClimateRestartTests {
+    private let id = ClimateProto.sourceID(hallway)
+
+    /// What a real Home Assistant 2026.12 in Docker says while it restarts: hangs up, then knows itself but not its
+    /// devices, then is back. The last values stay on the card all the time, and it all comes back by itself.
+    @Test func aRestartIsNeitherAnotherServerNorALostThermostat() async throws {
+        let ha = try await FakeHA([ecobee()])
+        defer { ha.server.stop() }
+        ha.state.mutate { $0.running = "RUNNING" }
+        let provider = try client(ha)
+        var t = ClimateHub.Times()
+        t.retry = 0.05
+        t.refresh = 0.2
+        let hub = ClimateHub(times: t, load: { provider })
+        await hub.opened()
+        func waits(_ want: ClimateError.Code?) async throws -> ClimateSource {
+            for _ in 0..<150 {
+                let s = await hub.snapshot().sources[0]
+                if s.error == want && s.readAt != nil { return s }
+                try await Task.sleep(nanoseconds: 20_000_000)
+            }
+            return await hub.snapshot().sources[0]
+        }
+        #expect(try await waits(nil).current == 21.8)
+        let all = ha.state.get().entities
+        ha.state.mutate { $0.hangsUp = true }
+        var s = try await waits(.unreachable)
+        #expect(s.error == .unreachable && s.current == 21.8 && s.target == 22.2)
+        for state in ["NOT_RUNNING", "STARTING"] {
+            ha.state.mutate { $0.hangsUp = false; $0.running = state; $0.entities = [:] }
+            let n = ha.count
+            for _ in 0..<250 where ha.count < n + 4 { try await Task.sleep(nanoseconds: 20_000_000) }     // two whole readings
+            s = try await waits(.starting)
+            #expect(s.error == .starting && s.current == 21.8, "\(state)")
+            #expect(await code { _ = try await client(ha).choices() } == .starting)
+        }
+        ha.state.mutate { $0.running = "RUNNING"; $0.entities = all }
+        s = try await waits(nil)
+        #expect(s.error == nil && s.current == 21.8)
+        ha.state.mutate { $0.entities = [:] }                     // up, and really without it
+        for _ in 0..<100 where await hub.snapshot().sources[0].error != .missing { try await Task.sleep(nanoseconds: 20_000_000) }
+        #expect(await hub.snapshot().sources[0].error == .missing)
+        await hub.closed()
+    }
+
+    @Test func aChangeWhileItStartsIsNotTheThermostatsRefusal() async throws {
+        let ha = try await FakeHA([ecobee()])
+        defer { ha.server.stop() }
+        ha.state.mutate { $0.serviceStatus = 400; $0.running = "STARTING" }
+        #expect(await code { try await client(ha).send(id, .target(20)) } == .starting)
+        ha.state.mutate { $0.running = "RUNNING" }
+        #expect(await code { try await client(ha).send(id, .target(20)) } == .refused)
+    }
+
+    /// Off for a while: 5 s, 10 s, 20 s… between the tries, then every minute; nothing with the panel closed.
+    @Test func triesComeSoonerAndThenSlowDown() async throws {
+        let ha = try await FakeHA([ecobee()])
+        defer { ha.server.stop() }
+        ha.state.mutate { $0.status = 503 }                       // not hangsUp: there macOS itself asks a few times
+        let provider = try client(ha)
+        var t = ClimateHub.Times()
+        t.retry = 0.1
+        t.refresh = 30
+        let hub = ClimateHub(times: t, load: { provider })
+        await hub.opened()
+        try await Task.sleep(nanoseconds: 1_100_000_000)          // at 0, 0.1, 0.3 and 0.7 s
+        #expect((3...5).contains(ha.count), "\(ha.count)")
+        ha.state.mutate { $0.status = 0 }
+        for _ in 0..<100 where await hub.snapshot().sources[0].current == nil { try await Task.sleep(nanoseconds: 20_000_000) }
+        #expect(await hub.snapshot().sources[0].current == 21.8)
+        await hub.closed()
+        let n = ha.count
+        try await Task.sleep(nanoseconds: 300_000_000)
+        #expect(ha.count == n)
+    }
+
+    @Test func aTokenTakenAgainLetsTheWidgetsAsk() async throws {
+        let ha = try await FakeHA([ecobee()])
+        defer { ha.server.stop() }
+        ha.state.mutate { $0.status = 403 }
+        let hub = makeHub(try client(ha))
+        await hub.opened()
+        #expect(await hub.get().sources[0].error == .blocked)
+        ha.state.mutate { $0.status = 0 }
+        await hub.tokenWorks()
+        #expect(await hub.get().sources[0].current == 21.8)
+        await hub.closed()
+    }
+}
+
+/// Answers when told to.
+private actor SlowThermostat: ClimateProvider {
+    var source: ClimateSource
+    var readFails: ClimateError.Code?, sendFails: ClimateError.Code?
+    var lateRead: TimeInterval = 0
+    var lags = false                                                       // a new target isn't reported yet
+    private(set) var reads = 0
+    init() {
+        source = ClimateSource(id: "c1", name: "Demo")
+        source.current = 21; source.target = 20; source.min = 7; source.max = 35; source.step = 0.5
+        source.mode = "heat"; source.modes = ["off", "heat", "cool"]; source.canSet = true
+    }
+    func with(_ change: @Sendable (isolated SlowThermostat) -> Void) { change(self) }
+    nonisolated func blank() -> [ClimateSource] { [ClimateSource(id: "c1", name: "Demo")] }
+    func read(now: Int64) async throws -> [ClimateSource] {
+        reads += 1
+        let fails = readFails
+        var s = source
+        if lateRead > 0 { try? await Task.sleep(for: .seconds(lateRead)) }
+        if let fails { throw ClimateError(fails) }
+        s.readAt = now
+        return [s]
+    }
+    func send(_ id: String, _ change: ClimateChange) async throws {
+        if case .target(let v) = change, !lags { source.target = v }              // taken, even when the answer is lost
+        if case .mode(let m) = change { source.mode = m; source.target = 26 }
+        if let sendFails { throw ClimateError(sendFails) }
+    }
+}
+
+@Suite struct ClimateHubFaultsTests {
+    private func hub(_ p: SlowThermostat, refresh: TimeInterval = 60, retry: TimeInterval = 0.05) -> ClimateHub {
+        var t = ClimateHub.Times()
+        t.refresh = refresh
+        t.retry = retry
+        t.gap = 0
+        return ClimateHub(times: t, load: { p })
+    }
+    private func until(_ ok: () async -> Bool) async -> Bool {
+        for _ in 0..<250 { if await ok() { return true }; try? await Task.sleep(for: .milliseconds(20)) }
+        return false
+    }
+
+    @Test(arguments: [nil, ClimateError.Code.unreachable]) func aRefusalStaysWhateverWasUnderWay(late: ClimateError.Code?) async throws {
+        let p = SlowThermostat()
+        let h = hub(p, refresh: 0.1)
+        await h.opened()
+        #expect(await until { await h.snapshot().sources[0].readAt != nil })
+        await p.with { $0.lateRead = 0.5; $0.readFails = late; $0.sendFails = .auth }
+        let n = await p.reads
+        #expect(await until { await p.reads > n })                 // a reading is under way
+        #expect(await code { _ = try await h.set("c1", .target(22)) } == .auth)
+        let r = await p.reads
+        try await Task.sleep(for: .seconds(0.9))
+        #expect(await h.snapshot(allowSet: true).sources[0].error == .auth)
+        #expect(await p.reads == r, "a refused token is not sent again")
+        await h.closed()
+    }
+
+    @Test func aChangeWhoseAnswerWasLostShowsWhatTheThermostatTook() async throws {
+        let p = SlowThermostat()
+        let h = hub(p)
+        await h.opened()
+        #expect(await until { await h.snapshot().sources[0].target == 20 })
+        await p.with { $0.sendFails = .unreachable }
+        #expect(await code { _ = try await h.set("c1", .target(22)) } == .unreachable)
+        #expect(await until { await h.snapshot().sources[0].target == 22 })
+        await h.closed()
+    }
+
+    @Test func aConnectionLostAfterTheSettingsWereSavedIsTriedSoon() async throws {
+        let p = SlowThermostat()
+        let h = hub(p)
+        await h.opened()
+        #expect(await until { await h.snapshot().sources[0].readAt != nil })
+        await p.with { $0.readFails = .starting }
+        await h.reload()
+        #expect(await until { await h.snapshot().sources[0].error == .starting })
+        await p.with { $0.readFails = nil }
+        #expect(await until { await h.snapshot().sources[0].current == 21 })
+        await h.closed()
+    }
+
+    @Test func forgettingReachesAnOpenPanel() async throws {
+        let p = SlowThermostat()
+        let there = Locked(true), told = Locked(0)
+        let h = ClimateHub(changed: { told.mutate { $0 += 1 } }, load: { there.get() ? p : nil })
+        await h.opened()
+        #expect(await until { told.get() > 0 })
+        let n = told.get()
+        there.mutate { $0 = false }
+        await h.reload()
+        #expect(told.get() > n)
+        #expect(await h.snapshot().configured == false)
+        await h.closed()
+    }
+
+    @Test func aNewModeShowsItsOwnTarget() async throws {
+        let p = SlowThermostat()
+        let h = hub(p)
+        await h.opened()
+        #expect(await until { await h.snapshot().sources[0].readAt != nil })
+        await p.with { $0.lags = true }
+        #expect(try await h.set("c1", .target(22)).target == 22)
+        #expect(try await h.set("c1", .mode("cool")).target == 26)
+        await h.closed()
+    }
+}
+
+@Suite struct TemplateTests {
+    @Test func aNameWithBracesStaysAsItIs() {
+        for _ in 0..<20 { #expect(Template.fill("{name} volume: {n}%", ["name": "Box {n}", "n": "60"]) == "Box {n} volume: 60%") }
+        #expect(Template.fill("{x} {", ["n": "1"]) == "{x} {")
+    }
+}
+
+@Suite struct ClimateSourcesTests {
+    /// The humidity's sensor is gone or broken: the temperature goes on, without an error of its own.
+    @Test func aLostHumidityDoesNotFreezeTheTemperature() async throws {
+        let ha = try await FakeHA([ecobee(), sensor("sensor.demo_t", "temperature", "20.5", "\u{2103}"), sensor("sensor.demo_h", "humidity", "unavailable", "%")])
+        defer { ha.server.stop() }
+        for broken in [false, true] {
+            if broken { ha.state.mutate { $0.broken = ["sensor.demo_h"] } }
+            let alone = try HomeAssistant(url: ha.url, token: demoToken, temperature: "sensor.demo_t", humidity: "sensor.demo_h")
+            let s = try await alone.read(now: 7)[0]
+            #expect(s.current == 20.5 && s.error == nil && s.readAt == 7 && s.humidity == nil && s.kind == .sensor)
+            let one = try await client(ha, humidity: "sensor.demo_h").read(now: 7)[0]
+            #expect(one.current == 21.8 && one.error == nil && one.kind == .thermostat)
+        }
+        let only = try HomeAssistant(url: ha.url, token: demoToken, humidity: "sensor.demo_h")
+        #expect(only.blank()[0].kind == .sensor)
+        ha.state.mutate { $0.broken = [] }
+        #expect(try await only.read(now: 7)[0].error == .unavailable)
+    }
+
+    @Test func oneCharacterDegrees() {
+        #expect(ClimateProto.unitOf("\u{2103}") == "C" && ClimateProto.unitOf("\u{2109}") == "F")
+    }
+
+    @Test func whatAShortcutIs() throws {
+        #expect(try ShortcutsClimate(read: "Room").blank()[0].kind == .sensor)
+        #expect(try ShortcutsClimate(read: "Room", set: "Set").blank()[0].kind == .thermostat)
+        #expect(try ShortcutsClimate.parse("21", id: "c1", unit: "C", canSet: true, now: 1).kind == .sensor)
+        #expect(try ShortcutsClimate.parse("{\"current\": 21, \"target\": 22}", id: "c1", unit: "C", canSet: true, now: 1).kind == .thermostat)
+    }
+
+    /// Quick "+" and "−" while the thermostat lags behind: never a step back to an old answer.
+    @Test func quickTapsNeverJumpBack() async throws {
+        let ha = try await FakeHA([ecobee("heat_cool", ["target_temp_low": 20, "target_temp_high": 24])])
+        defer { ha.server.stop() }
+        ha.state.mutate { $0.lag = true }
+        let id = ClimateProto.sourceID(hallway)
+        let hub = makeHub(try client(ha), gap: 0.1)
+        for (low, high) in [(20.5, 24.0), (21, 24), (21, 23.5)] {
+            let s = try await hub.set(id, .range(low: low, high: high))
+            #expect(s.low == low && s.high == high)
+            #expect(await hub.snapshot().sources[0].low == low)
+        }
+        #expect(await code { _ = try await hub.set(id, .range(low: 24, high: 21)) } == .invalid)
+        #expect(await code { _ = try await hub.set(id, .target(21)) } == .invalid)
+    }
+}
+
+@Suite struct ClimateFormTests {
+    @Test func whereAnAddressWithoutAPortMayBe() throws {
+        #expect(try ClimateProto.places("homeassistant.local") == ["http://homeassistant.local:8123", "http://homeassistant.local"])
+        #expect(try ClimateProto.places("http://192.168.1.5/lovelace") == ["http://192.168.1.5:8123", "http://192.168.1.5"])
+        #expect(try ClimateProto.places("http://[fd00::5]") == ["http://[fd00::5]:8123", "http://[fd00::5]"])
+        #expect(try ClimateProto.places("ha.example.com") == ["https://ha.example.com", "https://ha.example.com:8123"])
+        #expect(try ClimateProto.places("https://homeassistant.local") == ["https://homeassistant.local", "https://homeassistant.local:8123"])
+        #expect(try ClimateProto.places("192.168.1.5:80") == ["http://192.168.1.5:80"])
+        #expect(try ClimateProto.places("192.168.1.5:8123") == ["http://192.168.1.5:8123"])
+    }
+
+    @Test func theAddressThatAnsweredIsTheOneToKeep() async throws {
+        let ha = try await FakeHA([ecobee(), sensor("sensor.demo_t", "temperature", "68", "°F"), sensor("sensor.demo_h", "humidity", "unavailable", "%")])
+        defer { ha.server.stop() }
+        let port = Int(ha.server.port)
+        let (url, c) = try await HomeAssistant.find("127.0.0.1", token: demoToken, usual: port, timeout: 3)
+        #expect(url == ha.url && c.thermostats.count == 1 && c.sensors == 2)
+        #expect(c.now[hallway] == .init(value: 21.8, unit: "C"))
+        #expect(c.now["sensor.demo_t"] == .init(value: 20, unit: "C"))
+        #expect(c.now["sensor.demo_h"] == .init(value: nil, unit: "%", silent: true))
+        // it is there: its own refusal is the answer, and no second place sees the token
+        let n = ha.count
+        #expect(await code { _ = try await HomeAssistant.find("127.0.0.1", token: "demo.wrong-token", usual: port, timeout: 3) } == .auth)
+        #expect(ha.count == n + 1)
+        #expect(await code { _ = try await HomeAssistant.find("http://127.0.0.1:1", token: demoToken, timeout: 3) } == .unreachable)
+    }
+
+    /// Neither the address nor the token is in what an error says.
+    @Test func errorsKeepTheAddressAndTheTokenToThemselves() async throws {
+        do {
+            _ = try await HomeAssistant.find("http://127.0.0.1:1", token: demoToken, timeout: 3)
+            Issue.record("it answered")
+        } catch {
+            for text in ["\(error)", String(reflecting: error), error.localizedDescription] {
+                #expect(!text.contains(demoToken) && !text.contains("127.0.0.1"), "\(text)")
+            }
+        }
     }
 }
 

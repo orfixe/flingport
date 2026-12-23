@@ -8,8 +8,12 @@
 # and on Android 5.0 (API 21) and later.
 #
 # Signed with FlingPort's release key when windows\android-key.ps1 -Agent passes it in
-# (FLING_ANDROID_KS / FLING_ANDROID_KS_PASS, alias "fling"); otherwise with the local debug key
-# for development only (it says so). Rebuild after changing it; the APK is committed.
+# (FLING_ANDROID_KS / FLING_ANDROID_KS_PASS, alias "fling"). The APK is committed: rebuild it after
+# changing the agent, with a new versionCode in tvagent/AndroidManifest.xml, desktop/fling_tvagent.py,
+# src/app/fling/TvAgent.java, macos/Sources/FlingKit/TVAgent.swift and desktop/tests/test_tv_helpers.py
+# (TVs with the old code are not updated otherwise; FLING_AGENT_SAME_CODE=1 signs the same code again).
+# Without the key: a trial APK with the local debug key in build/, the committed one stays as it is.
+# (Taken out first, as F-Droid does, the debug-key one goes in its place.)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 SDK="${ANDROID_HOME:-$HOME/Android/Sdk}"
@@ -24,6 +28,17 @@ ext=""; [ -f "$BT/d8.bat" ] && ext=".bat"
 exe=""; [ -f "$BT/aapt2.exe" ] && exe=".exe"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+
+out=assets/tv-agent.apk
+if [ -z "${FLING_ANDROID_KS:-}" ] || [ -z "${FLING_ANDROID_KS_PASS:-}" ]; then
+    if [ -f "$out" ]; then out=build/tv-agent-debug.apk; mkdir -p build; fi
+elif [ -f "$out" ] && [ -z "${FLING_AGENT_SAME_CODE:-}" ]; then
+    was=$("$BT/aapt2$exe" dump badging "$out" | grep -m1 -oE "versionCode='[0-9]+'" | tr -dc 0-9)
+    now=$(grep -m1 -oE 'versionCode="[0-9]+"' tvagent/AndroidManifest.xml | tr -dc 0-9)
+    if [ "$now" -le "${was:-0}" ]; then
+        echo "versionCode $now is already in $out: raise it first (see the top of this file)" >&2; exit 1
+    fi
+fi
 
 "$BT/aapt2$exe" compile -o "$tmp/res.zip" --dir tvagent/res
 "$BT/aapt2$exe" link -o "$tmp/base.apk" -I "$PLATFORM/android.jar" --manifest tvagent/AndroidManifest.xml \
@@ -41,13 +56,13 @@ if [ -n "${FLING_ANDROID_KS:-}" ] && [ -n "${FLING_ANDROID_KS_PASS:-}" ]; then
     "$BT/apksigner$ext" sign --ks "$FLING_ANDROID_KS" --ks-key-alias fling \
         --ks-pass env:FLING_ANDROID_KS_PASS --key-pass env:FLING_ANDROID_KS_PASS \
         --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
-        --out assets/tv-agent.apk "$tmp/aligned.apk"
+        --out "$out" "$tmp/aligned.apk"
     echo "signed with the FlingPort release key"
 else
     echo "WARNING: no release key given - signed with the local debug key (development only)" >&2
     "$BT/apksigner$ext" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --key-pass pass:android \
-        --ks-key-alias androiddebugkey --out assets/tv-agent.apk "$tmp/aligned.apk"
+        --ks-key-alias androiddebugkey --out "$out" "$tmp/aligned.apk"
 fi
-rm -f assets/tv-agent.apk.idsig
-"$BT/apksigner$ext" verify --print-certs assets/tv-agent.apk | grep -E "Signer #1 certificate (DN|SHA-256)" || true
-echo "assets/tv-agent.apk: $(wc -c < assets/tv-agent.apk) bytes"
+rm -f "$out.idsig"
+"$BT/apksigner$ext" verify --print-certs "$out" | grep -E "Signer #1 certificate (DN|SHA-256)" || true
+echo "$out: $(wc -c < "$out") bytes"

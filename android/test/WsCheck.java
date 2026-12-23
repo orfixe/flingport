@@ -56,6 +56,8 @@ public final class WsCheck {
                 if (b0 < 0) return;
                 for (int i = 0; i < p.length; i++) p[i] ^= m[i & 3];
                 if ((b0 & 15) == 1) heard.append(new String(p, StandardCharsets.UTF_8));
+                if (heard.indexOf("bye") >= 0) out.write(new byte[]{(byte) 0x88, 0});        // the TV ends it, the socket stays
+                if (heard.indexOf("big") >= 0) out.write(new byte[]{(byte) 0x81, 127, 0, 0, 0, 0, 0x7f, 0, 0, 0});   // "2 GB follow"
                 if ((b0 & 15) != 9) continue;
                 pings.incrementAndGet();
                 if (alive) out.write(new byte[]{(byte) 0x8a, 0});
@@ -96,6 +98,15 @@ public final class WsCheck {
             int n = tv.pings.get();
             Thread.sleep(400);
             check("and no more pings", tv.pings.get() <= n + 1);
+        }
+        for (String word : new String[]{"bye", "big"}) {
+            CountDownLatch hi3 = new CountDownLatch(1), end3 = new CountDownLatch(1);
+            try (Tv tv = new Tv(true)) {
+                Ws w = open(tv, hi3, end3);
+                check("the link is up before " + word, hi3.await(2, TimeUnit.SECONDS));
+                w.send(word);
+                check("the link ends on " + word, end3.await(2, TimeUnit.SECONDS));
+            }
         }
         System.out.println(failures == 0 ? "WsCheck: all " + checks + " checks passed" : "WsCheck: " + failures + " of " + checks + " FAILED");
         System.exit(failures == 0 ? 0 : 1);

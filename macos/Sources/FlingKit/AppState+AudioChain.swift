@@ -151,6 +151,14 @@ extension AppState {
         for c in networkHops { await behindBox.refresh(c) }
     }
 
+    /// The volume block's own loop, while somebody sees it. The panel reads the levels as it opens (`panelIsOpen`).
+    public func watchNetworkHops(every: Duration = .seconds(8)) async {
+        while !Task.isCancelled {
+            if remoteIsSeen { await refreshNetworkHops() }
+            try? await Task.sleep(for: every)
+        }
+    }
+
     /// A volume key went to the chosen Samsung: its level is read once the keys have settled.
     func samsungVolumeKeySent() {
         guard let tv = chosenSamsung else { return }

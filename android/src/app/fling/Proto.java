@@ -46,7 +46,7 @@ final class Proto {
                     case 2: {
                         long[] l = readVarint(d, i); i = (int) l[1];
                         int n = (int) l[0];
-                        if (n < 0 || i + n > d.length) throw new IOException("bad length");
+                        if (l[0] < 0 || l[0] > d.length - i) throw new IOException("bad length");
                         byte[] s = new byte[n]; System.arraycopy(d, i, s, 0, n); i += n; val = s; break;
                     }
                     default: throw new IOException("bad wire type " + wt);
@@ -99,6 +99,7 @@ final class Proto {
             r |= (long) (b & 0x7F) << shift;
             if ((b & 0x80) == 0) return r;
             shift += 7;
+            if (shift > 63) throw new IOException("varint too long");
         }
     }
 

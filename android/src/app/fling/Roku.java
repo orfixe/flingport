@@ -95,6 +95,10 @@ final class Roku extends NetTv {
         post(h, NetTvProto.rokuPlay(url, title, mime));     // the caller is off the main thread
     }
 
+    @Override public int player(String h) throws IOException {
+        return ServeRule.roku(http("GET", at(h, "/query/media-player"), null, null, null, 4000));
+    }
+
     // ------------------------------------------------------------ the TV's apps
 
     @Override void opened(String h) {

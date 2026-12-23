@@ -8,9 +8,9 @@ public final class VaultSamsungTokens: SamsungTokenStore {
     private let vault: KeyVault
     public init(_ vault: KeyVault) { self.vault = vault }
 
-    /// `key` is a MAC, or the address of a TV that didn't tell one (`SamsungTV.tokenKey`).
+    /// `key` is the address of a TV. A MAC alone (`SamsungTV.tokenKey`) doesn't say where the token would go: none.
     public func token(for key: String) -> String? {
-        TVIDs.clean("mac", key) == nil ? vault.samsungToken(mac: "", ip: key) : vault.samsungToken(mac: key, ip: "")
+        TVIDs.clean("mac", key) == nil ? vault.samsungToken(mac: "", ip: key) : nil
     }
 
     public func setToken(_ token: String, for key: String) {
@@ -20,9 +20,11 @@ public final class VaultSamsungTokens: SamsungTokenStore {
 
     public func token(for tv: SamsungTV) -> String? { vault.samsungToken(mac: tv.mac, ip: tv.ip) }
 
-    public func accepted(_ tv: SamsungTV, token: String?) {
-        if let token { vault.setSamsungToken(token, mac: tv.mac, ip: tv.ip, name: tv.name) }
-        else { vault.samsungAccepted(mac: tv.mac, ip: tv.ip, name: tv.name) }
+    public func kept(for tv: SamsungTV) -> KeptTVKey { vault.samsungKept(mac: tv.mac, ip: tv.ip) }
+
+    public func accepted(_ tv: SamsungTV, token: String?, pin: String, sent: Bool) {
+        if let token { vault.setSamsungToken(token, mac: tv.mac, ip: tv.ip, name: tv.name, pin: pin) }
+        else { vault.samsungAccepted(mac: tv.mac, ip: tv.ip, name: tv.name, pin: pin, sent: sent) }
     }
 }
 
@@ -43,6 +45,21 @@ extension NetTVHub {
         let saved = UserDefaults.standard.data(forKey: knownKey)
             .flatMap { try? JSONDecoder().decode([NetTV].self, from: $0) }
         return vault.webosKeys(known ?? saved ?? [])
+    }
+
+    /// The key kept under `id` (an LG's UPnP id or address), if it may go to `host`.
+    static func savedWebOSKey(_ id: String, host: String) -> KeptTVKey {
+        guard let vault = KeyVault.standard else { return KeptTVKey(key: savedWebOSKeys()[id]) }
+        return vault.lgKept(lg(id, host))
+    }
+
+    /// It took that key; `pin`: the certificate it showed.
+    static func savedWebOSKeyTaken(_ id: String, host: String, pin: String) { KeyVault.standard?.lgTook(lg(id, host), pin: pin) }
+
+    private static func lg(_ id: String, _ host: String) -> NetTV {
+        var tv = NetTV(kind: .webos, ip: host, name: "", model: "")
+        if id != host, !AppState.isIPv4(id) { tv.uuid = id }
+        return tv
     }
 }
 

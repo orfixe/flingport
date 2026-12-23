@@ -5,6 +5,9 @@
 **Summary (132 characters at most; the manifest's description):**
 Cast this tab to a Chromecast / Google TV and control the TV. Works with the FlingPort app (Windows, macOS, Linux).
 
+**Other languages:** name and summary come from `src/_locales/<language>/messages.json` by themselves. The Chrome
+Web Store lists only the languages it knows: az, be, hy, ka, kk, ky, uz are used by the browser, not by the store page.
+
 **Category:** Chrome: Productivity → Tools · Firefox: Photos, Music & Videos
 
 **Description:**
@@ -19,13 +22,14 @@ does the casting.
 • One click or Alt+Shift+C: the tab goes to the TV, at the position you were watching
 • YouTube plays in the TV's own YouTube app — with the audio track (dub) and the captions
   language you had on
-• Twitch VODs, Vimeo, VK Video, Rutube, Dailymotion and the thousands of sites yt-dlp knows; plain
-  video files and streams too
-• A video embedded in an article (YouTube, Vimeo, VK, Rutube, Twitch…) is cast by itself
+• Twitch VODs, VK Video, Rutube, OK.ru, TED and many other sites yt-dlp knows; plain video files
+  and streams too
+• A video embedded in an article (YouTube, VK, Rutube, Twitch…) is cast by itself
 • Right-click any link, video or page: "Cast to the TV"; selected text can be typed on the TV
 • Optional: a small "Cast to the TV?" card on YouTube video pages, with the TV to pick
 • Shortcuts for play/pause, ±30 s and volume, assigned in the browser
-• Recent casts, kept only in this browser
+• A queue: add the tab, a link or one of several videos on the page, and change the order
+• Recent casts, one list with the FlingPort app on your computer
 
 **Requires the FlingPort app** (free): https://github.com/orfixe/flingport — Windows, macOS and
 Linux. Without it the extension shows how to install it.

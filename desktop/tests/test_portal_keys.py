@@ -122,7 +122,7 @@ class PortalKeysTest(unittest.TestCase):
     def test_session_then_binding_with_the_preferred_keys(self):
         self.bind()
         reg = self.bus.method("Register")
-        self.assertEqual(reg[0][3], (PK.APP_ID, {}))
+        self.assertEqual(reg[0][3], (P.desktop_id(), {}))
         self.assertEqual(self.bus.calls[0][1], "Register")             # before any other portal call
         cs = self.bus.method("CreateSession")[0][3][0]
         self.assertTrue(cs["handle_token"] and cs["session_handle_token"])

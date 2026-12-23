@@ -28,6 +28,7 @@ import time
 import zipfile
 from urllib.parse import unquote, urlsplit
 
+import fling_conf as CF
 import fling_platform as P
 
 ROOT = os.path.join(P.DATA, "widgets")
@@ -36,7 +37,11 @@ MAX_STORE, MAX_CONFIG, MAX_CALL = 64 << 10, 64 << 10, 128 << 10
 MIN_H, MAX_H = 40, 400
 MAX_HOSTS = 32
 NAME_RE = re.compile(r"[A-Za-z0-9._-]{1,64}")
-PERMISSIONS = ("state", "keys", "volume", "launch", "climate", "climate.set", "sleep")
+PERMISSIONS = ("state", "keys", "volume", "launch", "climate", "climate.set", "sleep", "tools")
+OWN_ONLY = ("tools",)              # only for a module that comes with FlingPort, file for file (genuine)
+TOOLS = ("screenshot", "input", "settings", "optimize", "reboot", "connect")      # all that "tools" can do
+# what a new user finds in the second window, in this order (start_set)
+START_SET = ("MMM-FlingPortNow", "MMM-FlingPortKeys", "MMM-FlingPortSleep", "MMM-FlingPortTools")
 MAX_SLEEP = 600                    # minutes, as the "Sleep timer" action
 
 
@@ -227,9 +232,22 @@ class Package:
         pj = pj if isinstance(pj, dict) else {}
         own = pj.get("flingport") if isinstance(pj.get("flingport"), dict) else {}
         self.version = pj["version"][:40] if isinstance(pj.get("version"), str) else ""
-        self.permissions = clean_permissions(own.get("permissions"))
+        asked = clean_permissions(own.get("permissions"))
+        if any(p in OWN_ONLY for p in asked) and not genuine(self.name, self.files):
+            asked = [p for p in asked if p not in OWN_ONLY]
+        self.permissions = asked
         # suggestions; nothing is allowed by itself
         self.hosts = clean_hosts([*clean_hosts(own.get("hosts")), *find_hosts(self.files)])
+
+
+def genuine(name: str, files: dict[str, bytes]) -> bool:
+    """Is this the module that comes with FlingPort, every file as it is there? Its name says nothing:
+    anybody can give a package any name."""
+    src = next((p for p in bundled() if os.path.basename(p) == name), None)
+    try:
+        return src is not None and folder_digest(files) == folder_digest(_read_folder(src))
+    except (OSError, WidgetError):
+        return False
 
 
 def clean_permissions(v) -> list[str]:
@@ -467,6 +485,7 @@ class Library:
     def __init__(self, root: str | None = None):
         self.root = root or ROOT
         self.listeners: list = []                            # fn(): the list or a record changed
+        self.untouched = False                               # still start_set's list: the user has changed nothing
         self.records = self._load()
 
     @property
@@ -475,8 +494,8 @@ class Library:
 
     def _load(self) -> list[dict]:
         try:
-            with open(self._file, encoding="utf-8") as f:
-                rows = json.load(f)["widgets"]
+            data = json.loads(CF.read_held(self._file).decode("utf-8", "surrogatepass"))   # as write_json
+            rows, self.untouched = data["widgets"], data.get("start") is True
         except FileNotFoundError:
             return []
         except Exception as e:
@@ -498,7 +517,7 @@ class Library:
                 out.append(r)
         if renamed:
             try:                                             # not written: the next start does it again
-                write_json(self._file, {"v": 1, "widgets": out})
+                write_json(self._file, {"v": 1, "widgets": out, **({"start": True} if self.untouched else {})})
             except OSError as e:
                 print("widgets.json:", repr(e), flush=True)
         return out
@@ -537,6 +556,7 @@ class Library:
         return True
 
     def save(self) -> None:
+        self.untouched = False
         try:
             write_json(self._file, {"v": 1, "widgets": self.records})
         except OSError as e:
@@ -592,7 +612,12 @@ class Library:
             if not os.path.isfile(os.path.join(folder, name + ".js")):
                 return False
             new = Package(read_package(src))
-            if new.name != name or ver(new.version) <= ver(Package(_read_folder(folder)).version):
+            if new.name != name:
+                return False
+            have = _read_folder(folder)
+            # its access needs the very files of this FlingPort (genuine): an older one put back brings its own
+            own = any(p in OWN_ONLY for p in r["permissions"]) and folder_digest(have) != folder_digest(new.files)
+            if not own and ver(new.version) <= ver(Package(have).version):
                 return False
             self._put(new)
         except (OSError, WidgetError) as e:
@@ -685,11 +710,39 @@ class Library:
             pass
 
 
+def start_set(root: str | None = None) -> bool:
+    """The first mini apps, for somebody who has never had a list of them. Whoever has one keeps it,
+    an empty one too: a card taken off stays off. All or nothing: a list is written only once every
+    module is there, so a start that was cut short does it again. True: they were added."""
+    lib = Library(root)
+    if lib.records or os.path.lexists(lib._file) or os.path.lexists(lib._file + ".bad"):
+        return False
+    folders = {os.path.basename(p): p for p in bundled()}
+    out = []
+    for name in START_SET:
+        pkg, start = Package(read_package(folders[name])), bundled_start(folders[name], "en")
+        lib._put(pkg)
+        out.append(clean_record({"module": name, "config": start.get("config", {}), "height": start.get("height", 0),
+                                 "permissions": pkg.permissions, "hosts": [], "enabled": True}))
+    write_json(lib._file, {"v": 1, "widgets": out, "start": True})
+    return True
+
+
+CATALOGS = ("own.json", "catalog.json")          # FlingPort's own, then other people's
+
+
+def catalog_entries() -> list[dict]:
+    """What the catalogs say of the modules that come with FlingPort, in the catalogs' order: the order of the list."""
+    return [m for c in CATALOGS for m in load_catalog(os.path.join(assets(), "modules", c))]
+
+
 def bundled() -> list[str]:
-    """Folders of the modules that come with FlingPort."""
+    """Folders of the modules that come with FlingPort, as the catalogs order them; one they don't
+    name comes last."""
     d = os.path.join(assets(), "modules")
+    place = {m["module"]: i for i, m in enumerate(catalog_entries())}
     try:
-        return [os.path.join(d, n) for n in sorted(os.listdir(d), key=str.lower)
+        return [os.path.join(d, n) for n in sorted(os.listdir(d), key=lambda n: (place.get(n, len(place)), n.lower()))
                 if os.path.isfile(os.path.join(d, n, n + ".js"))]
     except OSError:
         return []
@@ -961,14 +1014,17 @@ class Api:
     """The calls of one widget's page. `app` does them (fling_widgetui.AppLink; a fake in tests):
          state() -> dict · look() -> {lang, theme, motion} · key(name) · volume(n) · launch(url)
          resize(height) · blocked(host) · later(fn, done)  fn() on a worker, done(value, error) here
-         sleep() -> {until: epoch ms or None, fired} · set_sleep(minutes)  0 cancels; FlingPort's one sleep timer"""
+         sleep() -> {until: epoch ms or None, fired} · set_sleep(minutes)  0 cancels; FlingPort's one sleep timer
+         tools() -> {actions, online} · tool(action, done)  done(error or None) once
+    `own`: the page's files are FlingPort's own (genuine); without it nothing of OWN_ONLY is answered."""
 
-    def __init__(self, record: dict, store: Store, app, clock=time.monotonic):
-        self.record, self.store, self.app = record, store, app
+    def __init__(self, record: dict, store: Store, app, clock=time.monotonic, own: bool = False):
+        self.record, self.store, self.app, self.own = record, store, app, own
+        self.tool_calls = Rate(2, clock)
         self.keys, self.writes, self.calls = Rate(20, clock), Rate(20, clock), Rate(200, clock)
 
     def _need(self, permission: str) -> None:
-        if permission not in self.record["permissions"]:
+        if permission not in self.record["permissions"] or permission in OWN_ONLY and not self.own:
             raise ApiError("denied")
 
     def call(self, method, args_json, reply) -> None:
@@ -985,6 +1041,9 @@ class Api:
                 raise ApiError("bad")
             if method in CLIMATE:
                 self._climate(method, args, reply)
+                return
+            if method == "tools.run":
+                self._tool(args, reply)
                 return
             fn = self._METHODS.get(method)
             if fn is None:
@@ -1050,6 +1109,27 @@ class Api:
         self.app.set_sleep(int(m))
         return sleep_data(self.app.sleep())
 
+    def _tools_get(self, a):
+        self._need("tools")
+        return tools_data(self.app.tools())
+
+    def _tool(self, a, reply):
+        """One of a fixed list, and only what this TV has now. Nothing of the page's goes to the TV."""
+        self._need("tools")
+        action = a.get("action")
+        if not isinstance(action, str) or action not in TOOLS or set(a) != {"action"}:
+            raise ApiError("bad")
+        if action not in tools_data(self.app.tools())["actions"]:
+            raise ApiError("unavailable")
+        self.tool_calls.take()
+        said = []
+
+        def done(error):
+            if not said:
+                said.append(True)
+                reply(None, "failed" if error else None)
+        self.app.tool(action, done)
+
     def _resize(self, a):
         h = a.get("height")
         if type(h) not in (int, float) or not math.isfinite(h):
@@ -1064,7 +1144,7 @@ class Api:
 
     _METHODS = {"boot": _boot, "state": _state, "key": _key, "volume": _volume, "launch": _launch,
                 "store.get": _get, "store.set": _set, "resize": _resize, "blocked": _blocked,
-                "sleep.get": _sleep_get, "sleep.set": _sleep_set}
+                "sleep.get": _sleep_get, "sleep.set": _sleep_set, "tools.get": _tools_get}
 
     def _climate(self, method, a, reply):
         self._need(CLIMATE[method])
@@ -1111,6 +1191,12 @@ def sleep_data(s) -> dict:
     return {"until": until, "fired": until is None and s.get("fired") is True}
 
 
+def tools_data(t) -> dict:
+    """What the "TV tools" card may offer on the chosen TV, and whether the TV is there to do it."""
+    t = t if isinstance(t, dict) else {}
+    return {"actions": [a for a in TOOLS if a in (t.get("actions") or ())], "online": t.get("online") is True}
+
+
 def sleep_moved(was: dict | None, now: dict) -> bool:
     """Is `now` news for a page that was told `was`? The deadline is counted from two clocks, so it
     may differ by a moment from call to call: under two seconds is the same timer."""
@@ -1123,7 +1209,13 @@ def public_state(s: dict) -> dict:
     """Only the fields of the API, whatever the app put in; no addresses."""
     tv, th = s.get("tv") or {}, s.get("theme") or {}
     v = s.get("volume")
-    return {"tv": {"name": no_address(tv.get("name")), "online": tv.get("online") is True},
+    can, more = s.get("can"), {}
+    if isinstance(can, dict):
+        more["can"] = {"keys": [k for k in KEYS if k in can.get("keys", ())], "volume": can.get("volume") is True,
+                       "launch": "page" if can.get("launch") == "page" else can.get("launch") is True}
+    if s.get("told") is True:
+        more["told"] = True
+    return {**more, "tv": {"name": no_address(tv.get("name")), "online": tv.get("online") is True},
             "app": no_address(s.get("app")), "title": no_address(s.get("title")), "playing": s.get("playing") is True,
             "volume": max(0, min(100, round(v))) if type(v) in (int, float) else None,
             "lang": "ru" if s.get("lang") == "ru" else "en",

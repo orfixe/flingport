@@ -22,7 +22,7 @@ Windows and Linux use existing libraries for Cast, Android TV Remote and ADB; th
   Direct media files are loaded into the Default Media Receiver (`CC1AD845`).
   Media status carries `idleReason` (`FINISHED`, `CANCELLED`, `INTERRUPTED`, `ERROR`), which
   tells a queue whether to move on; `SET_PLAYBACK_RATE` changes the speed.
-- **Linux** uses [catt](https://github.com/skorokithakis/catt), which also handles
+- **Windows, Linux and macOS** use [catt](https://github.com/skorokithakis/catt), which also handles
   YouTube and sites supported by yt-dlp.
 
 ## Android TV Remote v2
@@ -53,7 +53,7 @@ Windows and Linux use existing libraries for Cast, Android TV Remote and ADB; th
   TLS port without a code.
 - **Commands:** `shell` for text output (`dumpsys media_session`, `/proc/uptime`), `exec-out` for
   binary-safe output (`screencap -p`), `push`, `install`, and `forward` to a socket on the TV.
-- **Windows and Linux** run the `adb` program (below); Android and macOS have clients of their own (`Adb.java`, `ADBClient.swift`).
+- **Windows and Linux** run the `adb` program (below); macOS runs it too, on a server of its own (`ADBClient.swift`, port 15037); Android has a client of its own (`Adb.java`).
 
 ### The adb program and its server (Windows, Linux)
 
@@ -121,13 +121,14 @@ All of it runs on worker threads: four shared ones; one of its own for ADB keys,
 | LIVE | scrcpy with FlingPort's adb and server |
 | When ADB comes up | `settings` that keep the network on in standby, the HDMI-CEC profile, Fling Agent if allowed |
 
-## YouTube Lounge (Linux)
+## YouTube Lounge (Windows, Linux, Android)
 
 - **Transport:** HTTPS to YouTube's Lounge API (long-polling), not to the TV directly.
 - **Linking:** on the TV, *YouTube → Settings → Link with TV code*; the 12-digit code
   is exchanged for a screen id and a lounge token, which FlingPort stores and refreshes.
 - **Use:** live `nowPlaying` / state events (video id, position, duration) and commands
-  (play, pause, seek, next, previous). Library: [pyytlounge](https://github.com/FabioGNR/pyytlounge).
+  (play, pause, seek, next, previous). Library: [pyytlounge](https://github.com/FabioGNR/pyytlounge)
+  on Windows and Linux; Android has a client of its own (`YtLounge.java`).
 
 ## Bluetooth LE HID (Linux)
 

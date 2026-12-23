@@ -30,6 +30,8 @@ final class Look: ObservableObject {
     static let barKey = "lookColourBar"
     private var watches: [Any] = []
     private var started = false
+    /// An icon was set in this run (nil doesn't bring the file's back).
+    private var ownIcon = false
 
     /// Dark now: the theme's own word, or the Mac's for a theme that follows it.
     var dark: Bool {
@@ -95,7 +97,8 @@ final class Look: ObservableObject {
     func apply() {
         NSApp.appearance = choice.theme.dark.map { NSAppearance(named: $0 ? .darkAqua : .aqua) } ?? nil
         NSApp.windows.forEach(tint)
-        NSApp.applicationIconImage = LookArt.icon(choice.icon)
+        // the app's own file is the original icon already: drawn and set at every start it kept 20 MB
+        if choice.icon != .fling || ownIcon { ownIcon = true; NSApp.applicationIconImage = LookArt.icon(choice.icon) }
         NotificationCenter.default.post(name: Self.changed, object: nil)
     }
 
@@ -208,7 +211,7 @@ enum LookArt {
             sign(g, in: rect, colour: c.sign)
             return true
         }
-        cache[key] = img
+        if bare { cache[key] = img }           // the app's own icon is NSApp's to keep: 17 MB each once shown
         return img
     }
 
@@ -243,7 +246,7 @@ struct LookSettings: View {
     var body: some View {
         Form {
             Section {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: 4), spacing: 8) {
                     ForEach(LookSet.allCases, id: \.self) { set in
                         SetTile(set: set, chosen: look.choice.set == set) { look.set(set.choice) }
                     }
@@ -316,7 +319,9 @@ private struct SetTile: View {
                 .frame(maxWidth: .infinity, minHeight: 46)
                 .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color(nsColor: bg)))
                 .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Color.primary.opacity(0.12)))
-                Text(tr(set.title)).font(.system(size: 11.5, weight: chosen ? .semibold : .regular)).lineLimit(1).minimumScaleFactor(0.8)
+                // whole in the narrowest window too ("Sonnenuntergang")
+                Text(tr(set.title)).font(.system(size: WordSize.of(tr(set.title), size: 11.5, weight: .semibold, width: 74, least: 0.7), weight: chosen ? .semibold : .regular))
+                    .lineLimit(WordSize.lines(tr(set.title))).multilineTextAlignment(.center)
             }
             .padding(5)
             .background(RoundedRectangle(cornerRadius: 10, style: .continuous)

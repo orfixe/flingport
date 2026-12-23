@@ -29,7 +29,9 @@ public actor ClimateHub {
     private var tried: TimeInterval?                 // when the last reading ended
     private var failed = false
     private var halted = false
-    private var expected: [String: (until: TimeInterval, change: ClimateChange)] = [:]
+    private var quick = false                        // the polling loop is in its short pauses
+    private var down = false                         // the last reading: no connection, or it is starting
+    private var expected: [String: (until: TimeInterval, change: ClimateChange, mode: String?)] = [:]
     private var sending = false
     private var nextSend: TimeInterval = 0
     private var turns: [String: Int] = [:]
@@ -43,31 +45,49 @@ public actor ClimateHub {
         self.load = load
     }
 
-    private var clock: TimeInterval { ProcessInfo.processInfo.systemUptime }
+    /// Goes on while the Mac sleeps: a reading from before is old after it.
+    private var clock: TimeInterval { TimeInterval(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)) / 1e9 }
 
     private static func pause(_ seconds: TimeInterval) async throws {
-        try await Task.sleep(nanoseconds: UInt64(max(0, seconds) * 1_000_000_000))
+        try await Task.sleep(for: .seconds(max(0, seconds)))        // the same clock
     }
 
     // MARK: the panel
 
-    /// The panel is on the screen: read now and every minute until closed().
+    /// The panel is on the screen: read now and every minute until closed(). While there is no connection, or Home
+    /// Assistant is starting, sooner: 5 s, 10 s, 20 s…
     public func opened() {
         guard polling == nil else { return }
         let every = times.refresh
         polling = Task { [weak self] in
+            var soon = self?.times.retry ?? every
             while !Task.isCancelled {
-                await self?.poll()
-                do { try await Self.pause(every) } catch { return }
+                guard let down = await self?.poll() else { return }
+                do { try await Self.pause(down ? min(soon, every) : every) } catch { return }
+                soon = down ? soon * 2 : self?.times.retry ?? every
             }
         }
     }
 
-    private func poll() async { await refresh(olderThan: times.retry) }
+    /// True: no connection, worth another try soon.
+    private func poll() async -> Bool {
+        await refresh(olderThan: times.retry)
+        if !Task.isCancelled { quick = down }
+        return down
+    }
 
     public func closed() {
         polling?.cancel()
         polling = nil
+        quick = false
+    }
+
+    /// The connection was lost outside the polling loop, which may sleep for a minute yet: the short pauses begin.
+    private func hurry() {
+        guard down, !quick, polling != nil else { return }
+        closed()
+        quick = true
+        opened()
     }
 
     /// The settings have changed: forget the readings and, with the panel open, read again.
@@ -76,24 +96,31 @@ public actor ClimateHub {
         loaded = false
         failed = false
         halted = false
+        down = false
         provider = nil
         broken = nil
         tried = nil
         sources = []
         expected = [:]
         if polling != nil {
-            Task { await self.refresh(olderThan: 0) }
-        } else {
-            changed()
+            closed()
+            opened()
         }
+        changed()                                    // also when there is nothing to read any more
     }
+
+    /// The saved token was taken in the settings: after a refusal the widgets may ask again.
+    public func tokenWorks() { if halted { reload() } }
 
     // MARK: the widget API
 
     /// flingport.climate.get(). Reads only when the panel is open and the last reading is old.
     /// `allowSet`: the widget has the climate.set permission (otherwise canSet is false).
     public func get(allowSet: Bool = false) async -> ClimateSnapshot {
-        if polling != nil { await refresh(olderThan: failed ? times.retry : times.refresh) }
+        if polling != nil {
+            await refresh(olderThan: failed ? times.retry : times.refresh)
+            hurry()
+        }
         return snapshot(allowSet: allowSet)
     }
 
@@ -133,13 +160,22 @@ public actor ClimateHub {
             if e.halts {
                 fail(gen, e.code)
                 changed()
+            } else if e.code == .unreachable || e.code == .starting {
+                // the thermostat may have taken it all the same: ask, without keeping the error back
+                writes += 1
+                expected[id] = nil
+                Task {
+                    await self.refresh(olderThan: 0)
+                    self.hurry()
+                }
             }
             throw e
         }
         sent()
         writes += 1
-        if !want.isMode && gen == generation { expected[id] = (clock + times.expect, want) }
+        if gen == generation { expected[id] = want.isMode ? nil : (clock + times.expect, want, src.mode) }
         await refresh(olderThan: 0)
+        hurry()
         if case .mode(let m) = want, let now = find(id), now.mode != m {   // some report a new mode a moment later
             try? await Self.pause(times.gap)
             await refresh(olderThan: 0)
@@ -191,7 +227,7 @@ public actor ClimateHub {
             case .mode:
                 break
             }
-            if clock > e.until || over == s {
+            if clock > e.until || over == s || s.mode != e.mode {      // each mode may have a target of its own
                 expected[s.id] = nil
             } else if fits {
                 s = over
@@ -217,10 +253,11 @@ public actor ClimateHub {
         defer { reading = nil }
         do {
             let new = try await provider.read(now: Int64(Date().timeIntervalSince1970 * 1000))
-            guard gen == generation, before == writes else { return }
+            guard gen == generation, !halted, before == writes else { return }
             sources = new.map { merged($0) }
             tried = clock
             failed = new.contains { $0.error != nil }
+            down = false
         } catch {
             fail(gen, (error as? ClimateError)?.code ?? .notHA)
         }
@@ -235,10 +272,11 @@ public actor ClimateHub {
     }
 
     private func fail(_ gen: Int, _ code: ClimateError.Code) {
-        guard gen == generation else { return }
+        guard gen == generation, !halted else { return }         // a refusal stays, whatever was still under way
         tried = clock
         failed = true
         halted = ClimateError(code).halts
+        down = code == .unreachable || code == .starting
         for i in sources.indices { sources[i].error = code }
     }
 }

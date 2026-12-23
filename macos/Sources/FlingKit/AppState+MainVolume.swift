@@ -95,12 +95,18 @@ extension AppState {
     }
 
     /// − / + of a shortcut, the bridge, the extension: `one` is +1 or −1.
-    public func stepMainVolume(_ one: Int) async {
+    /// False: it certainly didn't reach the TV, or another one was chosen meanwhile.
+    @discardableResult
+    public func stepMainVolume(_ one: Int) async -> Bool {
+        let chosen = selectedDevice?.ip
         if !isSamsungSelected { await mainVolumeSettled() }         // a Samsung's keys need no level
-        guard mainIsCast else { await pressTVKey(one > 0 ? ATVKeyCode.volumeUp : ATVKeyCode.volumeDown); return }
+        guard selectedDevice?.ip == chosen else { return false }
+        guard mainIsCast else { return await pressTVKey(one > 0 ? ATVKeyCode.volumeUp : ATVKeyCode.volumeDown) }
         // from the level the TV has, never from the 50 this starts with
         if !castVolumeKnown { await refreshStatus() }
-        if castVolumeKnown { setVolume(volume + 2 * one) }
+        guard castVolumeKnown, selectedDevice?.ip == chosen else { return false }
+        setVolume(volume + 2 * one)
+        return true
     }
 
     /// Reads the level of what is behind the box (not more often than `BehindBoxVolume` allows).

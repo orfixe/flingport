@@ -10,7 +10,7 @@ const STALE_MS = 3 * 60 * 1000;          // FlingPort reads every minute: three 
 
 // What the user can do about an error; anything unknown is worth another try
 const FIX_IN_SETTINGS = ["address", "insecure", "tls", "redirect", "not_ha", "auth", "blocked", "locked", "missing", "shortcut", "output"];
-const FIX_BY_RETRY = ["unreachable", "busy", "unavailable", "refused", "invalid"];
+const FIX_BY_RETRY = ["unreachable", "starting", "busy", "unavailable", "refused", "invalid"];
 const CODES = [...FIX_IN_SETTINGS, ...FIX_BY_RETRY];
 const fixOf = (code) => (FIX_IN_SETTINGS.includes(code) ? "settings" : "retry");
 
@@ -19,6 +19,18 @@ function codeOf (error) {
 	const words = String((error && error.message) || error).split(/[^a-z_]+/);
 	return CODES.find((c) => words.includes(c)) || "";
 }
+
+/** The text of a source's error: a sensor is not called a thermostat. Without `kind` (an older
+ *  FlingPort, the Mac) every source is a thermostat. */
+function errorKey (source) {
+	const code = CODES.includes(source.error) ? source.error : "unreachable";
+	const own = source.kind === "sensor" && ["unreachable", "missing", "unavailable"].includes(code);
+	return `ERROR_${own ? "SENSOR_" : ""}${code.toUpperCase()}`;
+}
+
+/** What the card has to show: "now" (the room's temperature, the large number), "goal" (no reading,
+ *  so the target is the large one) or "" (neither: only the humidity, or nothing). */
+const leading = (source) => (source.current !== null ? "now" : source.target !== null || source.low !== null ? "goal" : "");
 
 const round = (v) => Math.round(v * 100) / 100;
 
@@ -58,7 +70,16 @@ class Changes {
 		this.pending = new Map();                 // "id|kind" -> {id, change, timer, busy, dirty}
 	}
 
+	/** `change` replaces the waiting one of its kind. A new mode also drops a target still waiting: it
+	 *  was meant for the old mode, and would reach the thermostat after the new one is on. */
 	push (id, change) {
+		const temp = this.pending.get(`${id}|temp`);
+		if ("mode" in change && temp) {
+			clearTimeout(temp.timer);
+			temp.timer = null;
+			temp.dirty = false;
+			if (!temp.busy) this.pending.delete(`${id}|temp`);
+		}
 		const key = `${id}|${"mode" in change ? "mode" : "temp"}`;
 		const p = this.pending.get(key) || { id, busy: false };
 		p.change = change;
@@ -66,6 +87,15 @@ class Changes {
 		this.pending.set(key, p);
 		clearTimeout(p.timer);
 		p.timer = setTimeout(() => this.#go(key, p), "mode" in change ? 0 : this.delay);
+	}
+
+	/** Send what waits now: the card is about to be hidden. */
+	flush () {
+		for (const [key, p] of this.pending) {
+			if (!p.timer) continue;
+			clearTimeout(p.timer);
+			this.#go(key, p);
+		}
 	}
 
 	async #go (key, p) {
@@ -100,7 +130,7 @@ class Changes {
 	}
 }
 
-const api = { STALE_MS, CODES, fixOf, codeOf, nudge, stepChange, convert, isStale, Changes };
+const api = { STALE_MS, CODES, fixOf, codeOf, errorKey, leading, nudge, stepChange, convert, isStale, Changes };
 if (typeof module === "object" && module.exports) module.exports = api;
 else root.FlingPortClimate = api;
 })(globalThis);

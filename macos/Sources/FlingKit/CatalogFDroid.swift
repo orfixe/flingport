@@ -117,7 +117,7 @@ public enum FDroidIndex {
         else { throw bad }
         let sec = manifestSections(String(decoding: mf, as: UTF8.self)).first { $0["Name"] == "entry.json" } ?? [:]
         guard sec["SHA-256-Digest"] == b64(entry),
-              let obj = try? JSONSerialization.jsonObject(with: entry) as? [String: Any] else { throw bad }
+              let obj = try? SafeJSON.object(with: entry) as? [String: Any] else { throw bad }
         return obj
     }
 
@@ -148,7 +148,7 @@ public enum FDroidIndex {
             }
         }
         guard let s = start, let end = matchingBrace(d, s, limit: 64 << 20),
-              let obj = try? JSONSerialization.jsonObject(with: d.sub(s, end + 1)) as? [String: Any],
+              let obj = try? SafeJSON.object(with: d.sub(s, end + 1)) as? [String: Any],
               obj["versions"] is [String: Any] else { throw missing }
         return obj
     }

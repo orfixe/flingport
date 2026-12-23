@@ -1,0 +1,369 @@
+{
+  "locale": {
+    "message": "kk"
+  },
+  "extName": {
+    "message": "FlingPort — теледидарға жіберу"
+  },
+  "extDesc": {
+    "message": "Қойындыны Chromecast / Google TV құрылғысына жіберіп, теледидарды басқарады. FlingPort қолданбасы қажет (Windows, macOS, Linux)."
+  },
+  "cmdCastTab": {
+    "message": "Осы қойындыны теледидарға жіберу"
+  },
+  "menuCastLink": {
+    "message": "Осы сілтемені жіберу"
+  },
+  "menuCastMedia": {
+    "message": "Осы бейнені жіберу"
+  },
+  "menuCastPage": {
+    "message": "Осы бетті жіберу"
+  },
+  "notWebPage": {
+    "message": "Веб-бет емес"
+  },
+  "offlineTitle": {
+    "message": "FlingPort қолданбасы іске қосылмаған"
+  },
+  "offlineBody": {
+    "message": "Бұл кеңейтім FlingPort қолданбасымен жұмыс істейді. Осы компьютерде FlingPort-ты іске қосыңыз, ол өзі қосылады."
+  },
+  "offlineGuide": {
+    "message": "FlingPort-ты қалай орнатуға болады →"
+  },
+  "retry": {
+    "message": "Қайталау"
+  },
+  "back30": {
+    "message": "30 с артқа"
+  },
+  "fwd30": {
+    "message": "30 с алға"
+  },
+  "playPause": {
+    "message": "Ойнату / Кідірту (Бос орын)"
+  },
+  "stop": {
+    "message": "Трансляцияны тоқтату"
+  },
+  "playing": {
+    "message": "Ойнатылуда"
+  },
+  "castTab": {
+    "message": "Осы қойындыны жіберу"
+  },
+  "castTabInstead": {
+    "message": "Орнына осы қойындыны жіберу"
+  },
+  "casting": {
+    "message": "Трансляция жүріп жатыр…"
+  },
+  "resumeAt": {
+    "message": "Теледидарда $1 бастап жалғастыру"
+  },
+  "openVideoPage": {
+    "message": "Осы браузерде веб-бетті ашып, қайталап көріңіз."
+  },
+  "needCatt": {
+    "message": "FlingPort үшін catt қажет — FlingPort панелін ашыңыз."
+  },
+  "pairHint": {
+    "message": "Алдымен теледидарды FlingPort-та жұптаңыз."
+  },
+  "openPanel": {
+    "message": "FlingPort панелін ашу"
+  },
+  "settings": {
+    "message": "Параметрлер"
+  },
+  "searching": {
+    "message": "Құрылғылар ізделуде…"
+  },
+  "noDevice": {
+    "message": "Құрылғы табылмады"
+  },
+  "rescan": {
+    "message": "Қайта іздеу"
+  },
+  "optionsTitle": {
+    "message": "FlingPort кеңейтімінің параметрлері"
+  },
+  "optShareTabs": {
+    "message": "FlingPort қай қойынды ашық екенін көрсін"
+  },
+  "optShareTabsHint": {
+    "message": "Сонда панельдегі «Осы қойындыны жіберу» және жүйелік пернелер тіркесімі осы браузермен жұмыс істейді. Мекенжай тек осы компьютердегі FlingPort қолданбасына (127.0.0.1) барады, интернетке ешқашан шықпайды. Жеке терезелердегі қойындылар ешқашан берілмейді."
+  },
+  "optPause": {
+    "message": "Жібергеннен кейін бейнені осында кідірту"
+  },
+  "optPauseHint": {
+    "message": "Дыбыс екі рет ойналмауы үшін."
+  },
+  "optPort": {
+    "message": "FlingPort қолданбасының порты"
+  },
+  "optPortHint": {
+    "message": "47613 қалсын: бұл портты басқа бағдарлама алып тұрса, FlingPort келесі босын алады, ал кеңейтім оны табады. Басқа нөмір fling.json файлында bridge_port берілген болса ғана керек."
+  },
+  "optConnected": {
+    "message": "FlingPort $1 ($2) қосылған · Теледидар: $3"
+  },
+  "credit": {
+    "message": "FlingPort — Fling бағдарламасының порты (Damion Rashford, Tatiana)."
+  },
+  "optNotify": {
+    "message": "Бейне ауысқанда хабарлау"
+  },
+  "optNotifyHint": {
+    "message": "FlingPort қолданбасынан жаңа атауы бар хабарландыру. Бұл FlingPort панеліндегі «Бейне ауысқанда хабарлау» ауыстырғышымен бірдей."
+  },
+  "cmdCastNow": {
+    "message": "Осы қойындыны ағымдағы сәттен жіберу"
+  },
+  "cmdPlayPause": {
+    "message": "Теледидарда ойнату / кідірту"
+  },
+  "cmdSeekBack": {
+    "message": "30 с артқа"
+  },
+  "cmdSeekForward": {
+    "message": "30 с алға"
+  },
+  "cmdVolUp": {
+    "message": "Теледидар дыбысын көтеру"
+  },
+  "cmdVolDown": {
+    "message": "Теледидар дыбысын азайту"
+  },
+  "menuCastAudio": {
+    "message": "Осы аудионы жіберу"
+  },
+  "menuCastFromHere": {
+    "message": "Осы сәттен бастап жіберу"
+  },
+  "menuTypeOnTv": {
+    "message": "Теледидарда «%s» деп теру"
+  },
+  "seekHint": {
+    "message": "Осы жерге өту үшін басыңыз"
+  },
+  "prevVideo": {
+    "message": "Алдыңғы бейне (P)"
+  },
+  "nextVideo": {
+    "message": "Келесі бейне (N)"
+  },
+  "castFromStart": {
+    "message": "Басынан бастап жіберу"
+  },
+  "castFrom": {
+    "message": "Осы қойындыны $1 бастап жіберу"
+  },
+  "recent": {
+    "message": "Соңғылар"
+  },
+  "clear": {
+    "message": "Тазалау"
+  },
+  "optCasting": {
+    "message": "Трансляция"
+  },
+  "optPrivacy": {
+    "message": "Құпиялық"
+  },
+  "optShortcuts": {
+    "message": "Пернелер тіркесімдері"
+  },
+  "optConnection": {
+    "message": "Қосылым"
+  },
+  "optEditShortcuts": {
+    "message": "Тіркесімдерді өзгерту…"
+  },
+  "optNoShortcut": {
+    "message": "орнатылмаған"
+  },
+  "optShortcutsFirefox": {
+    "message": "about:addons бетін ашып, тісті доңғалақты басыңыз да, «Кеңейтулердің пернетақта жарлықтарын басқару» тармағын таңдаңыз."
+  },
+  "optShortcutsManual": {
+    "message": "Браузердің кеңейтімдер бетін ашып, «Пернелер тіркесімдері» бөлімін табыңыз."
+  },
+  "optCheck": {
+    "message": "Сақтап, тексеру"
+  },
+  "optPortBad": {
+    "message": "1024 пен 65535 арасындағы санды енгізіңіз."
+  },
+  "optRecent": {
+    "message": "Соңғы жіберілгендерді есте сақтау"
+  },
+  "optRecentHint": {
+    "message": "Олар браузердегі FlingPort түймесінің астында, FlingPort-тың өзі осы компьютерден жібергендерімен бірге көрінеді. Өшірулі болса, осы браузерден жіберілгендер есте сақталмайды. Жеке терезелерден ештеңе сақталмайды. «Қазір тазалау» FlingPort тізімін де тазалайды."
+  },
+  "clearRecent": {
+    "message": "Қазір тазалау"
+  },
+  "clearSure": {
+    "message": "Тазалау үшін қайта басыңыз"
+  },
+  "cleared": {
+    "message": "Тазаланды"
+  },
+  "optExtId": {
+    "message": "Кеңейтім идентификаторы (fling.json файлындағы bridge_extension_ids үшін):"
+  },
+  "ytTo": {
+    "message": "Құрылғы:"
+  },
+  "ytCast": {
+    "message": "Теледидарға жіберу"
+  },
+  "ytLater": {
+    "message": "Қазір емес"
+  },
+  "ytNever": {
+    "message": "Енді сұрамау"
+  },
+  "ytOffer": {
+    "message": "YouTube бейнелерін теледидарға жіберуді ұсыну"
+  },
+  "ytOfferOn": {
+    "message": "Қосу"
+  },
+  "optAskYoutube": {
+    "message": "YouTube бейнелерін теледидарға жіберуді ұсыну"
+  },
+  "optAskYoutubeHint": {
+    "message": "YouTube бейне беттерінде құрылғыны таңдауға болатын шағын «Теледидарға жіберілсін бе?» картасы шығады. youtube.com сайтына рұқсат керек — браузер бір рет сұрайды; бет мекенжайлары тек осы компьютердегі FlingPort-қа барады."
+  },
+  "pickTv": {
+    "message": "Теледидар таңдалмаған — жоғарыдан таңдаңыз."
+  },
+  "embeddedVideo": {
+    "message": "Осы беттегі $HOST$ бейнесі",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "noTvHint": {
+    "message": "Теледидар әзірге табылмады — оның қосулы және сол желіде екенін тексеріп, «Қайта іздеу» түймесін басыңыз."
+  },
+  "volumeAria": {
+    "message": "Дыбыс деңгейі"
+  },
+  "deviceAria": {
+    "message": "ТД"
+  },
+  "queueAdd": {
+    "message": "Кезекке қосу"
+  },
+  "queue": {
+    "message": "Кезек"
+  },
+  "queuePlay": {
+    "message": "Кезекті ойнату"
+  },
+  "queueNow": {
+    "message": "Қазір"
+  },
+  "queueMore": {
+    "message": "…және тағы $1"
+  },
+  "queueUp": {
+    "message": "Жоғары"
+  },
+  "queueDown": {
+    "message": "Төмен"
+  },
+  "queueRemove": {
+    "message": "Кезектен алып тастау"
+  },
+  "queueItemPlay": {
+    "message": "Қазір ойнату"
+  },
+  "menuQueuePage": {
+    "message": "Осы бетті кезекке қосу"
+  },
+  "menuQueueLink": {
+    "message": "Осы сілтемені кезекке қосу"
+  },
+  "menuQueueMedia": {
+    "message": "Осы бейнені не аудионы кезекке қосу"
+  },
+  "videosHere": {
+    "message": "Осы беттегі бейнелер"
+  },
+  "videoNo": {
+    "message": "Бейне $1"
+  },
+  "fileOnPc": {
+    "message": "Осы компьютердегі файл"
+  },
+  "busyTitle": {
+    "message": "FlingPort жауап бермей тұр"
+  },
+  "busyBody": {
+    "message": "Ол осы компьютерде іске қосулы, бірақ бос емес. Сәл күтіңіз. Өтпесе, FlingPort-ты қайта іске қосыңыз."
+  },
+  "tvSilent": {
+    "message": "«$NAME$» жауап бермей тұр.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "tvSilentShort": {
+    "message": "жауап бермей тұр"
+  },
+  "why_no_network": {
+    "message": "Бұл компьютер үй желісінде емес. Wi-Fi-ды қосыңыз немесе кабельді жалғаңыз."
+  },
+  "why_other_network": {
+    "message": "Теледидар басқа желіде сияқты. Компьютер мен теледидарды бір роутерге қосыңыз."
+  },
+  "why_vpn": {
+    "message": "Үй желісін VPN басып алып тұр. Онда жергілікті желіге кіруге рұқсат беріңіз немесе оны өшіріңіз."
+  },
+  "why_vpn_or_off": {
+    "message": "Теледидар өшірулі немесе оған VPN кедергі жасап тұр. Теледидарды тексеріп, VPN-де жергілікті желіге кіруге рұқсат беріңіз."
+  },
+  "why_off": {
+    "message": "Компьютердің желісі дұрыс. Теледидар өшірулі немесе желіден ажыраған болуы мүмкін."
+  },
+  "needNewApp": {
+    "message": "Бұл FlingPort кеңейтімнен ескірек. Кезек пен ортақ соңғылар тізімі болуы үшін FlingPort-ты жаңартыңыз."
+  },
+  "needNewExt": {
+    "message": "Кеңейтім FlingPort-тан ескірек. Оны қайта іске қосыңыз; бұл жол қалса, оны браузерде жаңартыңыз."
+  },
+  "restartExt": {
+    "message": "Қайта іске қосу"
+  },
+  "errQueueFull": {
+    "message": "Кезек толы."
+  },
+  "errGone": {
+    "message": "Тізім жаңа ғана өзгерді. Қайталап көріңіз."
+  },
+  "errNoQueue": {
+    "message": "Бұл теледидар кезекті ойната алмайды."
+  },
+  "errNotAllowed": {
+    "message": "FlingPort компьютер экранында осы кеңейтімге рұқсат беру-бермеуді сұрап тұр. Сонда «Рұқсат ету» түймесін басыңыз."
+  },
+  "notAllowedTitle": {
+    "message": "Осы кеңейтімге рұқсат беріңіз"
+  },
+  "noTv": {
+    "message": "Теледидар таңдалмаған"
+  },
+  "ytAsk": {
+    "message": "Теледидарға жіберілсін бе?"
+  }
+}

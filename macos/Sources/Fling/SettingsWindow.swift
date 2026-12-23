@@ -141,7 +141,7 @@ private struct GeneralSettings: View {
                         Note(ClimateText.intro)
                     }
                     Spacer()
-                    Button(tr("Set up climate…")) { ClimateWindow.show() }
+                    Button(tr("Set up climate…")) { ClimateWindow.show() }.fixedSize()
                 }
             }
             Section {
@@ -190,12 +190,14 @@ private struct CastingSettings: View {
                 } else if let listening = port.bridgePort {
                     Note(String(format: tr("Listening on 127.0.0.1:%d — this Mac only."), Int(listening)))
                 }
+                Button(tr("Ask about extensions again")) { port.askExtensionsAgain() }
+                    .disabled(!port.extensionsAnswered)
             }
             Section(tr("Install the extension")) {
                 Note("Chrome, Edge, Brave, Opera, Vivaldi: open the browser's extensions page, turn on Developer mode, press Load unpacked and choose the “chrome” folder.")
                 Note("Firefox: about:debugging → This Firefox → Load Temporary Add-on… → manifest.json in the “firefox” folder (until Firefox restarts).")
                 Note("Safari: build it with extension/safari/build-safari.sh on a Mac with Xcode.")
-                HStack {
+                FlowRow {
                     Button(tr("Show extension folder")) { ExtensionFiles.reveal() }
                         .disabled(ExtensionFiles.folder == nil)
                     Button(tr("Open Chrome extensions")) { ExtensionFiles.openPage("Google Chrome", "chrome://extensions") }
@@ -242,13 +244,17 @@ enum ExtensionFiles {
         return u
     }
 
+    static var copy: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/Fling Port/extension")
+    }
+
     /// The browser can't load from inside an app bundle that updates replace, so the
     /// folders are copied to ~/Library/Application Support/Fling Port/extension first.
     static func reveal() {
         guard let src = folder else { return }
         let fm = FileManager.default
-        let dest = fm.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/Fling Port/extension")
+        let dest = copy
         try? fm.removeItem(at: dest)
         try? fm.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
         do { try fm.copyItem(at: src, to: dest) } catch { NSWorkspace.shared.activateFileViewerSelecting([src]); return }

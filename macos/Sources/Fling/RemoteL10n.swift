@@ -7,6 +7,7 @@ import Foundation
 /// phrases as desktop/fling_remote.py. Looked up by `tr()` after the main table.
 enum RemoteRU {
     static let exact: [String: String] = [
+        "{n} min": "{n} мин", "{n} s": "{n} с",
         // modes
         "Arrows": "Стрелки", "Touchpad": "Тачпад", "Numbers": "Цифры", "Media": "Медиа",
         "Remote: arrows, touchpad, number keys or media keys": "Пульт: стрелки, тачпад, цифры или медиаклавиши",
@@ -52,6 +53,7 @@ enum RemoteRU {
         "Sleep timer": "Таймер сна", "Cancel the timer": "Отменить таймер",
         "The TV turns off in ": "ТВ выключится через ",
         "Sleep timer cancelled: another TV was selected.": "Таймер сна отменён: выбран другой ТВ.",
+        "Sleep timer cancelled: the computer was asleep.": "Таймер сна отменён: компьютер спал.",
         "Can't turn the TV off: the remote isn't paired with it.": "Не могу выключить ТВ: пульт не связан с ним.",
         // scenes
         "Scenes": "Сцены", "No scenes yet": "Сцен пока нет", "New scene…": "Новая сцена…", "Edit": "Изменить",
@@ -95,8 +97,6 @@ enum RemoteRU {
     }
 
     static let patterns: [(NSRegularExpression, String)] = [
-        (#"^(\d+) min$"#, "$1 мин"),
-        (#"^(\d+) s$"#, "$1 с"),
         (#"^The TV didn't open (.+)\.$"#, "ТВ не открыл $1."),         // a tile (FavoriteApps.didntOpen)
         (#"^Scene “(.+)”: the TV doesn't report its volume — step skipped\.$"#,
          "Сцена «$1»: ТВ не сообщает громкость — шаг пропущен."),

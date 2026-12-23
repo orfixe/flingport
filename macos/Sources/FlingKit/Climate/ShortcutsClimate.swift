@@ -51,7 +51,7 @@ public final class ShortcutsClimate: ClimateProvider, @unchecked Sendable {
 
     private var id: String { ClimateProto.sourceID(readName, kind: "shortcut") }
 
-    public func blank() -> [ClimateSource] { [ClimateSource(id: id, name: "")] }
+    public func blank() -> [ClimateSource] { [ClimateSource(id: id, name: "", kind: setName.isEmpty ? .sensor : .thermostat)] }
 
     public func read(now: Int64) async throws -> [ClimateSource] {
         let r = try await run(["run", readName])
@@ -146,7 +146,7 @@ public final class ShortcutsClimate: ClimateProvider, @unchecked Sendable {
     static func parse(_ output: String, id: String, unit fallback: String, canSet: Bool, now: Int64) throws -> ClimateSource {
         let text = output.trimmingCharacters(in: .whitespacesAndNewlines)
         guard text.utf8.count <= 65_536 else { throw ClimateError(.output) }
-        var s = ClimateSource(id: id, name: "")
+        var s = ClimateSource(id: id, name: "", kind: .sensor)
         s.readAt = now
         if !text.hasPrefix("{") {
             let all = numbers(text)
@@ -156,7 +156,7 @@ public final class ShortcutsClimate: ClimateProvider, @unchecked Sendable {
             s.humidity = all.first(where: { $0.unit == "%" })?.value
             return s
         }
-        guard let d = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any] else { throw ClimateError(.output) }
+        guard let d = (try? SafeJSON.object(with: Data(text.utf8))) as? [String: Any] else { throw ClimateError(.output) }
         func number(_ key: String) -> Reading? {
             if let t = d[key] as? String { return numbers(t).first }
             return ClimateProto.num(d[key]).map { Reading(value: $0, unit: "") }
@@ -172,6 +172,7 @@ public final class ShortcutsClimate: ClimateProvider, @unchecked Sendable {
         s.current = degrees("current")
         s.humidity = number("humidity")?.value
         s.target = degrees("target")
+        if s.target != nil { s.kind = .thermostat }
         let mode = (d["mode"] as? String ?? "").lowercased()
         s.mode = mode.isEmpty ? nil : String(mode.prefix(40))
         let (lo, hi) = ClimateProto.limits(degrees("min"), degrees("max"), unit)

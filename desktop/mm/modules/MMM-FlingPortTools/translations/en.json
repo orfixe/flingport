@@ -1,0 +1,15 @@
+{
+  "ONLY": "This mini app works in FlingPort.",
+  "SCREENSHOT": "Screenshot",
+  "INPUT": "Input",
+  "SETTINGS": "Settings",
+  "OPTIMIZE": "Optimise",
+  "REBOOT": "Reboot",
+  "CONNECT": "Connect ADB",
+  "WHY_CONNECT": "Screenshots, optimising and rebooting work through debugging (ADB).",
+  "SURE": "Reboot the TV?",
+  "SURE_MORE": "It goes dark for about a minute, and whatever is playing stops.",
+  "CANCEL": "Cancel",
+  "REBOOTING": "TV is rebooting…",
+  "FAILED": "That didn't reach the TV. Press again."
+}

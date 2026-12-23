@@ -13,7 +13,7 @@ public struct KeyBundle: Equatable, Sendable {
     public init(adb: [Data] = [], tvs: [VaultTV] = []) { self.adb = adb; self.tvs = tvs }
 
     public init(json: Data) throws {
-        guard let root = (try? JSONSerialization.jsonObject(with: json)) as? [String: Any] else {
+        guard let root = (try? SafeJSON.object(with: json)) as? [String: Any] else {
             throw KeyFile.Failure.notAKeyFile
         }
         for item in root["adb"] as? [Any] ?? [] {
@@ -42,6 +42,7 @@ public struct KeyBundle: Equatable, Sendable {
         }
         tv.samsung = text((o["samsung"] as? [String: Any])?["token"], 1000)
         tv.lg = text((o["lg"] as? [String: Any])?["client_key"], 1000)
+        tv.home = home(o["at"])
         guard !tv.ids.isEmpty || !tv.addresses.isEmpty, tv.holdsSomething else { return nil }
         return tv
     }
@@ -57,7 +58,23 @@ public struct KeyBundle: Equatable, Sendable {
         }
         if let t = tv.samsung { o["samsung"] = ["token": t] }
         if let k = tv.lg { o["lg"] = ["client_key": k] }
+        if let home = tv.home, !home.isEmpty { o["at"] = home.mapValues { $0.map { ["ip": $0.ip, "pin": $0.pin] } } }
         return o
+    }
+
+    /// Where the keys may be sent, only what is known here (desktop fling_tvtrust.clean).
+    static func home(_ raw: Any?) -> [String: [VaultTV.Home]]? {
+        guard let raw = raw as? [String: Any] else { return nil }
+        var out: [String: [VaultTV.Home]] = [:]
+        for s in [VaultTV.Secret.samsung, .lg] {
+            guard let rows = raw[s.rawValue] as? [Any] else { continue }
+            out[s.rawValue] = rows.prefix(2).compactMap { row in
+                guard let r = row as? [String: Any], let ip = r["ip"] as? String, (1...64).contains(ip.count),
+                      let pin = r["pin"] as? String, pin.isEmpty || TVPin.isOne(pin) else { return nil }
+                return VaultTV.Home(ip: ip, pin: pin)
+            }
+        }
+        return out.isEmpty ? nil : out
     }
 
     private static func data(_ v: Any?) -> Data? { (v as? String).flatMap { Data(base64Encoded: $0) } }

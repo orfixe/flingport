@@ -78,8 +78,14 @@ public final class WidgetBridge {
     private var all = WidgetRate(100), keys = WidgetRate(20), volumes = WidgetRate(10)
     private var launches = WidgetRate(2, per: 2), writes = WidgetRate(20), sets = WidgetRate(10)
 
-    /// The page is on screen. Closed panel: every call is refused.
-    public var active = false
+    /// The page is on screen. Closed panel: every call is refused, except a tap that was still on its way (`closing`).
+    public var active = false { didSet { if active { lastTaps = nil } } }
+    private var lastTaps: TimeInterval?
+    /// The panel closes: for a moment the page may still send the thermostat what was tapped just before.
+    func closing() {
+        if active { lastTaps = clock() + 1 }
+        active = false
+    }
     var onResize: ((Int) -> Void)?
     /// A host the page tried to reach and may not.
     var onBlocked: ((String) -> Void)?
@@ -101,7 +107,7 @@ public final class WidgetBridge {
 
     /// `args`: JSON text.
     public func call(_ method: String, _ args: String) async -> Reply {
-        guard active else { return .error(Refusal.paused) }
+        guard active || (method == "climate.set" && lastTaps.map { clock() < $0 } == true) else { return .error(Refusal.paused) }
         guard all.allow(at: clock()) else { return .error(Refusal.busy) }
         guard let need = Self.methods[method] else { return .error(Refusal.method) }
         if case .permission(let p) = need, !has(p) { return .error(Refusal.permission) }

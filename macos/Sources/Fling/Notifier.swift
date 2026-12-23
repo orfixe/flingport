@@ -29,7 +29,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     }
 
     private func post(title: String, body: String, picture: TrackNotice.Picture?) {
-        guard let center else { NSLog("FlingPort: %@ — %@", title, body); return }
+        guard let center else { return }
         center.delegate = self
         let send: () -> Void = {
             Task { @MainActor in

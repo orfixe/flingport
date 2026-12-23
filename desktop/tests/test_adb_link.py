@@ -401,6 +401,36 @@ class Window(WithAdb):
 
 
 class Slept(Base):
+    def test_linux_clock_stopped_during_sleep(self):
+        s = self.state()
+        s._wall, s._online_at = 1000, 1000
+        s.bg = mock.Mock()
+        clock = types.SimpleNamespace(monotonic=lambda: 1001, time=lambda: 4600)
+        with mock.patch.object(A, "time", clock):
+            CHECK_ONLINE(s)
+        s.bg.assert_called_once()
+
+    def test_old_probe_cannot_restore_a_session_after_sleep(self):
+        for timer_first in (True, False):
+            with self.subTest(timer_first=timer_first):
+                s = self.state()
+                pending = []
+                s.bg = lambda work, done: pending.append(done)
+                s.check_online = lambda force=False: CHECK_ONLINE(s, force)
+                wall = [1000]
+                clock = types.SimpleNamespace(monotonic=lambda: 1000, time=lambda: wall[0])
+                with mock.patch.object(A, "time", clock):
+                    CHECK_ONLINE(s, force=True)
+                    wall[0] += 3600
+                    if timer_first:
+                        CHECK_ONLINE(s)
+                    pending.pop()({IP: (True, (6466,))}, None)
+                    self.assertNotIn(IP, s.caps)
+                    self.assertEqual(len(pending), 1)
+                    self.assertTrue(s._online_busy)
+                    pending.pop()({}, None)
+                    self.assertFalse(s._online_busy)
+
     def test_a_computer_that_slept_does_not_blame_the_tv(self):
         s = self.state()
         s.bg = lambda fn, done=None: done(fn(), None)

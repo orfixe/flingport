@@ -49,11 +49,15 @@ public final class AppState: ObservableObject {
     /// Opening it brings the remote session up, so the TV can say a field opened before any key.
     @Published public var panelIsOpen = false {
         didSet {
-            if panelIsOpen, !oldValue { waitForVolumes(); readMainVolume() }
+            if panelIsOpen, !oldValue { waitForVolumes(); readMainVolume(); netTV?.readMediaNow() }
             guard panelIsOpen, !oldValue, tvPaired, usesATVSession else { return }
             Task { await connectTV() }
         }
     }
+    /// Port: the remote's own window (PinnedRemote) is on screen; set by the app.
+    public var remoteIsPinned: @MainActor () -> Bool = { false }
+    /// Somebody can see the remote. A closed panel keeps its views, and what they poll went on for nobody.
+    var remoteIsSeen: Bool { panelIsOpen || remoteIsPinned() }
     /// Port: when a power press last went to each TV (PowerKey).
     public let powerPresses = PowerPresses()
     /// Set by the app (ADBGlue): a one-way key (SLEEP 223 / WAKEUP 224) over ADB, which the TV
@@ -134,9 +138,15 @@ public final class AppState: ObservableObject {
     @Published public private(set) var tvOnline: [String: Bool] = [:]
     /// Port: counts finished reachability checks, one step per check (TVLinkWatch).
     @Published public private(set) var onlineChecks = 0
+    /// Port: why the chosen TV is silent (TVSilence.swift; `silence(of:)`), by its address.
+    @Published var silentWhy: [String: TVSilence] = [:]
+    var askingAllowed = false
+    /// The Mac's own network, and macOS' leave to use it (the tests' to change).
+    var silenceOf: (String) -> TVSilence? = { TVSilence.why($0) }
+    var networkDenied: @Sendable (String) async -> Bool = { await LocalNet.denied($0) }
     /// Port: does the device have the Android TV remote (port 6466)? Asked once per address when
     /// it is chosen; a Chromecast or a speaker isn't offered pairing (PairOffer).
-    @Published public private(set) var hasRemotePort: [String: Bool] = [:]
+    @Published public internal(set) var hasRemotePort: [String: Bool] = [:]
     private var remotePort: [String: RemotePortGuess] = [:]
     private var remoteKnocks: Set<String> = []
     /// Port: the last check's own answer per TV, before the two-in-a-row rule (TVLinkWatch,
@@ -146,13 +156,15 @@ public final class AppState: ObservableObject {
     /// Port: another known TV that answers while the chosen one is offline.
     @Published public private(set) var suggestedDevice: DeviceInfo?
     private var switchAdvisor = SwitchAdvisor()
-    private var lastOnlineCheck: Date?
+    var lastOnlineCheck: Date?
     /// Port: the ADB port that last worked for a TV; the online check knocks on it too.
     var adbPorts: ADBPortStore = UserDefaultsADBPortStore()
     private var checkingOnline = false
     /// Port: do failed checks count now? Not around the Mac's own sleep or without its network.
     var checkGate = CheckGate()
     var lookTask: Task<Void, Never>?
+    /// The remote's link is from before the Mac slept or lost its network (`remoteBack`).
+    var staleLink = false
     /// The check itself (the tests' to change: a VPN on the Mac may answer for any address).
     var reach: @Sendable (String, [UInt16]) async -> Bool = { await TVReachability.isReachable(host: $0, ports: $1) }
     static let lookAfter: [Duration] = [.seconds(2), .seconds(4), .seconds(8)]
@@ -189,6 +201,8 @@ public final class AppState: ObservableObject {
     /// Port: called with the tab's URL after "Cast this tab" / ⌃⌥⌘C cast a tab read over
     /// AppleScript (PortServices: the YouTube audio track the extension reported for it).
     public var onTabCast: (@MainActor (String) -> Void)?
+    /// Port: Stop casting was pressed: the file queue waits, no next photo or film comes by itself.
+    public var onStopCast: (@MainActor () -> Void)?
     /// Port: LIVE (scrcpy) — the app sets this so leaving a TV stops the old picture (Windows
     /// restarts LiveWindow; without this the Mac kept streaming the previous IP).
     public var onLeaveTV: (@MainActor () -> Void)?
@@ -425,7 +439,10 @@ public final class AppState: ObservableObject {
         deviceMemory?.save(selected: device, known: devices)
         samsungSelectionChanged()
         netTVSelectionChanged()
-        if switching { waitForCastVolume() }
+        if switching {
+            apply(tab: tab, status: .empty)                  // what plays was on the TV before
+            waitForCastVolume()
+        }
         refreshTVPaired()
         // The previous TV's session and any retry wait end now.
         if switching { await closeLeftSession(keeping: device.ip) }
@@ -437,6 +454,7 @@ public final class AppState: ObservableObject {
     /// its session's state (power, foreground app, volume). `closeLeftSession` follows.
     func leaveTV() {
         if selectedDevice != nil { onLeaveTV?() }
+        lastError = nil                     // what went wrong was that TV's
         cancelTVVolumeWalk()
         volumeTask?.cancel()
         volumeTask = nil
@@ -447,6 +465,8 @@ public final class AppState: ObservableObject {
         endCastVolumeWait()
         tvIsOn = nil
         tvCurrentApp = nil
+        tvTextField = nil                   // its session's end isn't heard any more
+        closedTVTextField = nil
         keyHold?.cancel()
         keyHold = nil
         keyDown = nil                       // the old session ends, and the held key with it
@@ -554,6 +574,7 @@ public final class AppState: ObservableObject {
     public func stopCasting() async {
         if isSamsungSelected { await samsung?.transport("Stop"); return }
         if isNetTVSelected { netTV?.transport("Stop"); return }
+        onStopCast?()
         await send { catt, device in try catt.stop(device: device) }
     }
 
@@ -561,12 +582,16 @@ public final class AppState: ObservableObject {
         if isSamsungSelected { samsung?.powerOn(); return }    // Wake-on-LAN
         if isNetTVSelected { netTV?.powerOn(); return }
         // port: Wake-on-LAN to the MAC learnt while it answered (TVMACBook), then Cast's own wake
-        if let ip = selectedDevice?.ip, let mac = TVMACBook.shared.mac(for: ip) {
+        let mac = selectedDevice.flatMap { TVMACBook.shared.mac(for: $0.ip) }
+        if let ip = selectedDevice?.ip, let mac {
             _ = SamsungDiscovery.wake(mac: mac, ip: ip)
         }
         // Cast's wake needs the TV to answer: not sent to one known to be away (its error would
         // hide the offline line's buttons)
-        if let ip = selectedDevice?.ip, tvOnline[ip] == false { return }
+        if let ip = selectedDevice?.ip, tvOnline[ip] == false {
+            if mac == nil { lastError = SamsungText.noMAC }      // nothing was sent: said, not swallowed
+            return
+        }
         await send { catt, device in try catt.wake(device: device) }
     }
 
@@ -587,7 +612,7 @@ public final class AppState: ObservableObject {
             tvPairing = .waitingForPIN
         } catch {
             guard run == pairingRun else { return }
-            tvPairing = .failed(Self.atvMessage(error) ?? TVConnectionText.generic)
+            tvPairing = .failed(TVConnectionText.pairingMessage(for: error))
         }
     }
 
@@ -601,6 +626,7 @@ public final class AppState: ObservableObject {
             guard run == pairingRun else { return }
             tvPairing = .idle
             refreshTVPaired()
+            if errorFix == .pairAgain { lastError = nil }     // "Click Pair": done
         } catch where run != pairingRun {
             return                           // another TV was chosen meanwhile
         } catch where TVPairingCode.keepsPairingOpen(after: error) {
@@ -608,7 +634,7 @@ public final class AppState: ObservableObject {
             tvPairing = .waitingForPIN
             lastError = TVConnectionText.wrongPIN
         } catch {
-            tvPairing = .failed(Self.atvMessage(error) ?? TVConnectionText.generic)
+            tvPairing = .failed(TVConnectionText.pairingMessage(for: error))
         }
     }
 
@@ -683,14 +709,25 @@ public final class AppState: ObservableObject {
         await sendATV { atv, host in try await atv.connect(host: host) }
     }
 
-    /// False when the key certainly didn't reach the TV (Android TV remote only).
+    /// False when the key certainly didn't reach the TV (an Android TV; the others with `confirmed`).
     /// Port: a volume key goes to the TV behind the box when that one is the main volume; `own`: to
     /// the chosen device itself.
+    /// `confirmed`: waits, at most `KeyWent.wait`, until a Samsung or another network TV has it, and says
+    /// false when it hasn't (mini apps, the desktop remotes). Without it such a key counts as sent at once:
+    /// a held arrow or typing can't wait for each one. A power key is never waited for: the TV goes off with it.
     @discardableResult
-    public func pressTVKey(_ code: Int32, own: Bool = false) async -> Bool {
+    public func pressTVKey(_ code: Int32, own: Bool = false, confirmed: Bool = false) async -> Bool {
         if !own, Self.volumeKeys.contains(code), mainIsBehindBox { await stepBehindBox(code); return true }
         if PowerKey.toggles(code) { return await pressPowerKey() }     // port: guarded, never twice
         if lacksKey(code) { return false }                             // port: said in the panel (NoSuchKey.swift)
+        if confirmed, code != TVKey.sleep, code != TVKey.wakeUp {
+            if isSamsungSelected, let hub = samsung {
+                let went = await hub.pressed(code)
+                if went, isSamsungSelected, Self.volumeKeys.contains(code) { samsungVolumeKeySent() }
+                return went
+            }
+            if isNetTVSelected, let hub = netTV { return await hub.pressed(code) }
+        }
         if isSamsungSelected {
             samsungKey(code)
             if Self.volumeKeys.contains(code) { samsungVolumeKeySent() }
@@ -725,6 +762,8 @@ public final class AppState: ObservableObject {
             }
             while !Task.isCancelled {
                 await self.pressTVKey(code)
+                // a slow TV: the next one only after this one, or they go on long after the release
+                if self.isNetTVSelected, let ip = self.selectedDevice?.ip { await self.netTV?.flushSending(ip) }
                 try? await Task.sleep(for: .milliseconds(Self.keyHoldRepeat))
             }
         }
@@ -840,15 +879,17 @@ public final class AppState: ObservableObject {
         if isSamsungSelected { samsungText(text); return true }
         if isNetTVSelected { netTV?.text(text); return true }
         // No paired remote but ADB works: FlingPort's keyboard on the TV (any alphabet)
-        if !tvPaired, let adbTypeText, await adbTypeText(text) { return true }
+        // (letters it can't type didn't reach the TV: the line about them is said there)
         let chosen = selectedDevice?.ip
+        if !tvPaired, let adbTypeText, await adbTypeText(text) { return ADBText.command(text) != nil }
+        guard selectedDevice?.ip == chosen else { return false }
         let failure = await sendATV { atv, host in try await atv.sendText(text, host: host) }
         guard let failure else { return true }
         guard selectedDevice?.ip == chosen else { return false }       // ADB would type on the next TV
         // Port: the text certainly didn't go over the remote and ADB works — it goes over ADB, no error shown.
         if TVConnectionText.remoteIsDown(failure), let adbTypeText, await adbTypeText(text) {
             lastError = nil
-            return true
+            return ADBText.command(text) != nil
         }
         return false
     }
@@ -929,7 +970,7 @@ public final class AppState: ObservableObject {
     @discardableResult
     private func sendATV(_ body: (AndroidTVRemote, String) async throws -> Void) async -> Error? {
         guard let atv else { return nil }
-        guard let host = selectedDevice?.ip else { lastError = "No device selected"; return nil }
+        guard let host = selectedDevice?.ip else { lastError = "No device selected"; return ATVError.noHostConfigured }
         watchATVEvents()
         do {
             try await body(atv, host)
@@ -940,7 +981,7 @@ public final class AppState: ObservableObject {
         } catch {
             let message = Self.atvMessage(error)
             guard selectedDevice?.ip == host else { return error }
-            lastError = message
+            lastError = message.map { plainer($0, ip: host) }
             // Port: the TV forgot this Mac (mark dropped) → the panel shows "Pair with TV".
             if case ATVError.tlsHandshakeFailed = error { refreshTVPaired() }
             if case ATVError.notPaired = error { refreshTVPaired() }
@@ -970,7 +1011,9 @@ public final class AppState: ObservableObject {
             return
         }
         guard let atv, let host = selectedDevice?.ip else { lastError = "No device selected"; return }
-        if await atv.mayTry(host: host) { await pressTVKey(code) } else { sayNotPaired() }
+        if await atv.mayTry(host: host) { await pressTVKey(code) }
+        else if hasRemotePort[host] == false { lastError = NoSuchKey.line }      // a Chromecast: nothing to pair with
+        else { sayNotPaired() }
     }
 
     private func sayNotPaired() {
@@ -990,7 +1033,7 @@ public final class AppState: ObservableObject {
     /// offer. At most every 6 s (the panel refreshes every 2 s while open).
     public func checkOnline(force: Bool = false) async {
         guard !checkingOnline else { return }
-        if !force, let last = lastOnlineCheck, Date().timeIntervalSince(last) < 6 { return }
+        if !force, let last = lastOnlineCheck, abs(Date().timeIntervalSince(last)) < 6 { return }     // abs: the clock may be set back
         let hosts = devices.map(\.ip)
         guard !hosts.isEmpty else { return }
         let portsOf = Dictionary(hosts.map { ($0, reachabilityPorts($0)) }, uniquingKeysWith: { a, _ in a })
@@ -1029,9 +1072,13 @@ public final class AppState: ObservableObject {
         }
         let back = selectedDevice.map { tvOnline[$0.ip] == false && shown[$0.ip] == true } ?? false
         if shown != tvOnline { tvOnline = shown }
+        lookWhySilent()
+        if back, lastError == SamsungText.noMAC { lastError = nil }      // it was turned on
         if back { remoteBack() }               // port (as on the PC): the remote follows the TV back
         // a Samsung that answered all along but whose remote dropped: back with its saved token
         else if let ip = selectedDevice?.ip, results[ip] == true, isSamsungSelected { samsung?.linkUpAgain() }
+        // the same for an LG
+        else if let ip = selectedDevice?.ip, results[ip] == true, isNetTVSelected { netTV?.linkDroppedAgain() }
         if let ip = selectedDevice?.ip, results[ip] == true { tryDroppedPairing(ip) }
         // port (as on the PC): after the chosen TV's first miss, the second check comes in ~2 s
         if let ip = selectedDevice?.ip, results[ip] == false, counts, failsInRow[ip] == 1 {
@@ -1052,7 +1099,7 @@ public final class AppState: ObservableObject {
                                            online: lastCheck, preferred: paired)
         if alt != suggestedDevice {
             if let alt, let cur = selectedDevice {
-                ATVLog.shared.log("app", "\(cur.name) is offline, \(alt.name) answers: offering it")
+                ATVLog.shared.log("app", "\(cur.ip) is offline, \(alt.ip) answers: offering it")
             }
             suggestedDevice = alt
         }
@@ -1226,6 +1273,7 @@ public final class AppState: ObservableObject {
         leaveTV()
         selectedDevice = nil
         choiceRemoved = true
+        apply(tab: tab, status: .empty)                 // what plays there is no longer followed
         saveDeviceMemory()
         samsungSelectionChanged()
         netTVSelectionChanged()

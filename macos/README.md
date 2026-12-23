@@ -91,7 +91,7 @@ Fling.app/Contents/MacOS/Fling --verify-release SHA256SUMS.txt Fling Info.plist
   upstream's ⌘⇧C works in FlingPort's own windows, and in other apps once allowed
   (*Settings → Casting → Allow ⌘⇧C in other apps…*);
 - files / folders / m3u / pls as a **queue**, **photo slideshows**, subtitles, resume
-  (`MediaFiles.swift`, `MediaQueue.swift` — one lasting `catt cast` per item);
+  (`MediaFiles.swift`, `MediaQueue.swift` — one lasting `catt cast` per item; the files go out through `CastFileServer.swift`);
 - "Now on TV" **notifications** when the video / track changes; a **Settings** window.
 - TV chooser: **+** adds a TV by its address or from Tailscale, a right click forgets one (any kind);
 - **Kodi** (JSON-RPC; its web server login kept in the Keychain), any other **DLNA renderer** and

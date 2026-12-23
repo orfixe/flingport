@@ -16,7 +16,11 @@ Module.register("MMM-FlingportWiFi", {
 
 	getStyles () { return [this.file("MMM-FlingportWiFi.css")]; },
 
-	getTranslations () { return { en: "translations/en.json", ru: "translations/ru.json" }; },
+	/// All of FlingPort's languages; the first is what a missing line falls back to.
+	getTranslations () {
+		const all = "en ru ar az be cs de el es fr hi hu hy id it ja ka kk ko ky nl pl pt ro sv th tr uk uz vi zh".split(" ");
+		return Object.fromEntries(all.map((l) => [l, `translations/${l}.json`]));
+	},
 
 	start () {
 		this.networks = null;          // null: not read yet

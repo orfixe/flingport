@@ -87,13 +87,14 @@ Module.register("MMM-FlingPortBreak", {
 		d.presets.setAttribute("aria-label", this.translate("DURATION"));
 		d.presetBtns = {};
 		for (const m of FlingPortBreak.PRESETS) {
-			const b = make("button", "chip", { type: "button", textContent: this.translate("SHORT", { value: String(m) }) });
+			const b = make("button", "chip", { type: "button" },
+				make("b", "", { textContent: String(m) }), make("span", "", { textContent: this.translate("SHORT", { value: "" }).trim() }));
 			b.setAttribute("aria-label", this.translate("MINUTES", { value: String(m) }));
 			b.addEventListener("click", () => this.pick(m));
 			d.presets.append(b);
 			d.presetBtns[m] = b;
 		}
-		d.custom = make("button", "chip", { type: "button", textContent: this.translate("CUSTOM") });
+		d.custom = make("button", "chip fpb-tune", { type: "button", textContent: this.translate("CUSTOM") });
 		d.custom.setAttribute("aria-label", this.translate("CUSTOM"));
 		d.custom.addEventListener("click", () => this.custom());
 		d.presets.append(d.custom);
@@ -112,16 +113,17 @@ Module.register("MMM-FlingPortBreak", {
 		d.step.append(d.stepBtns[0], d.stepBtns[1], d.stepVal, d.stepBtns[2], d.stepBtns[3]);
 		d.actions = make("div", "actions");
 		d.start = make("button", "act fpb-go", { type: "button" });
-		d.pause = make("button", "act", { type: "button" });
-		d.reset = make("button", "act", { type: "button", textContent: this.translate("RESET") });
-		d.finish = make("button", "act", { type: "button", textContent: this.translate("FINISH") });
+		d.pause = make("button", "act fpb-pause", { type: "button" });
+		d.reset = make("button", "act fpb-reset", { type: "button", textContent: this.translate("RESET") });
+		d.finish = make("button", "act fpb-finish", { type: "button", textContent: this.translate("FINISH") });
 		d.start.addEventListener("click", () => this.go("start"));
 		d.pause.addEventListener("click", () => this.go("pause"));
 		d.reset.addEventListener("click", () => this.go("reset"));
 		d.finish.addEventListener("click", () => this.go("finish"));
 		d.actions.append(d.start, d.pause, d.reset, d.finish);
 		d.note = make("div", "note");
-		d.root = make("div", "card", {}, d.face, d.presets, d.step, d.actions, d.note);
+		d.side = make("div", "side", {}, d.presets);
+		d.root = make("div", "card", {}, d.note, make("div", "main", {}, d.face, d.side), d.step, d.actions);
 		this.draw();
 	},
 
@@ -161,6 +163,7 @@ Module.register("MMM-FlingPortBreak", {
 		const d = this.dom, t = this.timer, now = Date.now();
 		const ms = FlingPortBreak.left(t, now);
 		d.face.textContent = FlingPortBreak.format(ms);
+		d.face.style.setProperty("--fpb-left", (t.durationMs > 0 ? Math.min(100, 100 * ms / t.durationMs) : 0) + "%");
 		const mins = Math.round(t.durationMs / 60000);
 		for (const m of FlingPortBreak.PRESETS) {
 			d.presetBtns[m].setAttribute("aria-pressed", String(m === mins && FlingPortBreak.PRESETS.includes(mins)));
@@ -169,6 +172,8 @@ Module.register("MMM-FlingPortBreak", {
 		d.custom.disabled = t.phase === "running" || t.phase === "paused";
 		d.custom.setAttribute("aria-pressed", String(this.customOpen || !FlingPortBreak.PRESETS.includes(mins)));
 		const running = t.phase === "running", paused = t.phase === "paused", done = t.phase === "done";
+		d.side.hidden = running || paused;
+		d.root.classList.toggle("fpb-busy", running || paused);
 		d.step.hidden = !this.customOpen || running || paused;
 		d.stepVal.textContent = this.translate("MINUTES", { value: String(mins) });
 		d.stepBtns[0].disabled = d.stepBtns[1].disabled = mins <= FlingPortBreak.MIN_CUSTOM;

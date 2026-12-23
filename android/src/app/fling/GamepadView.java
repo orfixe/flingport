@@ -6,6 +6,7 @@ package app.fling;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.view.MotionEvent;
@@ -42,8 +43,8 @@ final class GamepadView extends View {
             new Ctl(C_BUTTON, A, "A"), new Ctl(C_BUTTON, B, "B"), new Ctl(C_BUTTON, X, "X"), new Ctl(C_BUTTON, Y, "Y"),
             new Ctl(C_BUTTON, LB, "LB"), new Ctl(C_LT, 0, "LT"), new Ctl(C_BUTTON, RB, "RB"), new Ctl(C_RT, 0, "RT"),
             new Ctl(C_BUTTON, BACK, "SELECT"), new Ctl(C_BUTTON, GUIDE, "HOME"), new Ctl(C_BUTTON, START, "START"),
-            new Ctl(C_CLOSE, 0, "✕"), new Ctl(C_BUTTON, LS, "LTS"), new Ctl(C_BUTTON, RS, "RTS"),
-            new Ctl(C_SETTINGS, 0, "⚙")};
+            new Ctl(C_CLOSE, 0, ""), new Ctl(C_BUTTON, LS, "LTS"), new Ctl(C_BUTTON, RS, "RTS"),
+            new Ctl(C_SETTINGS, 0, "")};
 
     private final Listener l;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -64,15 +65,36 @@ final class GamepadView extends View {
         super(c);
         this.l = l;
         this.ui = ui;
+        androidx.core.view.ViewCompat.addAccessibilityAction(this, L.t("Закрыть"), (v, x) -> { l.close(); return true; });
         dp = c.getResources().getDisplayMetrics().density;
         java.util.Arrays.fill(held, -1);
         setHapticFeedbackEnabled(true);
         setContentDescription(L.t("Геймпад"));
     }
 
-    @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
-        // laid out as the owner's picture (1560 x 720), scaled to this screen held sideways
-        float fx = w / 1560f, fy = h / 720f, f = Math.min(fx, fy);
+    @Override public void setPadding(int l, int t, int r, int b) {
+        super.setPadding(l, t, r, b);
+        lay();
+        invalidate();
+    }
+
+    @Override protected void onSizeChanged(int w, int h, int ow, int oh) { lay(); }
+
+    /** How far the keys nearest to an edge stand from it on the picture below: a cutout up to there covers none. */
+    private static final float SIDE = 78, TOP = 30, LOW = 36;
+    private float x0, y0;
+
+    private void lay() {
+        // laid out as the owner's picture (1560 x 720), scaled to this screen held sideways. The keys give
+        // way to a cutout or a bar only when it would cover one.
+        float w = getWidth(), h = getHeight();
+        if (w <= 0 || h <= 0) return;
+        float left = Math.max(0, getPaddingLeft() - SIDE * w / 1560), right = Math.max(0, getPaddingRight() - SIDE * w / 1560),
+                top = Math.max(0, getPaddingTop() - TOP * h / 720), low = Math.max(0, getPaddingBottom() - LOW * h / 720);
+        float wide = w - left - right, high = h - top - low, most = high > wide ? wide * 0.55f : high;
+        x0 = left;
+        y0 = top + Math.max(0, high - most);                            // a tablet held upright: the pad keeps its shape, under the thumbs
+        float fx = wide / 1560f, fy = Math.min(high, most) / 720f, f = Math.min(fx, fy);
         place(0, 232 * fx, 277 * fy, 137 * f);                    // left stick
         place(1, 1105 * fx, 545 * fy, 137 * f);                   // right stick
         place(2, 454 * fx, 545 * fy, 137 * f);                    // d-pad
@@ -93,7 +115,22 @@ final class GamepadView extends View {
         place(17, 695 * fx, 651 * fy, 26 * f);                    // settings
     }
 
-    private void place(int i, float x, float y, float r) { ctls[i].cx = x; ctls[i].cy = y; ctls[i].r = r; }
+    private void place(int i, float x, float y, float r) { ctls[i].cx = x0 + x; ctls[i].cy = y0 + y; ctls[i].r = r; }
+
+    /** Every finger is off as far as the game knows (the screen was left, the pad plugged in again);
+     *  a finger still down counts again from its next touch. */
+    void reset() {
+        java.util.Arrays.fill(held, -1);
+        java.util.Arrays.fill(pressed, false);
+        for (int k = 0; k < holdBuzz.length; k++) cancelBuzz(k);
+        lx = ly = rx = ry = 0;
+        hat = 0;
+        last = null;
+        invalidate();
+    }
+
+    /** The TV has just got the pad: what is held now, since the reports before went nowhere. */
+    void resend() { if (last != null) l.report(last); }
 
     // ------------------------------------------------------------ touch
 
@@ -141,6 +178,7 @@ final class GamepadView extends View {
         for (int i = 0; i < ctls.length; i++) {
             Ctl c = ctls[i];
             float reach = c.kind == C_STICK_L || c.kind == C_STICK_R || c.kind == C_DPAD ? c.r * 1.5f : c.r * 1.35f;
+            if (c.kind == C_CLOSE || c.kind == C_SETTINGS) reach = Math.max(reach, 24 * dp);   // small to look at, not to hit
             float d = (float) Math.hypot(x - c.cx, y - c.cy);
             if (d < reach && d / reach < bestD) { bestD = d / reach; best = i; }
         }
@@ -215,67 +253,134 @@ final class GamepadView extends View {
 
     // ------------------------------------------------------------ drawing
 
+    private final Path path = new Path();
+    private final RectF box = new RectF();
+
+    /** The letters' own colours, as on the pads people know: green A, red B, blue X, yellow Y. */
+    private int letter(int bit) {
+        switch (bit) {
+            case A: return ui.dark ? 0xFF7BD88F : 0xFF1B6E33;
+            case B: return ui.dark ? 0xFFFF8A80 : 0xFFB3261E;
+            case X: return ui.dark ? 0xFF82B1FF : 0xFF1A56B0;
+            case Y: return ui.dark ? 0xFFFFD54F : 0xFF7A5600;
+            default: return 0;
+        }
+    }
+
     @Override protected void onDraw(Canvas c) {
         p.setTextAlign(Paint.Align.CENTER);
         p.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        int key = ui.tonal, keyText = ui.onTonal;                       // Monet: the tonal keys
-        int knob = ui.accent, knobText = ui.onAccent;                   // the sticks' caps, and keys held
-        int edge = Ui.alpha(ui.onTonal, 0.35f);
-        int arrow = Ui.blend(ui.tonal, ui.onTonal, 0.45f);
         for (int i = 0; i < ctls.length; i++) {
             Ctl k = ctls[i];
             switch (k.kind) {
-                case C_STICK_L:
-                case C_STICK_R: {
-                    ring(c, k.cx, k.cy, k.r, key, edge);
-                    float sx = k.kind == C_STICK_L ? lx : rx, sy = k.kind == C_STICK_L ? ly : ry;
-                    float x = k.cx + sx * k.r * 0.45f, y = k.cy + sy * k.r * 0.45f, r = k.r * 0.55f;
-                    disc(c, x, y, r, knob);
-                    label(c, k.kind == C_STICK_L ? "L" : "R", x, y, r * 0.95f, knobText);
-                    break;
-                }
-                case C_DPAD: {
-                    ring(c, k.cx, k.cy, k.r, key, edge);
-                    float a = k.r * 0.26f;
-                    int[][] dirs = {{0, -1, 1}, {1, 0, 3}, {0, 1, 5}, {-1, 0, 7}};   // dx, dy, its hat value
-                    for (int[] d : dirs) {
-                        // lit for its own direction and both diagonals next to it (up: 8, 1, 2)
-                        boolean on = hat != 0 && ((hat - d[2] + 8) % 8 <= 1 || (d[2] - hat + 8) % 8 <= 1);
-                        float x = k.cx + d[0] * k.r * 0.52f, y = k.cy + d[1] * k.r * 0.52f;
-                        RectF r = new RectF(x - a, y - a, x + a, y + a);
-                        p.setStyle(Paint.Style.FILL);
-                        p.setColor(on ? knob : arrow);
-                        c.drawRoundRect(r, a * 0.35f, a * 0.35f, p);
-                    }
-                    break;
-                }
+                case C_STICK_L: stick(c, k, lx, ly); break;
+                case C_STICK_R: stick(c, k, rx, ry); break;
+                case C_DPAD: cross(c, k); break;
                 case C_CLOSE:
-                case C_SETTINGS:
-                    label(c, k.label, k.cx, k.cy, k.r * 1.5f, pressed[i] ? knob : ui.fg);   // plain icons, no key
-                    break;
-                case C_LT:
-                case C_RT:
-                case C_BUTTON: {
-                    int fill = pressed[i] ? knob : key;
-                    int text = pressed[i] ? knobText : keyText;
-                    boolean wide = k.label.length() >= 2 && !k.label.equals("LTS") && !k.label.equals("RTS");
-                    if (wide) {                                             // shoulders and SELECT / HOME / START
-                        boolean mid = k.label.length() > 2;
-                        float hw = k.r * (mid ? 1.1f : 1.25f), hh = k.r * (mid ? 0.55f : 0.63f);
-                        RectF r = new RectF(k.cx - hw, k.cy - hh, k.cx + hw, k.cy + hh);
-                        p.setStyle(Paint.Style.FILL);
-                        p.setColor(fill);
-                        c.drawRoundRect(r, k.r * 0.28f, k.r * 0.28f, p);
-                        label(c, k.label, k.cx, k.cy, k.r * (mid ? 0.32f : 0.45f), text);
-                    } else {
-                        disc(c, k.cx, k.cy, k.r, fill);
-                        label(c, k.label, k.cx, k.cy, k.r * (k.label.length() > 1 ? 0.5f : 0.62f), text);
-                    }
+                case C_SETTINGS: {                                      // quiet: not keys of the game
+                    Ui.Glyph g = new Ui.Glyph(k.kind == C_CLOSE ? "close" : "gear", ui.fgA(0.7f), 1.3f);
+                    disc(c, k.cx, k.cy, k.r * 1.2f, ui.fgA(0.07f));
+                    int s = Math.round(k.r * (k.kind == C_CLOSE ? 0.72f : 0.66f));
+                    g.setBounds(Math.round(k.cx) - s, Math.round(k.cy) - s, Math.round(k.cx) + s, Math.round(k.cy) + s);
+                    g.draw(c);
                     break;
                 }
-                default:
-                    break;
+                default: button(c, k, pressed[i]);
             }
+        }
+    }
+
+    /** The well, an arc on the side it is pushed to, and the cap with its grip rings. */
+    private void stick(Canvas c, Ctl k, float dx, float dy) {
+        disc(c, k.cx, k.cy, k.r, ui.fgA(ui.dark ? 0.05f : 0.06f));
+        line(c, k.cx, k.cy, k.r - dp, 1.5f * dp, ui.fgA(0.14f));
+        float push = Math.min(1, (float) Math.hypot(dx, dy));
+        if (push > 0.05f) {
+            float at = (float) Math.toDegrees(Math.atan2(dy, dx)), w = 4 * dp;
+            box.set(k.cx - k.r + w, k.cy - k.r + w, k.cx + k.r - w, k.cy + k.r - w);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(w);
+            p.setStrokeCap(Paint.Cap.ROUND);
+            p.setColor(Ui.alpha(ui.accent, 0.3f + 0.7f * push));
+            c.drawArc(box, at - 32, 64, false, p);
+        }
+        float r = k.r * 0.56f, x = k.cx + dx * k.r * 0.4f, y = k.cy + dy * k.r * 0.4f;
+        disc(c, x, y + 3 * dp, r, 0x33000000);                          // lifted over the well
+        disc(c, x, y, r, push > 0 ? ui.accent : ui.tonal);
+        int in = push > 0 ? ui.onAccent : ui.onTonal;
+        line(c, x, y, r * 0.8f, 1.5f * dp, Ui.alpha(in, 0.28f));
+        disc(c, x, y, r * 0.6f, Ui.alpha(in, 0.1f));
+    }
+
+    /** One cross with four arrows; the arm that is pressed lights up (both on a diagonal). */
+    private void cross(Canvas c, Ctl k) {
+        disc(c, k.cx, k.cy, k.r, ui.fgA(ui.dark ? 0.05f : 0.06f));
+        line(c, k.cx, k.cy, k.r - dp, 1.5f * dp, ui.fgA(0.14f));
+        float len = k.r * 0.8f, a = k.r * 0.27f, round = a * 0.42f;
+        path.reset();
+        path.addRoundRect(k.cx - a, k.cy - len, k.cx + a, k.cy + len, round, round, Path.Direction.CW);
+        Path flat = new Path();
+        flat.addRoundRect(k.cx - len, k.cy - a, k.cx + len, k.cy + a, round, round, Path.Direction.CW);
+        path.op(flat, Path.Op.UNION);
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(ui.tonal);
+        c.drawPath(path, p);
+        c.save();
+        c.clipPath(path);
+        for (int d = 0; d < 4; d++) {                                   // up, right, down, left: hat 1, 3, 5, 7
+            boolean on = hat != 0 && ((hat - (2 * d + 1) + 8) % 8 <= 1 || (2 * d + 1 - hat + 8) % 8 <= 1);
+            c.save();
+            c.rotate(90 * d, k.cx, k.cy);
+            p.setStyle(Paint.Style.FILL);
+            if (on) {
+                p.setColor(ui.accent);
+                c.drawRect(k.cx - a, k.cy - len, k.cx + a, k.cy - a, p);
+            }
+            float s = a * 0.42f, y = k.cy - len * 0.68f;
+            Path tip = new Path();
+            tip.moveTo(k.cx, y - s); tip.lineTo(k.cx + s, y + s * 0.7f); tip.lineTo(k.cx - s, y + s * 0.7f); tip.close();
+            p.setColor(on ? ui.onAccent : Ui.alpha(ui.onTonal, 0.75f));
+            c.drawPath(tip, p);
+            c.restore();
+        }
+        c.restore();
+        disc(c, k.cx, k.cy, a * 0.5f, ui.fgA(0.1f));
+    }
+
+    private void button(Canvas c, Ctl k, boolean on) {
+        int own = k.kind == C_BUTTON ? letter(k.bit) : 0;
+        if (own != 0) {                                                 // A B X Y: held, the key takes its letter's colour
+            disc(c, k.cx, k.cy, k.r, on ? own : ui.tonal);
+            line(c, k.cx, k.cy, k.r - dp, 2 * dp, Ui.alpha(own, on ? 1f : 0.55f));
+            label(c, k.label, k.cx, k.cy, k.r * 0.8f, on ? (ui.dark ? 0xFF101215 : 0xFFFFFFFF) : own);
+            return;
+        }
+        int fill = on ? ui.accent : ui.tonal, ink = on ? ui.onAccent : ui.onTonal;
+        boolean shoulder = k.kind != C_BUTTON || k.bit == LB || k.bit == RB;
+        if (shoulder) {                                                 // the outer top corner bends round as on a real pad; a trigger is the deeper one
+            boolean left = k.cx < getWidth() / 2f, trigger = k.kind != C_BUTTON;
+            float hw = k.r * 1.25f, hh = k.r * 0.63f, big = hh * (trigger ? 1.5f : 1.1f), small = hh * 0.36f;
+            float tl = left ? big : small, tr = left ? small : big;
+            box.set(k.cx - hw, k.cy - hh, k.cx + hw, k.cy + hh);
+            path.reset();
+            path.addRoundRect(box, new float[]{tl, tl, tr, tr, small, small, small, small}, Path.Direction.CW);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(fill);
+            c.drawPath(path, p);
+            label(c, k.label, k.cx, k.cy, k.r * 0.48f, ink);
+        } else if (k.bit == LS || k.bit == RS) {
+            disc(c, k.cx, k.cy, k.r, on ? fill : 0);
+            line(c, k.cx, k.cy, k.r - dp, 2 * dp, on ? ui.accent : ui.keyOutline());
+            label(c, k.label, k.cx, k.cy, k.r * 0.5f, on ? ink : ui.fg);
+        } else {                                                        // SELECT, HOME, START: capsules
+            float hw = k.r * 1.1f, hh = k.r * 0.48f;
+            box.set(k.cx - hw, k.cy - hh, k.cx + hw, k.cy + hh);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(on ? fill : k.bit == GUIDE ? ui.primC : ui.fgA(0.1f));
+            c.drawRoundRect(box, hh, hh, p);
+            p.setTextSize(100);                                         // at least 9 dp on a small phone, as far as the capsule has room
+            float size = Math.max(k.r * 0.33f, Math.min(9 * dp, hw * 1.75f / p.measureText(k.label) * 100));
+            label(c, k.label, k.cx, k.cy, size, on ? ink : k.bit == GUIDE ? ui.onPrimC : ui.fg);
         }
     }
 
@@ -293,13 +398,10 @@ final class GamepadView extends View {
         c.drawCircle(x, y, r, p);
     }
 
-    private void ring(Canvas c, float x, float y, float r, int fill, int edge) {
-        p.setStyle(Paint.Style.FILL);
-        p.setColor(fill);
-        c.drawCircle(x, y, r, p);
+    private void line(Canvas c, float x, float y, float r, float width, int color) {
         p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(1.5f * dp);
-        p.setColor(edge);
+        p.setStrokeWidth(width);
+        p.setColor(color);
         c.drawCircle(x, y, r, p);
     }
 }

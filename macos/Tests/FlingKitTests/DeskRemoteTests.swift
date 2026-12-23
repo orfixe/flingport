@@ -190,13 +190,17 @@ struct DeskRemoteTests {
         defer { door.stop() }
         func ask() async throws {
             let before = seen.get().count
-            let p = Process(), input = Pipe()
+            let p = Process(), input = Pipe(), said = Pipe()
             p.executableURL = exe
-            p.arguments = ["127.0.0.1", "\(door.port)"]
-            p.standardInput = input; p.standardOutput = Pipe()
+            p.arguments = ["-v", "127.0.0.1", "\(door.port)"]
+            p.standardInput = input; p.standardOutput = Pipe(); p.standardError = said
             try p.run()
+            // "Connection … succeeded!": macOS ends a program whose file is replaced while it is still starting
+            _ = said.fileHandleForReading.availableData
             if before == 1 { try put("/usr/bin/true") }
-            input.fileHandleForWriting.write(Data("GET \(DeskRemote.path) HTTP/1.1\r\nHost: 127.0.0.1:\(door.port)\r\nX-Fling: 1\r\n\r\n".utf8))
+            // should it have ended all the same: a failure here, no SIGPIPE for all the tests
+            _ = fcntl(input.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
+            try? input.fileHandleForWriting.write(contentsOf: Data("GET \(DeskRemote.path) HTTP/1.1\r\nHost: 127.0.0.1:\(door.port)\r\nX-Fling: 1\r\n\r\n".utf8))
             for _ in 0..<200 where seen.get().count == before { try await Task.sleep(for: .milliseconds(20)) }
             p.terminate()
         }

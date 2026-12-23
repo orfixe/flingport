@@ -21,7 +21,6 @@ enum ADBRU {
     }
 
     private static let prefixes: [(String, String)] = [
-        ("Connected (port ", "Подключено (порт "),
         ("TV screenshot saved: ", "Снимок экрана ТВ сохранён: "),
         ("Installing on the TV: ", "Устанавливаю на ТВ: "),
         ("Installed on the TV: ", "Установлено на ТВ: "),
@@ -38,6 +37,7 @@ enum ADBRU {
 
     static let exact: [String: String] = [
         "ADB": "ADB",
+        "Connected (port {n})": "Подключено (порт {n})",
         "Connect": "Подключить",
         "Try again": "Повторить",
         "Copy": "Скопировать",

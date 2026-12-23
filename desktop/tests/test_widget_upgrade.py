@@ -15,7 +15,7 @@ for _k in ("APPDATA", "LOCALAPPDATA", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_C
     os.environ[_k] = _HOME                                   # never the user's fling.json / TVs
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from PyQt6.QtWidgets import QApplication, QLabel, QWidget  # noqa: E402
+from PyQt6.QtWidgets import QApplication  # noqa: E402
 
 APP = QApplication.instance() or QApplication([])
 import fling_app as A  # noqa: E402
@@ -26,9 +26,10 @@ import fling_widgetui as U  # noqa: E402
 OLD = {"MMM-FlingportKeys": ("Быстрые кнопки", "Quick keys"), "MMM-FlingportClimate": ("Климат", "Climate"),
        "MMM-FlingportAbout": ("Что это за фильм", "What's on"),
        "MMM-FlingportFavorites": ("Избранное для ТВ", "Favourites for the TV")}
-MINI = ["MMM-FlingPortBack", "MMM-FlingPortBreak", "MMM-FlingPortChannels",
-        "MMM-FlingPortHome", "MMM-FlingPortInfo", "MMM-FlingPortMute", "MMM-FlingPortNow", "MMM-FlingPortPlay",
-        "MMM-FlingPortSleep", "MMM-FlingPortSource", "MMM-FlingPortVolStep", "MMM-FlingPortVolume"]   # as the list has them
+MINI = ["MMM-FlingPortNow", "MMM-FlingPortVolume", "MMM-FlingPortVolStep", "MMM-FlingPortMute", "MMM-FlingPortPlay",
+        "MMM-FlingPortTools",
+        "MMM-FlingPortSource", "MMM-FlingPortChannels", "MMM-FlingPortHome", "MMM-FlingPortBack", "MMM-FlingPortInfo",
+        "MMM-FlingPortSleep", "MMM-FlingPortBreak"]   # as the list has them
 
 
 class NoEngine(U.Engine):
@@ -246,7 +247,8 @@ class UiUpgrade(unittest.TestCase):
         return p
 
     def offered(self, page):
-        return [w.text() for i in range(page.more.count()) for w in page.more.itemAt(i).widget().findChildren(QLabel)]
+        """The names in the list, without the line under each."""
+        return [t.title for t in page.more.tiles]
 
     def test_after_the_update(self):
         """The whole way: 0.13.4's cards, one of them in the panel and one folded."""
@@ -271,8 +273,7 @@ class UiUpgrade(unittest.TestCase):
             A.LANG = lang
             self.assertEqual(U.Card(cards, r).title.text(), keys)
             page = self.page(cards)
-            mine = [w.findChildren(QLabel)[0].text() for w in page.findChildren(QWidget)
-                    if w.objectName().startswith("w-")]
+            mine = [t.title for t in page.mine.tiles]
             self.assertEqual(mine, [keys, U.NAMES["MMM-FlingPortFavorites"][lang == "en"]])
             left = self.offered(page)
             self.assertEqual(left[:len(MINI)], [U.NAMES[m][lang == "en"] for m in MINI])
@@ -297,7 +298,7 @@ class UiUpgrade(unittest.TestCase):
         self.assertEqual(U.Card(cards, lib.records[0]).title.text(), "Быстрые кнопки")
         names = [os.path.basename(p) for p in U.offered(lib)]
         self.assertNotIn("MMM-FlingPortKeys", names)
-        self.assertEqual(names[:len(MINI)], MINI)
+        self.assertEqual([n for n in names if n in MINI], MINI)
         # added again by hand from «В комплекте» is not possible, from a folder it is: one record, the place follows
         path = os.path.join(W.assets(), "modules", "MMM-FlingPortKeys")
         lib.install(W.Package(W.read_package(path)), ["state"], [])
@@ -305,6 +306,40 @@ class UiUpgrade(unittest.TestCase):
         self.assertEqual(self.state.conf["panelWidgetPlaces"], {"entries": [{"id": "MMM-FlingPortKeys", "slot": "top"}]})
         self.assertEqual(self.state.conf["widgets_min"], ["MMM-FlingPortKeys"])
         self.assertEqual(lib.records[0]["config"], {"mine": "MMM-FlingportKeys"})
+
+
+# FlingPort's own modules as 0.13.6 had them: version and folder_digest. Brought up to date after each release.
+RELEASED = {
+    "MMM-FlingPortAbout": ("1.0.1", "37f3003d5f3244bc2bef254048353b6a82705a1a0130b68d98214ab50670a917"),
+    "MMM-FlingPortBack": ("1.1.0", "9507925ad12d9ae0084334f905a495e4c47d55bcc05c9c4bbc55e3fc8b81e6b5"),
+    "MMM-FlingPortBreak": ("1.1.0", "c3107f599d8f2e1b9642e27780237e0076e46bf9503008924417e509ddc5388e"),
+    "MMM-FlingPortChannels": ("1.1.0", "1fc7c636b0a045dc7d5800e6d8ebd6b0e89d4661a08e6f90b4ff4dd1018ce41e"),
+    "MMM-FlingPortClimate": ("1.0.1", "cece46bd1cb5c3f5dd7f8ea4861edd9c174fb6e32e5a58f84e2f79e1fc982927"),
+    "MMM-FlingPortFavorites": ("1.1.0", "9d833af36813e518b80da38e63283a97e7c57aa115ba9cce73d91761d53de6c8"),
+    "MMM-FlingPortHome": ("1.1.0", "2fbba592c6a43aee46ddeb6dc446245568b5e78ee3489089cd4557290cfc8fc7"),
+    "MMM-FlingPortInfo": ("1.1.0", "d10c5b06b6c05a72c26b63a624d87274090e9624cba732d240af1f608771b067"),
+    "MMM-FlingPortKeys": ("1.1.0", "22f1e82616aa4cbccd9100f36a91b5c1707d0546ca9fd1ea221d21a22014eeb8"),
+    "MMM-FlingPortMute": ("1.1.0", "78948393d91a979729cc154c325359789815a7c31dd18b70e76eccbcc2cfb84b"),
+    "MMM-FlingPortNow": ("1.1.0", "bb9328c104d0e76478d4f4ee5b7697116851cf86763e34713960bf62d8c4a3ac"),
+    "MMM-FlingPortPlay": ("1.1.0", "70cc903768a7350c6ec7a7470a3c45f1712ea4554e59909b0657c1426aa5db4f"),
+    "MMM-FlingPortSleep": ("1.0.0", "48eceb585b478a7d6fddc5a6af82b8e5bbe374483a6e54f7c8242bace315f351"),
+    "MMM-FlingPortSource": ("1.0.0", "3935ad0779053fd076627970a6df436502b5e16b388904213c2bf8854333baf3"),
+    "MMM-FlingPortVolStep": ("1.1.0", "71b7160c7a5abc020f8356952927058fab42af15365e25eb3b288e450b6d5c7e"),
+    "MMM-FlingPortVolume": ("1.1.0", "b192a07fdb6efc4c3b006a1d01c9748c31c4ef63df26d3c611318056f9673bb9"),
+}
+
+
+class ChangedModules(unittest.TestCase):
+    def test_a_changed_module_has_a_higher_version(self):
+        """Library._newer_own goes by the version alone: with the old one, the cards people have would stay as they were."""
+        num = lambda v: tuple(int(x) for x in v.split("."))
+        for path in W.bundled():
+            name = os.path.basename(path)
+            if name in RELEASED:
+                version, digest = RELEASED[name]
+                files = W._read_folder(path)
+                if W.folder_digest(files) != digest:
+                    self.assertGreater(num(W.Package(files).version), num(version), f"{name}: raise the version in package.json")
 
 
 if __name__ == "__main__":

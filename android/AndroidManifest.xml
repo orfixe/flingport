@@ -28,7 +28,8 @@
          The remote works without both: voice search and the speaker are extras, the network may be Ethernet. -->
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.hardware.wifi" android:required="false" />
-    <!-- sleep timer: turns the TV off on time (SleepTimer) -->
+    <!-- sleep timer: turns the TV off on time (SleepTimer), also when the phone was restarted meanwhile -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
 
@@ -261,7 +262,11 @@
             android:exported="false"
             android:foregroundServiceType="mediaProjection|microphone" />
 
-        <receiver android:name=".SleepTimer" android:exported="false" />
+        <receiver android:name=".SleepTimer" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
 
         <!-- the home-screen remotes: one entry in the launcher's list each (RemoteWidget) -->
         <receiver android:name=".RemoteWidget$Keys" android:exported="false" />   <!-- their taps: this app only -->

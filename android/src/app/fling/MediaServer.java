@@ -33,6 +33,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
@@ -54,7 +55,10 @@ final class MediaServer {
         String title, artist;
         long size = -1;
         String url, thumbUrl;
-        volatile byte[] jpeg;          // images: the re-encoded picture
+        /** What the TV has read of it (ServeRule): when it last got a byte, how many connections it holds, whether it got the end. */
+        volatile long readAt;
+        final java.util.concurrent.atomic.AtomicInteger open = new java.util.concurrent.atomic.AtomicInteger();
+        volatile boolean whole;
         volatile byte[] thumb;         // video/audio: a small cover, if the phone has one
         Item(String id, Uri uri, String mime) {
             this.id = id; this.uri = uri; this.mime = mime;
@@ -67,6 +71,11 @@ final class MediaServer {
     private static ExecutorService pool;
     private static String token;
     private static int seq;
+    /** The last few pictures as the TV gets them: a whole album in memory would be too much. */
+    private static final int PICTURES = 4;
+    private static final Map<String, byte[]> jpegs = new LinkedHashMap<String, byte[]>(8, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<String, byte[]> e) { return size() > PICTURES; }
+    };
     private static final Map<String, Item> items = Collections.synchronizedMap(new HashMap<>());
 
     /** Publishes a phone file and returns it with its LAN URL; slow (reads metadata), call off the main thread.
@@ -85,7 +94,10 @@ final class MediaServer {
         String mime = mimeOf(cr.getType(uri), typeHint, name);
         if (mime == null) throw new IOException(L.t("На ТВ уходят только видео, музыка и фото."));
         String ip = localIp(tvHost);
-        if (ip == null) throw new IOException(L.t("Телефон и ТВ в разных сетях Wi‑Fi."));
+        if (ip == null) {
+            String why = Lan.why(tvHost);
+            throw new IOException(why != null && !why.equals(L.t(Lan.TV_OFF)) ? why : L.t(Lan.OTHER_NETWORK));
+        }
         int port = start(ctx);
         Item it;
         synchronized (MediaServer.class) { it = new Item(Integer.toString(++seq), uri, mime); }
@@ -93,13 +105,13 @@ final class MediaServer {
         it.title = stripExt(name);
         String base = "http://" + ip + ":" + port + "/" + token + "/" + it.id;
         if (it.kind.equals("image")) {
-            it.jpeg = photoJpeg(cr, uri);                 // fails here, not on the TV, if the picture is unreadable
+            readable(cr, uri);                            // fails here, not on the TV, if the picture is unreadable
             it.url = base + "/photo.jpg";
             it.thumbUrl = it.url;
         } else {
             readTags(ctx, it);
             it.thumb = cover(ctx, it);
-            it.url = base + "/" + Uri.encode(name == null ? "media" : name);
+            it.url = base + "/" + Uri.encode(name == null || name.isEmpty() ? "media" : name);
             if (it.thumb != null) it.thumbUrl = base + "/cover.jpg";
         }
         items.put(it.id, it);
@@ -109,12 +121,34 @@ final class MediaServer {
     /** Stops serving: called when nothing from the phone is playing any more. */
     static synchronized void stop() {
         items.clear();
+        synchronized (jpegs) { jpegs.clear(); }
         if (server != null) try { server.close(); } catch (IOException ignored) {}
         server = null;
         if (pool != null) pool.shutdownNow();
         pool = null;
     }
 
+
+    /** What this address of ours is; null: not ours (any more). */
+    static Item item(String url) {
+        if (url == null) return null;
+        synchronized (items) { for (Item it : items.values()) if (url.equals(it.url)) return it; }
+        return null;
+    }
+
+    /** The picture for the TV, made when it is asked for: an album is read as it is shown, not all at once
+     *  before the first photo. One at a time: the TV asks for a photo and its cover together. */
+    private static byte[] picture(Item it) throws IOException {
+        synchronized (DECODING) {                         // not `jpegs`: stop() on the main thread takes that one
+            byte[] b;
+            synchronized (jpegs) { b = jpegs.get(it.id); }
+            if (b != null) return b;
+            b = photoJpeg(app.getContentResolver(), it.uri);
+            synchronized (jpegs) { if (items.containsKey(it.id)) jpegs.put(it.id, b); }   // stopped meanwhile: not kept
+            return b;
+        }
+    }
+    private static final Object DECODING = new Object();
 
     // ------------------------------------------------------------ server
 
@@ -172,8 +206,12 @@ final class MediaServer {
             Item it = path.length >= 4 && path[1].equals(token) ? items.get(path[2]) : null;
             if (it == null) { status(out, 404, "Not Found"); return; }
             if (path[3].equals("cover.jpg")) { bytes(out, it.thumb, "image/jpeg", range, head); return; }
-            if (it.kind.equals("image")) { bytes(out, it.jpeg, "image/jpeg", range, head); return; }
-            file(out, it, range, head);
+            it.open.incrementAndGet();
+            try {
+                if (!it.kind.equals("image")) { if (!head) it.whole = false; file(out, it, range, head); return; }
+                bytes(out, picture(it), "image/jpeg", range, head);
+                if (!head) { it.readAt = android.os.SystemClock.elapsedRealtime(); it.whole = true; }
+            } finally { it.open.decrementAndGet(); }
         } catch (Exception ignored) {   // the TV dropped the connection, usually to seek
         }
     }
@@ -207,7 +245,7 @@ final class MediaServer {
             if (size <= 0) {   // unknown length: the whole file, no seeking
                 out.write(("HTTP/1.1 200 OK\r\nContent-Type: " + it.mime + "\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n")
                         .getBytes(StandardCharsets.US_ASCII));
-                if (!head) copy(src, out, Long.MAX_VALUE);
+                if (!head) { copy(src, out, Long.MAX_VALUE, it); it.whole = true; }
                 out.flush();
                 return;
             }
@@ -223,20 +261,22 @@ final class MediaServer {
                     left -= n;
                 }
             }
-            copy(src, out, r[1] - r[0] + 1);
+            copy(src, out, r[1] - r[0] + 1, it);
             out.flush();
+            if (r[1] >= size - 1) it.whole = true;
         } finally {
             try { src.close(); } catch (IOException ignored) {}
             if (pfd != null) try { pfd.close(); } catch (IOException ignored) {}
         }
     }
 
-    private static void copy(InputStream in, OutputStream out, long n) throws IOException {
+    private static void copy(InputStream in, OutputStream out, long n, Item it) throws IOException {
         byte[] buf = new byte[64 * 1024];
         while (n > 0) {
             int k = in.read(buf, 0, (int) Math.min(buf.length, n));
             if (k < 0) break;
             out.write(buf, 0, k);
+            it.readAt = android.os.SystemClock.elapsedRealtime();
             n -= k;
         }
     }
@@ -322,6 +362,15 @@ final class MediaServer {
         if (n == null) return null;
         int d = n.lastIndexOf('.');
         return d > 0 ? n.substring(0, d) : n;
+    }
+
+    /** Reads the picture's head only. */
+    private static void readable(ContentResolver cr, Uri uri) throws IOException {
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inJustDecodeBounds = true;
+        try (InputStream in = cr.openInputStream(uri)) { BitmapFactory.decodeStream(in, null, o); }
+        catch (Exception e) { throw new IOException(L.t("Не удалось прочитать фото.")); }
+        if (o.outWidth <= 0 || o.outHeight <= 0) throw new IOException(L.t("Не удалось прочитать фото."));
     }
 
     /** Upright JPEG, at most 1920 px on the long side. */

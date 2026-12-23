@@ -86,7 +86,7 @@ public class KeysActivity extends Activity {
             if (!ui.dark) f |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
             getWindow().getDecorView().setSystemUiVisibility(f);
         }
-        ScrollView scroll = new ScrollView(this);
+        ScrollView scroll = ui.new Page();
         scroll.setBackgroundColor(ui.page);
         scroll.setFillViewport(true);
         scroll.setClipToPadding(false);
@@ -149,8 +149,8 @@ public class KeysActivity extends Activity {
         c.addView(ui.row(L.t("Повторить"), "refresh", null, false, v -> {
             if (KeyVault.broken(this)) toast(L.t("Ключи телевизоров не открываются.")); else changed();
         }));
-        c.addView(ui.row(L.t("Загрузить из файла"), "clipboard", null, false, v -> pick()));
-        c.addView(ui.row(L.t("Начать с новых ключей"), "edit", null, false, v -> ui.ask(this, L.t("Начать с новых ключей?"),
+        c.addView(ui.row(L.t("Загрузить из файла"), "download", null, false, v -> pick()));
+        c.addView(ui.row(L.t("Начать с новых ключей"), "key", null, false, v -> ui.ask(this, L.t("Начать с новых ключей?"),
                 L.t("Телевизоры, ключи которых не нашлись на телефоне, снова спросят разрешение или код. Старый файл останется на телефоне."),
                 null, new String[]{L.t("Начать"), L.t("Отмена")}, new Runnable[]{() -> {
                     try { KeyVault.startOver(this); changed(); } catch (IOException e) { failed(e); }
@@ -166,22 +166,23 @@ public class KeysActivity extends Activity {
         int adb = KeyVault.read(this, 0, b -> b.adb.size());
         LinearLayout c = card();
         if (tvs.isEmpty()) c.addView(hint(L.t("Здесь появятся телевизоры, которые разрешили этому телефону управлять ими.")));
-        for (KeyBook.Tv t : tvs) {
-            c.addView(line(nameOf(t), what(t), v -> forget(t)));
-            c.addView(ui.separator());
-        }
-        c.addView(line(L.t("Ключ ADB"), adb == 0 ? L.t("Пока нет")
+        for (KeyBook.Tv t : tvs) c.addView(line("tv_play", nameOf(t), what(t), v -> forget(t)));
+        c.addView(line("key", L.t("Ключ ADB"), adb == 0 ? L.t("Пока нет")
                 : adb == 1 ? L.t("Один для всех ТВ.") : L.t("Свой и прежние: ТВ пустит с любым."), null));
 
-        LinearLayout f = card();
-        f.addView(ui.row(L.t("Сохранить в файл"), "send", null, false, v -> {
+        // to a file and back
+        List<View> cells = new ArrayList<>();
+        cells.add(ui.tile("upload", L.t("Сохранить в файл"), false, v -> {
             if (busy) return;
             if (tvs.isEmpty() && adb == 0) { toast(L.t("Пока нечего сохранять.")); return; }
             askNewPass(null);
         }));
-        f.addView(ui.separator());
-        f.addView(ui.row(L.t("Загрузить из файла"), "clipboard", null, false, v -> pick()));
-        f.addView(hint(L.t("Для нового телефона, компьютера или переустановки: телевизоры не попросят связать их заново. Файл зашифрован вашим паролем. Кто знает пароль и получит файл, сможет управлять вашими ТВ.")));
+        cells.add(ui.tile("download", L.t("Загрузить из файла"), false, v -> pick()));
+        LinearLayout f = ui.col();
+        ui.grid(f, cells, ui.across(), 0);
+        root.addView(f, Ui.lp(-1, -2));
+        TextView why = hint(L.t("Для нового телефона, компьютера или переустановки: телевизоры не попросят связать их заново. Файл зашифрован вашим паролем. Кто знает пароль и получит файл, сможет управлять вашими ТВ."));
+        root.addView(why, ui.margins(Ui.lp(-1, -2), 0, 8, 0, 0));
     }
 
     private static String nameOf(KeyBook.Tv t) { return !t.name.isEmpty() ? t.name : !t.ip().isEmpty() ? t.ip() : L.t("Телевизор"); }
@@ -195,24 +196,23 @@ public class KeysActivity extends Activity {
         return String.join(" · ", s);
     }
 
-    /** A name and what is kept under it; tap: forget. */
-    private View line(String name, String what, View.OnClickListener on) {
+    /** A name and what is kept under it, and the key that forgets it. */
+    private View line(String glyph, String name, String what, View.OnClickListener forget) {
         LinearLayout r = ui.row();
-        r.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8));
-        r.setMinimumHeight(ui.dp(48));
+        r.setPadding(ui.dp(8), ui.dp(9), ui.dp(6), ui.dp(9));
+        r.addView(ui.disc(glyph, ui.onTonal, ui.tonal), ui.margins(Ui.lp(ui.dp(40), ui.dp(40)), 0, 0, 14, 0));
         LinearLayout t = ui.col();
         t.addView(ui.text(name, 16, ui.fg, false));
-        TextView w = ui.text(what, 13, ui.mute, false);
-        w.setPadding(0, ui.dp(4), 0, 0);
-        t.addView(w);
+        t.addView(ui.text(what, 13, ui.mute, false), ui.margins(Ui.lp(-1, -2), 0, 3, 0, 0));
         r.addView(t, Ui.lpW(1));
-        if (on != null) {
-            TextView x = ui.text(L.t("Забыть"), 14, ui.accentInk, true);
-            x.setPadding(ui.dp(12), ui.dp(8), 0, ui.dp(8));
+        if (forget != null) {
+            android.widget.ImageView x = ui.icon("trash", ui.redInk, 48);
+            x.setPadding(ui.dp(14), ui.dp(14), ui.dp(14), ui.dp(14));
+            x.setBackground(ui.rippleOval(0));
+            x.setContentDescription(L.t("Забыть") + ": " + name);
+            x.setFocusable(true);
+            x.setOnClickListener(forget);
             r.addView(x);
-            r.setContentDescription(name + ", " + what + ". " + L.t("Забыть"));
-            r.setBackground(ui.rippleRound(0, 12));
-            r.setOnClickListener(on);
         }
         return r;
     }

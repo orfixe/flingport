@@ -114,22 +114,22 @@ Module.register("MMM-FlingPortSleep", {
 		// running: what will happen, the time left, the way out
 		d.face = make("div", "face");
 		d.face.setAttribute("role", "timer");
-		d.cancel = make("button", "act", { type: "button", textContent: this.translate("CANCEL") });
+		d.cancel = make("button", "act fpsl-cancel", { type: "button", textContent: this.translate("CANCEL") });
 		d.cancel.addEventListener("click", () => this.set(0));
-		d.run = make("div", "run", {}, make("div", "label", { textContent: this.translate("RUNNING") }), d.face,
-			make("div", "actions", {}, d.cancel));
+		d.run = make("div", "run", {}, make("div", "time", {}, make("div", "label", { textContent: this.translate("RUNNING") }), d.face), d.cancel);
 		// idle: one press starts a timer
 		d.presets = make("div", "presets", { role: "group" });
 		d.presets.setAttribute("aria-label", this.translate("LABEL"));
 		d.presetBtns = {};
 		for (const m of FlingPortSleep.PRESETS) {
-			const b = make("button", "chip", { type: "button", textContent: this.translate("SHORT", { value: String(m) }) });
+			const b = make("button", "chip", { type: "button" },
+				make("b", "", { textContent: String(m) }), make("span", "", { textContent: this.translate("SHORT", { value: "" }).trim() }));
 			b.setAttribute("aria-label", this.translate("MINUTES", { value: String(m) }));
 			b.addEventListener("click", () => this.set(m));
 			d.presets.append(b);
 			d.presetBtns[m] = b;
 		}
-		d.custom = make("button", "chip", { type: "button", textContent: this.translate("CUSTOM") });
+		d.custom = make("button", "chip fpsl-tune", { type: "button", textContent: this.translate("CUSTOM") });
 		d.custom.addEventListener("click", () => this.custom());
 		d.presets.append(d.custom);
 		// the custom length: keys on the card (the page has no prompt windows, and typing may belong to the TV)
@@ -146,7 +146,7 @@ Module.register("MMM-FlingPortSleep", {
 		d.go.addEventListener("click", () => this.set(this.minutes));
 		d.step = make("div", "editor", {},
 			make("div", "step", { role: "group" }, d.stepBtns[0], d.stepBtns[1], d.stepVal, d.stepBtns[2], d.stepBtns[3]),
-			make("div", "actions", {}, d.go));
+			d.go);
 		d.idle = make("div", "idle", {}, make("div", "label", { textContent: this.translate("LABEL") }), d.presets, d.step);
 		d.note = make("div", "note");
 		d.note.setAttribute("role", "status");
@@ -205,7 +205,7 @@ Module.register("MMM-FlingPortSleep", {
 		d.stepBtns[0].disabled = d.stepBtns[1].disabled = this.minutes <= M.MIN_CUSTOM;
 		d.stepBtns[2].disabled = d.stepBtns[3].disabled = this.minutes >= M.MAX_CUSTOM;
 		const fired = !running && !this.failed && M.showFired(this.raw, this.timer);
-		const gone = M.away(this.raw);
+		const gone = this.raw && this.raw.told === true ? "" : M.away(this.raw);      // "Now on TV" says it already
 		d.note.textContent = this.failed ? this.translate(this.failed)
 			: fired ? this.translate("FIRED")
 				: !running && this.raw !== null && gone ? this.translate(gone === "none" ? "NO_TV" : "AWAY") : "";

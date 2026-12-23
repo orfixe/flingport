@@ -11,7 +11,7 @@
 #   docker run --rm -v "$PWD":/src -w /src debian:13 sh -c \
 #     'apt-get update && apt-get install -y python3 python3-venv dpkg-dev && linux/deb/build-deb.sh'
 # The environment holds compiled modules for that release's python3, so the package depends on that
-# exact python3 version. Build needs: python3 (3.10+), python3-venv or uv, dpkg-deb, network (PyPI).
+# exact python3 version. Build needs: python3 (3.11+, as yt-dlp and catt do), python3-venv or uv, dpkg-deb, network (PyPI).
 #
 # What comes from where:
 #   Debian:  python3, PyQt6 (python3-pyqt6), lz4, and recommended dbus / gi (KDE notifications, the
@@ -20,14 +20,14 @@
 #            need (not packaged by Debian), from PyPI into /opt/flingport/venv
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
-VER="$(sed -n 's/^VERSION = "\(.*\)"/\1/p' "$REPO/desktop/fling_app.py")"
+VER="$(sed -n 's/^VERSION = "\([^"]*\)".*/\1/p' "$REPO/desktop/fling_app.py")"
 OUT="${1:-$REPO/dist}"
 REV="${DEB_REVISION:-1}"
 SYSPY="${SYSPY:-/usr/bin/python3}"
 OPT=/opt/flingport
 
 command -v dpkg-deb >/dev/null || { echo "build-deb.sh: dpkg-deb is needed (a Debian / Ubuntu system)" >&2; exit 1; }
-"$SYSPY" -c 'import sys; sys.exit(sys.version_info < (3, 10))' || { echo "build-deb.sh: $SYSPY must be Python 3.10+" >&2; exit 1; }
+"$SYSPY" -c 'import sys; sys.exit(sys.version_info < (3, 11))' || { echo "build-deb.sh: $SYSPY must be Python 3.11+ (older ones get a yt-dlp that is no longer updated)" >&2; exit 1; }
 ARCH="$(dpkg --print-architecture)"
 PYV="$("$SYSPY" -c 'import sys; print("%d.%d" % sys.version_info[:2])')"
 PYNEXT="$("$SYSPY" -c 'import sys; print("%d.%d" % (sys.version_info[0], sys.version_info[1] + 1))')"
@@ -39,14 +39,12 @@ STAGE="$WORK/stage"
 
 # ---------------------------------------------------------------- files
 mkdir -p "$ROOT$OPT" "$ROOT/usr/bin" "$ROOT/usr/share/applications" "$ROOT/usr/share/metainfo" \
-         "$ROOT/usr/share/icons/hicolor/64x64/apps" "$ROOT/usr/share/icons/hicolor/128x128/apps" \
          "$ROOT/usr/share/doc/flingport" "$ROOT/DEBIAN"
 cp -r "$STAGE/app" "$STAGE/bin" "$ROOT$OPT/"
 install -m 755 "$REPO/linux/deb/flingport" "$ROOT/usr/bin/flingport"
 install -m 644 "$STAGE/share/flingport.desktop" "$STAGE/share/flingport-cast-tab.desktop" "$ROOT/usr/share/applications/"
 install -m 644 "$STAGE/share/io.github.orfixe.flingport.metainfo.xml" "$ROOT/usr/share/metainfo/"
-install -m 644 "$STAGE/share/flingport-64.png" "$ROOT/usr/share/icons/hicolor/64x64/apps/flingport.png"
-install -m 644 "$STAGE/share/flingport-128.png" "$ROOT/usr/share/icons/hicolor/128x128/apps/flingport.png"
+cp -r "$STAGE/share/icons" "$ROOT/usr/share/"
 install -m 644 "$STAGE"/doc/* "$ROOT/usr/share/doc/flingport/"
 sed -i 's/\r$//' "$ROOT/usr/bin/flingport"
 
@@ -100,7 +98,7 @@ Comment: Port of Fling by Damion Rashford and Tatiana, with their permission (NO
 License: MIT
 $(sed 's/^$/./; s/^/ /' "$STAGE/doc/LICENSE")
 COPY
-gzip -9n -c > "$ROOT/usr/share/doc/flingport/changelog.gz" <<LOG
+gzip -9n -c > "$ROOT/usr/share/doc/flingport/changelog.Debian.gz" <<LOG
 flingport ($VER-$REV) unstable; urgency=medium
 
   * FlingPort $VER: https://github.com/orfixe/flingport/releases/tag/v$VER
@@ -116,7 +114,7 @@ Version: $VER-$REV
 Architecture: $ARCH
 Maintainer: orfixe <125304125+orfixe@users.noreply.github.com>
 Installed-Size: $SIZE
-Depends: python3 (>= $PYV), python3 (<< $PYNEXT), python3-pyqt6, python3-lz4
+Depends: python3 (>= $PYV), python3 (<< $PYNEXT), python3-pyqt6, python3-pyqt6.qtwebsockets, python3-lz4
 Recommends: python3-dbus, python3-gi, adb, scrcpy, pulseaudio-utils, x11-utils, qt6-image-formats-plugins, libnotify-bin
 Section: video
 Priority: optional

@@ -115,6 +115,11 @@ const sleep = {
 	get: () => call("sleep.get"),
 	set: (minutes) => call("sleep.set", { minutes })
 };
+// FlingPort's own "TV tools" card only; for any other module both are refused
+const tools = {
+	get: () => call("tools.get"),
+	run: (action) => call("tools.run", { action })
+};
 globalThis.flingport = Object.freeze({
 	state: () => call("state"),
 	on,
@@ -126,7 +131,8 @@ globalThis.flingport = Object.freeze({
 		set: (key, value) => call("store.set", { key, value })
 	}),
 	climate: Object.freeze(climate),
-	sleep: Object.freeze(sleep)
+	sleep: Object.freeze(sleep),
+	tools: Object.freeze(tools)
 });
 // node_helper.js never runs here: a message to it ends in the log, once per kind
 const told = new Set();

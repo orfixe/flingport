@@ -5,11 +5,11 @@
 // every setting must be reachable with the keys on the card.   node desktop/tests/miniapps_ui.mjs
 import fs from "node:fs"; import vm from "node:vm"; import { fileURLToPath } from "node:url";
 const dir = fileURLToPath(new URL("../mm/modules", import.meta.url));
-class El{constructor(t){this.tag=t;this.kids=[];this.attrs={};this.ls={};this.hidden=false;this.disabled=false;this.dataset={};this.textContent="";this.classList={toggle(){}}}
- setAttribute(k,v){this.attrs[k]=v} append(...k){this.kids.push(...k)} addEventListener(e,f){this.ls[e]=f} click(){if(!this.disabled&&!this.hidden)return this.ls.click()}}
+class El{constructor(t){this.tag=t;this.kids=[];this.attrs={};this.ls={};this.hidden=false;this.disabled=false;this.dataset={};this.textContent="";this.classList={toggle(){}};this.style={setProperty(k,v){this[k]=v}}}
+ setAttribute(k,v){this.attrs[k]=v} append(...k){this.kids.push(...k)} appendChild(k){this.kids.push(k);return k} addEventListener(e,f){this.ls[e]=f} click(){if(!this.disabled&&!this.hidden)return this.ls.click()}}
 function run(name,files,cfg,fp){
  let mod; const store={};
- const ctx={document:{createElement:t=>new El(t)},Module:{register:(n,d)=>{mod=d}},setInterval:()=>1,clearInterval(){},Date,Math,Number,String,Object,JSON,Promise,console};
+ const ctx={document:{createElement:t=>new El(t),createElementNS:(n,t)=>new El(t)},Module:{register:(n,d)=>{mod=d}},setInterval:()=>1,clearInterval(){},Date,Math,Number,String,Object,JSON,Promise,console};
  ctx.window=ctx; ctx.globalThis=ctx; if(fp) ctx.flingport=fp(store);
  ctx.prompt=()=>{throw new Error("prompt called")};
  ctx.alert=()=>{throw new Error("alert called")};
@@ -35,8 +35,8 @@ function tvfp(st,sent){let onst; return {on(ev,f){if(ev==="state")onst=f},state:
   await wait(); const d=mod.dom;
   ok(!d.btns.quiet.disabled,"volume: a TV without a name can be used"); ok(d.editor.hidden,"volume: editor hidden at first");
   d.edit.click(); ok(!d.editor.hidden&&d.edit.textContent==="Готово","volume: Levels opens the editor");
-  const line=d.editor.kids[2]; line.kids[5].click(); line.kids[4].click(); ok(mod.levels.loud===56&&d.vals.loud.textContent==="56","volume: +5 +1 makes Loud 56");
-  ok(store.levels&&store.levels.loud===56,"volume: levels saved"); ok(d.btns.loud.textContent==="Громко · 56","volume: key shows the new level");
+  const r=d.ranges.loud; ok(r.value==="50","volume: the slider stands at the level"); r.value="56"; r.ls.input(); ok(mod.levels.loud===56&&d.vals.loud.textContent==="56"&&!store.levels,"volume: the slider makes Loud 56"); r.ls.change();
+  ok(store.levels&&store.levels.loud===56,"volume: levels saved"); ok(d.shown.loud.textContent==="56","volume: key shows the new level");
   d.edit.click(); await d.btns.loud.click(); await wait(); ok(sent.length===1&&sent[0]===56,"volume: one press sends 56 once ("+sent+")"); }
 { const st={tv:{name:"A",online:true},playing:false,volume:null};
   const {mod}=run("Now",["now-model.js","MMM-FlingPortNow.js"],{},s=>({on(){},state:async()=>st})); await wait();
@@ -128,3 +128,55 @@ function sleepfp(st,box){return s=>({on(ev,f){box["on"+ev]=f},state:async()=>st,
   ok(d.idle.hidden&&d.note.textContent==="В этой версии FlingPort таймера сна нет.","sleep: sleep.get refused as unknown: the same one line");
   why="denied"; mod.resume(); await wait();
   ok(d.idle.hidden&&/в его настройках/.test(d.note.textContent),"sleep: the permission is off: says where to turn it on ("+d.note.textContent+")"); }
+{ // MMM-WiFiPassword's QR library with FlingPort's mend: the bytes that go into the code are the text's UTF-8
+  const legacy=fs.readFileSync(fileURLToPath(new URL("../mm/runtime/legacy.js",import.meta.url)),"utf8"), from=legacy.indexOf("function mendQrCode");
+  const ctx={navigator:{userAgent:""},document:{documentElement:{tagName:"svg"}},TextEncoder}; vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(`${dir}/MMM-WiFiPassword/qrcode.min.js`,"utf8").replace("a.prototype={getLength","globalThis.Bytes=a;a.prototype={getLength"),ctx);
+  const bytes=t=>Buffer.from([].concat(new ctx.Bytes(t).parsedData).map(b=>b&255)).toString("utf8");
+  ok(bytes("Дом 1")!=="Дом 1","qr: the library alone still spoils Cyrillic (if not, the mend may go)");
+  let got; ctx.QRCode.prototype.makeCode=function(t){got=t};
+  vm.runInContext(legacy.slice(from,legacy.indexOf(";",legacy.indexOf("globalThis.flingportMendQrCode"))),ctx); vm.runInContext("flingportMendQrCode()",ctx);
+  const put=t=>{ctx.t=t;vm.runInContext("QRCode.prototype.makeCode.call({},t)",ctx);return bytes(got)};
+  for(const t of ["WIFI:T:WPA;S:Дом у моря;P:пароль 12;H:false;","WIFI:T:WPA;S:Café 🏠 家;P:a\\;b;H:false;"]) ok(put(t)===t+";","qr: "+t);
+  ok(put("WIFI:S:a;P:b\\;")==="WIFI:S:a;P:b\\;"&&put("WIFI:S:a;;")==="WIFI:S:a;;"&&put("https://example.com/;")==="https://example.com/;","qr: nothing else is added");
+  ok(String(got).length===Buffer.byteLength("https://example.com/;"),"qr: the size is chosen by bytes"); }
+{ // The languages of the pages: the runtime's own functions, with the files read from the disk
+  const root=fileURLToPath(new URL("../mm/",import.meta.url)), src=fs.readFileSync(root+"runtime/main.js","utf8").replace(/\r/g,"");
+  const cut=(a,b)=>src.slice(src.indexOf(a),src.indexOf(b,src.indexOf(a)));
+  const html={}; const ctx={console,document:{documentElement:html,querySelector:()=>({}),getElementById:()=>({addEventListener(){}})},Translator:{translations:{},translationsFallback:{}},
+    fetch:async p=>fs.existsSync(root+p)?{ok:true,json:async()=>JSON.parse(fs.readFileSync(root+p,"utf8"))}:{ok:false}};
+  vm.createContext(ctx);
+  vm.runInContext(cut("const LANGUAGES","function fail")+cut("function translateOwn","/** MMM-WiFi")+";globalThis.L={LANGUAGES,known,say,speak,translateOwn}",ctx);
+  const {LANGUAGES,known,say,speak,translateOwn}=ctx.L;
+  ok(LANGUAGES.length===31&&LANGUAGES.every(l=>l==="en"||fs.existsSync(`${root}runtime/words/${l}.json`)),"languages: 31, each with its words");
+  ok(known("de-AT")==="de"&&known("PT_br")==="pt"&&known("xx")==="en"&&known(null)==="en","languages: a region is dropped, an unknown one is English");
+  await speak("ar"); ok(html.lang==="ar"&&html.dir==="rtl","languages: Arabic runs right to left");
+  await speak("de"); ok(html.dir==="ltr"&&say("Pause")!==""&&say("no such line")==="no such line","languages: a line without a translation stays English");
+  const en=JSON.parse(fs.readFileSync(`${dir}/MMM-FlingPortBreak/translations/en.json`,"utf8")), T=ctx.Translator;
+  for(const name of ["MMM-FlingPortBreak","MMM-FlingportBreak","MMM-Someone"]) T.translationsFallback[name]={...en,OWN_LINE:"A line of its author"};
+  for(const name of ["MMM-FlingPortBreak","MMM-FlingportBreak","MMM-Someone"]) translateOwn(name);
+  const start=Object.keys(en).find(k=>en[k]==="Break is over.");
+  ok(T.translations["MMM-FlingPortBreak"][start]==="Die Pause ist vorbei."&&T.translations["MMM-FlingportBreak"][start]==="Die Pause ist vorbei.","languages: own cards speak German, under the old name too");
+  ok(!("OWN_LINE" in T.translations["MMM-FlingPortBreak"])&&!T.translations["MMM-Someone"],"languages: unknown lines and other people's modules are left alone");
+  T.translations["MMM-FlingPortBreak"]={[start]:"own"}; translateOwn("MMM-FlingPortBreak");
+  ok(T.translations["MMM-FlingPortBreak"][start]==="own","languages: a module's own translation wins"); }
+{ // "TV tools": the restart is asked about on the card, and a refused action is said
+  let sent=[], tell, fail=false; const all={actions:["screenshot","input","settings","optimize","reboot"],online:true};
+  El.prototype.focus=()=>{};
+  const {mod}=run("Tools",["tools-model.js","MMM-FlingPortTools.js"],{},()=>({on(e,f){tell=f},tools:{get:async()=>all,run:async a=>{sent.push(a);if(fail)throw new Error("failed")}}}));
+  await wait(); const d=mod.dom;
+  ok(d.sure.hidden&&!d.grid.hidden&&d.more.hidden,"tools: the keys, no question");
+  d.keys.reboot.click(); ok(!sent.length&&!d.sure.hidden&&d.grid.hidden,"tools: Reboot asks first");
+  d.no.click(); ok(!sent.length&&d.sure.hidden,"tools: Cancel sends nothing");
+  d.keys.reboot.click(); await d.yes.click(); await wait(); ok(sent.join()==="reboot"&&d.note.textContent==="ТВ перезагружается…","tools: yes restarts it once");
+  d.keys.reboot.click(); tell({...all,online:false}); ok(d.sure.hidden&&d.keys.screenshot.disabled,"tools: TV gone, no question left");
+  tell({actions:["settings","connect"],online:false}); ok(d.keys.reboot.hidden&&!d.more.hidden&&!d.connect.disabled,"tools: the way to ADB is there with the TV off");
+  tell(all); fail=true; await d.keys.screenshot.click(); await wait(); ok(/не дошла/.test(d.note.textContent),"tools: a failure is said"); }
+{ // quick keys: only those the TV takes; a step that can't is passed over
+  let sent=[], tell; const st={tv:{name:"A",online:true},playing:false,volume:null,can:{keys:["PLAY_PAUSE"],volume:false,launch:false}};
+  const keys=[{name:"YouTube",steps:[{launch:"https://www.youtube.com/"}]},{name:"PAUSE",steps:[{key:"PLAY_PAUSE"}]},{name:"Both",steps:[{quiet:10},{key:"play_pause"}]}];
+  const {mod}=run("Keys",["MMM-FlingPortKeys.js"],{keys},()=>({on(e,f){if(e==="state")tell=f},state:async()=>st,key:async k=>{sent.push(k)},launch:async u=>{sent.push(u)},volume:async v=>{sent.push(v)},store:{get:async()=>null,set:async()=>{}}}));
+  mod.getDom&&mod.getDom(); await wait(); const r=mod.rows;
+  ok(r[0].b.hidden&&!r[1].b.hidden&&!r[2].b.hidden,"keys: what can't work isn't shown");
+  await r[2].b.click(); await wait(); ok(sent.join()==="play_pause","keys: the step that can't is passed over ("+sent+")");
+  tell({...st,can:undefined}); ok(!r[0].b.hidden,"keys: a FlingPort that doesn't say shows them all"); }

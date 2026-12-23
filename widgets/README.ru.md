@@ -114,11 +114,11 @@ Module.register("MMM-Hello", {
 
 | В `flingport` | Значение |
 |---|---|
-| `permissions` | `state` (состояние ТВ), `keys` (кнопки пульта), `volume` (громкость), `launch` (открыть ссылку), `climate` (температура), `climate.set` (менять её), `sleep` (таймер сна) |
+| `permissions` | `state` (состояние ТВ), `keys` (кнопки пульта), `volume` (громкость), `launch` (открыть ссылку), `climate` (температура), `climate.set` (менять её), `sleep` (таймер сна). `tools` — только для карточки «Инструменты ТВ» из самого FlingPort |
 | `hosts` | сайты, к которым он подключается, только по https. Адреса домашней сети нельзя |
 
 Имя в `Module.register` — это имя модуля и его главного файла: латинские буквы, цифры, `.`, `_`, `-`, до 64 знаков.
-Остальное есть в [документации MagicMirror²](https://docs.magicmirror.builders/development/introduction.html).
+Остальное есть в [документации MagicMirror²](https://docs.magicmirror.builders/module-development/introduction.html).
 
 Что FlingPort хранит о каждом модуле, вне его папки:
 
@@ -138,6 +138,7 @@ Module.register("MMM-Hello", {
 | Вызов | Разрешение | |
 |---|---|---|
 | `flingport.state()` | `state` | `{tv: {name, online}, app, title, playing, volume, lang, theme: {dark, accent}, motion}` |
+| `(await flingport.state()).can` | `state` | Что умеет выбранный ТВ: `{keys: ["HOME", …], volume: true/false, launch: true/false/"page"}`; `"page"` — страницу видео, но не главную страницу сайта. Прячьте то, что не сработает. Без ТВ, на Mac и в старых FlingPort поля нет: тогда показывайте всё |
 | `flingport.on("state", fn)` | `state` | `fn(state)` при каждом изменении |
 | `flingport.key("HOME")` | `keys` | кнопка пульта, не больше 20 в секунду |
 | `flingport.volume(25)` | `volume` | от 0 до 100 |
@@ -147,7 +148,7 @@ Module.register("MMM-Hello", {
 | `flingport.climate.set(id, {target})`, или `{low, high}`, или `{mode}` | `climate.set` | новое состояние источника |
 | `flingport.climate.setup()` | `climate` | открывает настройки климата во FlingPort |
 | `flingport.on("climate", fn)` | `climate` | `fn` получает то же, что `climate.get()` |
-| `flingport.sleep.get()` | `sleep` | `{until, fired}`: когда ТВ выключится (мс с 1970 года) или `null`; `fired` — таймер уже выключил ТВ. Это таймер самого FlingPort, тот же, что в меню панели. Windows и Linux |
+| `flingport.sleep.get()` | `sleep` | `{until, fired}`: когда ТВ выключится (мс с 1970 года) или `null`; `fired` — таймер уже выключил ТВ. Это таймер самого FlingPort, тот же, что в меню панели. Windows, Linux, macOS |
 | `flingport.sleep.set(30)` | `sleep` | минуты, от 1 до 600; 0 отменяет. Возвращает то же, что `sleep.get()` |
 | `flingport.on("sleep", fn)` | `sleep` | `fn` получает то же, что `sleep.get()`, когда таймер меняется, в том числе из меню |
 

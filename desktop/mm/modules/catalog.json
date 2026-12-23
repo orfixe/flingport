@@ -8,6 +8,10 @@
     "en": "Wi-Fi for guests",
     "ru": "Wi-Fi для гостей"
    },
+   "desc": {
+    "en": "A QR code that lets guests join the Wi-Fi",
+    "ru": "QR-код, чтобы гости подключились к Wi-Fi"
+   },
    "repo": "https://github.com/TeraTech/MMM-WiFiPassword",
    "commit": "8a5b71d9b5d1d8ee83e593b5c5e83b23cc7c4694",
    "path": "",

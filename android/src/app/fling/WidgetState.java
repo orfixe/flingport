@@ -59,6 +59,36 @@ final class WidgetState {
         return link != null && link.contains("://") && !link.startsWith("http://") && !link.startsWith("https://") && !link.startsWith("market://");
     }
 
+    /** The key that didn't go: which widget, which key, when (wall clock, ms). */
+    static String fail(int widget, int code, long at) { return widget + ":" + code + ":" + at; }
+
+    /** The key to show "!" on this widget now, or 0. */
+    static int failed(String kept, int widget, long now, long forMs) {
+        String[] f = kept == null ? new String[0] : kept.split(":");
+        try {
+            if (f.length != 3 || Integer.parseInt(f[0]) != widget) return 0;
+            long at = Long.parseLong(f[2]);
+            return now >= at && now - at < forMs ? Integer.parseInt(f[1]) : 0;
+        } catch (NumberFormatException e) { return 0; }
+    }
+
+    /** A message for toasts: Android shows two lines of one and cuts the rest, so a longer text goes a
+     *  sentence at a time ("The TV seems to be on another network." and then what to do). */
+    static java.util.List<String> toasts(String text) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        if (text.length() > TOAST) {
+            java.text.BreakIterator b = java.text.BreakIterator.getSentenceInstance(java.util.Locale.ROOT);
+            b.setText(text);
+            for (int from = b.first(), to = b.next(); to != java.text.BreakIterator.DONE; from = to, to = b.next())
+                if (!text.substring(from, to).trim().isEmpty()) out.add(text.substring(from, to).trim());
+        }
+        if (out.isEmpty()) out.add(text);
+        return out;
+    }
+
+    /** What surely fits the two lines, letters. */
+    private static final int TOAST = 50;
+
     static int percent(int level, int max) {
         return max <= 0 ? 0 : Math.max(0, Math.min(100, Math.round(100f * level / max)));
     }

@@ -9,22 +9,8 @@ Android TV Remote protocol (androidtvremote2).  OS-specific code lives in
 fling_platform.py; the browser extensions talk to fling_bridge.py."""
 from __future__ import annotations
 
-import ast
-import asyncio
-import base64
-import json
-import logging
-import math
 import os
-import re
-import shutil
-import signal
-import subprocess
 import sys
-import threading
-import time
-from concurrent.futures import ThreadPoolExecutor
-from urllib.parse import urlparse, parse_qs
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fling_platform as P
@@ -34,11 +20,51 @@ if LOGIN_START:                    # the login entry: the other startup programs
     sys.argv.remove(P.LOGIN_ARG)
     P.wait_login_quiet()
 
-import fling_remote as R         # remote modes, favourite apps, scenes, sleep timer
-
 P.prepare_qt_env()
 P.quiet_child_errors()        # adb / scrcpy that cannot start: an exit code, not a system error window
 
+VERSION = "1.0.0"
+P.UA = P.user_agent(VERSION)
+
+# A helper launched by the panel needs the Cast transport but none of the UI.
+if __name__ == "__main__" and sys.argv[1:2] == ["--catt"]:
+    from fling_cast_client import catt_main
+    sys.exit(catt_main(sys.argv[2:]))
+if __name__ == "__main__" and sys.argv[1:2] == ["--ytdlp"]:      # yt-dlp between releases: get it, try it
+    from fling_cast_client import helper_stdio
+    from fling_ytdlp import main as ytdlp_main
+    helper_stdio()
+    sys.exit(ytdlp_main(sys.argv[2:]))
+
+import fling_instance as instance
+
+SOCKET = P.panel_socket()
+if __name__ == "__main__" and not LOGIN_START:
+    early_exit = instance.forward_simple(SOCKET, sys.argv[1:])
+    if early_exit is not None:
+        sys.exit(early_exit)
+
+import ast
+import asyncio
+import base64
+import bisect
+import json
+import logging
+import math
+import re
+import shutil
+import signal
+import subprocess
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from urllib.parse import urlparse, parse_qs
+
+import fling_probes as probes
+from fling_probes import link_step, link_unsure
+import fling_remote as R         # remote modes, favourite apps, scenes, sleep timer
+
+from PyQt6 import sip
 from PyQt6.QtCore import (QObject, Qt, QTimer, QRect, QRectF, QPoint, QPointF, QSize, QUrl,
                           QEvent, QPropertyAnimation, QEasingCurve, QVariantAnimation,
                           QSequentialAnimationGroup,
@@ -46,17 +72,21 @@ from PyQt6.QtCore import (QObject, Qt, QTimer, QRect, QRectF, QPoint, QPointF, Q
 from PyQt6.QtGui import (QAction, QColor, QFont, QIcon, QLinearGradient, QPainter, QPalette,
                          QPainterPath, QPen, QPixmap, QPolygonF, QKeySequence, QShortcut, QRegion,
                          QCursor, QFontMetrics, QGuiApplication, QKeyEvent)
-from PyQt6.QtNetwork import (QLocalServer, QLocalSocket, QNetworkAccessManager,
+from PyQt6.QtNetwork import (QLocalServer, QNetworkAccessManager,
                              QNetworkRequest)
 from PyQt6.QtWidgets import (QApplication, QGraphicsOpacityEffect, QGridLayout, QHBoxLayout, QLabel,
                              QLineEdit, QMenu, QPushButton, QSizePolicy,
                              QSystemTrayIcon, QVBoxLayout, QWidget, QFrame,
-                             QSlider, QToolButton, QScrollArea, QStyle, QStyleOptionButton,
+                             QSlider, QToolButton, QScrollArea, QStyle, QStyleOptionButton, QWidgetAction,
                              QAbstractButton, QAbstractScrollArea, QStackedWidget)
+import fling_safetext
+fling_safetext.guard()                       # first: names and titles are never markup
 import fling_media as M                      # formats, queues, slideshows, resume, recent casts
+import fling_browser as BR                   # the browser extension: its queue, recent casts, checked input
 M.F = sys.modules[__name__]
 
 import fling_tools                     # adb / scrcpy: find, choose, install (the Tools window)
+import fling_firewall as FW            # is Windows keeping the TV from this computer's files?
 import fling_catalog                   # extra modules from official sources (the Catalog tab)
 import fling_finder as FF              # the search for TVs, without Qt
 import fling_devices as D              # the TV chooser: a popover above «Выбрать»
@@ -70,21 +100,33 @@ import fling_keepawake as KA           # the box stays reachable asleep; Wake-on
 import fling_gateway as GW           # this PC as a gateway to the TVs over Tailscale (no Tailscale on the TV)
 GW.F = sys.modules[__name__]
 import fling_samsung as SV           # Smart View for Samsung TVs: mirroring, remote, apps, DLNA
+import fling_cast_client as cast_client
+from fling_cast_client import _CastSockets, cast_by_card, catt_main
 import fling_tvaudio as TA           # the TV behind an Android TV box: its volume, not the box's
 import fling_fastkeys as FK          # ADB keys over one open scrcpy control session
 import fling_keys as KV             # the key vault: what lets FlingPort into each TV
 import fling_keys_ui as KUI         # Settings → Keys
 import fling_layout as LY           # the panel layout: block order, hidden blocks, tiles, key size
+import fling_tvinfo as TVI          # the chosen TV in "Connect TV": its facts and commands
+import fling_conf as CF              # fling.json damaged, held or read-only
 import fling_iconfit as FIT         # drawn icons optically bigger inside their boxes
 import fling_pin as PIN             # the pinned remote window
+import fling_volkeys as VK          # −, Mute, + for a TV that tells no volume level
 import fling_side as SIDE           # the second window: casting, widgets, the menu
+import fling_linux as LX           # Linux: compositor, KWin's blur, the taskbar, light or dark
+import fling_extgate as EXTGATE      # which browser extensions may use FlingPort
 import fling_mini as MINI           # the compact view
+import fling_notice as NT            # messages at the top of the panel
+import fling_access as ACCESS       # Tab through the panel, names for a screen reader
+import fling_studio as ST           # Mini / Standard / Studio, and the Studio window
 import fling_actions as ACT         # what another program may bind to its keys (bridge, `fling do`)
+import fling_ytdlp as YD             # yt-dlp newer than the built-in one; plain words when a link fails
 import fling_live as LV              # LIVE picture: codec the TV encodes in hardware, scrcpy flags
 import fling_motion as MO            # does anything move: the setting and the system's switch
 import fling_climate_ui              # Home Assistant: temperature and thermostats
 import fling_widgetui as WG          # widgets: MagicMirror² modules in cards on the panel
 import fling_widgetdrag as WD        # a widget card dragged into the panel or back
+import fling_smallfit as SMALL          # small windows: rows that wrap, lists of pages as icons
 import fling_welcome                 # first run: language, then an animated tour (skippable)
 import fling_langs
 import fling_flags
@@ -98,29 +140,14 @@ HOME = P.HOME
 CATT = P.find_catt()
 DATA = P.DATA
 CONF = P.CONF
-SOCKET = P.instance("fling-panel")
 SEEK = 30
 GLOBAL_SHORTCUT = P.GLOBAL_SHORTCUT
 SHORTCUT_LABEL = P.SHORTCUT_LABEL
-VERSION = "0.13.6"
-P.UA = P.user_agent(VERSION)              # every request FlingPort makes introduces itself this way
 
 # ---------------------------------------------------------------- config
 
 def load_conf() -> dict:
-    try:
-        with open(CONF, "rb") as f:
-            raw = f.read()
-    except OSError:
-        return {}
-    try:
-        c = json.loads(raw.decode("utf-8-sig"))
-        if isinstance(c, dict):
-            return c
-    except Exception:
-        pass
-    _keep_bad_conf(raw)
-    return {}
+    return CF.load(CONF, _keep_bad_conf)
 
 
 def _keep_bad_conf(raw: bytes) -> None:
@@ -185,18 +212,14 @@ def save_conf(c: dict) -> None:
                         raise
                     time.sleep(0.02)
             # 0600 on Linux / macOS: the TV pairing tokens live here (no-op on Windows)
-            with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
+            with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8",
+                      errors="replace") as f:         # half an emoji in a video's title must not end all saving
                 f.write(text)
-            for attempt in range(5):                  # a locked target frees up within ~1 s
-                try:
-                    os.replace(tmp, CONF)
-                    return
-                except PermissionError:
-                    if attempt == 4:
-                        raise
-                    time.sleep(0.2)
+                CF.flush(f)
+            CF.replace(tmp, CONF)                     # a locked target frees up within ~1 s
         except Exception as e:
             print(f"fling: could not save settings: {e!r}", file=sys.stderr)
+            CF.not_saved(notify_send)
             try:
                 os.remove(tmp)
             except OSError:
@@ -425,57 +448,7 @@ def catt_scan() -> list[dict]:
     return devs
 
 def cast_asks_direct() -> None:
-    """pychromecast asks a TV who it is over HTTP with urlopen, which goes through the system's proxy: that
-    proxy can't reach the home network, and Cast said "the TV doesn't answer". Straight to the TV
-    instead (a private name: if a later version lacks it, it asks as before)."""
-    import urllib.error
-    import urllib.request
-    from pychromecast import dial
-    cast_by_card()
-    host = getattr(dial, "_url_host_header", None)
-    if getattr(dial, "_urlopen", None) is None or host is None or getattr(dial, "_fling_direct", False):
-        return
-
-    def direct(url, timeout, context=None):               # the library's own headers and its second try
-        def ask(name):
-            return SV.NT.lan_open(urllib.request.Request(
-                url, headers={"content-type": "application/json", "host": name}), timeout)
-        try:
-            return ask(host(url))
-        except urllib.error.HTTPError as e:
-            if e.code != 403:
-                raise
-            return ask("")
-    dial._urlopen, dial._fling_direct = direct, True
-
-
-class _CastSockets:
-    """The `socket` module as pychromecast's connection sees it: all its own, but a connection is
-    made by NT.connect (the home card first when a VPN has the route, then the ordinary way)."""
-
-    def __init__(self, real):
-        self._real = real
-
-    def __getattr__(self, name):
-        return getattr(self._real, name)
-
-    def create_connection(self, address, timeout=None, *a, **kw):
-        if a or kw:                                        # asked for more than NT.connect knows: as before
-            return self._real.create_connection(address, timeout, *a, **kw)
-        return SV.NT.connect(address, timeout)
-
-
-def cast_by_card() -> None:
-    """pychromecast opens its connection to the TV (port 8009) itself and takes no socket: under a
-    VPN that has the route it went into the tunnel. NT.connect instead (a private name: if a
-    later version has no `socket` there, it connects as before)."""
-    try:
-        import socket
-        from pychromecast import socket_client
-        if getattr(socket_client, "socket", None) is socket:
-            socket_client.socket = _CastSockets(socket)
-    except Exception:                                      # it connects as before
-        pass
+    cast_client.cast_asks_direct(cast_by_card)
 
 
 def cast_scan(known: frozenset = frozenset(), limit: float = 5.0, emit=None, stop=None) -> list[dict]:
@@ -708,8 +681,51 @@ class CastLink:
         finally:
             cc.unregister_handler(yt)
 
+    def play_youtube(self, ip: str, vid: str, start=None, wait: float = 20.0):
+        """Start a YouTube video in the TV's own YouTube app. It needs only the video's id; catt does the
+        same, but reads the video's page with yt-dlp first (youtube_play)."""
+        from pychromecast.controllers.youtube import YouTubeController
+        self.info(ip)
+        with self.lock:
+            cc = self.cc if ip == self.ip else None
+        if cc is None:                                     # another TV chosen meanwhile
+            raise CattError("Телевизор не ответил.")
+        yt = YouTubeController()
+        cc.register_handler(yt)
+        try:
+            yt.play_video(vid)
+        finally:
+            cc.unregister_handler(yt)
+        end = time.monotonic() + wait
+        while start and start > 3 and time.monotonic() < end:
+            i = self.info(ip)
+            if i.get("content_id") == vid and i.get("state") == "PLAYING":
+                cc.media_controller.seek(int(start))
+                break
+            time.sleep(0.5)
+
 
 CAST = CastLink()
+
+# what catt says when yt-dlp could not read the page: nothing has been sent to the TV yet
+YTDLP_FAILED = ("Remote resource not found", "yt-dlp extractor failed")
+
+
+def youtube_play(ip: str, args: list, vid: str, start=None) -> str:
+    """`catt cast` of a YouTube video. catt asks yt-dlp about it first, and YouTube breaks yt-dlp every
+    few months; the TV's YouTube app doesn't need that answer, so it is then asked directly."""
+    try:
+        return catt_run(["-d", ip, *args], timeout=120)
+    except CattError as e:
+        if not CAST.available or not any(x in str(e) for x in YTDLP_FAILED):
+            raise
+        print("cast: yt-dlp could not read the video, asking the TV's YouTube directly:", e, flush=True)
+        try:
+            CAST.play_youtube(ip, vid, start)
+        except Exception as e2:
+            print("cast: the TV's YouTube:", repr(e2), flush=True)
+            raise e
+        return ""
 
 
 def yt_lounge_command(screen_id: str, command: str, params: dict, timeout: float = 10):
@@ -839,6 +855,13 @@ TV_APPS = [  # TVApp.swift catalog
     ("Tubi", "https://tubitv.com/", "com.tubitv"),
 ]
 
+def on_tv(pkg: str | None) -> str | None:
+    """What the panel says is on the TV: its home screen by that name, not the launcher's ("Launcherx")."""
+    if (pkg or "").split(".")[-1] in ("launcherx", "tvlauncher", "launcher", "leanbacklauncher"):
+        return tr("Главный экран")
+    return app_name(pkg)
+
+
 def app_name(pkg: str | None) -> str | None:
     if not pkg:
         return None
@@ -863,10 +886,13 @@ def _tap_remote_messages(tap) -> bool:
     """`tap(protocol, message)` for every message a TV sends over the Android TV Remote session.
     The library reads only the counters out of the text-field messages and has no callback for
     them, so its handler is wrapped once (a private name: if a later version lacks it, nothing
-    is told about the TV's field and typing goes on by FlingPort's own count)."""
-    _REMOTE_TAPS.append(tap)
-    if getattr(_tap_remote_messages, "installed", False):
-        return True
+    is told about the TV's field and typing goes on by FlingPort's own count).
+    Called before the first session, not at the start: the library is 0.1 s to load."""
+    if tap not in _REMOTE_TAPS:
+        _REMOTE_TAPS.append(tap)
+    if getattr(_tap_remote_messages, "tried", False):
+        return getattr(_tap_remote_messages, "installed", False)
+    _tap_remote_messages.tried = True
     try:
         from androidtvremote2.remote import RemoteProtocol
         from androidtvremote2.remotemessage_pb2 import RemoteMessage
@@ -939,7 +965,6 @@ class ATV(QObject):
         self._echo = None
         self._pump_task = None
         self._watch_refusals()
-        _tap_remote_messages(self._field_msg)
 
     def _watch_refusals(self):
         """A TV that won't open an app link (Google TV refuses market://launch?id=…) says so and
@@ -1006,6 +1031,7 @@ class ATV(QObject):
 
     def _make(self, host, atv):
         from androidtvremote2 import AndroidTVRemote
+        _tap_remote_messages(self._field_msg)
         # the library connects with the loop it is given: by the home card when a VPN has the route
         return KV.use_atv(AndroidTVRemote, P.CLIENT_NAME, host, atv, os.path.join(DATA, "keys", "remote"),
                           loop=SV.NT.CardLoop(self.loop), enable_voice=True)
@@ -1108,7 +1134,7 @@ class ATV(QObject):
         if n == "InvalidAuth":
             return ("ТВ забыл этот компьютер. Нажмите «Связать» и введите код с экрана ТВ.")
         if n == "CannotConnect":
-            return "Пульт не отвечает: ТВ выключен или в другой сети. FlingPort подключится сам."
+            return ATV.UNANSWERED
         if n == "ConnectionClosed":
             return "Связь с ТВ прервалась. FlingPort переподключится сам."
         if isinstance(e, (asyncio.TimeoutError, TimeoutError)):
@@ -1143,7 +1169,7 @@ class ATV(QObject):
                 self._tell("pairing", host, "pin", "")
             except Exception as e:
                 if r is None or r is self.remote:   # else: cancelled; another TV chosen: _tell drops it
-                    self._tell("pairing", host, "failed", self.message(e))
+                    self._tell("pairing", host, "failed", self._pair_failed(e))
         asyncio.run_coroutine_threadsafe(run(), self.loop)
 
     def finish_pairing(self, pin):
@@ -1161,10 +1187,14 @@ class ATV(QObject):
                 pass                               # closed meanwhile (quit, update): paired all the same
             except Exception as e:
                 if type(e).__name__ == "InvalidAuth":
-                    self._tell("pairing", host, "failed", "Код не подошёл. Проверьте его на экране ТВ.")
+                    self._tell("pairing", host, "failed", self.WRONG_CODE)
                 else:
-                    self._tell("pairing", host, "failed", self.message(e))
+                    self._tell("pairing", host, "failed", self._pair_failed(e))
         asyncio.run_coroutine_threadsafe(run(), self.loop)
+
+    def _pair_failed(self, e: Exception) -> str:
+        """While pairing, a dropped connection doesn't come back by itself: the person has to press again."""
+        return self.message(TimeoutError() if type(e).__name__ == "ConnectionClosed" else e)
 
     def cancel_pairing(self):
         async def run():
@@ -1350,8 +1380,16 @@ class ATV(QObject):
                 print("remote: stale press dropped", flush=True)
                 return
             fn(self.remote)
-        return self._go(run(), host)
+        fut = self._go(run(), host)
+        if stale is not None:                      # a TV that takes the connection and says nothing: the
+            def late():                            # handshake waits a minute, and the press got no word
+                if not fut.done():
+                    self._tell("error", host, self.UNANSWERED)
+            self.loop.call_soon_threadsafe(self.loop.call_later, stale, late)
+        return fut
 
+    UNANSWERED = "Пульт не отвечает: ТВ выключен или в другой сети. FlingPort подключится сам."
+    WRONG_CODE = "Код не подошёл. Попробуйте ещё раз: ТВ покажет новый код."
     RECONNECTING = "Пульт переподключается. Нажмите ещё раз через пару секунд."
 
     def key(self, host, code):
@@ -1714,7 +1752,7 @@ class Lounge(QObject):
 
 # ---------------------------------------------------------------- Bluetooth remote (bt_remote.py service)
 
-BT_SOCK = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "fling-bt.sock")
+BT_SOCK = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"{HOME}/.cache/fling", "fling-bt.sock")
 BT_SUPPORTED = P.IS_LINUX          # BlueZ GATT peripheral; Windows can't act as a BLE HID remote
 BT_NAMES = {26: "power", 3: "home", 4: "back", 19: "up", 20: "down", 21: "left", 22: "right",
             23: "ok", 24: "vol_up", 25: "vol_down", 164: "mute", 85: "play_pause", 89: "rewind", 90: "ffwd"}
@@ -2039,7 +2077,7 @@ def adb_firetv(ip: str) -> str | None:
 
 def adb_tv_info(ip: str) -> dict:
     """The TV's maker, model, Android version and API level, screen size and free storage."""
-    r = adb_cmd(ip, ["shell", _TV_INFO_CMD], timeout=12)
+    r = adb_cmd(ip, ["shell", _TV_INFO_CMD + TVI.MORE_CMD], timeout=12)
     out = {}
     for line in (r.stdout or "").splitlines():
         k, _, v = line.partition("=")
@@ -2048,7 +2086,7 @@ def adb_tv_info(ip: str) -> dict:
     df = out.pop("data", "").split()          # filesystem size used available use% mount
     if len(df) >= 4:
         out["total"], out["free"] = df[1], df[3]
-    return out
+    return {**out, **TVI.more(r.stdout or "")}
 
 
 class AppClocks:
@@ -2396,17 +2434,20 @@ class State(QObject):
     def tvm_live(self):
         return self.tvm.get("state") in ("PLAYING", "PAUSED", "BUFFERING")
 
-    def tv_screenshot(self, show=True):
+    def tv_screenshot(self, show=True, then=lambda err: None):
         """Grab the TV screen over ADB → ~/Pictures/Fling/tv-*.png and open it (a scene's step
-        only saves it: `show=False`)."""
+        only saves it: `show=False`). `then`: None when it is saved, else what went wrong."""
         ip = self.ip
         if not ip:
             self._set(last_error="ТВ не выбран. Нажмите «Выбрать ТВ».")
+            then(self.last_error)
             return
+        tv = self.device
+
         def work():
             err = _adb_ready_error(ip, "Снимок экрана")     # user asked for a shot — one connect is ok
             if err:
-                return {"error": err}
+                return {"error": SV.ONLY_ANDROID if SV.no_adb(tv) else err}
             try:
                 r = P.run([_ADB, "-s", _adb_serial(ip), "exec-out", "screencap", "-p"],
                           capture_output=True, timeout=20)
@@ -2427,16 +2468,19 @@ class State(QObject):
         def done(r, e):
             if e or not r:
                 self._say_for(ip, f"Снимок экрана: {e}", toast=True)
+                then(f"Снимок экрана: {e}")
                 return
             if r.get("error"):
                 self._say_for(ip, r["error"], toast=True)
+                then(r["error"])
                 return
             if show:
                 P.open_path(r["path"])
+            then(None)
             if r["black"]:
                 self._say_for(ip, "Снимок чёрный: видео защищено от записи. Меню ТВ снимаются нормально.", toast=True)
             else:
-                notify_send(f"Снимок экрана ТВ: {r['path']}")
+                notify_send(NT.done(f"Снимок экрана ТВ: {r['path']}"))
                 self._say_for(ip, None)
         self.bg(work, done)
 
@@ -2462,8 +2506,10 @@ class State(QObject):
             return
         self.media.send(paths)
 
-    def adb_push(self, path: str, why: str = "", then=None):
-        """Copy a file to the TV's Download folder (ADB), in its own thread; then() after success."""
+    def adb_push(self, path: str, why: str = "", then=None, say: str = ""):
+        """Copy a file to the TV's Download folder (ADB), in its own thread; then() after success.
+        `why`: why it wasn't simply cast, told when it can't be copied either; `say`: the notice
+        at the start, in place of "Copying to the TV"."""
         ip, name = self.ip, os.path.basename(path)
         if not ip:
             self._set(last_error="ТВ не выбран. Нажмите «Выбрать ТВ».")
@@ -2476,12 +2522,23 @@ class State(QObject):
             self._set(last_error=f"Не могу отправить {name}: {ex}")
             return
 
+        def cant(err=""):                              # the file, why it wasn't cast, what to do
+            return f"{name}: {tr(why)}. {tr(err)}".rstrip() if why else err
+        if why and self.device_kind(self.device) == "chromecast" and not self.adb_ok():
+            self._set(last_error=cant())               # no debugging on a Chromecast: nothing to switch on
+            return
+
+        started = say or f"Копирую на ТВ: {name}…"
+        fetch = not P.adb_available()                  # downloaded first, in run(): "Copying…" only once it is here
+
         def run():
             try:
                 err = _adb_ready_error(ip, "Отправка файла")
                 if err:
-                    r = {"error": err + (f" ({why})" if why else "")}
+                    r = {"error": cant(err)}
                 else:
+                    if fetch:
+                        notify_send(started)
                     res = adb_cmd(ip, ["push", path, "/sdcard/Download/" + name], timeout=3600)
                     out = (res.stdout or "") + (res.stderr or "")
                     if res.returncode != 0:
@@ -2499,11 +2556,12 @@ class State(QObject):
                 self._say_for(ip, r["error"], toast=True)
             else:
                 self._say_for(ip, None)
-                notify_send(f"Файл скопирован на ТВ: Download/{name}")
+                notify_send(NT.done(f"Файл скопирован на ТВ: Download/{name}"))
                 if then:
                     then()
 
-        notify_send(f"Копирую на ТВ: {name}…")
+        if not fetch:
+            notify_send(started)
         threading.Thread(target=run, daemon=True, name="fling-push").start()
 
     def tv_install_apk(self, paths: list[str]):
@@ -2550,7 +2608,7 @@ class State(QObject):
                 self._say_for(ip, r["error"], toast=True)
             else:
                 self._say_for(ip, None)
-                notify_send(f"Установлено на ТВ: {name}")
+                notify_send(NT.done(f"Установлено на ТВ: {name}"))
 
         notify_send(f"Устанавливаю на ТВ: {name}…")
         # its own thread: a big APK can take minutes and must not hold up the pool
@@ -2609,7 +2667,7 @@ class State(QObject):
             allowed = TI.allowed(self.conf)
             sdk = None
             if install and allowed:
-                if AG.installed_code(adb, ip) < AG.VERSION_CODE:     # Play Protect may ask on the TV's screen
+                if AG.wants_install(adb, ip):     # Play Protect may ask on the TV's screen
                     P.notify(tr("Установка Fling Agent на ТВ. Если появится окно Play Protect — подтвердите пультом."))
                 st = AG.ensure(adb, ip)
                 AG.forget_link(_adb_serial(ip))
@@ -2822,7 +2880,7 @@ class State(QObject):
         if ip == self.ip:
             self._set(last_error=msg)
         elif msg and toast:
-            notify_send(msg)
+            notify_send(NT.failed(msg))
 
     def _on_pairing(self, st, msg):
         self.tv_pairing, self.tv_pairing_msg = st, msg
@@ -2890,7 +2948,9 @@ class State(QObject):
             return
         self._refreshing = True
         ip = None if SV.is_sv(self.device) else self.ip    # no Cast status from a Samsung / Miracast TV
-        by_adb = bool(ip) and self.adb_ok()
+        # not while the TV itself says its level over the remote: that one is shown, and each read
+        # is an adb.exe start, thirty a minute with the panel open
+        by_adb = bool(ip) and self.adb_ok() and tv_volume_known(self) is None
         def work():
             tab = current_tab(self.browser_tab) if with_tab else None
             st, missed = None, False
@@ -3082,6 +3142,13 @@ class State(QObject):
                 rx = getattr(self, "rx", None)
                 if rx is not None:
                     rx.moved(d["ip"], moved["ip"])
+        # the chosen TV was replaced by another make, or the router gave its address to one: the old
+        # remote went on talking Samsung to a Roku, and a click on the TV in the list changed nothing
+        makes = ("samsung", "webos", "roku", "viera")
+        now = next((x for x in found if d and x["ip"] == d["ip"]), None)
+        if now and d.get("kind") in makes and now.get("kind") in makes and now["kind"] != d["kind"]:
+            self.device = None
+            self.select_device(now)
         self._drop(lambda x: SV.is_sv(x) and not SV.is_miracast(x) and x["ip"] not in ips, found)
         self.devices = FF.merge(self.devices, list(self._found_now.get("cast", {}).values()), SV.is_sv)
 
@@ -3189,7 +3256,7 @@ class State(QObject):
         import select, socket as _s
         ports = State._PROBE_PORTS.get(d.get("kind"), State._PROBE_PORTS[None])
         if d.get("kind") in ("kodi", "dlna") and isinstance(d.get("port"), int):
-            ports = (d["port"], *ports)                # a renderer's own port, as its description said
+            ports = probes.prefer_port(d["port"], ports)                # a renderer's own port, as its description said
         socks, port_of, open_, live, direct = [], {}, set(), [], set()
         # a VPN in TUN mode accepts any connection itself: only the TV's own answer counts there
         tun = SV.NT.tunnelled(d["ip"])
@@ -3280,6 +3347,17 @@ class State(QObject):
             self.suggest = alt
             self.changed.emit()
 
+    def probe_summary(self):
+        """Aggregate timings for this process only. No addresses, names or exception text."""
+        samples = getattr(self, "_probe_samples", ())
+        return probes.summary(samples)
+
+    def _record_probe(self, started, status):
+        elapsed = max(0, round((time.monotonic() - started) * 1000))
+        self._probe_samples = (*getattr(self, "_probe_samples", ())[-59:], (elapsed, status))
+        if status != "ok" or elapsed >= 5000:
+            print(f"online: batch {status} {elapsed} ms, recent {self.probe_summary()}", flush=True)
+
     def check_online(self, force=False):
         """Probe every known TV in the background — every 6 s while the panel is open,
         every 25 s otherwise."""
@@ -3287,36 +3365,38 @@ class State(QObject):
         was, self._wall = self._wall, wall               # the tray's timer comes here every 10 s or sooner
         if wall - (was or wall) > SLEPT_S:
             self._woke()
+            force = True  # Linux monotonic time may barely advance during suspend.
         visible = bool(getattr(self, "panel_visible", None) and self.panel_visible())
         if self._online_busy or (not force and now - self._online_at < (6 if visible else 25)):
             return
-        devs = list(self.devices)
-        if self.device and self.device["ip"] not in {d["ip"] for d in devs}:
-            devs.append(self.device)
+        devs = probes.snapshot(self.devices, self.device)
         if not devs:
             return
         self._online_at, self._online_busy = now, True
+        wake = self._wake_generation
         seen = dict(self.sv.mira_seen)
 
         def work():
-            with ThreadPoolExecutor(max_workers=8) as ex:
-                return dict(zip([d["ip"] for d in devs], ex.map(lambda d: State._probe_once(d, seen), devs)))
+            return probes.run_batch(devs, lambda d: State._probe_once(d, seen))
 
         def done(r, e):
             self._online_busy = False
-            if not r:
-                return
             if time.time() - self._wall > SLEPT_S:              # it slept in the middle of this check
                 self._wall = time.time()
                 self._woke()
-            on, said = {}, {}
-            if time.monotonic() - self._woke_at < WAKE_GRACE_S:       # its own network is still coming up:
-                r = {k: v for k, v in r.items() if v[0] is not False}     # no answer says nothing of the TV
-            for k, v in r.items():                              # one failed check changes nothing shown
-                known, fails, said[k] = link_step(*self._links.get(k, (None, 0)), v[0])
-                self._links[k] = (known, fails)
-                on[k] = None if v[0] is None else known
-            caps = {k: v[1] for k, v in r.items() if v[1]}      # keep what we knew while it's away
+            # Either the timer or this callback may have noticed the wake first.
+            # Even a successful reply from before sleep describes the old network.
+            if wake != self._wake_generation:
+                self._record_probe(now, "stale")
+                self.check_online(force=True)
+                return
+            self._record_probe(now, "error" if e is not None or not r else "ok")
+            if not r:
+                return
+            if self.device and self.device["ip"] not in r:      # chosen meanwhile, its own check was skipped as busy
+                QTimer.singleShot(0, lambda: self.check_online(force=True))
+            settling = time.monotonic() - self._woke_at < WAKE_GRACE_S
+            on, said, caps = probes.apply_results(self._links, r, settling)
             d = self.device
             back = bool(d) and on.get(d["ip"]) is True and self.online.get(d["ip"]) is not True
             if d and SV.is_sv(d) and on.get(d["ip"]) is False and self.online.get(d["ip"]) is not False:
@@ -3336,7 +3416,8 @@ class State(QObject):
                 self._relink_at = time.monotonic()
                 self.atv.connect(d["ip"])      # the same for an Android TV: quiet, only a paired one
             if d and said.get(d["ip"]) is not None and self.conf.get("notify_tv", True):
-                notify_send(tr("«{name}» на связи" if said[d["ip"]] else "«{name}» не отвечает").replace("{name}", d["name"]))
+                notify_send(NT.Note(tr("«{name}» на связи" if said[d["ip"]] else "«{name}» не отвечает")
+                                    .replace("{name}", d["name"]), "done" if said[d["ip"]] else "error"))
             if d and link_unsure(*self._links.get(d["ip"], (None, 0))):
                 QTimer.singleShot(RECHECK_MS, lambda: self.check_online(force=True))
         self.bg(work, done)
@@ -3372,12 +3453,14 @@ class State(QObject):
         """This computer slept: the TVs' links from before are dead, and the failed checks of the first
         seconds, with Wi-Fi still coming up, are not the TVs' ("the TV doesn't answer" each morning)."""
         print("online: the computer slept, links start over", flush=True)
+        self._wake_generation += 1
         self._woke_at = time.monotonic()
         self._links = {k: (known, 0) for k, (known, _fails) in self._links.items()}
         self.sv.link_lost()
         if self.tva.remote.state == "ready":
             self.tva.remote.close()
 
+    _wake_generation = 0
     _wall = None                 # the clock on the wall at the last check_online
     _woke_at = -1e9              # when this computer last woke up
     _relink_at = -1e9            # when a dropped Android TV session was last asked for again
@@ -3388,8 +3471,8 @@ class State(QObject):
         self.online[ip] = True
 
     def select_device(self, d):
-        if self.device and d["ip"] == self.device["ip"]:   # already on this TV: nothing to do
-            return
+        if self.device and d["ip"] == self.device["ip"] and d.get("kind") == self.device.get("kind"):
+            return                        # already on this TV: nothing to do (another make there now: it starts over)
         QTimer.singleShot(0, lambda: self.check_online(force=True))
         self.media.stop(quiet=True)       # the old TV's file server and queue end here
         self.media._track(None)           # a link cast there: its position isn't read off this TV
@@ -3523,7 +3606,7 @@ class State(QObject):
             save_conf(self.conf)
         self.changed.emit()
 
-    def _catt(self, args, timeout=25, after=None):
+    def _catt(self, args, timeout=25, after=None, run=None):
         ip = self.ip
         if not ip:
             self._set(last_error="ТВ не выбран. Нажмите «Выбрать ТВ».")
@@ -3536,7 +3619,7 @@ class State(QObject):
                 after()
             self.changed.emit()
             QTimer.singleShot(400, lambda: self.refresh(with_tab=False))
-        self.bg(lambda: catt_run(["-d", ip, *args], timeout=timeout), done)
+        self.bg(run or (lambda: catt_run(["-d", ip, *args], timeout=timeout)), done)
 
     def cast(self, url, notify=False, start=None, title=None, audio_track=None, captions=None):
         if M.is_unc(url):     # never touch \\host\share: Windows would hand it the login hash (NTLM)
@@ -3550,9 +3633,10 @@ class State(QObject):
             return
         kind, reason = classify(url)
         if kind == "none":
+            self._told = reason if notify else None
             self._set(last_error=reason)
             if notify:
-                notify_send(f"Нельзя отправить: {reason}")
+                notify_send(NT.failed(f"Нельзя отправить: {reason}"))
             return
         if self.cast_in_flight:
             self._set(last_error="Уже отправляю…")
@@ -3578,13 +3662,16 @@ class State(QObject):
         ip, yid = self.ip, youtube_id(url) if kind == "youtube" and (audio_track or captions) else None
         def after():
             self.cast_in_flight = False
+            self.last_error = YD.explain(self.last_error, url)
             if not self.last_error:
                 self.media.url_started(url, title)
                 if yid:          # the dub and captions picked in the tab, not the TV's defaults
                     self._yt_audio(ip, yid, audio_track, captions)
             if notify:
-                notify_send(self.last_error or f"На ТВ: {url[:100]}")
-        self._catt(["cast", *opts, url], timeout=120, after=after)
+                self._told = self.last_error
+                notify_send(NT.failed(self.last_error) if self.last_error else NT.done(f"На ТВ: {url[:100]}"))
+        args, vid = ["cast", *opts, url], youtube_id(url) if kind == "youtube" else None
+        self._catt(args, timeout=120, after=after, run=(lambda: youtube_play(ip, args, vid, start)) if vid else None)
 
     def _yt_audio(self, ip, vid, track, captions=None):
         cmds = yt_tab_commands(track, captions, vid)
@@ -3614,9 +3701,10 @@ class State(QObject):
             if ip != self.ip:                          # another TV chosen meanwhile: not meant for it
                 return
             if not tab:
+                self._told = "Нет открытой страницы" if notify else None
                 self._set(last_error="Нет открытой страницы")
                 if notify:
-                    notify_send("Нет открытой вкладки браузера")
+                    notify_send(NT.failed("Нет открытой вкладки браузера"))
                 return
             self.tab = tab
             url, start = tab["url"], None
@@ -3631,9 +3719,9 @@ class State(QObject):
         self.bg(lambda: current_tab(self.browser_tab), done)
 
     def cast_clipboard(self, notify=False):
-        txt = (QApplication.clipboard().text() or "").strip()
-        if txt.startswith("file://"):
-            txt = QUrl(txt).toLocalFile()
+        txt = (QApplication.clipboard().text() or P.wayland_clipboard()).strip()
+        if txt.startswith("file://"):                  # several copied files: one in a line, the first is sent
+            txt = QUrl(txt.splitlines()[0].strip()).toLocalFile()
         if not txt:
             self._set(last_error="В буфере обмена нет ссылки.")
             return
@@ -3886,6 +3974,8 @@ class State(QObject):
     def _tv_key(self, code):
         if SV.is_sv(self.device):                 # Samsung: its own network remote
             self.sv.key(code)
+            if code in (24, 25, 164):
+                self.tva.pressed()                # its level, read again once the key has landed
             return
         if code in (24, 25, 164) and self.tva.key(code):   # a box on a TV FlingPort drives: the TV's volume
             return
@@ -4089,7 +4179,9 @@ EN_PHRASES = [  # longest first is applied automatically
     ("⏳  Связываюсь с ТВ…", "⏳  Contacting the TV…"),
     (" Без звука", " Mute"), (" Громче", " Vol +"), (" Тише", " Vol −"),
     (" Клавиатура", " Keyboard"), (" Микрофон", " Mic"), ("Тема", "Theme"), ("Язык", "Language"),
-    ("Нужно расширение FlingPort в браузере", "Needs the FlingPort browser extension"),
+    ("Необязательно: только чтобы отправлять вкладки на ТВ", "Optional: only for sending tabs to the TV"),
+    ("Не показывать", "Don't show"), ("Расширение браузера", "Browser extension"), ("Главный экран", "TV Home"),
+    ("О программе", "About"),
     ("Буфер обмена пуст", "Clipboard is empty"),
     ("Введите 12 цифр с экрана:", "Enter the 12 digits shown on screen:"),
     ("Введите код с экрана телевизора", "Enter the code from the TV screen"),
@@ -4154,7 +4246,9 @@ EN_PHRASES = [  # longest first is applied automatically
     ("ТВ не сообщает, что играет. Свяжите YouTube ниже: появятся обложка, название и время.",
      "The TV doesn't say what's playing. Link YouTube below to see the artwork, title and time."),
     ("код не подошёл", "the code didn't work"),
-    ("Код не подошёл. Проверьте его на экране ТВ.", "The code didn't match. Check it on the TV screen."),
+    ("Код не подошёл. Попробуйте ещё раз: ТВ покажет новый код.",
+     "The code didn't match. Try again: the TV will show a new one."),
+    ("По желанию", "Optional"),
     ("Код YouTube — это 12 цифр с экрана ТВ.", "The YouTube code is the 12 digits on the TV screen."),
     ("можно отправить", "castable"), ("можно попробовать", "worth a try"),
     ("Напечатать на ТВ", "Type on TV"), ("Введите текст", "Type text"),
@@ -4578,7 +4672,8 @@ EN_PHRASES += [   # the TV behind a box (fling_tvaudio), keys and permissions
     ("«%s»: только − / + и без звука, без ползунка.",
      "“%s”: − / + and mute only, no slider."),
     ('HDMI-CEC: − / + через приставку, без ползунка', 'HDMI-CEC: − / + through the box, no slider'),
-    ("ТВ не найден. Добавьте его: «Выбрать ТВ» → «+».", "TV not found. Add it: “Select TV” → “+”."),
+    ("ТВ не найден. Добавьте его: нажмите на название ТВ внизу панели, затем «+».",
+     "TV not found. Add it: click the TV's name at the bottom of the panel, then “+”."),
     ("Не управляется по сети — выберите HDMI-CEC.",
      "If it has no network control, choose HDMI-CEC."),
     ('HDMI-CEC на приставке не включился: нужен ADB («Подключение…»).',
@@ -4604,6 +4699,10 @@ EN_PHRASES += [   # guard
      "Install FlingPort again from the GitHub releases page and scan the computer for malware."),
 ]
 EN_PHRASES += [   # updates (fling_update)
+    ("Страница FlingPort на GitHub не открывается: обновлений пока не будет. Программа работает как раньше. "
+     "Не скачивайте FlingPort с других сайтов.",
+     "FlingPort's page on GitHub can't be found, so there are no updates for now. The program keeps working. "
+     "Don't download FlingPort from other sites."),
     ("Новая версия FlingPort %s: Настройки → О программе.", "FlingPort %s is available — Settings → About."),
     ("Обновление FlingPort не скачалось: ", "The FlingPort update didn't download: "),
     ("Обновление до %s, FlingPort перезапустится.", "Updating to %s, FlingPort will restart."),
@@ -4642,6 +4741,11 @@ EN_PHRASES += [   # plain-words errors
      "The remote is reconnecting. Press again in a couple of seconds."),
     ("Экран ТВ не открылся: ", "The TV screen didn't open: "),
     ("В буфере обмена нет ссылки.", "There's no link on the clipboard."),
+    ("1. Откройте страницу chrome://extensions и включите «Режим разработчика» (справа вверху).",
+     "1. Open the page chrome://extensions and turn on “Developer mode” (top right)."),
+    ("Не удалось открыть. Откройте сами: ", "Couldn't open it. Open it yourself: "),
+    ("Этот рабочий стол не даёт программам общих клавиш.", "This desktop gives programs no system-wide keys."),
+    ("Назначьте их сами в настройках клавиатуры:", "Set them yourself in the keyboard settings:"),
     ("Команда ADB не сработала: ", "The ADB command failed: "), ("ТВ не ответил", "the TV didn't answer"),
 ]
 EN_PHRASES += [   # the TV list by kind, and the switch suggestion
@@ -4906,9 +5010,11 @@ TRAY_PHRASES = [
     ("Как пользоваться…", "How to use…"),
 ]
 EN_PHRASES += GW.PHRASES + TRAY_PHRASES + KA.PHRASES + AG.PHRASES
-EN_PHRASES += KUI.PHRASES
-EN_PHRASES += SV.PHRASES
-EN_PHRASES += [p for p in fling_welcome.PHRASES if p[0] not in {ru for ru, _ in EN_PHRASES}]
+EN_PHRASES += KUI.PHRASES + FW.PHRASES
+EN_PHRASES += SV.PHRASES + YD.EN_PHRASES + CF.PHRASES
+_known_phrases = {ru for ru, _ in EN_PHRASES}
+EN_PHRASES += [p for p in fling_welcome.PHRASES if p[0] not in _known_phrases]
+del _known_phrases
 EN_PHRASES.sort(key=lambda kv: -len(kv[0]))
 EN_REGEX = [(re.compile(r"(\d+) с\b"), r"\1s"),
             (re.compile(r"Приставка: (\d+) из (\d+) — звук тише"), r"The box: \1 of \2, so it is quieter"),
@@ -4916,9 +5022,14 @@ EN_REGEX = [(re.compile(r"(\d+) с\b"), r"\1s"),
             (re.compile(r"^«(.+)” (is reachable|is not responding)$"), r"“\1” \2")]
 R.bind(sys.modules[__name__])     # fling_remote reuses the helpers below and adds its phrases
 LY.bind(sys.modules[__name__])    # the panel layout the person picks (fling_layout)
+TVI.bind(sys.modules[__name__])
 PIN.bind(sys.modules[__name__])
+VK.bind(sys.modules[__name__])
 SIDE.bind(sys.modules[__name__])
+NT.bind(sys.modules[__name__])
 MINI.bind(sys.modules[__name__])
+EXTGATE.bind(sys.modules[__name__])
+ST.bind(sys.modules[__name__])
 WG.bind(sys.modules[__name__])
 WD.bind(sys.modules[__name__])
 def lang() -> str:
@@ -4945,7 +5056,11 @@ _QUOTED = re.compile(r"«[^»]*»|“[^”]*”")
 
 
 def _to_en(text: str) -> str:
-    for ru, en in EN_PHRASES:
+    if text.isascii():               # no Russian in it: half of what is set is English already
+        return text
+    # the longest come first (every module that adds phrases sorts them so): those longer than the
+    # text cannot be in it
+    for ru, en in EN_PHRASES[bisect.bisect_left(EN_PHRASES, -len(text), key=lambda kv: -len(kv[0])):]:
         if ru in text:
             text = text.replace(ru, en)
     for rx, rep in EN_REGEX:
@@ -4964,6 +5079,7 @@ def tr(text):
     if hit is not None:
         return hit
     src = text
+    text = text.replace(SMALL.BREAK, "") if LANG == "th" else text      # translated a moment ago
     en = _to_en(text)
     if LANG == "en":
         out = en
@@ -4975,8 +5091,28 @@ def tr(text):
         out = packed if packed is not None else en
     else:
         out = en
+    if LANG == "th":
+        out = SMALL.soft_thai(out)
     _TR[src] = out
     return out
+
+
+def trf(template: str, **values) -> str:
+    """A line with names or numbers in it, translated as one phrase: trf("Подождать {n} с", n=5).
+    The values go in after the translation and stay as they are, and so does the finished line
+    when a label's setter hands it to tr() once more."""
+    text = re.sub(r"\{(\w+)\}", lambda m: str(values[m[1]]) if m[1] in values else m[0], tr(template))
+    if LANG != "ru":
+        _TR[text] = text
+    return text
+
+
+def tr_join(*parts: str) -> str:
+    """Phrases that stand in one label, each translated by itself: the packs don't know them as one."""
+    text = "".join(map(tr, parts))
+    if LANG != "ru":
+        _TR[text] = text
+    return text
 
 
 def lang_partial(code) -> bool:
@@ -4992,7 +5128,7 @@ def lang_partial(code) -> bool:
         _COVER[None] = n
         _COVER["full"] = {en for _, en in EN_PHRASES} | _guide_lines()
     if code not in _COVER:
-        pack = fling_i18n_packs.get_pack(code) if fling_i18n_packs is not None else {}
+        pack = fling_i18n_packs.look(code) if fling_i18n_packs is not None else {}
         _COVER[code] = fling_langs.partial(code, pack, _COVER["full"])
     return _COVER[code]
 
@@ -5053,7 +5189,7 @@ def install_translation():
 # ---------------------------------------------------------------- helpers
 
 def notify_send(msg):
-    P.notify(tr(msg))
+    P.notify(NT.Note(tr(msg), getattr(msg, "kind", "info"), getattr(msg, "page", None)))
 
 
 def cover_url(st: dict) -> str | None:
@@ -5092,7 +5228,11 @@ toggle_login = P.toggle_login
 # (themes with a live preview, About) in fling_settings.
 import fling_nowcard as NC
 import fling_themes
-NC.F = sys.modules[__name__]
+NC.F = ACCESS.F = sys.modules[__name__]
+import fling_explorer as EXPLORER    # Windows: the line in Explorer's menu
+import fling_smtc as SMTC            # Windows: the TV in the system's media controls
+EXPLORER.bind(sys.modules[__name__])
+SMTC.bind(sys.modules[__name__])
 ACCENTS = fling_themes.ACCENTS
 
 def system_dark(app) -> bool:
@@ -5105,7 +5245,8 @@ def system_dark(app) -> bool:
             return False
     except Exception:
         pass
-    return app.palette().window().color().lightness() < 128
+    said = LX.portal_dark() if P.IS_LINUX else None
+    return said if said is not None else app.palette().window().color().lightness() < 128
 
 
 def system_accent() -> QColor | None:
@@ -5129,13 +5270,16 @@ def apply_color_scheme(app, conf: dict) -> None:
         app.styleHints().setColorScheme({True: Qt.ColorScheme.Dark, False: Qt.ColorScheme.Light}
                                         .get(dark, Qt.ColorScheme.Unknown))
     except Exception:
-        pass
+        if P.IS_LINUX:                             # Qt before 6.8 can't be asked: its palette instead
+            want = system_dark(app) if dark is None else dark
+            if want != (app.palette().window().color().lightness() < 128):
+                app.setPalette(LX.qt_palette(want, app.palette().highlight().color()))   # the accent stays the system's
 
 
 class Theme:
     def __init__(self, app, conf: dict | None = None):
         conf = load_conf() if conf is None else conf
-        sys_dark = app.palette().window().color().lightness() < 128
+        sys_dark = system_dark(app) if P.IS_LINUX else app.palette().window().color().lightness() < 128
         r = fling_themes.resolve(conf, sys_dark,
                                  system_accent() if conf.get("accent", "auto") == "auto" else None)
         self.id = r["id"]
@@ -5209,6 +5353,11 @@ EDGE_KEY = 12                          # the panel's side edge: keys, switches, 
 EDGE_TEXT = 14                         # …and words, icons and sliders, 2 px in
 ICON_GAP = 5                           # a button's icon and its word
 
+def soon(widget, ms: int, fn) -> None:
+    """fn() after `ms`, unless `widget` is gone by then: its window may have been closed meanwhile."""
+    QTimer.singleShot(ms, lambda: None if sip.isdeleted(widget) else fn())
+
+
 # One motion for every widget: short, eased out, and none when it is off (fling_motion).
 # ANIM_MS: a widget (a pill, a fade, a knob); WINDOW_MS: a window that grows, shrinks or slides
 # (the panel ↔ LIVE / the pinned remote, a window in the panel's place) — in and out alike.
@@ -5251,6 +5400,10 @@ class Tween(QVariantAnimation):
         return self.state() == QVariantAnimation.State.Running
 
 
+_FADES: set = set()      # what ends the fades under way: a window collected in the middle of its fade took
+                         # its functions along while Qt still called them (a crash with PyQt 6.6, Ubuntu 24.04)
+
+
 def fade_in(w, ms=ANIM_MS):
     """The widget's contents fade in where they already stand: no size change, no wait for input."""
     if not motion() or w.graphicsEffect() is not None:
@@ -5266,12 +5419,14 @@ def fade_in(w, ms=ANIM_MS):
             pass
 
     def end():
+        _FADES.discard(end)
         w._fade_end = None
         if w.graphicsEffect() is fx:
             w.setGraphicsEffect(None)
     t = Tween(w, step, 0.0, ms)
     t.finished.connect(end)
     t.finished.connect(t.deleteLater)
+    _FADES.add(end)
 
     def cancel():
         t.stop()
@@ -5428,6 +5583,12 @@ class TonalButton(QPushButton):
             self, f"QPushButton{{border:none;border-radius:{self._r}px;{self._pad}background:transparent}}")
         self._own = True
 
+    def set_pad(self, pad: str):
+        if pad != self._pad:
+            self._pad = pad
+            if self._own:
+                self._css()
+
     def setStyleSheet(self, css):
         self._own = False                          # a look of the caller's own (the red microphone)
         super().setStyleSheet(css)
@@ -5578,8 +5739,8 @@ def card_css(name: str, radius=CARD_R) -> str:
     return f"QFrame#{name}{{background:{Theme.css(T.surface1)};border-radius:{radius}px}}"
 
 
-def h1(text: str):
-    return label(text, H1_PX, weight=QFont.Weight.Bold)
+def h1(text: str, wrap: bool = False):
+    return label(text, H1_PX, weight=QFont.Weight.Bold, wrap=wrap)
 
 
 def window_base(w, title: str | None = None):
@@ -5606,7 +5767,9 @@ def app_css() -> str:
         "{background:none;width:0;height:0}"
         f"QMenu{{background:{c(T.surface2)};color:{c(T.fg)};border:1px solid {c(T.outline)};"
         "border-radius:8px;padding:4px}"
+        "QMenu{menu-scrollable:1}"               # too long for the screen: it scrolls, not a second column past its edge
         "QMenu::item{padding:8px 20px 8px 12px;border-radius:6px}"
+        "QMenu::icon{left:7px}"
         f"QMenu::item:selected{{background:{c(T.primary_container)};color:{c(T.on_primary_container)}}}"
         f"QMenu::item:disabled{{color:{c(T.fg_a(0.4))}}}"
         f"QMenu::separator{{height:1px;background:{c(T.fg_a(0.1))};margin:4px 6px}}"
@@ -5694,6 +5857,7 @@ class OneLine(QLabel):
         self._full = ""
         self._short = ()
         self._plain = plain                # someone else's words (a TV's name): never translated
+        self.setTextFormat(Qt.TextFormat.PlainText)
         self.setFont(font(px, weight))
         self.setStyleSheet(f"color:{Theme.css(ink(color))};background:transparent")
         self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
@@ -5718,11 +5882,27 @@ class OneLine(QLabel):
         """The wording on the screen now (the full one, a shorter one, or the shortest cut with …)."""
         return QLabel.text(self)
 
+    beside = None                      # called with the narrowest wording's width before it is fitted
+    sizes = ()                         # its usual size in px and smaller ones, tried before anything is cut
+
     def _elide(self):
-        fm = self.fontMetrics()
-        w = max(10, self.contentsRect().width())
+        fonts = [self.font()]
+        if self.sizes:
+            fonts = [font(px, self.font().weight()) for px in self.sizes]
+            self.setMinimumHeight(QFontMetrics(fonts[0]).height())        # a smaller size moves nothing
+        fm = QFontMetrics(fonts[-1])
         forms = (self._full, *self._short)
-        fit = next((f for f in forms if fm.horizontalAdvance(f) <= w), None)
+        if self.beside is not None:
+            self.beside(min(fm.horizontalAdvance(f) for f in forms))
+        w = max(10, self.contentsRect().width())
+        fit = None
+        for fnt in fonts:
+            fm = QFontMetrics(fnt)
+            fit = next((f for f in forms if fm.horizontalAdvance(f) <= w), None)
+            if fit is not None:
+                break
+        if self.sizes and fnt != self.font():
+            self.setFont(fnt)
         # translated already, or a name that must not be ("Телевизор в гостиной" is not "TV в гостиной")
         _SET_TEXT(self, fit if fit is not None else fm.elidedText(forms[-1], Qt.TextElideMode.ElideRight, w))
         _SET_TIP(self, "" if fit == self._full else self._full)
@@ -5756,15 +5936,39 @@ class NameLabel(OneLine):
         plain(self)
 
     tail = ""
+    press = None                       # a real button over the name (on_press)
+
+    def on_press(self, fn, what: str):
+        """A click on the name does `fn`, and so do Tab and Enter, and a screen reader. `what`: that, in words."""
+        self.what = what
+        b = self.press = QToolButton(self)
+        b.setCursor(Qt.CursorShape.PointingHandCursor)
+        b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        b.setStyleSheet("QToolButton{border:none;background:transparent}")
+        Wash(b, T.acc_a(0.12), 6)
+        b.clicked.connect(lambda: fn())
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        if self.press is not None:
+            self.press.setGeometry(self.rect())
+
+    def _hug(self):
+        """As wide as its name, so that what belongs to it stands right beside it."""
+        if self.press is not None:
+            self.setMaximumWidth(self.fontMetrics().horizontalAdvance(self._full + self.tail) + 4)
+            self.press.setAccessibleName(self._full + ". " + tr(self.what))
 
     def set_tail(self, tail: str):
         """A mark right after the name ("▾": a click opens the list), kept when the name is cut."""
         if tail != self.tail:
             self.tail = tail
+            self._hug()
             self._elide()
 
     def setText(self, s):
         self._full = s or ""
+        self._hug()
         self._elide()
 
     def _elide(self):
@@ -5772,7 +5976,10 @@ class NameLabel(OneLine):
         w = max(10, self.contentsRect().width()) - fm.horizontalAdvance(self.tail)
         cut = fm.elidedText(self._full, Qt.TextElideMode.ElideRight, w)
         _SET_TEXT(self, cut + self.tail)
-        _SET_TIP(self, "" if cut == self._full else self._full)
+        tip = "" if cut == self._full else self._full
+        _SET_TIP(self, tip)
+        if self.press is not None:                     # what a click does, under a name that was cut
+            _SET_TIP(self.press, "\n".join(x for x in (tip, tr(self.what)) if x))
 
 
 class ClampLabel(QWidget):
@@ -6036,10 +6243,19 @@ def _paint_glyph(p: QPainter, name, size, color=None, weight=1.7):
             p.drawRect(QRectF(x * k, 8 * k, 2 * k, 2 * k))
         p.drawRect(QRectF(6 * k, 12 * k, 8 * k, 1.2 * k))
         p.restore()
+    elif name == "type":                                     # "Aa": letters typed on the TV (a cursor there read "AI")
+        path((s*.05, s*.78), (s*.29, s*.22), (s*.53, s*.78))
+        p.drawLine(QPointF(s*.14, s*.59), QPointF(s*.44, s*.59))
+        p.drawEllipse(QRectF(s*.64, s*.45, s*.29, s*.33))
+        p.drawLine(QPointF(s*.93, s*.45), QPointF(s*.93, s*.78))
     elif name == "play_on_tv":
         p.drawRoundedRect(QRectF(s*.12, s*.22, s*.76, s*.52), s*.08, s*.08)
         p.setBrush(color or T.fg)
         path((s*.43, s*.36), (s*.43, s*.6), (s*.62, s*.48), close=True)
+    elif name == "folder":
+        pa = QPainterPath(); pa.moveTo(s*.14, s*.76); pa.lineTo(s*.14, s*.24); pa.lineTo(s*.4, s*.24)
+        pa.lineTo(s*.5, s*.36); pa.lineTo(s*.86, s*.36); pa.lineTo(s*.86, s*.76); pa.closeSubpath()
+        p.drawPath(pa)
     elif name == "clipboard":
         p.drawRoundedRect(QRectF(s*.24, s*.2, s*.52, s*.66), s*.07, s*.07)
         p.drawRoundedRect(QRectF(s*.38, s*.12, s*.24, s*.14), s*.04, s*.04)
@@ -6106,6 +6322,15 @@ def _paint_glyph(p: QPainter, name, size, color=None, weight=1.7):
         path((s*.18, s*.4), (s*.4, s*.4), (s*.4, s*.18))
         path((s*.82, s*.6), (s*.6, s*.6), (s*.6, s*.82))
         path((s*.16, s*.16), (s*.4, s*.4)); path((s*.84, s*.84), (s*.6, s*.6))   # inside Home's 2-16 of 18
+    elif name == "casting":                                  # a screen with waves in its corner: sent to the TV
+        pa = QPainterPath(); pa.moveTo(s*.1, s*.34); pa.lineTo(s*.1, s*.26); pa.quadTo(s*.1, s*.18, s*.18, s*.18)
+        pa.lineTo(s*.82, s*.18); pa.quadTo(s*.9, s*.18, s*.9, s*.26); pa.lineTo(s*.9, s*.74)
+        pa.quadTo(s*.9, s*.82, s*.82, s*.82); pa.lineTo(s*.62, s*.82)
+        p.drawPath(pa)
+        for r in (.17, .33):
+            p.drawArc(QRectF(s*(.1 - r), s*(.82 - r), s*2*r, s*2*r), 0, 90*16)
+        p.setBrush(color or T.fg); p.setPen(Qt.PenStyle.NoPen)
+        p.drawEllipse(QPointF(s*.115, s*.805), s*.055, s*.055)
     elif name == "windows2":                                 # two windows side by side
         p.drawRoundedRect(QRectF(s*.08, s*.2, s*.48, s*.6), s*.12, s*.12)
         p.drawRoundedRect(QRectF(s*.68, s*.2, s*.24, s*.6), s*.1, s*.1)
@@ -6124,11 +6349,10 @@ def _paint_glyph(p: QPainter, name, size, color=None, weight=1.7):
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(pen.color())                   # eyes
         p.drawEllipse(QPointF(7 * k, 7.4 * k), .85 * k, .85 * k)
         p.drawEllipse(QPointF(11 * k, 7.4 * k), .85 * k, .85 * k)
-    elif name == "tv_plus":                                  # a TV with a plus: connect to a TV
-        p.drawRoundedRect(QRectF(s*.08, s*.18, s*.66, s*.48), s*.07, s*.07)
-        p.drawLine(QPoint(int(s*.26), int(s*.82)), QPoint(int(s*.56), int(s*.82)))
-        p.drawLine(QPoint(int(s*.82), int(s*.56)), QPoint(int(s*.82), int(s*.92)))
-        p.drawLine(QPoint(int(s*.64), int(s*.74)), QPoint(int(s)-1, int(s*.74)))
+    elif name == "tv_plus":                                  # a TV with a plus on its screen: connect to a TV
+        p.drawRoundedRect(QRectF(s*.08, s*.15, s*.84, s*.59), s*.09, s*.09)
+        p.drawLine(QPointF(s*.34, s*.88), QPointF(s*.66, s*.88))
+        p.drawLine(QPointF(s*.5, s*.31), QPointF(s*.5, s*.58)); p.drawLine(QPointF(s*.365, s*.445), QPointF(s*.635, s*.445))
     elif name == "tv":
         p.drawRoundedRect(QRectF(s*.1, s*.2, s*.8, s*.54), s*.08, s*.08)
         p.drawLine(QPoint(int(s*.32), int(s*.86)), QPoint(int(s*.68), int(s*.86)))
@@ -6227,7 +6451,7 @@ def switch_theme(conf, mode):
 def fill_theme_menu(menu, conf):
     current = theme_mode(conf)
     for mode, title, _ in THEME_MODES:
-        action = menu.addAction(tr(title))
+        action = R.act(menu, tr(title))
         action.setCheckable(True)
         action.setChecked(mode == current)
         action.triggered.connect(lambda checked=False, m=mode: switch_theme(conf, m))
@@ -6238,7 +6462,11 @@ class CornerBar(QWidget):
     def __init__(self, panel):
         super().__init__()
         self.panel = panel
-        lay = QHBoxLayout(self); lay.setContentsMargins(EDGE_KEY, 7, 4, 0); lay.setSpacing(4)     # "Menu"'s word ends at EDGE_TEXT
+        col = QVBoxLayout(self); col.setContentsMargins(0, 0, 0, 0); col.setSpacing(0)
+        lay = self._row = QHBoxLayout(); lay.setContentsMargins(EDGE_KEY, 7, 6, 0); lay.setSpacing(2)     # "Menu"'s word ends at EDGE_TEXT
+        self._under, self._own_row = QHBoxLayout(), False       # the second window's button, when its word needs the row
+        self._under.setContentsMargins(0, 0, 0, 0)
+        col.addLayout(lay); col.addLayout(self._under)
         self.tabs = SectionSwitch("remote", lambda: None, panel.go_live)
         lay.addWidget(self.tabs)
         lay.addStretch(1)
@@ -6250,7 +6478,7 @@ class CornerBar(QWidget):
         self.menu = QToolButton()
         self.menu.setText(tr("Меню") + " ▾")
         self.menu.setFont(font(12))
-        self.menu.setFixedHeight(26)
+        self.menu.setFixedSize(QFontMetrics(self.menu.font()).horizontalAdvance(self.menu.text()) + 12, 26)     # sizeHint() is 10 px wider
         self.menu.setCursor(Qt.CursorShape.PointingHandCursor)
         self.menu.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.menu.setStyleSheet("QToolButton{border:none;border-radius:6px;padding:0 6px;"
@@ -6266,44 +6494,53 @@ class CornerBar(QWidget):
         ask for something (Connection…), not on one that just opens a window (Settings)."""
         p = self.panel
         go = go or (lambda page: None)
-        if page == "theme":
-            R.stay(m.addAction("‹  " + tr("Назад"), lambda: go("main")))
+        m.setStyleSheet("")                             # the views' page has bigger pictures
+
+        def line(icon, text, fn, leads=False):
+            a = R.act(m, tr(text), fn, arrow=leads)      # said as it is: "Тема" of a Ukrainian menu isn't Russian
+            a.setIcon(line_icon(icon, 16, T.fg_a(0.75)))
+            return R.stay(a) if leads else a
+        if page != "main":
+            R.stay(R.act(m, "‹  " + tr("Назад"), lambda: go("main")))
             m.addSeparator()
-            fill_theme_menu(m, p.state.conf)
-            return
-        if page == "keys":
-            R.stay(m.addAction("‹  " + tr("Назад"), lambda: go("main")))
-            m.addSeparator()
-            R.fill_more_menu(m, p.state, p, "keys", go)
+            if page == "theme":
+                fill_theme_menu(m, p.state.conf)
+            elif page == "view":
+                ST.fill_menu(m, p)
+            else:
+                R.fill_more_menu(m, p.state, p, "keys", go)
             return
         if MINI.on(p.state):
             p.mini.fill_menu(m)
-        m.addAction(tr("Настройки"), lambda: open_settings(p))
-        R.stay(m.addAction(tr("Тема") + "\t›", lambda: go("theme")))
-        m.addAction(tr("Подключение…"), p.open_setup)
-        m.addAction(tr("Каталог приложений для ТВ"), lambda: fling_tools.open_window(tab="catalog"))
-        m.addAction(tr("Полный вид" if p.state.conf.get("compact") else "Компактный вид"), p.toggle_compact)
-        m.addAction(tr("Как пользоваться"), lambda: open_help(p))
+        line("gear", "Настройки", lambda: open_settings(p))
+        line("palette", "Тема", lambda: go("theme"), leads=True)
+        line("tv_plus", "Подключение…", p.open_setup)
+        line("store", "Каталог приложений для ТВ", lambda: fling_tools.open_window(tab="catalog"))
+        line("windows2", "Вид приложения", lambda: go("view"), leads=True)
+        line("help", "Как пользоваться", lambda: open_help(p))
         m.addSeparator()
-        m.addAction(tr("Закрепить пульт"), lambda: (p._glide_end(now=True), PIN.pin(p)))
+        if not ST.holds(p):                     # Studio's window can stand anywhere by itself
+            line("ontop", "Закрепить пульт", lambda: (p._glide_end(now=True), PIN.pin(p)))
         if p.state.adb_ok():
-            m.addAction(tr("Клавиши Android TV"), p._adb_pad_toggle)
-        if R.hotkeys_supported():
-            R.stay(m.addAction(tr("Клавиатура компьютера") + "\t›", lambda: go("keys")))
+            line("android", "Клавиши Android TV", p._adb_pad_toggle)
+        if R.hotkeys_supported() or P.IS_LINUX:    # Linux without it: the page says what to do instead
+            line("keyboard", "Клавиатура компьютера", lambda: go("keys"), leads=True)
 
         m.addSeparator()
-        m.addAction(tr("Выйти из FlingPort"), QApplication.quit)
+        line("quit", "Выйти из FlingPort", QApplication.quit)
 
     def open_menu(self, by):
         """Under the button `by`; the compact view's stands at the panel's foot: above it when the
         screen ends below."""
-        m = R.PagedMenu(self.panel, lambda m, page, go: self.fill_menu(m, page, go))   # its pages turn in place
+        top = by.window()                               # the panel, or the Studio window
+        m = R.PagedMenu(top, lambda m, page, go: self.fill_menu(m, page, go))   # its pages turn in place
         m.setMinimumWidth(m.sizeHint().width())
         at = by.mapToGlobal(by.rect().bottomLeft())
         scr = by.screen() or QGuiApplication.primaryScreen()
         if by is not self.menu and at.y() + m.sizeHint().height() > scr.availableGeometry().bottom():
             at.setY(by.mapToGlobal(QPoint(0, 0)).y() - m.sizeHint().height())
-        edge = self.panel.mapToGlobal(QPoint(self.panel.width() - EDGE_KEY, 0)).x()    # inside the panel, as "⋯" does
+        body = self.panel.body
+        edge = body.mapToGlobal(QPoint(body.width() - EDGE_KEY, 0)).x()    # inside the panel, as "⋯" does
         at.setX(min(at.x(), edge - m.sizeHint().width()))
         m.exec(at)
         m.deleteLater()
@@ -6313,16 +6550,30 @@ class CornerBar(QWidget):
         self.fit_side()
 
     def fit_side(self):
-        """The word on the second window's button while the row has room for it: the smallest keys
-        (a 280 px panel) leave room for its icon only, still on the accent pill."""
-        lay = self.layout()
+        """The second window's button always says its word: with its icon, a little smaller, without the
+        icon, and in the longest languages with the smallest keys (a 280 px panel) on a row of its own."""
+        lay = self._row
         m = lay.contentsMargins()
-        others = self.tabs.sizeHint().width() + self.menu.sizeHint().width()
-        need = m.left() + m.right() + others + self.side.full_width() + 2 + 3 * lay.spacing()
-        self.side.set_wide(False)                       # the icon alone: the window holds more than casting
+        room = self.width() - (m.left() + m.right() + self.menu.width() + 2 + 3 * lay.spacing())
+        wide = self.tabs.width_at(Segmented.PAD)
+        slim = self.tabs.width_at(Segmented.PAD_SLIM)
+        for look, tabs in ((SidePill.FULL, wide), (SidePill.TIGHT, wide), (SidePill.WORD, wide), (SidePill.WORD, slim)):
+            if self.side.width_as(look) <= room - tabs:
+                break
+        else:
+            look, tabs = SidePill.ROW, wide
+        self.tabs.set_pad(Segmented.PAD_SLIM if tabs == slim and not self.side.isHidden() else Segmented.PAD)
+        own = look == SidePill.ROW
+        if own != self._own_row:
+            self._own_row = own
+            self._row.removeWidget(self.side); self._under.removeWidget(self.side)
+            (self._under.addWidget(self.side) if own else self._row.insertWidget(2, self.side))
+        self._under.setContentsMargins(EDGE_KEY, 6 if own and not self.side.isHidden() else 0, EDGE_KEY, 0)
+        self.side.set_look(look)
 
     def sync(self, side="off", playing=False):
-        self.side.setVisible(side != "off")
+        self.side.setVisible(side in ("open", "closed"))
+        self.fit_side()
         self.side.set_state(side == "open", playing and side == "closed")
         self.side.setToolTip("Скрыть трансляцию и мини-приложения" if side == "open" else
                              "Показать, что играет на ТВ" if playing else "Показать трансляцию и мини-приложения")
@@ -6336,7 +6587,8 @@ class SidePill(QPushButton):
     it lights. The word is drawn here: a phrase of its own would turn up inside longer
     texts in English."""
     LABEL = ("Трансляция", "Casting")
-    H, ICON = 24, 15
+    H, ICON, PAD = 24, 14, 8
+    FULL, TIGHT, WORD, ROW = range(4)              # icon and word; smaller; the word alone; as wide as its row
 
     def __init__(self):
         super().__init__()
@@ -6347,28 +6599,35 @@ class SidePill(QPushButton):
         self.setStyleSheet("QPushButton{border:none;background:transparent;padding:0}")
         self._tint = Tint(self)
         self._pulse = Tween(self, lambda _: self.update(), 1.0, ms=2 * WINDOW_MS)
-        self.wide = False                          # its icon alone (the tooltip names what the window holds)
+        self.look = self.FULL
         self.setFixedHeight(self.H)
         self.setFixedWidth(self.sizeHint().width())
 
     def text_now(self) -> str:
         return tr(self.LABEL[0])
 
-    def full_width(self) -> int:
-        w = QFontMetrics(self._font()).horizontalAdvance(self.text_now())
-        return 9 + self.ICON + 5 + w + 12
+    def width_as(self, look) -> int:
+        """How wide it is with that look (ROW: at least)."""
+        w = QFontMetrics(self._font(look)).horizontalAdvance(self.text_now())
+        return 2 * self._pad(look) + (0 if look == self.WORD else self.ICON + 5) + w + 1
 
-    def set_wide(self, wide: bool):
-        if wide != self.wide:
-            self.wide = wide
-            self.setFixedWidth(self.sizeHint().width())
+    def _pad(self, look) -> int:
+        return self.PAD - 3 if look == self.TIGHT else self.PAD
+
+    def set_look(self, look):
+        if look != self.look:
+            self.look = look
+            self.setMinimumWidth(self.width_as(look))
+            self.setMaximumWidth(16777215 if look == self.ROW else self.width_as(look))
+            self.setSizePolicy(QSizePolicy.Policy.Expanding if look == self.ROW else QSizePolicy.Policy.Fixed,
+                               QSizePolicy.Policy.Fixed)
             self.update()
 
-    def _font(self):
-        return font(11.5, QFont.Weight.DemiBold)
+    def _font(self, look):
+        return font(11 if look in (self.TIGHT, self.WORD) else 11.5, QFont.Weight.DemiBold)
 
     def sizeHint(self):
-        return QSize(self.full_width() if getattr(self, "wide", True) else 2 * 9 + self.ICON, self.H)
+        return QSize(self.width_as(getattr(self, "look", self.FULL)), self.H)
 
     def set_state(self, on: bool, badge: bool):
         lit = badge and not self.badge
@@ -6403,12 +6662,14 @@ class SidePill(QPushButton):
         r = QRectF(self.rect())
         p.drawRoundedRect(r, r.height() / 2, r.height() / 2)
         s = self.ICON
-        p.drawPixmap(9, (self.H - s) // 2, glyph("windows2", s, fg).pixmap(QSize(s, s), self.devicePixelRatioF()))
-        if self.wide:
-            p.setPen(fg)
-            p.setFont(self._font())
-            p.drawText(QRectF(9 + s + 5, 0, r.width() - (9 + s + 5), r.height()),
-                       Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, self.text_now())
+        left = (self.width() - self.width_as(self.look)) // 2 + self._pad(self.look)
+        if self.look != self.WORD:
+            p.drawPixmap(left, (self.H - s) // 2, glyph("casting", s, fg).pixmap(QSize(s, s), self.devicePixelRatioF()))
+            left += s + 5
+        p.setPen(fg)
+        p.setFont(self._font(self.look))
+        p.drawText(QRectF(left, 0, r.width() - left, r.height()),
+                   Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, self.text_now())
         if self.badge:                             # something plays in the hidden window: a 7 px dot
             c = QPointF(r.right() - 4.5, 4.5)
             k = self._pulse.v
@@ -6535,7 +6796,7 @@ class Segmented(QWidget):
     panel, whose keyboard drives the TV)."""
     def __init__(self, items, selected, on, stretch=False, tips=None, follow=True, icons=None, focus=False):
         super().__init__()
-        self._on, self._follow = on, follow
+        self._on, self._follow, self._pad = on, follow, self.PAD
         lay = QHBoxLayout(self); lay.setContentsMargins(2, 2, 2, 2); lay.setSpacing(0)
         self.setObjectName("seg")
         self.setStyleSheet(f"QWidget#seg{{background:{Theme.css(T.surface2)};border-radius:{SEG_R}px}}")
@@ -6573,6 +6834,29 @@ class Segmented(QWidget):
     def index(self) -> int:
         return self._idx
 
+    def wide(self) -> int:
+        """The width its words need side by side."""
+        return 4 + sum(b.minimumSizeHint().width() for b in self._b)
+
+    PAD, PAD_SLIM = 9, 6               # px at both sides of an item's word
+
+    def width_at(self, pad: int) -> int:
+        """How wide it would be with that padding."""
+        return self.sizeHint().width() + 2 * (pad - self._pad) * len(self._b)
+
+    def set_pad(self, pad: int):
+        if pad != self._pad:
+            self._pad = pad
+            self._paint()
+            self.updateGeometry()
+
+    def stand(self, up: bool):
+        """Too narrow for the words side by side: the items one under another."""
+        way = QHBoxLayout.Direction
+        if up != (self.layout().direction() == way.TopToBottom):
+            self.layout().setDirection(way.TopToBottom if up else way.LeftToRight)
+            self.setFixedHeight(4 + (SEG_H - 4) * (len(self._b) if up else 1))
+
     def _select(self, idx):
         self._idx = idx
         if 0 <= idx < len(self._b):
@@ -6587,7 +6871,7 @@ class Segmented(QWidget):
             on = i == self._idx
             fg = (T.on_primary_container if on else T.fg_a(0.7)) if en else T.fg_a(0.38)
             b.setStyleSheet(
-                f"QPushButton{{border:none;border-radius:{SEG_PILL_R}px;padding:0 9px;font-size:11.5px;"
+                f"QPushButton{{border:none;border-radius:{SEG_PILL_R}px;padding:0 {self._pad}px;font-size:11.5px;"
                 f"background:transparent;color:{Theme.css(fg)};font-weight:{600 if on else 400}}}")
 
     def changeEvent(self, e):
@@ -6642,6 +6926,52 @@ class IconBtn(QToolButton):
             "QToolButton::menu-indicator{image:none;width:0}")
 
 
+class FootBtn(IconBtn):
+    """A tool of the panel's last row: its icon with its word under it. Without room for the words
+    (fit_words) the icon stands alone, its name in the tooltip."""
+    H, PAD = 36, 2
+    WORD_PX = (11, 10)                       # as every small text; a little smaller before the words go
+
+    def __init__(self, icon, word, tip="", on=None, px=16, color=None):
+        super().__init__(line_icon(icon, px, color or T.fg_a(0.75)), tip or word, on)
+        self.word, self.px = word, None
+        self.setIconSize(QSize(px, px))
+        self.setAccessibleName(word)
+
+    def _font(self, px) -> QFont:
+        f = font(px)
+        f.setPixelSize(px)
+        return f
+
+    def want(self, px) -> int:
+        return max(ICON_BTN + 4, QFontMetrics(self._font(px)).horizontalAdvance(self.word) + 2 * self.PAD)
+
+    def set_px(self, px):
+        self.px = px
+        self.setFixedSize(*((self.want(px), self.H) if px else (ICON_BTN + 4, ICON_BTN)))
+        self.update()
+
+    def paintEvent(self, e):
+        if not self.px:
+            return super().paintEvent(e)
+        p = QPainter(self)
+        s = self.iconSize()
+        self.icon().paint(p, QRect((self.width() - s.width()) // 2, 3 + (16 - s.height()) // 2, s.width(), s.height()))
+        p.setPen(ink(T.fg_a(0.75)))
+        p.setFont(self._font(self.px))
+        p.drawText(QRect(0, 20, self.width(), self.H - 21), Qt.AlignmentFlag.AlignCenter, self.word)
+        p.end()
+
+
+def fit_words(buttons, room: int, gap: int, sizes=FootBtn.WORD_PX):
+    """The words under all of `buttons`, or under none of them. Gives their size, or None."""
+    room -= gap * (len(buttons) - 1)
+    px = next((n for n in sizes if sum(b.want(n) for b in buttons) <= room), None)
+    for b in buttons:
+        b.set_px(px)
+    return px
+
+
 class FocusRing(QObject):
     """A ring round the button that Tab (or Shift+Tab) reached, and never after a click: Qt's
     :focus holds after a click too, so the focus reason decides. One ring, moved to whichever
@@ -6660,7 +6990,7 @@ class FocusRing(QObject):
         if t == QEvent.Type.FocusIn and isinstance(o, QAbstractButton):
             if e.reason() in self.REASONS and ringed(o):
                 self.show(o)
-            else:
+            elif o is not self.on or e.reason() != Qt.FocusReason.ActiveWindowFocusReason:
                 self.hide()
         elif t == QEvent.Type.FocusOut and o is self.on:
             self.hide()
@@ -6668,6 +6998,8 @@ class FocusRing(QObject):
             self.hide()
         elif t == QEvent.Type.Resize and o is self.on and self.ring is not None:
             self.ring.setGeometry(o.rect())
+        elif t == QEvent.Type.ToolTipChange:
+            ACCESS.name_from_tip(o)
         return False
 
     def show(self, w):
@@ -6765,8 +7097,9 @@ class MenuRow(QPushButton):
             self.ic.hide()
         self.ic.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.t = label(title, 12.5)
+        self.setAccessibleName(self.t.text())
         self.t.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        self.k = label(shortcut or "", 12.5, T.fg_a(0.3))
+        self.k = label(shortcut or "", 12, T.fg_a(0.6))
         self.k.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         lay.addWidget(self.ic); lay.addWidget(self.t); lay.addStretch(1); lay.addWidget(self.k)
         self.setFixedHeight(30)
@@ -6786,9 +7119,20 @@ class MenuRow(QPushButton):
 
     def setText(self, s):
         self.t.setText(s)
+        self.setAccessibleName(self.t.text())
 
     def set_shortcut(self, s):
         self.k.setText(s)
+        self._room()
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._room()
+
+    def _room(self):
+        """The shortcut stands beside the words only where both are whole."""
+        words = 28 + (0 if self.ic.isHidden() else 23) + self.t.sizeHint().width()
+        self.k.setVisible(bool(self.k.text()) and words + 8 + self.k.sizeHint().width() <= self.width())
 
     def set_icon_color(self, color):
         if self._icon_name:
@@ -6835,9 +7179,7 @@ class SlimSlider(QSlider):
         y = h / 2
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(T.tonal); p.drawRoundedRect(QRectF(0, y - 3, w, 6), 3, 3)
-        start = w / 2 if self.minimum() < 0 else 0
-        p.setBrush(T.primary)
-        p.drawRoundedRect(QRectF(min(start, w * f), y - 3, abs(w * f - start), 6), 3, 3)
+        p.setBrush(T.primary); p.drawRoundedRect(QRectF(0, y - 3, w * f, 6), 3, 3)
         x = min(max(0, w * f - k / 2), w - k)
         p.setPen(QPen(T.bg, 2)); p.drawEllipse(QRectF(x, y - k/2, k, k))
 
@@ -6943,10 +7285,15 @@ class SlimProgress(QWidget):
             p.setBrush(T.primary); p.drawRoundedRect(QRectF(0, 0, max(h, w * self.value), h), h / 2, h / 2)
 
 
+def _pixmap_bytes(pm: QPixmap) -> int:
+    return pm.width() * pm.height() * 4
+
+
 class Artwork(QWidget):
     nam = None
     cache = {}                         # url -> QPixmap: a cover seen once shows at once next time
     CACHE_MAX = 24
+    CACHE_BYTES = 12 << 20             # 18 of YouTube's; a TV may name a 4K poster (32 MB drawn), 24 of those
 
     BTN = 28
 
@@ -7086,6 +7433,16 @@ class Artwork(QWidget):
         self.update()
         self._fetch(url, 0)
 
+    @classmethod
+    def keep(cls, url, pm):
+        """The covers seen last, as many as fit; the newest one whatever its size."""
+        cls.cache.pop(url, None)
+        room = cls.CACHE_BYTES - _pixmap_bytes(pm)
+        while cls.cache and (len(cls.cache) >= cls.CACHE_MAX or sum(map(_pixmap_bytes, cls.cache.values())) > room):
+            cls.cache.pop(next(iter(cls.cache)))
+        cls.cache[url] = pm
+
+    asked = set()                      # the replies still to come (_fetch)
     RETRY_MS = (400, 1500, 4000)       # a dropped connection is common behind VPNs and proxies
 
     def _fetch(self, url, attempt):
@@ -7093,15 +7450,17 @@ class Artwork(QWidget):
         req = QNetworkRequest(QUrl(url))
         req.setTransferTimeout(8000)
         reply = Artwork.nam.get(req)
+        # held until it answers: reply and done() refer only to each other, and Python's garbage
+        # collector took done() apart before Qt called it (a crash, seen on Linux without a network)
+        Artwork.asked.add(reply)
 
         def done():
+            Artwork.asked.discard(reply)
             pm = QPixmap()
             ok = pm.loadFromData(bytes(reply.readAll()))
             reply.deleteLater()
             if ok:
-                while len(Artwork.cache) >= Artwork.CACHE_MAX:
-                    Artwork.cache.pop(next(iter(Artwork.cache)))
-                Artwork.cache[url] = pm
+                Artwork.keep(url, pm)
                 if self.url == url:
                     self._loading = False
                     self._show(pm)
@@ -7109,8 +7468,8 @@ class Artwork(QWidget):
             if self.url != url:
                 return                     # another cover is wanted by now: its own fetch runs
             if attempt < len(self.RETRY_MS):
-                QTimer.singleShot(self.RETRY_MS[attempt],
-                                  lambda: self.url == url and self.pix is None and self._fetch(url, attempt + 1))
+                soon(self, self.RETRY_MS[attempt],
+                           lambda: self.url == url and self.pix is None and self._fetch(url, attempt + 1))
                 return
             self._loading = False
             self._old = None               # nothing came: the empty card, not the last video's cover
@@ -7391,6 +7750,7 @@ class KeyButton(QPushButton):
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.accented = accented
+        self.worded = False                  # its word stands beside the icon (WideKey's look)
         self.on_ring = False                 # an arrow of a DPadRing: the ring draws it and takes its presses
         self._tint = Tint(self)
         self._glyph = glyph_name
@@ -7437,6 +7797,8 @@ class KeyButton(QPushButton):
     def paintEvent(self, e):
         if self.on_ring:                     # its quarter of the ring is drawn by the ring
             return
+        if self.worded:
+            return WideKey.paintEvent(self, e)
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         if not self.isEnabled():
@@ -7819,29 +8181,58 @@ class KeyboardRow(QWidget):
     TIP = ("Стрелки или W A S D — ход, Enter или E — OK, Backspace или Q — назад, H — домой, "
            "Пробел — пауза, + / − — громкость, M — без звука.")
 
-    def __init__(self, on, changed, margins=(EDGE_KEY, 4, EDGE_KEY, 6)):
+    def __init__(self, on, changed, margins=(EDGE_KEY, 7, EDGE_KEY, 3), now=None, slim=False):
+        """`now`: the wordings of what the keyboard does at the moment, the longest first; `slim`: one line."""
         super().__init__()
         import fling_settings
         fling_settings.F = sys.modules[__name__]
-        h = QHBoxLayout(self); h.setContentsMargins(*margins); h.setSpacing(9)
+        self._now = now or (lambda: Panel._KB_TEXT["all"][-1:] if self.sw.isChecked() else Panel._KB_TEXT["off"])
+        out = QHBoxLayout(self); out.setContentsMargins(*margins)
+        self.card = QWidget()
+        self.card.setObjectName("kbcard")
+        self.card.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+        self.card.setStyleSheet(f"QWidget#kbcard{{background:{Theme.css(T.surface1)};border-radius:8px}}")
+        self.card.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.card.mousePressEvent = lambda e: self.sw.click()       # the whole row is the button
+        out.addWidget(self.card)
+        h = QHBoxLayout(self.card); h.setContentsMargins(8, 4, 6, 4); h.setSpacing(7)
+        self.icon = QLabel()
+        self.icon.setFixedSize(20, 20)
+        self.icon.setStyleSheet("background:transparent")
+        h.addWidget(self.icon)
         self.sw = fling_settings.Toggle(on)
         self.sw.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.sw.setAccessibleName(tr("Управлять с клавиатуры"))
         self.sw.clicked.connect(lambda _=False: changed(self.sw.isChecked()))
-        self.text = OneLine(12, T.fg)
-        self.text.setText("Управлять с клавиатуры")
-        self.text.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.text.mousePressEvent = lambda e: self.sw.click()
-        h.addWidget(self.sw); h.addWidget(self.text, 1)
+        self.sw.toggled.connect(lambda _: self._sync())
+        words = QVBoxLayout(); words.setContentsMargins(0, 0, 0, 0); words.setSpacing(0)
+        self.text = OneLine(12, T.fg, QFont.Weight.DemiBold)
+        self.text.setText("Управлять с клавиатуры", ("Клавиатура",))
+        words.addWidget(self.text)
+        self.sub = None
+        if not slim:
+            self.sub = OneLine(10.5, T.fg_a(0.65))
+            words.addWidget(self.sub)
+        h.addLayout(words, 1); h.addWidget(self.sw)
         self.setToolTip(self.TIP)
+        self.sw.setToolTip(self.TIP)
+        self._sync()
+
+    def _sync(self):
+        self.icon.setPixmap(glyph("keyboard", 20, T.accent if self.sw.isChecked() else T.fg_a(0.45))
+                            .pixmap(QSize(20, 20), self.icon.devicePixelRatioF()))
+        if self.sub is not None:
+            first, *rest = self._now()
+            self.sub.setText(first, rest)
 
     def set_on(self, on: bool):
         if self.sw.isChecked() != on:
             self.sw.setChecked(on)
+        self._sync()                                  # "remote's keys only" is on, too
 
     def say(self, text: str = ""):
         """A short note in the row's place ("that key does nothing"), then its name again."""
-        self.text.setText(text or "Управлять с клавиатуры")
+        self.text.setText(text or "Управлять с клавиатуры", () if text else ("Клавиатура",))
 
 
 def key_bar(*keys):
@@ -7980,7 +8371,8 @@ def small_button(text, on):
 def tv_volume_known(s: "State"):
     """The TV's own volume, if the paired TV reports one ({"level", "max", "muted"}).
     Not every TV does (sound through a soundbar / receiver, some makers) — then None.
-    An Android TV box plugged into a TV FlingPort drives: that TV's own 0–100 (fling_tvaudio);
+    An Android TV box plugged into a TV FlingPort drives, or such a TV chosen itself (a Samsung, an
+    LG): that TV's own 0–100 (fling_tvaudio);
     None when the TV gets only − / + (a Roku, HDMI-CEC forwarding): the keys, no slider."""
     tva = getattr(s, "tva", None)
     if tva is not None and tva.active():
@@ -7996,7 +8388,7 @@ def volume_asked(s: "State") -> bool:
     isn't the TV's (the box's top, the Cast volume, the 50 % FlingPort starts with)."""
     if s.tva.asking():
         return True
-    if SV.is_sv(getattr(s, "device", None)):          # driven directly, it tells no level: its keys at once
+    if SV.is_sv(getattr(s, "device", None)):          # chosen itself, and it tells no level: its keys
         return False
     if tv_volume_known(s) or s.tva.keys_only() or not s.tva.fresh_box():
         return False
@@ -8007,7 +8399,7 @@ def set_loudness(s: "State", pct: int):
     """0–100 to whatever the panel's slider moves: the TV behind the box, the TV itself, the Cast volume."""
     pct = max(0, min(100, int(pct)))
     v = tv_volume_known(s)
-    if s.tva.active():
+    if s.tva.active() or s.tva.direct():        # its level need not be known to be set
         s.tva.set_level(pct)
     elif v:
         s.set_tv_volume(round(pct * int(v["max"]) / 100))
@@ -8017,80 +8409,6 @@ def set_loudness(s: "State", pct: int):
 
 RAMP_MS = 90          # a rise in volume goes out a step per this many ms…
 RAMP_UP = 0.04        # …each step at most this share of the scale (≈ 45 % a second)
-
-
-class RelativeVolume(SlimSlider):
-    """For key-only TVs: drag by steps from the centre, never guess a percentage."""
-    def __init__(self, state):
-        super().__init__()
-        self.state = state
-        self.setRange(-6, 6)
-        self.setValue(0)
-        self.setFixedHeight(26)
-        self.setAccessibleName(tr("Громкость"))
-        self.setToolTip(tr("Тише") + "  ←    →  " + tr("Громче"))
-        self.fmt = lambda n: f"{n:+d}" if n else "0"
-        self._origin = None
-        self._last_tick = 0
-
-    def _step_to(self, target):
-        if self._origin is not self.state.device:
-            self._reset()
-            return
-        delta = target - self.value()
-        if delta and self.minimum() <= target <= self.maximum():
-            # One key per movement, no queued burst after release.
-            self.setValue(self.value() + (1 if delta > 0 else -1))
-            self.state.tv_key(KEY["vol_up" if delta > 0 else "vol_down"])
-            self._show_bubble()
-
-    def mousePressEvent(self, e):
-        if e.button() != Qt.MouseButton.LeftButton:
-            return
-        self._origin = self.state.device
-        self._last_tick = 0
-        x = e.position().x() - self.width() / 2
-        self._drag = abs(x) <= 12
-        if not self._drag:
-            self._step_to(1 if x > 0 else -1)
-
-    def mouseMoveEvent(self, e):
-        if self._drag and e.buttons() & Qt.MouseButton.LeftButton:
-            x = e.position().x() / max(1, self.width())
-            tick = max(-6, min(6, round(12 * x - 6)))
-            if tick != self._last_tick:
-                self._step_to(self.value() + (1 if tick > self._last_tick else -1))
-                self._last_tick = tick
-
-    def _reset(self):
-        self._origin = None
-        self._drag = False
-        self.setValue(0)
-        if SlimSlider._bubble is not None:
-            SlimSlider._bubble.hide()
-
-    def mouseReleaseEvent(self, e):
-        self._reset()
-
-    def hideEvent(self, e):
-        self._reset()
-        super().hideEvent(e)
-
-
-def relative_volume_row(state):
-    row = QWidget()
-    layout = QHBoxLayout(row)
-    layout.setContentsMargins(0, 0, 0, 0)
-    layout.setSpacing(8)
-    mute = Pill("spk_slash", "", lambda: state.tv_key(KEY["mute"]))
-    mute.setFixedSize(28, 26)
-    mute.setAccessibleName(tr("Без звука"))
-    mute.setToolTip(tr("Без звука"))
-    layout.addWidget(mute)
-    layout.addWidget(label("−", 13, T.fg_a(0.7)))
-    layout.addWidget(RelativeVolume(state), 1)
-    layout.addWidget(label("+", 13, T.fg_a(0.7)))
-    return row
 
 
 class VolumeRow(QWidget):
@@ -8115,6 +8433,7 @@ class VolumeRow(QWidget):
         self.ic.setAccessibleName(tr("Без звука"))
         self.ic.clicked.connect(self._mute)
         self.slider = SlimSlider()
+        self.slider.setAccessibleName(tr("Громкость"))
         self.slider.setFixedHeight(20)
         self.slider.gentle = True
         self.slider.fmt = self._pct_text                 # the bubble while dragging
@@ -8204,15 +8523,15 @@ class VolumeRow(QWidget):
         if self.kind == "box" and tv:
             top = int(tv["max"])
             v = s.tva.box_want if s.tva.box_want is not None else int(tv["level"])
-            muted = v == 0
+            muted = False
         elif tv:
             top = int(tv["max"])
             want = s.tva.want if s.tva.active() else s._tv_vol_want
             v = want if want is not None else int(tv["level"])
-            muted = bool(tv.get("muted")) or v == 0
+            muted = bool(tv.get("muted"))
         else:
             top, v = 100, s.volume
-            muted = v == 0
+            muted = (s.status or {}).get("muted") is True
         asked = self.kind != "box" and not tv and volume_asked(s) is True
         self.slider.setEnabled(not asked)
         if asked:
@@ -8228,7 +8547,9 @@ class VolumeRow(QWidget):
             self.slider.setValue(v)
         self._updating = False
         self.num.setText("…" if asked else self._pct_text(v))
-        self.ic.setIcon(glyph("spk_slash" if muted else "spk_wave", 18, T.fg_a(0.6)))
+        # crossed only when the TV says it is muted; at level 0 the speaker just has no waves
+        self.icon = "spk_slash" if muted else "spk_wave" if v and not asked else "spk"
+        self.ic.setIcon(glyph(self.icon, 18, T.fg_a(0.6)))
         self.ic.setCursor(Qt.CursorShape.PointingHandCursor if tv else Qt.CursorShape.ArrowCursor)
         self.ic.setToolTip("Звук ТВ: щёлкните, чтобы выключить / включить" if tv else "")
         if self.kind == "box":
@@ -8258,8 +8579,9 @@ def pick_apk(state: "State"):
 
 def _adb_ready_error(ip: str, what: str) -> str | None:
     """None when ADB to this TV works (one connect is fine: the user asked), else what to do."""
-    if not P.adb_available():
-        return what + ": ADB не установлен. «Подключение…» → «Установить ADB»."
+    if err := fling_tools.need_adb(notify_send):       # downloads it once, if this computer has none
+        print("adb:", err, flush=True)
+        return err if err == fling_tools.ADB_OFFLINE else what + ": ADB не установлен. «Подключение…» → «Установить ADB»."
     st = adb_state(ip, force=True)
     if st == "device":
         return None
@@ -8390,7 +8712,7 @@ class TvScreen(QObject):
         """on_started(process, window title): for "live", to find and embed scrcpy's window."""
         self._on_started = on_started
         s = self.state
-        ip = s.ip
+        ip, tv = s.ip, s.device
         if not ip:
             self._fail("ТВ не выбран. Нажмите «Выбрать ТВ».", mode)
             return
@@ -8407,11 +8729,11 @@ class TvScreen(QObject):
             if not _adb_quick(ip):               # already connected: no `adb connect` round
                 err = _adb_ready_error(ip, what)
                 if err:
-                    return {"error": err}
+                    return {"error": SV.ONLY_ANDROID if SV.no_adb(tv) else err}
             exe = P.find_scrcpy()
             if not exe:
                 if P.IS_LINUX and not P.scrcpy_asset_prefix():
-                    return {"error": what + ": установите scrcpy (sudo apt install scrcpy)."}
+                    return {"error": P.from_packages(tr(what + ": установите scrcpy (sudo apt install scrcpy)."))}
                 self.state.bridge.call.emit(lambda: (notify_send("Скачиваю scrcpy — ход загрузки в окне «Инструменты»…"),
                                                      fling_tools.open_window(tab="tools")))
                 exe = scrcpy_download()
@@ -8488,6 +8810,8 @@ class TvScreen(QObject):
             env.insert("ADB", _ADB)              # one adb server: FlingPort's, not scrcpy's own copy
         for k, val in (KV.adb_env(_ADB) or {}).items():
             env.insert(k, val)
+        if P.IS_LINUX:                           # should this FlingPort be killed: the next one closes the window
+            env.insert(P.OWNER_ENV, str(os.getpid()))
         p.setProcessEnvironment(env)
         p.setWorkingDirectory(os.path.dirname(exe))
         p.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
@@ -8561,7 +8885,7 @@ class TvScreen(QObject):
                 self._start(exe, ip, mode, "sdk")    # no UHID on this TV: taps instead of a cursor
                 return
             err = [l.split(":", 1)[1].strip() for l in text.splitlines() if l.startswith("ERROR:")]
-            self._fail(tr("Экран ТВ закрылся: ") + (err[-1] if err else f"scrcpy {code}"), mode)
+            self._fail(tr("Экран ТВ закрылся: ") + err[-1] if err else tr("ТВ не отвечает"), mode)
             self.changed.emit()                  # after the reason: LIVE shows it
 
         p.finished.connect(finished)
@@ -8790,12 +9114,12 @@ def _screen_shot(widget) -> QPixmap:
     return scr.grabWindow(0, g.x() - scr.geometry().x(), g.y() - scr.geometry().y(), g.width(), g.height())
 
 
-def live_video_size(av_w: int, av_h: int, *, side_w: int, tips_h: int,
+def live_video_size(av_w: int, av_h: int, *, side_w: int,
                     preset: tuple[int, int], full: bool) -> tuple[int, int]:
     """Picture size for one screen's logical available area (Windows display scale already
     applied by Qt). Pure: size and place must use the same screen's numbers."""
     w = av_w - 2 - 8 - side_w
-    h = av_h - 2 - 44 - 34 - tips_h
+    h = av_h - 2 - 44 - 34
     w = min(w, int(h * 16 / 9))
     if not full:                                  # "Large" on a small or zoomed screen: what fits
         w = min(w, preset[0])
@@ -8911,7 +9235,7 @@ class LiveWindow(QWidget):
         self.host_l = QVBoxLayout(self.host); self.host_l.setContentsMargins(0, 0, 0, 0)
         self.msg = label("", 12.5, QColor(255, 255, 255, 170), wrap=True)
         self.msg.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.retry = QPushButton("Повторить")     # under the reason, when the picture didn't come
+        self.retry = QPushButton(tr("Повторить"))     # under the reason, when the picture didn't come
         self.retry.setFont(font(12)); self.retry.setFixedHeight(BTN_H)
         self.retry.setStyleSheet(primary_css(BTN_R, "padding:0 18px;"))
         self.retry.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -8937,7 +9261,6 @@ class LiveWindow(QWidget):
         self.hint.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.hint_row = padded(self.hint, 10, 7, 14, 9)
         root.addWidget(self.hint_row)
-        self.tips = None                          # the first LIVE's two tips (fling_welcome.LiveTips)
         self.status_text = ""
 
         self._opening = False                     # asked for the picture, scrcpy not started yet
@@ -9015,7 +9338,7 @@ class LiveWindow(QWidget):
         self.r_vol = VolumeRow(self.state)
         self.r_vol.layout().setContentsMargins(0, 3, 0, 3)
         v.addWidget(self.r_vol)
-        self.vol_keys = relative_volume_row(self.state)
+        self.vol_keys = VK.row(self.state)
         v.addWidget(self.vol_keys)
         v.addStretch(1)
         self.screen_btn = self._wide("tv", "Экран и звук", lambda: self.show_page(1))
@@ -9066,35 +9389,6 @@ class LiveWindow(QWidget):
         b = self.quality_btn
         m.exec(b.mapToGlobal(b.rect().bottomLeft()))
         QTimer.singleShot(120, self._focus_picture)
-
-    # -- the first LIVE: two short tips in a strip at the bottom
-
-    def show_tips(self):
-        """Before the window takes its place, so that it is placed with the strip."""
-        if self.tips is not None or self.state.conf.get("live_tour_done"):
-            return
-        fling_welcome.F = sys.modules[__name__]
-        self.tips = fling_welcome.LiveTips(self)
-        self.hint_row.hide()                      # it says what the first tip does
-        self.layout().addWidget(self.tips)
-
-    def tips_done(self):
-        """Read or skipped: the strip goes, the window's bottom edge stays where it was."""
-        t, self.tips = self.tips, None
-        if t is None:
-            return
-        self.state.conf["live_tour_done"] = True
-        save_conf(self.state.conf)
-        was = self.frameGeometry().bottom()
-        t.hide()
-        self.layout().removeWidget(t)
-        t.deleteLater()
-        self.hint_row.show()
-        self.layout().activate()
-        self.adjustSize()
-        self.move(self.x(), self.y() + was - self.frameGeometry().bottom())
-        QTimer.singleShot(0, self._place)
-        QTimer.singleShot(0, self._focus_picture)
 
     def _hint(self):
         # one line under the keys: elide a long hint with … (full text in the tooltip), not cut mid-word
@@ -9157,7 +9451,7 @@ class LiveWindow(QWidget):
         b = self._dpad.get(name)
         if b is not None and b.isVisible():
             b.setDown(True)
-            QTimer.singleShot(120, lambda: b.setDown(False))
+            soon(b, 120, lambda: b.setDown(False))
 
     def _escape(self):
         """Esc is Back while the TV is on the screen (scrcpy does the same with the keyboard on it)."""
@@ -9488,7 +9782,7 @@ class LiveWindow(QWidget):
                 self.state.conf["live_quality_auto_step"] = True
                 self._status(msg + " " + tr("Снижаю до 960 px · 30 к/с…"))
                 self._bad = 0
-                QTimer.singleShot(1500, lambda: self._restart_saver())
+                soon(self, 1500, lambda: self._restart_saver())
             else:
                 saver = self.state.screen.live_quality == "saver"     # what runs now, auto included
                 self._status(msg + " " + (tr("Это уже минимальное качество — проверьте Wi-Fi.") if saver
@@ -9564,8 +9858,7 @@ class LiveWindow(QWidget):
     def _video_size(self, screen=None):
         scr = screen or self._target_screen()
         av = scr.availableGeometry()
-        tips_h = self.tips.sizeHint().height() if self.tips else 0
-        return live_video_size(av.width(), av.height(), side_w=self.SIDE_W, tips_h=tips_h,
+        return live_video_size(av.width(), av.height(), side_w=self.SIDE_W,
                                preset=self.SIZES[self._size()], full=self._full)
 
     def _apply_size(self, screen=None):
@@ -9574,9 +9867,6 @@ class LiveWindow(QWidget):
         self.side.setFixedHeight(max(h, self.side.minimumSizeHint().height()))
         self.full_btn.setText(" " + tr("Выйти из полного экрана" if self._full else "Во весь экран"))
         self._page_labels()
-        if self.tips is not None:
-            self.tips.fit()
-            QTimer.singleShot(0, lambda: self.tips and self.tips.spot.follow())
 
     def set_size(self, key):
         if key == "F":
@@ -9590,7 +9880,7 @@ class LiveWindow(QWidget):
         self.layout().activate()                  # the new size now, so place() sees it
         self.adjustSize()
         self.place(scr)
-        QTimer.singleShot(0, lambda s=scr: self.place(s))
+        soon(self, 0, lambda s=scr: self.place(s))
         QTimer.singleShot(30, self._place)
 
     def place(self, screen=None):
@@ -9622,7 +9912,7 @@ class LiveWindow(QWidget):
         now = " — ".join(x for x in (title, sub) if x)
         self.h_now.setText((("· " if dev else "") + now) if now else "")     # a dot only between the two
         self.h_now.setToolTip(now)
-        known = tv_volume_known(s) is not None
+        known = tv_volume_known(s) is not None or volume_asked(s)     # asked: the slider with "…"
         self.r_vol.setVisible(known)
         self.vol_keys.setVisible(not known)
         if known:
@@ -9636,7 +9926,6 @@ class LiveWindow(QWidget):
         """Grow out of the panel: the panel's picture turns into this window's."""
         a, ra = panel.grab(), panel.frameGeometry()
         self._full = False
-        self.show_tips()
         self._apply_size()
         self.layout().activate()
         self.adjustSize()
@@ -9660,6 +9949,9 @@ class LiveWindow(QWidget):
         a, ra = _screen_shot(self), self.frameGeometry()
         self.close()
         if panel is None:
+            return
+        if ST.mode(self.state.conf) == "studio":
+            panel.show_panel()
             return
         panel.sync()
         panel.place()
@@ -9685,8 +9977,7 @@ class LiveWindow(QWidget):
 
     def showEvent(self, e):
         super().showEvent(e)
-        if self.tips is not None:                 # the outline knows its place only now
-            QTimer.singleShot(0, lambda: self.tips and self.tips.show_step())
+        self.state.tva.watch(self)                # the volume here stays the TV's own
         self._keyhook.start()
         self._sync_keys()
         # also while an earlier opening is still busy (closed and opened again): its answer comes here
@@ -9788,7 +10079,7 @@ class LiveWindow(QWidget):
             if self._tries == 500:                # ~20 s; the picture is still taken if it comes later
                 self._fail(tr("Экран ТВ не появился."))
             # looked for often: the picture is up the moment it exists
-            QTimer.singleShot(40 if self._tries < 500 else 250, lambda: self._find(proc))
+            soon(self, 40 if self._tries < 500 else 250, lambda: self._find(proc))
             return
         self.container = hwnd
         self._sync_keys()
@@ -9980,8 +10271,7 @@ def open_live(state: "State"):
     if w is None:
         w = state._live = LiveWindow(state)
     if not w.isVisible():
-        w.show_tips()
-        w._apply_size()                           # what fits this screen now, with the tips' strip
+        w._apply_size()                           # what fits this screen now
         w.layout().activate()
         w.place()
     w.show(); w.raise_(); w.activateWindow()
@@ -10321,7 +10611,12 @@ def extension_dir() -> str | None:
 
 
 def _chrome_exe() -> tuple[str, str] | None:
-    """(browser exe, its extensions page): Chrome first, then Edge."""
+    """(browser exe, its extensions page): Chrome first, then Edge; on Linux Chrome's relatives too."""
+    if P.IS_LINUX:
+        found = (shutil.which(n) for n in ("google-chrome-stable", "google-chrome", "chromium", "chromium-browser",
+                                           "brave-browser", "microsoft-edge-stable", "microsoft-edge", "vivaldi-stable"))
+        exe = next((p for p in found if p), None)
+        return (exe, "chrome://extensions") if exe else None
     roots = [os.environ.get(k, "") for k in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA")]
     for rel, page in ((r"Google\Chrome\Application\chrome.exe", "chrome://extensions"),
                       (r"Microsoft\Edge\Application\msedge.exe", "edge://extensions")):
@@ -10376,7 +10671,7 @@ def install_extension(parent=None, state=None):
         _ext_busy = False
         print("extension install:", res, flush=True)
         if res in ("ok", "already"):
-            notify_send("Расширение FlingPort добавлено в браузер.")
+            notify_send(NT.done("Расширение FlingPort добавлено в браузер."))
         else:
             _install_extension_by_hand(parent, d)
 
@@ -10394,17 +10689,18 @@ def _install_extension_by_hand(parent, d):
     QApplication.clipboard().setText(d)
     if P.IS_WIN:
         P.popen(["explorer", "/select,", d])
-        b = _chrome_exe()
-        if b:
-            P.popen([b[0], b[1]])
     else:
         P.open_path(os.path.dirname(d))
+    b = _chrome_exe()                                # the text below speaks of the page this opens
+    if b:
+        P.popen([b[0], b[1]], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     box = QMessageBox(parent)
     box.setWindowTitle(tr("Расширение FlingPort для Chrome"))
     box.setIcon(QMessageBox.Icon.Information)
     box.setText(tr("Один раз в Chrome:"))
     box.setInformativeText(
-        tr("1. На открывшейся странице «Расширения» включите «Режим разработчика» (справа вверху).") + "\n" +
+        tr("1. На открывшейся странице «Расширения» включите «Режим разработчика» (справа вверху)." if P.IS_WIN else
+           "1. Откройте страницу chrome://extensions и включите «Режим разработчика» (справа вверху).") + "\n" +
         tr("2. Нажмите «Загрузить распакованное расширение».") + "\n" +
         tr("3. Вставьте путь (Ctrl+V — он уже скопирован) и нажмите «Выбор папки».") + "\n\n" +
         tr("Или перетащите папку chrome из Проводника на страницу расширений.") + "\n\n" + d)
@@ -10567,8 +10863,11 @@ class Panel(QWidget):
         self._watch.timeout.connect(self._watch_tick)
         self._fg0 = 0
         self.translucent = P.translucent_ok(state.conf)
-        if self.translucent:
+        self.glass = False                 # KWin blurs behind it: a little see-through (_dress)
+        if self.translucent or P.IS_LINUX:           # Linux: a compositor can come and go (_dress)
             self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        # the desktop puts windows where it likes (Wayland's own, sway): one window, not two over each other
+        self.desk_places = P.IS_LINUX and (LX.on_wayland() or bool(os.environ.get("SWAYSOCK")))
         self.setWindowTitle("FlingPort")
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.state = state
@@ -10607,6 +10906,31 @@ class Panel(QWidget):
 
         self.corner = CornerBar(self)
         v.addWidget(self.corner)
+        # what FlingPort tells the person: always here, whatever the order of the blocks (fling_notice)
+        self.notice = NT.Bar(self)
+        self.err_box = padded(self.notice, EDGE_KEY, 8, EDGE_KEY, 0)
+        self.err_box.hide()
+        v.addWidget(self.err_box)
+        self.keys_row = MenuRow("Ключи ТВ не открываются — исправить…", icon="tv",
+                                on=lambda: open_settings(self, "keys"))
+        self.keys_row.setVisible(bool(KV.VAULT.error))
+        v.addWidget(self.keys_row)
+        # the TV in use is away and another one answers: switch in one click (State._think)
+        self.suggest_btn = QPushButton()
+        self.suggest_btn.setFont(font(12))
+        self.suggest_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.suggest_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.suggest_btn.setStyleSheet(
+            f"QPushButton{{border:none;border-radius:8px;padding:8px 10px;text-align:left;"
+            f"color:{Theme.css(T.accent)};background:{Theme.css(T.acc_a(0.10))}}}")
+        lead_icon(self.suggest_btn, glyph("tv", 16, T.accent), 16)
+        Wash(self.suggest_btn, T.acc_a(0.09), 8)     # 10 % at rest, about 18 % under the pointer
+        self.suggest_btn.clicked.connect(lambda: self.state.suggest and self.state.select_device(self.state.suggest))
+        self.suggest_box = padded(self.suggest_btn, EDGE_KEY, 8, EDGE_KEY, 0)
+        self.suggest_box.hide()
+        v.addWidget(self.suggest_box)
+        self.b_status = QWidget()                    # pairing, connecting, "not answering": its rows are built below
+        v.addWidget(self.b_status)
         # shown while the laptop keyboard drives the TV (Windows keyboard hook is on),
         # with a button to free the keyboard (remembered) and back
         self.kb_row = QWidget()
@@ -10717,8 +11041,8 @@ class Panel(QWidget):
                               on=self._yt_entry)
         self.yt_box = QWidget()
         yl = QVBoxLayout(self.yt_box); yl.setContentsMargins(14, 4, 14, 4); yl.setSpacing(6)
-        yl.addWidget(label("На ТВ: YouTube → Настройки → «Подключить телефон / Связать с ТВ по коду». "
-                           "Введите 12 цифр с экрана:", 11, T.fg_a(0.55), wrap=True))
+        yl.addWidget(label(tr_join("На ТВ: YouTube → Настройки → «Подключить телефон / Связать с ТВ по коду». ",
+                                   "Введите 12 цифр с экрана:"), 11, T.fg_a(0.55), wrap=True))
         yr = QHBoxLayout(); yr.setSpacing(6)
         self.yt_edit = field("123 456 789 012", mono=True)
         self.yt_edit.returnPressed.connect(self._yt_submit)
@@ -10804,20 +11128,15 @@ class Panel(QWidget):
         self.i_why = label("", 11, T.fg_a(0.6), wrap=True)
         self.i_why_box = padded(self.i_why, 14, 0, 14, 7)
         il.addWidget(self.i_why_box)
-        # no browser extension has ever talked to FlingPort: one line with a link
+        # no browser extension has ever talked to FlingPort: what it is for, and both answers
         self.i_ext = QWidget()
-        eh = QHBoxLayout(self.i_ext); eh.setContentsMargins(14, 0, 14, 0); eh.setSpacing(6)
-        ext = QToolButton()                             # the title above already says what is missing
-        ext.setText("Установить расширение…")
-        ext.setFont(font(11))
-        ext.setFixedHeight(24)
-        ext.setCursor(Qt.CursorShape.PointingHandCursor)
-        ext.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        ext.setStyleSheet(f"QToolButton{{border:none;padding:0 6px;color:{Theme.css(T.accent)};{T.link_css}background:transparent}}")
-        Wash(ext, T.acc_a(0.12), 6)
-        ext.clicked.connect(lambda: install_extension(self, state))
-        eh.addWidget(ext)
-        eh.addStretch(1)
+        ev = QVBoxLayout(self.i_ext); ev.setContentsMargins(14, 0, 14, 8); ev.setSpacing(8)
+        ev.addWidget(label("Необязательно: только чтобы отправлять вкладки на ТВ", 11, T.fg_a(0.6), wrap=True))
+        eh = QHBoxLayout(); eh.setContentsMargins(0, 0, 0, 0); eh.setSpacing(8)
+        self.i_ext_add = small_button("Установить", lambda: install_extension(self, state))
+        self.i_ext_no = small_button("Не показывать", self._no_ext)
+        eh.addWidget(self.i_ext_add); eh.addWidget(self.i_ext_no); eh.addStretch(1)
+        ev.addLayout(eh)
         il.addWidget(self.i_ext)
         self.i_clip = MenuRow("Отправить скопированную ссылку", icon="clipboard", on=state.cast_clipboard)
         il.addWidget(self.i_clip)
@@ -10829,10 +11148,9 @@ class Panel(QWidget):
         il.addWidget(self.i_vol)
         v.addWidget(self.idle)
 
-        # pairing / setup / Bluetooth rows: always right above the first remote block
-        self.b_status, v = block()
-        self.sep_remote = Separator()
-        v.addWidget(self.sep_remote)
+        # pairing / setup / Bluetooth rows: under the header, with the messages
+        v = QVBoxLayout(self.b_status); v.setContentsMargins(0, 0, 0, 0); v.setSpacing(0)
+        self.sep_remote = Separator()                # apply_layout puts it between the cast card and the remote
 
         self.r_starting = label("⏳  Связываюсь с ТВ…", 11.5, T.fg_a(0.55))
         self.r_starting_box = padded(self.r_starting, 14, 10, 14, 10)
@@ -10859,6 +11177,10 @@ class Panel(QWidget):
         pl.addWidget(label("Можно и с клавиатуры, в любой раскладке.", 10, T.fg_a(0.45), wrap=True))
         v.addWidget(self.r_pin)
 
+        # why pairing failed: right above the button that tries again
+        self.r_fail = label("", 11.5, T.red, wrap=True)
+        self.r_fail_box = padded(self.r_fail, 14, 10, 14, 2)
+        v.addWidget(self.r_fail_box)
         self.r_setup = QWidget()
         sl = QVBoxLayout(self.r_setup); sl.setContentsMargins(0, 0, 0, 4); sl.setSpacing(0)
         self.r_setup_hint = padded(label("Свяжите FlingPort с ТВ один раз — заработают приложения, стрелки и ввод текста.",
@@ -10899,7 +11221,7 @@ class Panel(QWidget):
         wl = QVBoxLayout(self.r_sv_wait); wl.setContentsMargins(0, 6, 0, 4); wl.setSpacing(0)
         self.r_sv_state = label("", 11.5, T.fg_a(0.75), wrap=True)
         wl.addWidget(padded(self.r_sv_state, 14, 4, 14, 6))
-        self.r_sv_setup = MenuRow("Подключение…", icon="tv", on=self.open_setup)
+        self.r_sv_setup = MenuRow("Подключение…", icon="tv_plus", on=self.open_setup)
         if P.IS_WIN:
             self.r_sv_mirror = label("Miracast · Win+K", 11.5, T.fg_a(0.7))
             self.r_sv_mirror.setContentsMargins(14, 4, 14, 4)
@@ -10928,13 +11250,30 @@ class Panel(QWidget):
         self.b_tv, rl = block()
         hdr = QHBoxLayout(); hdr.setContentsMargins(EDGE_TEXT, 10, EDGE_KEY, 8); hdr.setSpacing(8)
         hv = QVBoxLayout(); hv.setSpacing(2)
-        hv.addWidget(label("На телевизоре", 12, T.fg_a(0.6)))
+        cap = label("На телевизоре", 12, T.fg_a(0.6))
+        hv.addWidget(cap)
         self.r_now = OneLine(14, T.fg, QFont.Weight.DemiBold)
+        self.r_now.sizes = (14, 13, 12)
+        for w in (cap, self.r_now):         # one edge for both: "YouTube" under an Arabic caption stood at the other
+            w.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignAbsolute | Qt.AlignmentFlag.AlignVCenter)
         hv.addWidget(self.r_now)
         hdr.addLayout(hv, 1)
         self.r_more = R.more_button(self)     # "Ещё": pin the remote, scenes, sleep timer, Android keys
         hdr.addWidget(self.r_more)
         self.r_power = PowerWide("power", "Питание", 92, 32, on=lambda: state.tv_key(KEY["power"]))
+        # "More" says its word when the TV's app (and the caption over it) stays whole beside it
+        def beside(need):
+            need = max(need, cap.sizeHint().width())
+            row = self.body_w - EDGE_TEXT - EDGE_KEY - 22
+            word = QFontMetrics(self.r_power.font()).horizontalAdvance(self.r_power.text())
+            slim = min(92, 15 + 6 + word + 14)                   # Power's icon and word with less room round them
+            # as wide as ever while "More" says its word beside it; narrower before that word goes, or a word is cut
+            for w in (92, slim):
+                self.r_power.setFixedWidth(w)
+                self.r_more.fit(row - w - need)
+                if self.r_more.text():
+                    break
+        self.r_now.beside = beside
         self.r_power.setToolTip("Питание")
         hdr.addSpacing(6)
         hdr.addWidget(self.r_power)
@@ -10953,7 +11292,8 @@ class Panel(QWidget):
         # modes: Arrows (the pad) · Touchpad · Numbers · Media
         self.modes = R.ModeStack(state, pad)
         rl.addWidget(self.modes)              # keyboard keys: in each button's tooltip
-        self.kb_switch = KeyboardRow(self._kb_capture(), self._switch_kb)
+        self.kb_switch = KeyboardRow(self._kb_capture(), self._switch_kb, now=lambda: self._KB_TEXT[self._kb_mode()][
+            -1 if ST.holds(self) else 0:])    # Esc closes the panel, never the Studio window
         rl.addWidget(self.kb_switch)
         self.b_vol, rl = block()              # the whole volume block moves / hides as one
         # TV volume: the level the TV reports, as a slider; TVs that don't report one keep the keys
@@ -10983,14 +11323,14 @@ class Panel(QWidget):
         vn.addWidget(self.vol_note_text, 1); vn.addWidget(self.vol_even)
         self.vol_note.hide()
         rl.addWidget(self.vol_note)
-        self.vol_keys = relative_volume_row(state)
+        self.vol_keys = VK.row(state)
         self.vol_keys.layout().setContentsMargins(14, 6, 14, 4)
         rl.addWidget(self.vol_keys)
         self.b_kb, rl = block()
         # Keyboard → reveal type field (sendText over Android TV Remote, as in Damion's Fling)
         ty = QVBoxLayout(); ty.setContentsMargins(12, 4, 12, 9); ty.setSpacing(5)
         kb_row = QHBoxLayout(); kb_row.setSpacing(5)
-        self.kb_btn = Pill("keyboard", " Ввести текст", self._toggle_type)
+        self.kb_btn = Pill("type", " Ввести текст", self._toggle_type)
         self.kb_btn.setToolTip("Клавиатура — печать на ТВ")
         self.mic = Pill("mic", " Микрофон", state.tv_voice_toggle)
         kb_row.addWidget(self.kb_btn, 1)
@@ -11016,17 +11356,6 @@ class Panel(QWidget):
         # the places widgets can be dragged to, between the blocks (fling_widgetplaces)
         self.slot_hosts = {sl: WD.SlotHost(sl) for sl in WD.WP.SLOTS}
 
-        self.r_fail = label("", 11, T.fg_a(0.6), wrap=True)
-        self.r_fail_box = padded(self.r_fail, 14, 0, 14, 7)
-        v.addWidget(self.r_fail_box)
-
-        self.err = plain(label("", 10.5, T.fg_a(0.6), wrap=True))
-        self.err_box = padded(self.err, 14, 4, 14, 4)
-        v.addWidget(self.err_box)
-        self.keys_row = MenuRow("Ключи ТВ не открываются — исправить…", icon="tv",
-                                on=lambda: open_settings(self, "keys"))
-        self.keys_row.setVisible(bool(KV.VAULT.error))
-        v.addWidget(self.keys_row)
 
         self.house = QWidget()
         hv = QVBoxLayout(self.house); hv.setContentsMargins(0, 0, 0, 0); hv.setSpacing(0)
@@ -11043,7 +11372,7 @@ class Panel(QWidget):
             sb.addWidget(self.sv_mirror)
         # TV only / extend / duplicate is Windows' own Win+P: FlingPort doesn't repeat it
         v.addWidget(self.sv_box)
-        self.setup_row = MenuRow("Подключение…", icon="tv", on=self.open_setup)
+        self.setup_row = MenuRow("Подключение…", icon="tv_plus", on=self.open_setup)
         v.addWidget(self.setup_row)
         v = v_main
         self.adb_pad = None                # the green Android's keys, built on first open
@@ -11051,6 +11380,17 @@ class Panel(QWidget):
         QVBoxLayout(self.adb_pad_box).setContentsMargins(EDGE_KEY, 4, EDGE_KEY, 6)
         self.adb_pad_box.hide()
         v.addWidget(self.adb_pad_box)
+        # the compact view has no arrows for the switch to stand under: there it is above the TV's name
+        self.kb_mini = KeyboardRow(self._kb_capture(), self._switch_kb, margins=(EDGE_KEY, 6, EDGE_KEY, 2), slim=True)
+        self.kb_mini.hide()
+        v.addWidget(self.kb_mini)
+        # no TV: the one thing to do, where the remote will be; as the compact view's own
+        self.switch = Pill("tv", " " + _tr("Выбрать ТВ"), lambda: self._picker_toggle())
+        self.switch.set_accent(True)
+        self.switch.setFont(font(12, QFont.Weight.DemiBold))
+        self.switch.setFixedHeight(32)
+        self.switch_box = padded(self.switch, EDGE_KEY, 12, EDGE_KEY, 6)
+        v.addWidget(self.switch_box)
         self.foot_sep = Separator()
         v.addWidget(self.foot_sep)
 
@@ -11059,7 +11399,8 @@ class Panel(QWidget):
         self._foot_l = ft = QHBoxLayout(); ft.setContentsMargins(EDGE_TEXT, 5, 6, 9); ft.setSpacing(7)
         self.dot = QLabel(); self.dot.setFixedSize(6, 6)
         self.dev_name = NameLabel(11.5)
-        # the TV's name opens the same list as "Choose": every TV with its status, one click away
+        # the TV's name opens the list of TVs (fling_devices): every TV with its status, one click away
+        self.dev_name.on_press(self._picker_toggle, "Выбрать другой ТВ")
         self.dev_name.setCursor(Qt.CursorShape.PointingHandCursor)
         self.dev_name.mousePressEvent = lambda e: self._picker_toggle()
         self.dot.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -11068,39 +11409,28 @@ class Panel(QWidget):
         self.adb_badge.clicked.connect(self._adb_badge_click)
         self.remote_badge = AdbBadge(18, compact=True, icon="remote", tips=REMOTE_TIPS)
         self.remote_badge.clicked.connect(self._remote_badge_click)
-        self.switch = QToolButton()
-        self.switch.setText(_tr("Выбрать ТВ"))
-        self.switch.setFont(font(12))
-        self.switch.setFixedHeight(24)
-        self.switch.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.switch.setStyleSheet(f"QToolButton{{border:none;padding:0 3px;color:{Theme.css(T.accent)};{T.link_css}"
-                                  "background:transparent}QToolButton::menu-indicator{image:none}")
-        Wash(self.switch, T.acc_a(0.12), 6)
-        # the TV chooser (fling_devices), a popover above this button; it searches at once
-        # clicked passes checked=False, which _picker_toggle reads as "close".
-        self.switch.clicked.connect(lambda: self._picker_toggle())
         self.ts_note = label("", 10.5, T.fg_a(0.5))   # "via Tailscale · 38 ms" for a tailnet TV
         self.ts_note.hide()
         ft.addWidget(self.dot)
-        ft.addWidget(self.dev_name, 1)
+        ft.addWidget(self.dev_name, 1000)      # up to its own width: the badges are beside the name they are about
         ft.addWidget(self.ts_note)
         ft.addWidget(self.remote_badge, 0, Qt.AlignmentFlag.AlignVCenter)
         ft.addWidget(self.adb_badge, 0, Qt.AlignmentFlag.AlignVCenter)
-        ft.addWidget(self.switch)
+        ft.addStretch(1)
+        # the full view: Connection, the theme and Settings at the end of the TV's own row, each with its word
+        self.foot_tools = QWidget()
+        tl = QHBoxLayout(self.foot_tools); tl.setContentsMargins(0, 0, 0, 0); tl.setSpacing(2)
+        # the icons and names of the same lines in "Menu"
+        self.foot_link = FootBtn("tv_plus", _tr("Подключение…").rstrip(".…"), "Подключение…", self.open_setup)
+        now = theme_mode(state.conf)
+        looks = next(row for row in THEME_MODES if row[0] == now)
+        self.foot_theme = FootBtn("palette", _tr("Тема"), _tr("Тема") + " · " + _tr(looks[1]), self._theme_menu)
+        self.foot_gear = FootBtn("gear", _tr("Настройки"), "", lambda: open_settings(self))
+        for b in (self.foot_link, self.foot_theme, self.foot_gear):
+            tl.addWidget(b)
+        ft.addWidget(self.foot_tools)
         ft.addWidget(self.mini.tools)
         fw = QWidget(); fw.setLayout(ft)
-        # the TV in use is away and another one answers: switch in one click (State._think)
-        self.suggest_btn = QPushButton()
-        self.suggest_btn.setFont(font(11))
-        self.suggest_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.suggest_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.suggest_btn.setStyleSheet(
-            f"QPushButton{{border:none;border-radius:6px;padding:6px 10px;text-align:left;"
-            f"color:{Theme.css(T.accent)};background:{Theme.css(T.acc_a(0.10))}}}")
-        Wash(self.suggest_btn, T.acc_a(0.09), 6)     # 10 % at rest, about 18 % under the pointer
-        self.suggest_btn.clicked.connect(lambda: self.state.suggest and self.state.select_device(self.state.suggest))
-        self.suggest_btn.hide()
-        v.addWidget(padded(self.suggest_btn, EDGE_KEY, 2, EDGE_KEY, 0))
         v.addWidget(fw)
         # One footer row. The same three choices are available in the compact menu.
         import fling_settings
@@ -11117,8 +11447,7 @@ class Panel(QWidget):
         theme = QToolButton()
         theme.setText(tr(title))
         theme.setFont(font(11.5))
-        theme.setIcon(fling_settings.icon(icon_name, 14, T.fg_a(0.8)))
-        theme.setIconSize(QSize(14, 14))
+        lead_icon(theme, fling_settings.icon(icon_name, 14, T.fg_a(0.8)), 14)
         theme.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         theme.setAccessibleName(tr("Тема") + " · " + tr(title))
         theme.setToolTip(tr("Тема"))
@@ -11230,7 +11559,7 @@ class Panel(QWidget):
                   f"panel={s.panel}, editing={editing})", flush=True)
         h.active = active
         # say so while the keys go to the TV instead of the app the user was in
-        if not h.active:
+        if not h.active and not ST.holds(self):
             self._kb_help(False)
         self._show_kb_strip((h.active or self._picking()) and tv, mode)      # no jump under the chooser
 
@@ -11265,7 +11594,8 @@ class Panel(QWidget):
         s.conf.pop("kb_capture", None)
         save_conf(s.conf)
         print("remote keys: mode", m, flush=True)
-        self.kb_switch.set_on(m != "off")            # Linux has no hook whose update would do it
+        for row in (self.kb_switch, self.kb_mini):   # Linux has no hook whose update would do it
+            row.set_on(m != "off")
         if m != "off":
             self._grab_keys()
         else:
@@ -11299,6 +11629,7 @@ class Panel(QWidget):
             mode = "all" if mode else "off"
         capture = mode != "off"
         self.kb_switch.set_on(capture)
+        self.kb_mini.set_on(capture)
         # the switch says it; the strip only where it isn't, and never in the compact view
         on = on and not self.kb_switch.isVisibleTo(self) and not self.state.conf.get("compact")
         text = self._KB_TEXT[mode]
@@ -11339,9 +11670,11 @@ class Panel(QWidget):
         self._kb_hint_until = now + 3.5
         note = tr("«%s» не управляет ТВ · F1 — справка") % P.key_name(vk)
         self.kb_strip.setText(note)
-        self.kb_switch.say(note)
-        QTimer.singleShot(3600, lambda: (setattr(self, "_kb_hint_until", 0), self.kb_switch.say(),
-                                         self._update_keyhook()))
+        rows = self.kb_switch, self.kb_mini
+        for row in rows:
+            row.say(note)
+        soon(self, 3600, lambda: (setattr(self, "_kb_hint_until", 0), [row.say() for row in rows],
+                                  self._update_keyhook()))
 
     def _kb_help(self, show: bool):
         box = getattr(self, "kb_help", None)
@@ -11354,6 +11687,8 @@ class Panel(QWidget):
 
     def _hook_key(self, vk, shift, repeat):
         if not self.isVisible():
+            return
+        if ACCESS.hook_key(self, vk, shift, repeat):
             return
         if vk == 0x1B:
             self._escape()
@@ -11391,7 +11726,7 @@ class Panel(QWidget):
         if b is None or not b.isVisible():
             return
         b.setDown(True)
-        QTimer.singleShot(120, lambda: b.setDown(False))
+        soon(b, 120, lambda: b.setDown(False))
 
     def _editing(self):
         w = QApplication.focusWidget()
@@ -11441,7 +11776,7 @@ class Panel(QWidget):
         """Universal keyboard remote while the panel is open (except text fields)."""
         et = e.type()
         if obj is self._view and et in (QEvent.Type.Hide, QEvent.Type.Close) and obj.isHidden():
-            QTimer.singleShot(0, lambda: self._view_gone(obj))
+            soon(self, 0, lambda: self._view_gone(obj))
             return False
         if obj is getattr(self, "body", None) and et == QEvent.Type.LayoutRequest:
             if self.isVisible() and not getattr(self, "_fit_queued", False):
@@ -11467,6 +11802,8 @@ class Panel(QWidget):
             fw = QApplication.focusWidget()
             if fw is not None and not self._owns(fw):
                 return super().eventFilter(obj, e)
+            if ACCESS.event_key(self, e):
+                return True
             if self._handle_key(e):
                 # the panel had the focus (not the hook): light the button up all the same
                 self._flash(_REMOTE_BY_QT.get(e.key()) or _REMOTE_BY_TEXT.get((e.text() or "").lower()))
@@ -11582,7 +11919,7 @@ class Panel(QWidget):
             if self._type_auto and e.isVisible():
                 self._hide_type()
             return
-        if not self.isVisible() or self._view is not None or not self.state.tv_types_live():
+        if not self.on_screen() or self._view is not None or not self.state.tv_types_live():
             return
         if not e.isVisible():
             if self._type_shut:
@@ -11701,6 +12038,9 @@ class Panel(QWidget):
             return
         if w is None:
             w = s._live = LiveWindow(s)
+        if ST.holds(self):                         # Studio stays, LIVE opens beside it
+            open_live(s)
+            return
         w.show_from(self)
 
     def open_setup(self):
@@ -11716,6 +12056,17 @@ class Panel(QWidget):
         if self._view is w:
             self.close_view(animate=False)
         w.show(); w.raise_(); w.activateWindow()
+
+    def _tabs_on(self) -> bool:
+        """The browser tab's lines are in the panel: not switched off in Settings, and not the
+        extension's offer the person said no to. A page that arrives shows them again."""
+        c = self.state.conf
+        return not c.get("hide_tabs") and (bool(self.state.tab) or bool(c.get("ext_seen")) or not c.get("ext_no"))
+
+    def _no_ext(self):
+        self.state.conf["ext_no"] = True
+        save_conf(self.state.conf)
+        self.state.changed.emit()
 
     def _hide_tabs(self):
         self.state.conf["hide_tabs"] = True
@@ -11742,7 +12093,11 @@ class Panel(QWidget):
             danger = act == "reboot"
             b.setIcon(line_icon(ic, 17, T.red if danger else T.fg_a(0.8))); b.setIconSize(QSize(17, 17))
             b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
-            b.setFont(font(9.5))
+            f = font(9.5)
+            need = QFontMetrics(f).horizontalAdvance(b.text())      # 82 px a key at the small key size; Linux' fonts
+            if need > 80:                                           # are wider than Windows': a long name a bit narrower
+                f.setStretch(max(80, 100 * 80 // need))
+            b.setFont(f)
             b.setFixedHeight(46)
             b.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
             b.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -11798,6 +12153,7 @@ class Panel(QWidget):
         if self._view_anim is not None:
             self._view_anim.stop()
         self._glide_end(now=True)
+        self.notice.closing()                        # out of sight from here on
         size = getattr(w, "_view_size", None)
         if w.isWindow():
             hint = w.sizeHint()
@@ -11924,6 +12280,8 @@ class Panel(QWidget):
             # (sliding out it keeps its size: the window in it is not laid out again every frame)
             self._view_box.resize(self.width() - 2, self.height() - 2)
         super().resizeEvent(e)
+        if self.glass:
+            LX.blur(self, PANEL_R)
         # With animations off Qt gives the window the remote's size back on the layout's next pass
         # (Qt 6), cutting the list: while a window is shown in the panel, its size is put back —
         # counted, never a tug of war with Qt.
@@ -11958,7 +12316,8 @@ class Panel(QWidget):
             w = self._devices = D.DevicePicker(self.state)
             w.closed.connect(self._picker_closed)
         self._ungrab_keys()
-        w.open_by(by or (self if not self.isVisible() else self.mini.tools.menu if MINI.on(self.state) else self.switch))
+        w.open_by(by or (self._studio if ST.shown(self) else self if not self.isVisible() else self.mini.tools.menu if MINI.on(self.state)
+                      else self.dev_name.press if self.state.device else self.switch))
         self._update_keyhook()
         self.state.check_online(force=True)
         if search:
@@ -12017,9 +12376,7 @@ class Panel(QWidget):
         """Footer Android: connect if off, otherwise its keys open right in the panel."""
         if self.state.adb_ok():
             self._adb_pad_toggle()
-        elif not P.adb_available():                 # nothing to connect with: install adb first
-            fling_tools.open_window(tab="tools")
-        else:
+        else:                                       # its ADB step downloads adb too, if there is none
             self.open_setup()
 
     def apply_layout(self, lay, sync=True):
@@ -12027,15 +12384,14 @@ class Panel(QWidget):
         order = tuple(lay["order"])
         if order != self._order:
             self._order = order
-            for w in (*self.blocks.values(), self.b_status, *self.slot_hosts.values()):
+            for w in (*self.blocks.values(), *self.slot_hosts.values()):
                 self.flow_l.removeWidget(w)
-            # the pairing rows go right above the first remote block; the separator between
-            # the cast card and the remote sits on the cast card's side that faces the remote
+            # the separator between the cast card and the remote sits on the cast card's side that
+            # faces the remote (the pairing rows are above them all, under the header)
             at = order.index("cast")
             items = [self.blocks[b] for b in order if b != "cast"]
-            items.insert(0, self.b_status)
             if self._side == "off":                     # else it is in the second window (_widgets_show)
-                items.insert(0 if at == 0 else at + 1, self.b_cast)
+                items.insert(at, self.b_cast)
             ids = {w: b for b, w in self.blocks.items()}
             with_slots = [self.slot_hosts["top"]]
             for w in items:
@@ -12046,9 +12402,9 @@ class Panel(QWidget):
             with_slots.append(self.slot_hosts["bottom"])
             for i, w in enumerate(with_slots):
                 self.flow_l.insertWidget(i, w)
-            st, cl = self.b_status.layout(), self.b_cast.layout()
-            st.removeWidget(self.sep_remote); cl.removeWidget(self.sep_remote)
-            (st if at == 0 else cl).insertWidget(0, self.sep_remote)
+            cl = self.b_cast.layout()
+            cl.removeWidget(self.sep_remote)
+            cl.insertWidget(-1 if at == 0 else 0, self.sep_remote)
         k = LY.key_scale(lay)
         self._set_width()
         if (k, lay["pad"]) != self._scale:
@@ -12100,13 +12456,32 @@ class Panel(QWidget):
         return on
 
     def _quick_show(self):
-        self.b_quick.setVisible("quick" not in self.layout_now["hidden"] and not self.state.conf.get("compact"))
+        """Settings, the theme and Connection: rows in the Studio window, icons in the panel's last row."""
+        want = "quick" not in self.layout_now["hidden"] and not self.state.conf.get("compact")
+        studio = ST.holds(self)
+        self.b_quick.setVisible(want and studio)
+        self.foot_tools.setVisible(want and not studio)
+        self.setup_row.setVisible(studio)
+        extra = not P.IS_WIN and not self.sv_box.isHidden()      # the mirroring row; nothing else is left there
+        self.house.setVisible(not self.state.conf.get("compact") and (studio or extra))
+        self.house_sep.setVisible(self._side == "off" and not self.house.isHidden())
+        self.side.menu_card.setVisible(extra)
+
+    def _theme_menu(self):
+        m = QMenu(self)
+        fill_theme_menu(m, self.state.conf)
+        b = self.foot_theme
+        at = b.mapToGlobal(b.rect().topRight())
+        m.exec(QPoint(at.x() - m.sizeHint().width(), at.y() - m.sizeHint().height() - 4))
 
     def toggle_compact(self):
-        s = self.state
-        s.conf["compact"] = not s.conf.get("compact")
-        save_conf(s.conf)
-        s.changed.emit()
+        ST.choose(self, "standard" if self.state.conf.get("compact") else "mini")
+
+    _studio = None                     # the Studio window (fling_studio), made on first use
+
+    def on_screen(self) -> bool:
+        """Somebody looks at FlingPort: the panel, or the Studio window its widgets stand in."""
+        return self.isVisible() or ST.shown(self)
 
     def sync(self):
         """The rows for the state now, then the window's place, once: between the full and the
@@ -12132,20 +12507,23 @@ class Panel(QWidget):
         """The rows both views share, spaced for the one on the screen."""
         self.corner.setVisible(not compact)
         self.foot_sep.setVisible(not compact)
-        self.switch.setVisible(not compact)             # there its name opens the list, with ▾
+        for w in (self.switch, self.switch_box):        # else the name opens the list, with ▾
+            w.setVisible(not compact and not ST.holds(self) and not self.state.device)
         self.mini.setVisible(compact)
         self.mini.tools.setVisible(compact)
+        self.kb_mini.setVisible(compact and bool(self.state.device))
         self.kb_help_box.setVisible(not compact or not self.kb_help.isHidden())     # its margins, else
         self.kb_help_type.setVisible(not compact)       # the text field is in the full view
-        self.dev_name.set_tail(" ▾" if compact else "")
-        self._foot_l.setContentsMargins(EDGE_TEXT, 5, 6, 6 if compact else 9)
+        self.dev_name.set_tail("" if ST.holds(self) else " ▾")
+        self._foot_l.setContentsMargins(EDGE_TEXT, 3, EDGE_KEY - FootBtn.PAD, 5)
         # the small footer holds the TV's name and three tools in 282 px: the gaps give way to the
         # name ("Living r… ▾" beside empty gaps), and with no TV chosen there is nothing for LIVE
         # to show, so "No TV selected" gets its place and is whole in the longer languages too
-        self._foot_l.setSpacing(4 if compact else 7)
+        self._foot_l.setSpacing(4 if compact else 6)
         self.mini.tools.layout().setSpacing(0 if compact else 2)
         self.mini.tools.live.setVisible(bool(self.state.device))
-        self.vol_keys.layout().setContentsMargins(EDGE_KEY, 8, EDGE_KEY, 0 if compact else 4)
+        # full view: as tall as the slider's row, so a TV that stops telling its level moves nothing
+        self.vol_keys.layout().setContentsMargins(EDGE_KEY, 8 if compact else 4, EDGE_KEY, 0 if compact else 2)
         for row in (self.r_vol, self.r_vol_box):
             row.layout().setContentsMargins(14, 8, 14, 0 if compact else 4)
         self._set_width()
@@ -12196,7 +12574,7 @@ class Panel(QWidget):
             self.c_prev.setVisible(s.yt_live); self.c_next.setVisible(s.yt_live)
         elif panel.startswith("idle"):
             yid = youtube_id(url) if url else None
-            tabs_on = not s.conf.get("hide_tabs")
+            tabs_on = self._tabs_on()
             self.i_art_box.setVisible(bool(yid) and tabs_on and not compact)
             self.i_art.set_url(f"https://img.youtube.com/vi/{yid}/hqdefault.jpg" if yid else None)
             no_ext = tabs_on and not s.tab and not s.conf.get("ext_seen") and not P.IS_MAC
@@ -12205,12 +12583,15 @@ class Panel(QWidget):
             if page:
                 set_verbatim(self.i_title, page)
             else:
-                self.i_title.setText("Нужно расширение FlingPort в браузере" if no_ext else
+                self.i_title.setText("Расширение браузера" if no_ext else
                                      "Нет открытой страницы" if not s.tab else url)
             self.i_host.setText(host_of(url))
             kind, reason = classify(url)
+            if reason is None and SV.is_sv(s.device):
+                reason = s.sv.no_link(kind)
             self.i_host_row.setVisible(bool(s.tab))     # no "— · No page open" under the same title
             self.i_ext.setVisible(no_ext and not compact)
+            self.i_tabs_x.setVisible(not no_ext)            # its own button is right there
             if reason:
                 self.i_kind.setText(reason); self.i_kind.setStyleSheet(f"color:{Theme.css(T.fg_a(0.7))}")
             elif kind == "maybe":
@@ -12228,7 +12609,7 @@ class Panel(QWidget):
             # the Cast volume: not on Samsung, and not beside the remote's own (one_vol below)
             cast_vol = (not s.tv_paired and not SV.is_sv(s.device)
                         and not (panel != "setup" and s.tv_pairing in ("idle", "failed") and s.remote_ready))
-            cast_vol = cast_vol and (bool(s.device) or not compact)     # no TV: only "Select TV" there
+            cast_vol = cast_vol and bool(s.device)          # no TV: no volume to set
             self.i_vol_sep.setVisible(cast_vol and not compact)
             self.i_vol.setVisible(cast_vol)
             self.i_vol.sync()
@@ -12273,7 +12654,7 @@ class Panel(QWidget):
         pairs = bool(s.device) and s.device_kind(s.device) != "chromecast"   # a Chromecast, a speaker: nothing to pair
         self.r_setup_pair.setVisible(pairs)
         self.r_setup_no.setVisible(not forgot and pairs)
-        self.r_setup_hint.setVisible(not ready and pairs)
+        self.r_setup_hint.setVisible(not ready and pairs and p != "failed")
         self.r_setup_wake.setVisible(not ready)
         self.r_bt.setVisible(rows_on and idle_like and not s.tv_paired and s.bt_setup)
         if s.bt.get("connected"):
@@ -12295,7 +12676,8 @@ class Panel(QWidget):
         # one volume control: with the remote's own (slider or − / +) on screen, the casting card
         # and the idle card show no second one for the same TV (YouTube started, ADB-only remote…)
         one_vol = show_remote and idle_like and ready
-        self.c_vol.setVisible(not one_vol)
+        # a Samsung & co that told no level: no slider with a number nobody gave
+        self.c_vol.setVisible(not one_vol and (not SV.is_sv(s.device) or tv_volume_known(s) is not None))
         if one_vol and not panel.startswith("idle"):   # the idle card's own pass has seen to it above
             self.i_vol.hide()
             self.i_vol_sep.hide()
@@ -12304,6 +12686,7 @@ class Panel(QWidget):
         self.grid_box.sync()
         self.modes.sync(bt_only)
         self.r_more.setVisible(not bt_only)
+        self.r_now._elide()                          # nothing on the TV: "More" still has the caption beside it
         self.r_sleep.sync()
         self.r_sleep_alone.sync()
         if not show_remote or self.r_sleep.isVisibleTo(self):
@@ -12345,13 +12728,14 @@ class Panel(QWidget):
             self._hide_type()
         self.r_fail_box.setVisible(rows_on and p == "failed")
         self.r_fail.setText(s.tv_pairing_msg)
-        if p != "pin" and self.pin_edit.text():
-            self.pin_edit.clear() if p == "idle" else None
+        if p not in ("pin", "verifying") and self.pin_edit.text():
+            self.pin_edit.clear()                  # a code that didn't match: the TV shows a new one, for an empty field
         self.r_power.setToolTip({True: "Выключить", False: "Включить"}.get(s.tv_on, "Питание")
                                 if s.tv_paired else "Питание")
         if s.tv_paired:
-            sub = app_name(s.tv_app) if s.tv_app else ("ТВ выключен" if s.tv_on is False else "")
-            self.r_now.setText(sub); self.r_now.setVisible(bool(sub))
+            sub = ("ТВ не отвечает" if s.tv_status(s.device) is False and s.tv_on is not False else
+                   on_tv(s.tv_app) if s.tv_app else "ТВ выключен" if s.tv_on is False else "")
+            self.r_now.setText(sub, {"ТВ не отвечает": ("Не отвечает",), tr("Главный экран"): ("Главная" if LANG == "ru" else "Домой",)}.get(sub, ())); self.r_now.setVisible(bool(sub))
             on = s.tv_voice
             self.mic.setIcon(glyph("mic_fill" if on else "mic", 14, T.red if on else T.on_tonal))
             if getattr(self, "_mic_on", None) is not on:  # a new style sheet re-styles the button: only on a change
@@ -12368,24 +12752,21 @@ class Panel(QWidget):
         else:                                      # no voice search without the network remote
             self.listening.setVisible(False)
 
-        self.err.setText(s.last_error or "")
-        busy = (s.last_error or "").rstrip().endswith("…")
-        self.err.setStyleSheet(f"color:{Theme.css(T.fg_a(0.7) if busy else T.red)};background:transparent")
-        self.err_box.setVisible(bool(s.last_error))
+        self.notice.error(tr(s.last_error) if s.last_error else None)
+        walled = FW.said(s.last_error)
         self.keys_row.setVisible(bool(KV.VAULT.error))
         if s.last_error and s.last_error != getattr(self, "_err_shown", None):
-            # a message is a hint, not a state: it goes away by itself after 10 s
+            # a message is a hint, not a state: it goes away by itself after 10 s, a long one later
             def fade(msg=s.last_error):
                 if s.last_error == msg:
                     s._set(last_error=None)
-            QTimer.singleShot(10000, fade)
+            QTimer.singleShot(90000 if walled else max(10000, 100 * len(s.last_error)), fade)     # steps to follow, not a hint
         self._err_shown = s.last_error
 
         if compact:
             self.mini.sync()
         self.corner.sync(self._side, panel == "casting")
         self.side.cast_card.setVisible("cast" not in self.layout_now["hidden"])
-        self.house.setVisible(not compact)
         self._quick_show()
         self.i_clip.setVisible(not compact)
         # what plays: one row of round keys (⏮ ⏪ ⏯ ⏩ ⏭ ■ ▶TV) like the remote's, the words in the
@@ -12393,7 +12774,7 @@ class Panel(QWidget):
         self.c_rows.setVisible(False)
         self.c_tail.setVisible(False)
         tabs_on = not s.conf.get("hide_tabs")            # Settings → General → Browser tabs
-        self.i_rows.setVisible(tabs_on and not compact)
+        self.i_rows.setVisible(self._tabs_on() and not compact and (bool(s.tab) or bool(s.conf.get("ext_seen")) or P.IS_MAC))
         self.c_cast.setVisible(tabs_on)
         self.c_bar.keys[-1].setVisible(tabs_on)          # ▶TV: cast this tab instead
         self.c_bar.setVisible(not compact)
@@ -12411,22 +12792,22 @@ class Panel(QWidget):
                               else tr("Ищу устройства…" if s.scanning else "ТВ не выбран"))
         self.dot.setToolTip(tip)
         cut = self.dev_name.shown() != self.dev_name.text() + self.dev_name.tail       # the whole name then
-        away = s.tailnet.footer_text() if compact else ""
+        away = "" if ST.holds(self) else s.tailnet.footer_text()
         set_tip_verbatim(self.dev_name, "\n".join(x for x in (self.dev_name.text() if cut else "", tr(away), tr(tip)) if x))
         alt = s.suggest
         if alt and s.device:
             whole = tr("«{a}» не в сети — переключиться на «{b}»").replace("{a}", s.device["name"]).replace("{b}", alt["name"])
-            fm, room = self.suggest_btn.fontMetrics(), self.body_w - 2 * EDGE_KEY - 20
+            fm, room = self.suggest_btn.fontMetrics(), self.body_w - 2 * EDGE_KEY - 20 - 24
             line = whole if fm.horizontalAdvance(whole) <= room else tr("Переключиться на «{b}»").replace("{b}", alt["name"])
             _BTN_TEXT(self.suggest_btn, fm.elidedText(line, Qt.TextElideMode.ElideRight, room))    # names in it: as they are
             _SET_TIP(self.suggest_btn, "" if line == whole else whole)
-        if self.suggest_btn.isVisibleTo(self) != bool(alt and s.device):
-            self.suggest_btn.setVisible(bool(alt and s.device))
+        if self.suggest_box.isHidden() == bool(alt and s.device):
+            self.suggest_box.setVisible(bool(alt and s.device))
             QTimer.singleShot(0, self.place)
         ts_text = s.tailnet.footer_text()
         self.ts_note.setText(ts_text)
         self.ts_note.setToolTip(s.tailnet.footer_tip())
-        self.ts_note.setVisible(bool(ts_text) and not compact)   # no room there: in the name's tooltip
+        self.ts_note.setVisible(bool(ts_text) and ST.holds(self))   # no room there: in the name's tooltip
         if ts_text and s.tailnet.online is False:
             self.dot.setStyleSheet(f"background:{Theme.css(T.orange_dot)};border-radius:3px")
         link = s.remote_link()
@@ -12443,6 +12824,7 @@ class Panel(QWidget):
             self.adb_badge.setVisible(self.adb_badge._state in ("run", "need", "err") and not SV.is_sv(s.device))
             if want != "ok" and self.adb_pad_box.isVisible():
                 self.adb_pad_box.hide()
+        self._fit_foot()
         if self.isVisible():
             QTimer.singleShot(0, self.place)
 
@@ -12458,18 +12840,31 @@ class Panel(QWidget):
         """The panel's background and outline in `rect` (the whole window, or what PanelGlide shows of it)."""
         p.setPen(QPen(T.fg_a(0.16), 1))
         bg = QColor(T.bg)
-        bg.setAlphaF(0.86 if P.IS_LINUX and self.translucent else 1.0)   # no blur behind on Windows: opaque
+        bg.setAlphaF(0.86 if self.glass else 1.0)        # what is behind shows only where it is blurred
         p.setBrush(bg)
-        p.drawRoundedRect(rect.adjusted(0.5, 0.5, -0.5, -0.5), PANEL_R, PANEL_R)
+        r = PANEL_R if self.translucent or not P.IS_LINUX else 0
+        p.drawRoundedRect(rect.adjusted(0.5, 0.5, -0.5, -0.5), r, r)
+
+    def _apart(self):
+        """Linux: the desktop has put the second window over the panel, wherever it was asked to stand:
+        from now on what it holds is under the remote."""
+        if P.IS_LINUX and not self.desk_places and self.isVisible() and self.side.isVisible():
+            at = [QRect(w.windowHandle().position(), w.size()) for w in (self, self.side)]
+            if at[0].intersects(at[1]):
+                print("panel: this desktop places windows itself, one window from now on", flush=True)
+                self.desk_places = True
+                self._widgets_show(self._w_want)
 
     def _reveal(self, fade=True):
+        self._apart()
+        soon(self, 400, self._apart)
         if self.isVisible():
             self.place()
         if getattr(self, "_fade", None) is None:
             self._fade = Tween(self, self.setWindowOpacity, ms=120)
             self._blocks_fx = FadeOnShow(self, [getattr(self, n, None) for n in (
                 "casting", "idle", "yt_row", "yt_box", "r_pin", "r_starting_box", "r_fail_box",
-                "err_box", "i_why_box", "suggest_btn")], self._settled)
+                "i_why_box")], self._settled)
         self._fade.v = self.windowOpacity()
         self._fade.to(1.0, now=not fade or not self.isVisible())
         self._unrevealed = False
@@ -12543,6 +12938,60 @@ class Panel(QWidget):
     _side, _w_want = "off", True
     _syncing = _due = False            # inside sync(); the window is to be placed after it
 
+    # --- the messages at the top (fling_notice)
+    def can_tell(self) -> bool:
+        """A message shown in the panel now is seen: it is on the screen, nothing in its place or over it."""
+        if any(isinstance(w, LiveWindow) and w.isVisible() and w.isFullScreen() for w in QApplication.topLevelWidgets()):
+            return False
+        if ST.holds(self):                               # an ordinary window: it may stand behind another
+            return ST.shown(self) and self._studio.isActiveWindow()
+        return (self.isVisible() and not self.isMinimized() and self._view is None and self._view_closing is None
+                and (not self.no_tray or self.isActiveWindow() or self.side.isActiveWindow()))
+
+    def notice_over(self, h: int) -> bool:
+        """Would a message `h` px tall between the rows move the keys, or the header from under the pointer?"""
+        if not self.isVisible():
+            return False
+        scr = self.screen() or QGuiApplication.primaryScreen()
+        full, av = scr.geometry(), scr.availableGeometry()
+        return (av.top() > full.top() or self.body.height() + h + 8 > av.height() - 18
+                or self.corner.isVisible() and self.corner.underMouse())
+
+    def notice_moved(self):
+        if ST.holds(self):
+            self._studio.stand_notice()
+        elif self.isVisible() and not self._syncing:
+            QTimer.singleShot(0, self.place)
+
+    def _fit_foot(self):
+        """The last row's words. A sign beside the TV's name (the remote, ADB) comes and goes: the name
+        gives way to it, the words stay."""
+        if ST.holds(self):
+            return
+        compact = MINI.on(self.state)
+        tools = self.mini.tools if compact else self.foot_tools
+        words = [b for b in tools.findChildren(FootBtn) if not b.isHidden()]
+        badges = [b for b in (self.remote_badge, self.adb_badge) if not b.isHidden()]
+        m, usual = self._foot_l.contentsMargins(), 4 if compact else 6
+        if not self.state.device:                      # not a name but FlingPort's own words: whole, or a short one
+            tight = sum(b.want(FootBtn.WORD_PX[-1]) for b in words) + tools.layout().spacing() * (len(words) - 1)
+            whole = self.dev_name.text()
+            if (self.dev_name.maximumWidth() + tight + m.left() + m.right() + self.dot.width() + 8 > self.body_w):
+                self.dev_name.setText(tr("ТВ"))
+                set_tip_verbatim(self.dev_name, whole)
+        for gap, least in ((usual, self.NAME_MIN if compact else self.body_w // 4), (4, self.NAME_MIN), (4, self.NAME_LEAST)):
+            room = (self.body_w - m.left() - m.right() - self.dot.width() - (3 if self.state.device else 2) * gap
+                    - sum(b.sizeHint().width() + gap for b in badges)
+                    - min(self.dev_name.maximumWidth(), least if self.state.device or least == self.NAME_LEAST else self.body_w))
+            # a name that is cut gets what the smaller words leave
+            if fit_words(words, room, tools.layout().spacing(), FootBtn.WORD_PX[-1:] if least == self.NAME_LEAST else FootBtn.WORD_PX):
+                break
+        else:
+            gap = usual
+        self._foot_l.setSpacing(gap)
+
+    NAME_MIN, NAME_LEAST = 60, 40      # px the TV's name keeps in the last row; beside a sign that comes and goes
+
     def show_side(self, on: bool):
         self.state.conf["side_window"] = bool(on)
         save_conf(self.state.conf)
@@ -12556,8 +13005,12 @@ class Panel(QWidget):
         first setup, a screen too narrow for two windows). `want`: False under a window shown in
         place of the panel."""
         self._w_want = want
+        if ST.holds(self):                               # they stand in the Studio window
+            self.widgets.show_if(self.state.panel != "setup")
+            return
         scr = self.screen() or QGuiApplication.primaryScreen()
-        wide = scr is None or SIDE.room(scr.availableGeometry(), LY.panel_width(self.layout_now) + 2)
+        wide = not self.desk_places and (
+            scr is None or SIDE.room(scr.availableGeometry(), LY.panel_width(self.layout_now) + 2))
         mode = "off"
         if wide and self.state.panel != "setup" and not self.state.conf.get("compact"):
             mode = "open" if self.state.conf.get("side_window", True) else "closed"
@@ -12578,7 +13031,6 @@ class Panel(QWidget):
                 self._order = None
                 self.apply_layout(self.layout_now, sync=False)
             self._set_width()
-            self.house_sep.setVisible(mode == "off")
             self.b_cast.show()
             self._quick_show()
         self.widgets.show_if(want or mode != "off")
@@ -12595,6 +13047,8 @@ class Panel(QWidget):
             self.place()
 
     def place(self):
+        if ST.holds(self):
+            return                                       # nothing in it: it all stands in the Studio window
         if self._view is not None:
             # A window is shown in place of the panel (the TV list, Connection): it has that
             # window's size. Any change of state asks for a new place; the remote's size set here
@@ -12718,7 +13172,9 @@ class Panel(QWidget):
         self._glider.stop(now)
 
     def toggle(self):
-        if self.isVisible():
+        if ST.mode(self.state.conf) == "studio":
+            ST.toggle(self)
+        elif self.isVisible():
             if self.tray_missing():            # hiding would leave no way back
                 self.show_panel()
             else:
@@ -12728,18 +13184,24 @@ class Panel(QWidget):
         elif time.monotonic() - self.hidden_at > 0.35:  # click on tray closed it just now
             self.show_panel()
 
-    def _blur(self):
-        """KWin blur behind the translucent panel (X11 property, honoured for XWayland)."""
+    def dress(self):
+        """Linux: round corners while the desktop draws them, KWin's blur where it is on (both can be
+        switched at any time), and no button in the taskbar while the tray icon is there."""
         if not P.IS_LINUX:
             return
-        try:
-            subprocess.Popen(["xprop", "-id", str(int(self.winId())), "-f", "_KDE_NET_WM_BLUR_BEHIND_REGION",
-                              "32c", "-set", "_KDE_NET_WM_BLUR_BEHIND_REGION", "0"],
-                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        except Exception:
-            pass
+        self.tray_missing()                                     # over once a tray has come
+        self.translucent = P.translucent_ok(self.state.conf)
+        self.glass = self.translucent and LX.blurs()
+        for w in (self, self.side):
+            if w.isVisible():
+                w.update()
+                if self.glass:
+                    LX.blur(w, PANEL_R)
+                LX.off_taskbar(w, w is self.side or not self.no_tray)
 
     def show_panel(self, fade=True):
+        if ST.mode(self.state.conf) == "studio":
+            return ST.open_window(self)
         self.sync()
         h = getattr(self, "_keyhook", None)
         if h is not None:                              # the "keyboard drives the TV" line before the
@@ -12762,8 +13224,8 @@ class Panel(QWidget):
             self._glider.setGeometry(self.geometry())
             self._glider.show()
         n = self._opens = getattr(self, "_opens", 0) + 1       # opened twice: only the last reveal counts
-        QTimer.singleShot(80, lambda: n == self._opens and self._reveal(fade))
-        self._blur()
+        soon(self, 80, lambda: n == self._opens and self._reveal(fade))
+        self.dress()
         if P.IS_WIN:
             self._fg0 = P.foreground_hwnd()
             self._watch.start()
@@ -12785,7 +13247,7 @@ class Panel(QWidget):
             self._update_keyhook()
         self.state.refresh()
         if self.state.tv_field is not None:          # the TV waits for text already
-            QTimer.singleShot(0, lambda: self._tv_field(self.state.tv_field))
+            soon(self, 0, lambda: self._tv_field(self.state.tv_field))
 
     def showEvent(self, e):
         # keys even when a child button has focus (arrows still drive the TV); only while shown
@@ -12819,7 +13281,8 @@ class Panel(QWidget):
         if other is not None and other not in (self, self.side) and not isinstance(other, QMenu):
             self._ungrab_keys()              # another FlingPort window has the keyboard
         elif P.IS_LINUX and other is None:
-            QTimer.singleShot(150, self._hide_if_away)   # another program is active
+            n = getattr(self, "_opens", 0)     # another program is active; not if the panel is opened anew by then
+            soon(self, 150, lambda: n == getattr(self, "_opens", 0) and self._hide_if_away())
         else:
             self._grab_keys()
         self._update_keyhook()
@@ -12853,6 +13316,7 @@ class Panel(QWidget):
             self.hide()
 
     def hideEvent(self, e):
+        self.notice.closing()                            # not read yet: the system says it
         WD.cancel_active()
         self._watch.stop()
         self._picker_toggle(False)
@@ -13533,7 +13997,7 @@ def code_field(placeholder: str, digits_only: bool, submit) -> QLineEdit:
         if c != t:
             e.blockSignals(True); e.setText(c); e.blockSignals(False)
         if len(c) == 6:
-            QTimer.singleShot(150, lambda: len(e.text()) == 6 and submit())
+            soon(e, 150, lambda: len(e.text()) == 6 and submit())
     e.textChanged.connect(clean)
     e.returnPressed.connect(submit)
     return e
@@ -13556,7 +14020,7 @@ class StepCard(QFrame):
         col = QVBoxLayout(); col.setSpacing(5); col.setContentsMargins(0, 2, 0, 0)
         row.addLayout(col, 1)
         head = QHBoxLayout(); head.setSpacing(8)
-        self.title = label(title, 13.5, weight=QFont.Weight.DemiBold)
+        self.title = label(title, 13.5, weight=QFont.Weight.DemiBold, wrap=True)
         head.addWidget(self.title, 1)
         self.pill = QLabel()
         self.pill.setFont(font(10.5, QFont.Weight.DemiBold))
@@ -13574,7 +14038,7 @@ class StepCard(QFrame):
         col.addWidget(self.help)
         self.slot = QVBoxLayout(); self.slot.setContentsMargins(0, 2, 0, 0); self.slot.setSpacing(6)
         col.addLayout(self.slot)
-        acts = QHBoxLayout(); acts.setContentsMargins(0, 3, 0, 0); acts.setSpacing(6)
+        acts = SMALL.Flow(6); acts.setContentsMargins(0, 3, 0, 0)
         self.buttons = []
         for i in range(1 + self.MAX_EXTRAS):
             b = QPushButton()
@@ -13590,14 +14054,15 @@ class StepCard(QFrame):
         self.acts = acts
 
     def show_view(self, st: str, info: str = "", help_lines=(), primary=None, extras=(),
-                  rich: bool = False, lead: bool = True) -> bool:
+                  rich: bool = False, lead: bool = True, word: str = "") -> bool:
         """Show one state. primary / extras: (text, fn[, icon]) — an extra with "link" as its
         icon is drawn as a link. lead=False: another step comes first, so this step's main
-        action is drawn quietly (one accent button in the window). True when anything changed."""
+        action is drawn quietly (one accent button in the window). word: on the pill, in place of
+        the state's own. True when anything changed."""
         extras = [x for x in extras if x][:self.MAX_EXTRAS]
         acts = [primary] + list(extras)
         self._fns = [a[1] if a else None for a in acts] + [None] * (1 + self.MAX_EXTRAS - len(acts))
-        key = (st, info, tuple(help_lines), rich, lead,
+        key = (st, info, tuple(help_lines), rich, lead, word,
                tuple((a[0], a[2] if len(a) > 2 else None) if a else None for a in acts))
         if key == self._key:
             return False
@@ -13612,7 +14077,7 @@ class StepCard(QFrame):
         tint = QColor(col); tint.setAlphaF(0.14 if st not in ("off", "skip") else 0.08)
         self.pill.setStyleSheet(f"color:{Theme.css(col)};background:{Theme.css(tint)};"
                                 "border-radius:9px;padding:0 9px")
-        self.pill.setText(tr(_STEP_WORD.get(st, "")))
+        self.pill.setText(tr(word or _STEP_WORD.get(st, "")))
         edge = {"need": T.orange, "fail": T.red}.get(st)
         if edge is not None:
             edge = QColor(edge); edge.setAlphaF(0.45)
@@ -13648,27 +14113,16 @@ class SetupWindow(QWidget):
     the TV, or pair by code on Android 11+), each a card with its state and the next action;
     then everyday ADB commands for that TV. Everything that blocks (adb, sockets, catt) runs in
     State.bg; the only timer is the short watch while the user is at the TV."""
-    TOOLS = (   # (action, icon, title): State.adb_action / adb_tool, "info" is this window's own
-        ("info", "info", "Сведения"), ("screenshot", "camera", "Снимок экрана"),
-        ("apk", "install", "Установить APK…"),
-        ("home", "home", "Домой"), ("wake", "sun", "Разбудить"), ("sleep", "moon", "Усыпить"),
-        ("settings", "gear", "Настройки"), ("apps", "apps", "Приложения"),
-        ("devopts", "code", "Для разработчиков"),
-        ("force_stop", "app_x", "Закрыть приложение"), ("console", "terminal", "ADB-консоль…"),
-        ("reconnect", "refresh", "Переподключить"),
-        ("disconnect", "unlink", "Отключить ADB"), ("tvtweaks", "bolt", "Оптимизация…"),
-        ("reboot", "power", "Перезагрузить…"),
-    )
-
     def __init__(self, state: State):
         super().__init__(None, Qt.WindowType.Window)
         from PyQt6.QtWidgets import QScrollArea
         self.state = state
         window_base(self, tr("FlingPort — подключение ТВ"))
-        fit_window(self, 560, 620, 500)
+        fit_window(self, 590, 620, 500)       # three commands in a row, none of them cut
         self.auto = False                 # "Find and connect everything" is running
         self._searched = False            # a search ran since the window opened
         self._was_scanning = False
+        self._adb_no = None                      # why adb could not be downloaded
         self._adb_phase, self._adb_msg = "idle", ""   # idle run allow code enable fail ok
         self._adb_ip = None               # the TV the ADB step works with
         self._adb_seen: set = set()       # the ports it announced when it was last tried
@@ -13690,7 +14144,7 @@ class SetupWindow(QWidget):
         v = QVBoxLayout(body); v.setContentsMargins(*PAGE_MARGINS); v.setSpacing(PAGE_SPACING)
 
         head = QHBoxLayout(); head.setSpacing(10)
-        head.addWidget(h1("Подключение ТВ"), 1)
+        head.addWidget(h1("Подключение ТВ", wrap=True), 1)
         self.done_mark = DoneMark()                     # pops in with "Всё подключено"
         head.addWidget(self.done_mark, 0, Qt.AlignmentFlag.AlignVCenter)
         self.progress = label("", 11.5, T.fg_a(0.55), QFont.Weight.DemiBold)
@@ -13698,7 +14152,7 @@ class SetupWindow(QWidget):
         v.addLayout(head)
         self.bar = StepsBar()
         v.addWidget(self.bar)
-        # one button that says what it does: "Find a TV" or "Connect “Living room”" (sync)
+        # "Connect “Living room”": the remote and ADB in one go, while both are still to do (sync)
         self.go = QPushButton()
         self.go.setFixedHeight(BTN_H); self.go.setFont(font(12, QFont.Weight.DemiBold))
         self.go.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -13722,7 +14176,9 @@ class SetupWindow(QWidget):
         self.wcode = code_field("123456", True, self.adb_pair)
         self.adb_card.slot.addWidget(self.wcode, 0, Qt.AlignmentFlag.AlignLeft)
         self.adb_card.slot.addWidget(self._manual_box())
-        v.addWidget(self._tools_card())
+        self.tools = TVI.Card(self._adb_tool)            # everyday ADB commands, shown while ADB works
+        self._cmds = self.tools.cmds
+        v.addWidget(self.tools)
 
         v.addStretch(1)
         area.setWidget(body)
@@ -13763,54 +14219,16 @@ class SetupWindow(QWidget):
         box.hide()
         return box
 
-    def _tools_card(self) -> QWidget:
-        """Everyday ADB commands for the selected TV — shown while ADB works."""
-        self.tools = card = QFrame(); card.setObjectName("tools")
-        card.setStyleSheet(f"QFrame#tools{{background:{Theme.css(T.fg_a(0.045))};border-radius:12px}}")
-        v = QVBoxLayout(card); v.setContentsMargins(14, 12, 14, 14); v.setSpacing(8)
-        head = QHBoxLayout(); head.setSpacing(8)
-        ic = QLabel(); ic.setPixmap(line_icon("terminal", 16, T.accent).pixmap(16, 16))
-        head.addWidget(ic)
-        head.addWidget(label("Команды ADB", 13.5, weight=QFont.Weight.DemiBold))
-        self.tools_for = plain(label("", 11.5, T.fg_a(0.5)))
-        head.addWidget(self.tools_for, 1)
-        v.addLayout(head)
-        # what the TV says about itself: two columns, names dim, values as the TV gave them
-        self.tv_info = QFrame(); self.tv_info.setObjectName("tvinfo")
-        self.tv_info.setStyleSheet(f"QFrame#tvinfo{{background:{Theme.css(T.fg_a(0.05))};border-radius:8px}}")
-        self._info_grid = QGridLayout(self.tv_info)
-        self._info_grid.setContentsMargins(10, 7, 10, 7)
-        self._info_grid.setHorizontalSpacing(14); self._info_grid.setVerticalSpacing(2)
-        self._info_grid.setColumnStretch(1, 1)
-        v.addWidget(self.tv_info)
-        grid = QGridLayout(); grid.setHorizontalSpacing(6); grid.setVerticalSpacing(6)
-        for i, (act, icon, title) in enumerate(self.TOOLS):
-            b = QToolButton()
-            b.setText(tr(title))
-            danger = act == "reboot"
-            lead_icon(b, line_icon(icon, 15, T.red if danger else T.fg_a(0.8)), 15)
-            b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-            b.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)   # three equal columns
-            b.setToolTip(tr(title))
-            b.setFixedHeight(32)
-            b.setFont(font(11.5))
-            b.setCursor(Qt.CursorShape.PointingHandCursor)
-            b.setStyleSheet(outline_css(pad="padding:0 8px;", sel="QToolButton", color=T.red if danger else None,
-                                        extra="text-align:left"))
-            b.clicked.connect(lambda _=False, a=act: self._adb_tool(a))
-            grid.addWidget(b, i // 3, i % 3)
-        for c in range(3):
-            grid.setColumnStretch(c, 1)
-        v.addLayout(grid)
-        card.hide()
-        return card
-
     def showEvent(self, e):
         # a remote that dropped connects now, as "Try again" did by hand, when that asks nothing on
         # the TV (a "denied" one is left for the user to retry)
         if SV.is_sv(self.state.device) and self.state.sv.asks_nothing():
             self.state.sv.link_up()
         self.sync()
+        lay = self.body.layout()                         # everything is connected: the TV first, then the steps
+        lay.removeWidget(self.tools)
+        lay.insertWidget(lay.indexOf(self.adb_card) + 1 if self.progress.text() != tr("Всё подключено")
+                         else lay.indexOf(self.find_card), self.tools)
         # Do NOT auto-run adb_connect on open — that re-prompts the TV every time
         super().showEvent(e)
 
@@ -13882,26 +14300,20 @@ class SetupWindow(QWidget):
             changed = True
         if ok:
             self._tools_sync()
-        # the top button names what it will do; gone once everything is connected
-        all_ok = bool(s.device) and all(vw["st"] in ("ok", "skip") for c, vw in views if c.isVisibleTo(self))
+        # the top button does two steps at once: with one of them done, or begun, the step's own is the same
+        both = bool(s.device) and not self.auto and P.adb_available() \
+            and all(vw["st"] == "off" for _c, vw in views[1:])
         name = TA.clean_name((s.device or {}).get("name") or s.ip or "")
-        key = (all_ok, name if s.device else None)
+        key = (both, name)
         if key != self._go_key:
             self._go_key = key
-            if s.device:
-                # a quiet button: the step below that needs you has the blue one
-                short = name if len(name) <= 24 else name[:23] + "…"
-                self.go.setText(tr("Подключить «%s»") % short)
-                lead_icon(self.go, line_icon("bolt", 15, T.accent), 15)
-                self.go.setStyleSheet(outline_css())
-                self.go.setToolTip(tr("Свяжет пульт и включит ADB. Что нажать на ТВ — в шагах ниже."))
-            else:
-                self.go.setText(tr("Найти телевизор"))   # the only thing to do: the blue button
-                lead_icon(self.go, line_icon("search", 15, T.on_primary), 15)
-                self.go.setStyleSheet(primary_css())
-                self.go.setToolTip(tr("Ищет телевизоры в этой сети."))
-            # no TV yet: step 1's own "Find TV" is the one button; all done: nothing to press
-            self.go.setVisible(bool(s.device) and not all_ok)
+            # a quiet button: the step below that needs you has the blue one
+            short = name if len(name) <= 24 else name[:23] + "…"
+            self.go.setText(tr("Подключить «%s»") % short)
+            lead_icon(self.go, line_icon("bolt", 15, T.accent), 15)
+            self.go.setStyleSheet(outline_css())
+            self.go.setToolTip(tr("Свяжет пульт и включит ADB. Что нажать на ТВ — в шагах ниже."))
+            self.go.setVisible(both)
             changed = True
         if changed:                                      # sync runs on every state change: only then
             states = [vw["st"] for c, vw in views if c.isVisibleTo(self) and vw["st"] != "skip"]
@@ -13923,14 +14335,15 @@ class SetupWindow(QWidget):
             return dict(st="run", info="Ищу ТВ в сети… (до 10 с)",
                         extras=(("Открыть список…", self._picker, "tv"),))
         if s.device:
-            d, n = s.device, len(s.devices)
+            d = s.device
             what = " · ".join(x for x in (d.get("model"), d["ip"] if _is_ipv4(d.get("ip", "")) else None) if x)
-            return dict(st="ok", info=f"{TA.clean_name(d['name'])}" + (f" — {what}" if what else "") +
-                        (f" · найдено {n}" if n > 1 else ""),
+            return dict(st="ok", info=f"{TA.clean_name(d['name'])}" + (f" — {what}" if what else ""),
                         extras=(("Выбрать другой…", self._picker, "tv"),))
         if self._searched:
             return dict(st="fail", info=D.SAID.get(s.search_note, "Ничего не нашлось."),
-                        help_lines=("Подключите компьютер и ТВ к одному роутеру.",
+                        # no network, or a VPN in the way: the line above says what to do, the TV is not to blame
+                        help_lines=() if s.search_note in ("offline", "vpn") else
+                                   ("Подключите компьютер и ТВ к одному роутеру.",
                                     "Включите ТВ.",
                                     "Или добавьте ТВ по IP. Адрес — на ТВ: Настройки → Сеть."),
                         primary=("Найти и выбрать…", self._picker, "search"))
@@ -13960,7 +14373,8 @@ class SetupWindow(QWidget):
                         extras=(("Показать код заново", s.start_pairing, "link"),))
         if p == "failed":
             return dict(st="fail", info=s.tv_pairing_msg or "Не вышло.",
-                        help_lines=("Проверьте, что ТВ включён и в одной сети с компьютером.",
+                        help_lines=() if s.tv_pairing_msg == ATV.WRONG_CODE else
+                                   ("Проверьте, что ТВ включён и в одной сети с компьютером.",
                                     "Нажмите «Попробовать снова» — на ТВ появится новый код."),
                         primary=("Попробовать снова", s.start_pairing, "refresh"))
         return dict(st="off", info="Стрелки, приложения и ввод текста с компьютера.",
@@ -14020,8 +14434,13 @@ class SetupWindow(QWidget):
         if SV.is_sv(s.device):
             return dict(st="skip", info="У этого ТВ нет ADB, и он не нужен.")
         if not P.adb_available():
-            return dict(st="need", info=_adb_missing_html(), rich=True,
-                        primary=("Установить ADB", lambda: fling_tools.open_window(install="adb"), "install"))
+            if fling_tools.busy("adb"):
+                return dict(st="run", info=fling_tools.ADB_FETCHING)
+            if self._adb_no:
+                return dict(st="fail", info=self._adb_no,
+                            primary=("Попробовать снова", self.adb_connect, "refresh"))
+            return dict(st="off", word="По желанию", info=_adb_missing_html(), rich=True,
+                        primary=("Установить ADB", self.adb_connect, "install"))
         ph, msg = self._adb_phase, self._adb_msg
         connect = ("Подключить", self.adb_connect, "android")
         if ph == "run":
@@ -14055,7 +14474,7 @@ class SetupWindow(QWidget):
         if ph == "ok":                                  # it worked, then the link dropped
             return dict(st="off", info="Связь пропала. FlingPort переподключится сам.",
                         primary=connect, extras=(manual,))
-        return dict(st="off", info="Название и обложка того, что играет, LIVE и установка приложений.",
+        return dict(st="off", word="По желанию", info="Название и обложка того, что играет, LIVE и установка приложений.",
                     primary=connect, extras=(manual,))
 
     def _fit_later(self):
@@ -14074,7 +14493,7 @@ class SetupWindow(QWidget):
         want = (lay.heightForWidth(w) if lay.hasHeightForWidth() else self.body.sizeHint().height()) + 2
         if scr is not None:
             want = min(want, int(scr.height() * 0.88))
-        want = max(want, 320)
+        want = max(want, 320 if scr is None else min(320, int(scr.height() * 0.88)))
         if want != self.height():
             self.resize(self.width(), want)
         self._fit_h = self.height()
@@ -14204,7 +14623,7 @@ class SetupWindow(QWidget):
         whatever the TV needs — "Allow" on its screen, a pairing code, or debugging switched on.
         fresh=True drops this TV's adb link first (Reconnect) — only this one, never the server."""
         if not P.adb_available():
-            self.sync()
+            self._adb_fetch()
             return
         ip, port = self._adb_target()
         if not ip:
@@ -14217,6 +14636,20 @@ class SetupWindow(QWidget):
             tried = adb_mdns(0).get(ip, {})
             return adb_state(ip, force=True, port=port), adb_mdns(0).get(ip, {}), tried
         self.state.bg(work, lambda r, e: self._adb_after(ip, *(r or ("offline", {}))))
+
+    def _adb_fetch(self):
+        """No adb on this computer: download it from Google, then go on connecting."""
+        if fling_tools.busy("adb"):
+            return
+        self._adb_no = None
+
+        def done(err, e):
+            self._adb_no = str(e or err) if e or err else None
+            self.sync()
+            if not self._adb_no and self.isVisible():
+                self.adb_connect()
+        self.state.bg(fling_tools.need_adb, done, own=True)
+        QTimer.singleShot(100, self.sync)                # the job is on the board by then
 
     def _adb_ask_again(self):
         """ "Check again" while the TV should be asking: a question that was closed on the TV comes
@@ -14331,7 +14764,7 @@ class SetupWindow(QWidget):
                 return
             if out and "Successfully paired" in out:
                 _MDNS["at"] = -99.0                      # the connect port appears right after pairing
-                QTimer.singleShot(1200, lambda: ip == self.state.ip and self.adb_connect())
+                soon(self, 1200, lambda: ip == self.state.ip and self.adb_connect())
             elif out == "no-pairing-port":
                 self._adb_go("fail", "Код на ТВ устарел. На ТВ: «Беспроводная отладка» → «Подключить по коду» — "
                                      "введите новый.")
@@ -14359,8 +14792,15 @@ class SetupWindow(QWidget):
         self._info[ip] = None                            # asking
 
         def done(r, e):
-            self._info[ip] = r if r and r.get("model") else {}
+            info = self._info[ip] = r if r and r.get("model") else {}
             self._tools_sync()
+            if info:
+                self.state.bg(lambda: TVI.count_apps(ip), lambda n, e: counted(info, n))
+
+        def counted(info, n):
+            if n and self._info.get(ip) is info:         # not asked anew meanwhile
+                self._info[ip] = {**info, "apps": n}
+                self._tools_sync()
         self.state.bg(lambda: adb_tv_info(ip), done)
         self._tools_sync()
 
@@ -14368,35 +14808,14 @@ class SetupWindow(QWidget):
         s = self.state
         ip = s.ip or ""
         if ip not in self._info:
-            QTimer.singleShot(0, lambda: self._fetch_info(ip))
+            soon(self, 0, lambda: self._fetch_info(ip))
         i = self._info.get(ip)
         name = s.device["name"] if s.device else ""
         key = (name, ip, None if i is None else tuple(sorted(i.items())))
         if key == getattr(self, "_tools_key", None):     # sync runs on every state change: cheap
             return
         self._tools_key = key
-        self.tools_for.setText(f"· {name}" if name else "")
-        if i is None:
-            rows = [("", tr("Узнаю у ТВ…"))]
-        elif not i:
-            rows = [("", tr("ТВ не ответил на запрос сведений."))]
-        else:
-            rows = [(tr("Модель"), " ".join(x for x in (i.get("maker"), i.get("model")) if x)),
-                    ("Android", f"{i['android']} (API {i['sdk']})" if i.get("sdk") else i.get("android")),
-                    (tr("Экран"), i.get("screen")),
-                    (tr("Хранилище"), tr("свободно {free} из {total}").format(**i) if i.get("free") else None),
-                    (tr("Адрес"), _adb_serial(ip))]
-        rows = [(k, v) for k, v in rows if v]
-        g = self._info_grid
-        while g.count():
-            g.takeAt(0).widget().deleteLater()
-        for r, (k, v) in enumerate(rows):
-            if k:
-                g.addWidget(label(k, 11, T.fg_a(0.5)), r, 0)
-            val = plain(label("", 11, T.fg_a(0.85)))
-            val.setText(v)
-            val.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-            g.addWidget(val, r, *((1, 1, 1) if k else (0, 1, 2)))     # a line of its own starts at the edge
+        self.tools.show_tv(TA.clean_name(name), i, _adb_serial(ip))
 
 
 # ---------------------------------------------------------------- "How to use" window
@@ -14525,13 +14944,22 @@ class HelpTray(QWidget):
     """The tray by the clock, drawn: where the icon is and what its colours say."""
     def __init__(self):
         super().__init__()
-        self.setFixedSize(296, 86)
+        v = QVBoxLayout(self); v.setContentsMargins(0, 56, 0, 8); v.setSpacing(0)
+        row = SMALL.Flow(14)                                # long names go on in the next line
+        dpr = self.devicePixelRatioF()
+        for link, text in ((True, "ТВ на связи"), (False, "Не отвечает"), (None, "Не проверено")):
+            w = QWidget()
+            h = QHBoxLayout(w); h.setContentsMargins(0, 0, 0, 0); h.setSpacing(5)
+            ic = QLabel(); ic.setPixmap(logo_pixmap(22, dpr=dpr, link=link, tray=True))
+            h.addWidget(ic); h.addWidget(label(text, 11, T.fg_a(0.75)))
+            row.addWidget(w)
+        v.addLayout(row)
 
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         dpr = self.devicePixelRatioF()
-        bar = QRectF(0.5, 0.5, self.width() - 1, 38)
+        bar = QRectF(0.5, 0.5, min(296, self.width()) - 1, 38)
         p.setPen(QPen(T.fg_a(0.16), 1))
         p.setBrush(T.fg_a(0.06))
         p.drawRoundedRect(bar, 10, 10)
@@ -14554,17 +14982,6 @@ class HelpTray(QWidget):
             cx = icon.left() - 24
             p.setPen(QPen(T.fg_a(0.75), 1.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
             p.drawPolyline([QPointF(cx - 4.5, y + 2), QPointF(cx, y - 2.5), QPointF(cx + 4.5, y + 2)])
-        states = ((True, "ТВ на связи"), (False, "Не отвечает"), (None, "Не проверено"))
-        p.setFont(font(11))
-        wide = [27 + p.fontMetrics().horizontalAdvance(tr(text)) + 1 for _link, text in states]   # icon, gap, its words
-        gap = max(6, (self.width() - sum(wide)) / (len(states) - 1))
-        x0 = -gap
-        for i, (link, text) in enumerate(states):
-            x0 += gap + (wide[i - 1] if i else 0)
-            p.drawPixmap(QRectF(x0, 56, 22, 22), logo_pixmap(22, dpr=dpr, link=link, tray=True), QRectF(0, 0, 22 * dpr, 22 * dpr))
-            p.setPen(T.fg_a(0.75))
-            p.setFont(font(11))
-            p.drawText(QRectF(x0 + 27, 56, wide[i] - 26, 22), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, tr(text))
 
 
 class HelpWindow(QWidget):
@@ -14589,7 +15006,7 @@ class HelpWindow(QWidget):
         side.setStyleSheet(f"QFrame#side{{background:{Theme.css(T.fg_a(0.035))};"
                            f"border-right:1px solid {Theme.css(T.fg_a(0.08))}}}")
         sl = QVBoxLayout(side); sl.setContentsMargins(10, 14, 10, 12); sl.setSpacing(2)
-        head = h1(tr("Как пользоваться")); head.setContentsMargins(6, 0, 0, 10)
+        self._side_head = head = h1(tr("Как пользоваться")); head.setContentsMargins(6, 0, 0, 10)
         sl.addWidget(head)
         self.nav, self._pages = {}, {}
         group = QButtonGroup(self); group.setExclusive(True)
@@ -14627,11 +15044,41 @@ class HelpWindow(QWidget):
         self.tour.setCursor(Qt.CursorShape.PointingHandCursor)
         self.tour.clicked.connect(lambda: fling_welcome.replay(sys.modules[__name__], self))
         sl.addWidget(self.tour)
-        root.addWidget(side)
+        self._side = SMALL.side_scroll(side)
+        root.addWidget(self._side)
         root.addWidget(self.stack, 1)
+        self._fit_side()
         self._narrower = QTimer(self, singleShot=True, interval=120)
         self._narrower.timeout.connect(lambda: self._build(self._key))
-        self.show_topic(self.topics[0]["key"])
+        self._unused = QTimer(self, singleShot=True, interval=self.KEEP_MS)
+        self._unused.timeout.connect(self._let_go)
+        self.show_topic(HelpWindow.last or self.topics[0]["key"])
+
+    KEEP_MS = 120000         # closed for so long, the guide goes: it holds 13 MB of memory
+    last = None              # the topic it was on then
+
+    def showEvent(self, e):
+        self._unused.stop()
+        super().showEvent(e)
+
+    def hideEvent(self, e):
+        super().hideEvent(e)
+        self._unused.start()
+
+    def _let_go(self):
+        holder = self.holder
+        if holder is None or getattr(holder, "_help", None) is not self:
+            return
+        if self.isVisible() or getattr(holder, "_view", None) is self:
+            self._unused.start()
+            return
+        HelpWindow.last = self._key
+        holder._help = None
+        self.deleteLater()
+        _HELP_PM.clear()
+        sys.modules.pop("fling_help_shots", None)
+
+    holder = None            # who keeps the window (open_help)
 
     def show_topic(self, key):
         area = self._pages.get(key)
@@ -14655,7 +15102,12 @@ class HelpWindow(QWidget):
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
+        self._fit_side()
         self._narrower.start()                                 # once it rests, not on every step
+
+    def _fit_side(self):
+        SMALL.side_icons(self._side, self.SIDE, (*self.nav.values(), self.tour), (self._side_head,),
+                       self.width() < SMALL.NARROW)
 
     def _line(self, n, text) -> QWidget:
         import html
@@ -14691,9 +15143,10 @@ class HelpWindow(QWidget):
         shot = None
         if t["picture"]:
             window, cut = t["picture"]
-            room = self.width() - self.SIDE - PAGE_MARGINS[0] - PAGE_MARGINS[2] - 14
+            low = 10 if self.height() < 480 else 0             # the topics' own scroll bar
+            room = self.width() - self._side.widget().width() - low - PAGE_MARGINS[0] - PAGE_MARGINS[2] - 14
             shot = HelpShot(self._variant, window, cut, marks, room, 10000)
-            if shot.height() > shot.width():                   # a tall picture: beside the text
+            if shot.height() > shot.width() and room >= 480:   # a tall picture: beside the text, if there is room for it
                 shot = HelpShot(self._variant, window, cut, marks, min(300, int(room * 0.48)), 470)
                 row = QHBoxLayout(); row.setContentsMargins(0, 0, 0, 0); row.setSpacing(18)
                 row.addWidget(shot, 0, Qt.AlignmentFlag.AlignTop)
@@ -14727,6 +15180,7 @@ def open_help(holder):
         setup.hide()
     if not getattr(holder, "_help", None):
         holder._help = HelpWindow()
+        holder._help.holder = holder
     present(holder._help)
 
 
@@ -14768,30 +15222,13 @@ def cast_status_step(old: dict, new: dict, missed: int) -> dict:
     return new
 
 
-def link_unsure(known, fails) -> bool:
-    """One failed check, nothing shown yet: the next check decides, so it comes sooner."""
-    return fails == 1 and known is not False
-
-
-def link_step(known, fails, on):
-    """One check of a TV → (known, fails, say). `on`: what the check found, True / False / None.
-    `known` is what the dot, the tray icon and the toasts go by. say: True "answers again", False
-    "stopped answering", None nothing. Not answering counts after two failed checks in a row; the
-    first state after the start is only remembered."""
-    if on is None:
-        return known, fails, None
-    if on:
-        return True, 0, (True if known is False else None)
-    fails += 1
-    if fails < 2 or known is False:
-        return known, fails, None
-    return False, fails, (False if known is True else None)
-
-
 class Tray(QObject):
+    ASK_S = 180                       # how long an answer to a click here may take (a cast: up to 120 s)
+
     def __init__(self, state: State, panel: Panel):
         super().__init__()
         self.state, self.panel = state, panel
+        self._asked = None                # when something was asked for with the panel closed
         self._tracks = NC.TrackWatch()
         self._casting = (False, None)     # grey until the TV has answered
         self._icons = {}                                # (casting, link, wave) → QIcon, drawn once
@@ -14816,12 +15253,15 @@ class Tray(QObject):
                 else:                      # a worker thread (catt output, toolkit jobs): widgets only on the UI thread
                     state.bridge.call.emit(show)
             P.set_notifier(toast)
+        P.set_panel_notifier(self._in_panel)            # before the system's: the panel, while it can be seen
+        QTimer.singleShot(1500, lambda: CF.tell_note(notify_send))
         # updates: checked by itself; on Windows downloaded, verified and installed when idle
         import fling_update
         self.updater = state.updater = fling_update.Updater(sys.modules[__name__], state, P.notify, QApplication.quit)
         self.icon.messageClicked.connect(lambda: self.updater.rel and open_settings(self.panel, "about"))
         self.updater.start()
         state.changed.connect(self.sync)
+        self.overlay = SMTC.attach(sys.modules[__name__], state)
         self.timer = QTimer(interval=2000)
         self.timer.timeout.connect(self.poll)
         self.timer.start()
@@ -14829,6 +15269,14 @@ class Tray(QObject):
         panel.installEventFilter(self)                   # shown: back to 2 s at once
         state.pause_polling = self.timer.stop            # the updater: nothing new before the setup
         state.resume_polling = self.timer.start
+
+    def _in_panel(self, msg, title=None, icon=None) -> bool:
+        """fling_platform.notify asks first here. True: taken care of."""
+        if threading.current_thread() is threading.main_thread():
+            return self.panel.notice.tell(msg, title, icon)
+        # a worker thread cannot ask the panel: decided on the UI thread, where the system's follows if need be
+        self.state.bridge.call.emit(lambda: self.panel.notice.tell(msg, title, icon) or P.system_notify(msg, title, icon))
+        return True
 
     def eventFilter(self, obj, e):
         if obj is self.panel and e.type() == QEvent.Type.Show and self.timer.interval() != 2000:
@@ -14851,12 +15299,13 @@ class Tray(QObject):
         st.check_online()                          # green / red dots: throttled inside
         self._tick = getattr(self, "_tick", 0) + 1
         pinned = getattr(self.state, "_pinned", None)
-        visible = self.panel.isVisible() or (pinned is not None and pinned.isVisible())
+        visible = self.panel.on_screen() or (pinned is not None and pinned.isVisible())
         playing = st.tvm_live or st.has_media or st.panel == "casting"
-        want = 2000 if visible or playing or st.yt_live else 10000
+        battery_idle = not visible and on_battery()
+        want = 2000 if visible or (not battery_idle and (playing or st.yt_live)) else 10000
         if self.timer.isActive() and self.timer.interval() != want:
             self.timer.setInterval(want)
-        if not visible and on_battery():          # on battery with the panel closed: no background polling
+        if battery_idle:                         # keep checking reachability, skip media reads
             return
         # panel closed: every 10 s while something plays on the TV, once a minute when idle —
         # each read is an adb.exe start (plus its conhost), six a minute added up for nothing
@@ -14900,6 +15349,28 @@ class Tray(QObject):
         else:
             self.icon.setToolTip("FlingPort")
         self._track_changed()
+        self._tell()
+
+    def ask(self, fn):
+        """Do what the tray menu or a system-wide key asks. With the panel closed its error line is
+        out of sight, so why it didn't work is said as a notification."""
+        self._forget_old()
+        self._asked = time.monotonic()
+        fn()
+        self._tell()
+
+    def _forget_old(self):
+        if not self.state.panel_visible():                       # an old error, nobody is looking at it
+            self.state.last_error = self.state._told = None
+
+    def _tell(self):
+        s, msg = self.state, self.state.last_error
+        if self._asked is None or not msg or msg.rstrip().endswith("…"):
+            return
+        if not s.panel_visible() and time.monotonic() - self._asked < self.ASK_S \
+                and msg != getattr(s, "_told", None):            # State.cast says its own
+            notify_send(msg)
+        self._asked = None
 
     def _show_icon(self):
         key = (*self._casting, self._wave)
@@ -14913,7 +15384,7 @@ class Tray(QObject):
         casting, link = self._casting
         if not casting and not self.state.device:
             return False
-        return MO.on() and not on_battery() and (casting or link is None or self._wave_left > 0)
+        return (casting or link is None or self._wave_left > 0) and MO.on() and not on_battery()
 
     def _wave_sync(self):
         if self._wave_wanted():
@@ -14956,7 +15427,7 @@ class Tray(QObject):
         """The urgent TV keys as a row of icons at the top of the tray menu: power, pause, mute.
         No words — the panel's own line icons, each named by its tooltip. Everything else about
         the TV is in the panel."""
-        from PyQt6.QtWidgets import QToolButton, QWidgetAction
+        from PyQt6.QtWidgets import QToolButton
         s = self.state
         ink = m.palette().color(m.foregroundRole())
         row = QWidget()
@@ -14975,6 +15446,12 @@ class Tray(QObject):
         keys = [("power", "Питание", s.power_key, True),
                 ("pause" if playing else "play", "Пауза" if playing else "Продолжить", pause, True),
                 ("spk_slash", "Без звука", lambda: s.tv_key(164), True)]
+        if not self._has_remote():                 # a Chromecast: only what FlingPort sent there can be paused
+            keys = keys[1:2]
+        if P.IS_LINUX:                             # the desktop draws this menu itself (over D-Bus): words only,
+            for _name, tip, fn, _closes in keys:   # the row of buttons was an empty line there
+                m.addAction(tr(tip), lambda f=fn: self.ask(f))
+            return
         hover = QColor(ink); hover.setAlphaF(0.12)
         from PyQt6.QtWidgets import QSizePolicy as _SP
         for name, tip, fn, closes in keys:
@@ -14987,7 +15464,7 @@ class Tray(QObject):
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             b.setStyleSheet(f"QToolButton{{border:none;border-radius:6px;background:transparent}}"
                             f"QToolButton:hover{{background:{Theme.css(hover)}}}")
-            b.clicked.connect(lambda _=False, f=fn, c=closes: (f(), m.close() if c else None))
+            b.clicked.connect(lambda _=False, f=fn, c=closes: (self.ask(f), m.close() if c else None))
             h.addWidget(b)
         wa = QWidgetAction(m)
         wa.setDefaultWidget(row)
@@ -14999,21 +15476,36 @@ class Tray(QObject):
         save_conf(s.conf)
         s.changed.emit()
 
+    def _has_remote(self) -> bool:
+        """A Chromecast and a Miracast display take no keys: power and mute here asked to "enter the
+        code from the TV's screen", which they never show, or did nothing. As in the panel."""
+        s = self.state
+        return s.remote_ready or s.device_kind(s.device) not in ("chromecast", "miracast")
+
     def build_menu(self):
         s, m = self.state, self.menu
+        for old in m.findChildren(QObject, options=Qt.FindChildOption.FindDirectChildrenOnly):
+            if isinstance(old, (QMenu, QWidgetAction)):     # clear() leaves these two alive, more with every opening
+                old.deleteLater()
         m.clear()
-        if s.device:                                     # the TV's keys first, as icons
+        if s.device and (self._has_remote() or s.panel == "casting"):       # the TV's keys first, as icons
             self._remote_row(m)
             m.addSeparator()
         casting = s.panel == "casting"
         castable = s.panel == "idle_castable" or casting
-        a = m.addAction("Отправить эту вкладку вместо текущего видео" if casting else "Отправить эту вкладку", s.cast_tab)
+        a = m.addAction("Отправить эту вкладку вместо текущего видео" if casting else "Отправить эту вкладку",
+                        lambda: self.ask(lambda: s.cast_tab(notify=not s.panel_visible())))
         if SHORTCUT_LABEL:
             a.setText(a.text() + "\t" + SHORTCUT_LABEL)   # Qt names the Windows key "Meta": show "Win+Shift+C"
         a.setEnabled(castable)
         a.setVisible(not s.conf.get("hide_tabs"))
-        m.addAction("Отправить скопированную ссылку", s.cast_clipboard)
-        M.fill_tray_menu(m.addMenu("Отправить файлы"), s)
+        m.addAction("Отправить скопированную ссылку",
+                    lambda: self.ask(lambda: s.cast_clipboard(notify=not s.panel_visible())))
+        files = m.addMenu("Файл на ТВ")
+        M.fill_tray_menu(files, s)
+        self._forget_old()
+        # its actions are fling_media's own: whichever comes first, the click or its error
+        files.triggered.connect(lambda _a: (setattr(self, "_asked", time.monotonic()), self._tell()))
         m.addSeparator()
         # Choosing the TV, the gateway and the rest of the remote are in the panel and Settings:
         # the right-click menu keeps only the quick keys above.
@@ -15042,10 +15534,10 @@ def make_report(state=None):
 
     def done(path, err):
         if err:
-            P.notify(tr("Отчёт не получился: ") + err)
+            P.notify(NT.failed(tr("Отчёт не получился: ") + err))
             return
         fling_report.reveal(path)
-        P.notify(tr("Отчёт сохранён в «Загрузки»: %s. Приложите его к сообщению об ошибке на GitHub.") % os.path.basename(path))
+        P.notify(NT.done(tr("Отчёт сохранён в «Загрузки»: %s. Приложите его к сообщению об ошибке на GitHub.") % os.path.basename(path)))
 
     def work():
         try:
@@ -15126,27 +15618,7 @@ def open_settings(holder, page=None):
 # ---------------------------------------------------------------- single instance + commands
 
 def send_to_running(cmd: str) -> bool:
-    sock = QLocalSocket()
-    sock.connectToServer(SOCKET)
-    if not sock.waitForConnected(400):
-        return False
-    sock.write(cmd.encode())
-    sock.flush()
-    sock.waitForBytesWritten(400)
-    # The server answers "ok" once it has handled the command. No answer means the other
-    # FlingPort is shutting down (after a theme / language restart): don't hand the command to a
-    # dying process — start this one instead.
-    data = b""
-    if sock.waitForReadyRead(1500):
-        data = bytes(sock.readAll())
-        while not data.endswith(b"ok\n") and sock.waitForReadyRead(300):
-            data += bytes(sock.readAll())
-    sock.disconnectFromServer()
-    answered = data.endswith(b"ok\n") or b"ok" in data
-    reply = data[:-3].decode("utf-8", "replace").strip() if data.endswith(b"ok\n") else ""
-    if reply and sys.stdout:                       # `fling gateway status`: the answer, for scripts
-        print(reply, flush=True)
-    return answered
+    return instance.send(SOCKET, cmd) is True
 
 
 class _UiCall(QObject):
@@ -15156,6 +15628,8 @@ class _UiCall(QObject):
 
 def bridge_handler(state: "State", panel: "Panel"):
     """Requests from the browser extensions (fling_bridge.py) → State actions. Runs on the Qt thread."""
+    me = sys.modules[__name__]
+
     def tv_apps():
         """The app chips of the panel's remote (this TV's favourites, the catalog by default)."""
         return [{"name": a.get("name") or R.label_for(a.get("pkg") or ""), "pkg": a.get("pkg") or ""}
@@ -15166,10 +15640,9 @@ def bridge_handler(state: "State", panel: "Panel"):
         apps = tv_apps()
         return {
             "ok": True, "app": "fling", "version": VERSION, "os": P.OS_NAME, "lang": LANG,
-            "protocol": ACT.PROTOCOL, "features": list(ACT.FEATURES),   # none: an older FlingPort
+            "protocol": ACT.PROTOCOL, "features": ACT.FEATURES + BR.FEATURES,   # none: an older FlingPort
             "catt": state.catt_ok,
-            "device": ({"name": state.device["name"], "ip": state.device["ip"]} if state.device else None),
-            "devices": [{"name": d["name"], "ip": d["ip"]} for d in state.devices],
+            **BR.status(me, state, panel),             # the TV, the list of them, the queue
             "scanning": state.scanning,
             "panel": state.panel, "casting": state.cast_in_flight,
             "media": {k: st.get(k) for k in ("state", "title", "subtitle", "image", "elapsed", "duration", "app")},
@@ -15186,6 +15659,7 @@ def bridge_handler(state: "State", panel: "Panel"):
             "apps": [a["name"] for a in apps],     # names only: for older popups
             "tv_apps": apps,                       # [{"name", "pkg"}], highlight by remote.pkg
             "error": tr(state.last_error) if state.last_error else None,
+            "scene": R.controller(state).runner.status(), "group": R.GR.group(state).status(),   # null: none yet
         }
 
     def handle(path, body, seen=True):
@@ -15204,19 +15678,20 @@ def bridge_handler(state: "State", panel: "Panel"):
             state.changed.emit()
         if path in ("/v1/ping", "/v1/status"):
             return snapshot()
+        if path == "/v1/recent":
+            return BR.recent(state)
         if path == "/v1/tab":                      # the active tab of the browser that has focus
-            url = str(body.get("url") or "")[:4096]
-            if url.startswith(("http://", "https://")):
-                media = body.get("media") if isinstance(body.get("media"), dict) else None
+            url = BR.web(body.get("url"))
+            if url:
+                media = BR.tab_media(body.get("media"), url)
                 state.browser_tab = {"url": url, "title": str(body.get("title") or "")[:300],
                                      "browser": str(body.get("browser") or "Browser")[:40],
                                      "media": media, "at": time.monotonic()}
-                if panel.isVisible():
+                if panel.on_screen():
                     state.tab = state.browser_tab
                     state.changed.emit()
             return {"ok": True}
         a = body.get("action")
-        me = sys.modules[__name__]
 
         def done():
             snap = snapshot()
@@ -15226,28 +15701,16 @@ def bridge_handler(state: "State", panel: "Panel"):
             return snap
         if ACT.run(me, state, panel, body):
             return done()
+        extra = BR.run(me, state, panel, body)
+        if extra is not None:
+            return {**done(), **extra}
         if a == "cast":
-            url = str(body.get("url") or "").strip()[:4096]
-            src = str(body.get("media_src") or "")[:4096]
             # Web links only. A local or UNC path here would be served to the whole LAN by
             # catt, and os.path.isfile on a \\host\share path leaks the Windows login hash (NTLM).
-            if urlparse(url).scheme not in ("http", "https"):
+            r = BR.request(me, body)
+            if r is None:
                 return {"ok": False, "error": "Это не веб-страница"}
-            if urlparse(src).scheme not in ("http", "https"):
-                src = ""
-            if src and classify(url)[0] == "maybe" and classify(src)[0] == "direct":
-                url = src
-            start = body.get("start")
-            # a position in seconds, finite: JSON's 1e999 is inf, and int(inf) raised after
-            # cast() had set "casting…", which then never cleared
-            ok_start = (isinstance(start, (int, float)) and not isinstance(start, bool)
-                        and math.isfinite(start) and 0 <= start <= 7 * 86400)
-            state.last_error = None
-            state.cast(url, notify=not panel.isVisible(),
-                       start=float(start) if ok_start else None,
-                       title=str(body.get("title") or "")[:300] or None,
-                       audio_track=yt_audio_track(body.get("audio_track"), url),
-                       captions=yt_captions(body.get("captions"), url))
+            BR.cast(state, panel, r)
         elif a == "play_pause":
             state.toggle_play()
         elif a == "seek":
@@ -15307,41 +15770,6 @@ def bridge_handler(state: "State", panel: "Panel"):
     return handle
 
 
-def catt_main(args):
-    """Frozen build: `Fling.exe --catt …` is the bundled catt CLI."""
-    sys.argv = ["catt", *args]
-    if P.IS_WIN and (sys.stdout is None or sys.stderr is None):
-        # windowed build: Python has no stdio, but the parent gave us pipes — attach to them
-        import ctypes, msvcrt
-        k32 = ctypes.windll.kernel32
-        for std, name, mode in ((-11, "stdout", "w"), (-12, "stderr", "w")):
-            h = k32.GetStdHandle(std)
-            if h and h != -1:
-                try:
-                    fd = msvcrt.open_osfhandle(h, os.O_WRONLY)
-                    setattr(sys, name, open(fd, mode, encoding="utf-8", errors="replace", buffering=1))
-                except OSError:
-                    pass
-            if getattr(sys, name) is None:
-                setattr(sys, name, open(os.devnull, "w"))
-    try:
-        cast_asks_direct()                                 # as in the panel: not by the proxy, by the home card
-    except Exception:                                      # nothing is printed here: FlingPort reads catt's output
-        pass
-    from catt.cli import main as cm
-    try:
-        return cm()
-    except OSError as e:
-        # The FlingPort that started us went away (an update or restart closed it) and took our
-        # pipe with it: Windows reports the write as EINVAL (22) or EPIPE. Nobody reads us
-        # any more — exit quietly instead of PyInstaller's "Unhandled exception" window.
-        import errno
-        # only a broken stdio pipe (no file name): a real "invalid argument" on a path is reported
-        if e.filename is None and (e.errno in (errno.EINVAL, errno.EPIPE) or isinstance(e, BrokenPipeError)):
-            os._exit(1)
-        raise
-
-
 fling_tools.bind_ui(sys.modules[__name__])   # the Tools window uses label(), glyph(), T …
 
 
@@ -15350,6 +15778,13 @@ def tvtweaks():
     import fling_tvtweaks
     fling_tvtweaks.bind_ui(sys.modules[__name__])
     return fling_tvtweaks
+
+
+def initial_command_delay(cmd, *, login, restarting, welcome, tour):
+    """A normal show needs only the next event-loop turn. Keep setup and restart timing."""
+    if cmd in ("tray", "background"):
+        return None
+    return 0 if cmd == "show" and not (login or restarting or welcome or tour) else 300
 
 
 def main():
@@ -15363,7 +15798,8 @@ def main():
     def excepthook(kind, value, tb):
         traceback.print_exception(kind, value, tb, file=sys.stderr)
     sys.excepthook = excepthook
-    if "--after-restart" in sys.argv:              # theme / language switch: let the old instance exit first
+    restarting = "--after-restart" in sys.argv
+    if restarting:                                 # theme / language switch: let the old instance exit first
         i = sys.argv.index("--after-restart")
         sys.argv.pop(i)
         old = sys.argv.pop(i) if i < len(sys.argv) and sys.argv[i].isdigit() else None
@@ -15390,13 +15826,14 @@ def main():
     WG.before_app()                                # Linux: the widgets' web engine, if a widget is on
     app = QApplication(sys.argv)
     app.setApplicationName("Fling")
-    app.setDesktopFileName("fling")
+    app.setDesktopFileName(P.desktop_id())         # Wayland takes the window's icon from there
     app.setQuitOnLastWindowClosed(False)
     app.setWindowIcon(tray_icon())
     if cmd == "--make-icon":                       # installer: write fling.ico
         write_ico(sys.argv[2])
         return 0
-    if send_to_running(cmd):
+    starting = instance.claim_start(DATA, ask=lambda: send_to_running(cmd))   # let go below, once this one takes commands
+    if starting is None or send_to_running(cmd):
         return 0
     if cmd == "quit":                              # nothing running to quit: don't start FlingPort for it
         return 0                                   # (the uninstaller and the setup call `Fling.exe quit`)
@@ -15416,8 +15853,14 @@ def main():
     app.setWindowIcon(tray_icon())
     app.setStyleSheet(app_css())
     install_focus_ring(app)
-    if fling_welcome.needed(conf0):               # first run: the welcome and the language; the guide
+    welcome, held = fling_welcome.needed(conf0), []
+    if welcome:                                   # first run: the welcome and the language; the guide
+        door = instance.Door(SOCKET, fling_welcome.to_front, QApplication.closeAllWindows)
         res = fling_welcome.run(sys.modules[__name__], conf0)     # over the panel comes once it is up
+        door.close(starting)
+        if door.quit:                             # the setup asked: nothing is saved, the welcome comes again
+            return 0
+        held = door.held
         conf0 = fling_welcome.after_welcome(load_conf(), res, VERSION)
         save_conf(conf0)
         sys.modules[__name__].LANG = lang()        # tr() and install_translation read it
@@ -15426,6 +15869,13 @@ def main():
     install_translation()
     app._fling_motion = MO.watch(app)
     signal.signal(signal.SIGINT, signal.SIG_DFL)
+    P.quit_on_signals(app)
+    P.TELL = notify_send
+    if P.IS_LINUX:                                 # links go the same way as folders: says so when nothing can open them
+        from PyQt6.QtGui import QDesktopServices
+        app._fling_links = lambda url: P.open_path(url.toString(QUrl.ComponentFormattingOption.FullyEncoded))
+        for scheme in ("http", "https"):
+            QDesktopServices.setUrlHandler(scheme, app._fling_links)
 
     # before State: the remotes take their keys from it. A separate profile doesn't copy this user's ADB key.
     KV.open_vault(DATA, conf0, os.path.join(P.PROFILE, "adbkey") if P.PROFILE else None)
@@ -15438,10 +15888,16 @@ def main():
     panel = Panel(state)
     state._panel_ref = panel
     PANEL.append(panel)
-    state.panel_visible = panel.isVisible
+    state.panel_visible = panel.on_screen
     tray = Tray(state, panel)
     PIN.restore(state)
     GW.attach(state)                               # forwards nothing until switched on
+    if P.IS_LINUX:                                 # what plays on the TV in the desktop's media controls
+        try:
+            import fling_mpris
+            state.mpris = fling_mpris.attach(sys.modules[__name__], state, panel)
+        except Exception as e:                     # PyQt6 without its D-Bus part
+            print("media controls:", e, flush=True)
     if "auto" in (conf0.get("theme", "auto"), conf0.get("accent", "auto")):
         follow_system_scheme(app)
     # Restarted by Settings (theme, accent, language): show the panel in its new look, not
@@ -15455,9 +15911,9 @@ def main():
         if c in ("show", "toggle"):
             panel.toggle() if c == "toggle" else panel.show_panel()
         elif c == "cast-tab":
-            state.cast_tab(notify=not panel.isVisible())
+            tray.ask(lambda: state.cast_tab(notify=not panel.on_screen()))
         elif c == "clip":
-            state.cast_clipboard(notify=not panel.isVisible())
+            tray.ask(lambda: state.cast_clipboard(notify=not panel.on_screen()))
         elif c == "help":
             open_help(panel)
         elif c == "screenshot":
@@ -15531,6 +15987,8 @@ def main():
     app.aboutToQuit.connect(state.media.shutdown)        # stop serving files to the LAN
     app.aboutToQuit.connect(CAST.close)
     app.aboutToQuit.connect(panel.widgets.close_all)
+    if tray.overlay is not None:
+        app.aboutToQuit.connect(tray.overlay.close)
     app.aboutToQuit.connect(state.screen.stop)
     app.aboutToQuit.connect(lambda: getattr(state, "_live", None) and state._live.yt_stop())   # no sound left behind
     app.aboutToQuit.connect(state.atv.close)             # no half-open remote session left on the TV
@@ -15543,27 +16001,10 @@ def main():
                 pass
     app.aboutToQuit.connect(stop_own_adb)
     app.commitDataRequest.connect(lambda *_: P.session_end_seen())   # sign-out / shutdown has begun
-    QLocalServer.removeServer(SOCKET)
     server = QLocalServer()
-    # Only this user may talk to it: "send\t<file>" / "play\t<file>" would otherwise let any
-    # local account make this FlingPort push or serve this user's files (Unix socket / named pipe).
-    server.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)
-    server.listen(SOCKET)
-    def incoming():
-        conn = server.nextPendingConnection()
-        def read():
-            data = bytes(conn.readAll())
-            if data:
-                reply = handle(data.decode(errors="ignore"))
-                if isinstance(reply, str):         # a command with an answer (`fling gateway status`)
-                    conn.write(reply.encode("utf-8") + b"\n")
-                conn.write(b"ok\n")
-                conn.flush()
-        conn.readyRead.connect(read)
-        conn.disconnected.connect(conn.deleteLater)
-        if conn.bytesAvailable():
-            read()
-    server.newConnection.connect(incoming)
+    instance.listen(server, SOCKET)
+    instance.serve(server, handle)
+    QTimer.singleShot(0, starting.unlock)          # from the event loop: commands are answered from here on
 
     ui = _UiCall()
     ui.call.connect(lambda f: f(), Qt.ConnectionType.QueuedConnection)
@@ -15577,7 +16018,9 @@ def main():
 
     # browser extensions → this app
     from fling_bridge import BrowserBridge, DEFAULT_PORT
-    bridge = BrowserBridge(bridge_handler(state, panel), ui.call.emit,
+    asks = bridge_handler(state, panel)
+    asks.gate = state.ext_gate = EXTGATE.Gate(state, ui.call.emit, extension_dir())
+    bridge = BrowserBridge(asks, ui.call.emit,
                            int(state.conf.get("bridge_port") or DEFAULT_PORT),
                            fixed=bool(state.conf.get("bridge_port")))   # by hand: that port only
     if state.conf.get("bridge", not P.PROFILE):
@@ -15586,6 +16029,7 @@ def main():
 
     fling_tools.cleanup()                          # leftovers of an interrupted tool install
     fling_tools.first_run_scan()                   # pick adb / scrcpy copies found on this computer
+    fling_tools.adb_after_update(bool(state.conf.get("adb_ports")))
     if not P.FROZEN:                               # from source the build line asks git (two processes): Settings
         threading.Thread(target=P.build_info, daemon=True, name="fling-build-info").start()   # finds it ready
     if SV.is_sv(state.device):                     # the last TV was a Samsung / Miracast one
@@ -15593,12 +16037,17 @@ def main():
     else:
         state.atv.connect(state.ip)
     state.refresh()
-    if cmd not in ("tray", "background"):
-        QTimer.singleShot(300, lambda: handle(cmd))
+    delay = initial_command_delay(cmd, login=LOGIN_START, restarting=restarting, welcome=welcome,
+                                  tour=fling_welcome.tour_pending(state.conf))
+    if delay is not None:
+        QTimer.singleShot(delay, lambda: handle(cmd))
+    for c in held:                                 # sent while the welcome was open
+        QTimer.singleShot(300, lambda c=c: handle(c))
     # started by hand: the desktop is up, so no tray now means none. At login it gets a few seconds
     QTimer.singleShot(600, lambda: offer_window_without_tray(
         panel, state, TRAY_WAIT[0] if cmd in ("tray", "background") else 0))
     P.login_entry_upgrade()
+    EXPLORER.at_start(sys.modules[__name__])
     if LOGIN_START and not state.conf.get("login_asked") and login_enabled():
         QTimer.singleShot(1500, lambda: ask_login(state))
     # Do not auto-open the help window on first launch — one panel is enough;
@@ -15608,7 +16057,7 @@ def main():
         save_conf(state.conf)
     if fling_welcome.tour_pending(state.conf):    # after «Начать» (or quit halfway): the guide over the panel
         def _tour():                              # started into the tray: the guide waits for the panel to be opened
-            if cmd in ("tray", "background") and not panel.isVisible():
+            if cmd in ("tray", "background") and not panel.on_screen():
                 QTimer.singleShot(1000, _tour)
             elif fling_welcome.tour_pending(state.conf):
                 fling_welcome.start_tour(sys.modules[__name__], panel)

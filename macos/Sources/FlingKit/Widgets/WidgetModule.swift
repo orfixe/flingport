@@ -71,7 +71,7 @@ public struct WidgetModule: Equatable, Sendable {
         needsServer = files[Self.helper] != nil
         var version = "", wanted: [WidgetPermission] = [], hosts: [String] = []
         if let data = files["package.json"],
-           let package = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] {
+           let package = (try? SafeJSON.object(with: data)) as? [String: Any] {
             version = Self.cleanName(package["version"] as? String ?? "")
             let own = package["flingport"] as? [String: Any] ?? [:]
             for p in own["permissions"] as? [Any] ?? [] {

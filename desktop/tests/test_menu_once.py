@@ -91,6 +91,31 @@ class MenuOnce(unittest.TestCase):
                         leaked = [w for w in LATIN.findall(line) if w not in OWN_LATIN]
                         self.assertEqual(leaked, [], f"{lang} {page}: {line!r}")
 
+    def test_the_panels_menu(self):
+        """"Меню ▾": each line once translated ("Тема" of a Ukrainian menu was "Theme"), with its picture;
+        a page's own look is gone with the page."""
+        app.setStyleSheet("")
+        A.T = getattr(A, "T", None) or A.Theme(app, {})
+        st = types.SimpleNamespace(conf={}, adb_ok=lambda: True, panel="idle")
+        panel = types.SimpleNamespace(state=st, open_setup=None, _adb_pad_toggle=None, _side="open")
+        bar = types.SimpleNamespace(panel=panel)
+        for lang in CYRILLIC:
+            pack = PK.get_pack(lang)
+            with self.subTest(lang=lang), mock.patch.object(A, "LANG", lang):
+                A._TR.clear()
+                m = QMenu()
+                A.CornerBar.fill_menu(bar, m, "view")
+                self.assertEqual([a.text() for a in m.actions()][0], "‹  " + pack["Back"])
+                self.assertEqual([a.isChecked() for a in m.actions()][-3:], [False, True, False])
+                self.assertTrue(all(not a.icon().isNull() for a in m.actions()[-3:]))
+                m.clear()
+                A.CornerBar.fill_menu(bar, m)
+                lines = [a for a in m.actions() if not a.isSeparator()]
+                self.assertIn(pack["Theme"] + "\t›", [a.text() for a in lines])
+                self.assertTrue(all(not a.icon().isNull() for a in lines))
+                self.assertEqual(m.styleSheet(), "")
+            A._TR.clear()
+
     def test_a_scene_keeps_its_own_name(self):
         for lang in ("en", "kk"):
             with self.subTest(lang=lang):

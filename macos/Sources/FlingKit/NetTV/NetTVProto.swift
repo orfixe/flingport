@@ -146,7 +146,7 @@ public enum NetTVProto {
 
     public static func json(_ text: String?) -> Any? {
         guard let data = text?.data(using: .utf8) else { return nil }
-        return try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])
+        return try? SafeJSON.object(with: data, options: [.fragmentsAllowed])
     }
 
     public static func jsonText(_ obj: Any) -> String {

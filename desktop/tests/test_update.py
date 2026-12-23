@@ -1,14 +1,18 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
 """After an update: was it installed, and what happens if it was not."""
+import hashlib
 import os
 import sys
+import tempfile
 import types
 import unittest
+from unittest import mock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import fling_update as U  # noqa: E402
+import fling_ytdlp as YD  # noqa: E402
 
 
 class LastInstall(unittest.TestCase):
@@ -44,6 +48,130 @@ class LastInstall(unittest.TestCase):
         self.assertEqual((self.said, self.saved), ([], []))
 
 
+class Verified(unittest.TestCase):
+    """What stands between a release file and this computer: the list's signature, made for this very
+    version, and the setup's checksum in it. Only fling-guard and the download are stand-ins."""
+    V = "1.2.0"
+
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.dir = d.name
+        self.setup = b"the real setup"
+        self.sums = f"{hashlib.sha256(self.setup).hexdigest()}  Flingport-Setup-{self.V}.exe\n"
+        self.guard = (0, f"trusted comment: fling-release version={self.V}\n")
+        self.fetched = []
+
+        def download(url, out, tries=6):
+            self.fetched.append(url)
+            with open(out, "wb") as f:
+                f.write({"sums": self.sums.encode(), "sig": b"sig"}.get(url, self.setup))
+        for target, name, value in (
+                (U, "DIR", self.dir), (U, "_download", download), (U, "_guard", lambda: "fling-guard"),
+                (U.subprocess, "run", lambda *a, **k: types.SimpleNamespace(returncode=self.guard[0], stdout=self.guard[1], stderr=""))):
+            p = mock.patch.object(target, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+        self.rel = {"version": self.V, "assets": {"SHA256SUMS.txt": "sums", "SHA256SUMS.txt.minisig": "sig",
+                                                  f"Flingport-Setup-{self.V}.exe": "setup"}}
+
+    def left(self):
+        return [f for f in os.listdir(self.dir) if f.endswith(".exe")]
+
+    def test_a_good_one(self):
+        path = U.fetch_verified(self.rel)
+        with open(path, "rb") as f:
+            self.assertEqual(f.read(), self.setup)
+        U.recheck(self.V, path)
+
+    def test_swapped_while_it_waited(self):
+        """The setup may wait hours for an idle moment: another file in its place, or elsewhere, never runs."""
+        path = U.fetch_verified(self.rel)
+        with self.assertRaises(OSError):
+            U.recheck(self.V, path + ".other")
+        with open(path, "wb") as f:
+            f.write(b"another setup")
+        with self.assertRaises(OSError):
+            U.recheck(self.V, path)
+
+    def refused(self):
+        with self.assertRaises(OSError):
+            U.fetch_verified(self.rel)
+        self.assertEqual(self.left(), [])
+
+    def test_a_bad_signature(self):
+        self.guard = (1, "signature verification failed")
+        self.refused()
+
+    def test_a_good_signature_of_another_version(self):
+        for v in ("1.1.0", "1.2.0.1", "1.2"):                 # an old signed list put beside a new setup
+            self.guard = (0, f"trusted comment: fling-release version={v}\n")
+            self.refused()
+
+    def test_another_file_than_the_signed_one(self):
+        self.setup = b"something else"
+        self.refused()
+
+    def test_not_in_the_list(self):
+        self.sums = self.sums.replace("Flingport-Setup", "Other")
+        self.refused()
+
+    def test_no_signature_in_the_release(self):
+        del self.rel["assets"]["SHA256SUMS.txt.minisig"]
+        self.refused()
+        self.assertEqual(self.fetched, [])
+
+    def test_a_version_that_is_a_path(self):
+        self.rel["version"] = "..\\..\\x"
+        self.refused()
+
+
+class WhenToInstall(LastInstall):
+    """Only over nobody's head: not while the panel or the TV's picture is open, not a version that
+    was skipped, never an older one."""
+    test_installed = test_not_installed_is_said_once_and_not_repeated_by_itself = test_no_update_before = None
+
+    def ready(self, **conf):
+        u = self.make("1.0.0", **conf)
+        self.installed, self.open, self.live = [], False, False
+        u.state.panel_visible = lambda: self.open
+        u.state.screen = types.SimpleNamespace(running=lambda: self.live)
+        u.state.sv = types.SimpleNamespace(mirroring=False)
+        u.install = lambda: self.installed.append(u.ready[0])
+        u.ready = ("1.1.0", "setup.exe")
+        return u
+
+    def test_only_when_nobody_is_there(self):
+        u = self.ready()
+        for self.open, self.live, u.state.sv.mirroring in ((True, False, False), (False, True, False), (False, False, True)):
+            u._install_if_idle()
+            self.assertEqual(self.installed, [])
+        self.open = self.live = u.state.sv.mirroring = False
+        u._install_if_idle()
+        self.assertEqual(self.installed, ["1.1.0"])
+
+    def test_skipped_or_switched_off_meanwhile(self):
+        for conf in ({"upd_skip": "1.1.0"}, {"upd_auto": False}):
+            u = self.ready(**conf)
+            u._install_if_idle()
+            self.assertEqual(self.installed, [])
+
+    def test_a_skipped_version_is_not_downloaded_by_itself(self):
+        u = self.make("1.0.0")
+        u.rel = {"version": "1.1.0"}
+        u.skip()
+        u._checked({"version": "1.1.0"}, None, False)
+        self.assertEqual((self.loads, self.said), ([], []))
+        u._checked({"version": "1.2.0"}, None, False)
+        self.assertEqual(self.loads, ["1.2.0"])
+
+    def test_never_back_to_an_older_one(self):
+        u = self.make("1.10.0")
+        for v in ("1.9.0", "1.10.0"):
+            u._checked({"version": v}, None, False)
+        self.assertEqual((self.loads, u.rel), ([], None))
+
+
 class StartSetup(unittest.TestCase):
     """Windows refused a freshly downloaded setup once ("[WinError 14001] … side-by-side
     configuration is incorrect") and started it fine a minute later: a refusal is tried again."""
@@ -69,6 +197,119 @@ class StartSetup(unittest.TestCase):
         with self.assertRaises(OSError):
             U.start_setup(["setup.exe"], tries=4, popen=popen, sleep=lambda s: None)
         self.assertEqual(len(calls), 4)
+
+
+class PageGone(unittest.TestCase):
+    """The project's page on GitHub is not there any more: said once, in plain words."""
+    DAY = 86400
+
+    def make(self, **conf):
+        self.said, self.shown = [], []
+        F = types.SimpleNamespace(VERSION="1.0.0", tr=lambda s: s, save_conf=lambda c: None)
+        u = U.Updater(F, types.SimpleNamespace(conf=conf), self.said.append, lambda: None)
+        u.status.connect(self.shown.append)
+        return u
+
+    def later(self, u, t, manual=False):
+        with mock.patch.object(U.time, "time", lambda: t):
+            u._checked(None, U.GONE, manual)
+
+    def test_only_a_404_of_the_website_means_gone(self):
+        def answer(code, location=""):
+            r = mock.MagicMock(status=code, headers={"Location": location})
+            r.__enter__.return_value = r
+            return lambda url, follow=True, **kw: r if not follow else self.fail_api()
+        self.fail_api = mock.Mock(side_effect=OSError("HTTP Error 404: Not Found"))
+        with mock.patch.object(U, "_get", answer(404)), self.assertRaises(U.Gone):
+            U.latest()
+        for code, loc in ((500, ""), (429, ""), (302, "https://github.com/orfixe/flingport/releases")):
+            with mock.patch.object(U, "_get", answer(code, loc)), self.assertRaises(OSError) as e:
+                U.latest()
+            self.assertNotIsInstance(e.exception, U.Gone)
+        with mock.patch.object(U, "_get", answer(302, U.WEB + "/releases/tag/v1.2.3")):
+            self.assertEqual(U.latest()["version"], "1.2.3")
+
+    def test_said_once_after_three_days(self):
+        u, t = self.make(), 1_800_000_000
+        for day in (0, 1, 2):
+            self.later(u, t + day * self.DAY)
+        self.assertEqual(self.said, [])
+        for day in (3, 4, 90):
+            self.later(u, t + day * self.DAY)
+        self.assertEqual(self.said, [U.GONE])
+        self.assertEqual(u.conf["upd_checked"], t + 90 * self.DAY)       # once a day, not every 3 hours
+
+    def test_the_page_came_back(self):
+        u, t = self.make(), 1_800_000_000
+        self.later(u, t)
+        u._checked({"version": "1.0.0"}, None, False)
+        self.assertNotIn("upd_gone", u.conf)
+        self.later(u, t + 5 * self.DAY)
+        self.assertEqual(self.said, [])
+
+    def test_asked_by_hand_it_is_shown_there_and_not_repeated(self):
+        u, t = self.make(), 1_800_000_000
+        self.later(u, t, manual=True)
+        self.assertEqual((self.shown, self.said), (["gone"], []))
+        self.later(u, t + 9 * self.DAY)
+        self.assertEqual(self.said, [])
+
+
+class YtDlp(unittest.TestCase):
+    """When yt-dlp's own update runs, and its switch."""
+
+    def make(self, **conf):
+        self.runs, self.forgot = [], []
+        F = types.SimpleNamespace(VERSION="1.0.0", tr=lambda s: s, save_conf=lambda c: None)
+        call = types.SimpleNamespace(call=types.SimpleNamespace(emit=lambda f: f()))
+        u = U.Updater(F, types.SimpleNamespace(conf=conf, bridge=call), print, lambda: None)
+        thread = lambda target, **kw: types.SimpleNamespace(start=target)
+        for p in (mock.patch.object(YD, "possible", lambda: True), mock.patch.object(U.threading, "Thread", thread),
+                  mock.patch.object(YD, "forget", lambda: self.forgot.append(1)),
+                  mock.patch.object(YD, "update_in_helper", lambda now: self.runs.append(now) or self.answer)):
+            p.start()
+            self.addCleanup(p.stop)
+        self.answer = {"state": "same"}
+        return u
+
+    def test_once_a_day_and_by_hand(self):
+        u = self.make()
+        u.update_ytdlp()
+        u.update_ytdlp()
+        self.assertEqual(self.runs, [False])
+        u.update_ytdlp(now=True)
+        self.assertEqual(self.runs, [False, True])
+
+    def test_no_connection_is_tried_again_soon(self):
+        u = self.make()
+        self.answer = {"state": "offline"}
+        u.update_ytdlp()
+        u.update_ytdlp()
+        self.assertEqual(self.runs, [False, False])
+
+    def test_switched_off(self):
+        for conf in ({"ytdlp_auto": False}, {"upd_check": False}):
+            u = self.make(**conf)
+            u.update_ytdlp()
+            self.assertEqual(self.runs, [])
+        u = self.make(ytdlp_auto=False)
+        u.update_ytdlp(now=True)
+        self.assertEqual(self.runs, [])
+
+    def test_the_switch(self):
+        u = self.make()
+        u.set_ytdlp(False)
+        self.assertEqual((u.conf["ytdlp_auto"], self.forgot, self.runs), (False, [1], []))
+        u.set_ytdlp(True)
+        self.assertEqual(self.runs, [False])
+
+    def test_switched_off_while_it_downloads(self):
+        u = self.make()
+        u._ytdlp_busy = True
+        u.set_ytdlp(False)
+        self.assertEqual(self.forgot, [])
+        u._ytdlp_done({"state": "new", "version": "2026.12.20"})
+        self.assertEqual(self.forgot, [1])
 
 
 if __name__ == "__main__":

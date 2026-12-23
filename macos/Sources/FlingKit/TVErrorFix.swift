@@ -31,7 +31,7 @@ extension TVConnectionText {
     public static func isLinkError(_ message: String?) -> Bool {
         guard let message else { return false }
         return [unreachable, dropped, timeout, reconnecting, SamsungText.noAnswer, NetTVText.noAnswer]
-            .contains(message)
+            .contains(message) || TVSilence.allCases.contains { $0.text == message }
     }
 
     /// The fix for an error line, nil when there is nothing to press (a hint, a note).
@@ -46,11 +46,11 @@ extension TVConnectionText {
             return .pairAgain
         case dropped, reconnecting:
             return .reconnect
-        case unreachable, timeout, generic, SamsungText.noAnswer, SamsungText.denied,
-             NetTVText.noAnswer, NetTVText.denied, TVFindText.vpnBlocks:
+        case unreachable, timeout, generic, SamsungText.noMAC, SamsungText.noAnswer, SamsungText.denied,
+             NetTVText.noAnswer, NetTVText.remoteOffNote, NetTVText.denied, TVFindText.vpnBlocks:
             return .retry
         default:
-            return nil
+            return TVSilence.allCases.contains { $0.text == message } ? .retry : nil
         }
     }
 }

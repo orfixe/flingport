@@ -1,0 +1,369 @@
+{
+  "locale": {
+    "message": "ka"
+  },
+  "extName": {
+    "message": "FlingPort — ტრანსლირება TV-ზე"
+  },
+  "extDesc": {
+    "message": "ჩანართს უშვებს Chromecast / Google TV-ზე და მართავს TV-ს. საჭიროა აპი FlingPort (Windows, macOS, Linux)."
+  },
+  "cmdCastTab": {
+    "message": "ამ ჩანართის ტრანსლირება TV-ზე"
+  },
+  "menuCastLink": {
+    "message": "ამ ბმულის ტრანსლირება"
+  },
+  "menuCastMedia": {
+    "message": "ამ ვიდეოს ტრანსლირება"
+  },
+  "menuCastPage": {
+    "message": "ამ გვერდის ტრანსლირება"
+  },
+  "notWebPage": {
+    "message": "ეს ვებგვერდი არაა"
+  },
+  "offlineTitle": {
+    "message": "აპი FlingPort გაშვებული არაა"
+  },
+  "offlineBody": {
+    "message": "ეს გაფართოება მუშაობს აპთან FlingPort. გაუშვით FlingPort ამ კომპიუტერზე და ის თავად დაუკავშირდება."
+  },
+  "offlineGuide": {
+    "message": "როგორ დავაყენოთ FlingPort →"
+  },
+  "retry": {
+    "message": "ხელახლა ცდა"
+  },
+  "back30": {
+    "message": "30 წმ უკან"
+  },
+  "fwd30": {
+    "message": "30 წმ წინ"
+  },
+  "playPause": {
+    "message": "დაკვრა / პაუზა (ჰარი)"
+  },
+  "stop": {
+    "message": "ტრანსლირების შეწყვეტა"
+  },
+  "playing": {
+    "message": "უკრავს"
+  },
+  "castTab": {
+    "message": "ამ ჩანართის ტრანსლირება"
+  },
+  "castTabInstead": {
+    "message": "ამის ტრანსლირება სანაცვლოდ"
+  },
+  "casting": {
+    "message": "ტრანსლირება…"
+  },
+  "resumeAt": {
+    "message": "TV-ზე გაგრძელება დროიდან $1"
+  },
+  "openVideoPage": {
+    "message": "გახსენით ვებგვერდი ამ ბრაუზერში და სცადეთ ხელახლა."
+  },
+  "needCatt": {
+    "message": "FlingPort-ს სჭირდება catt — გახსენით FlingPort-ის პანელი."
+  },
+  "pairHint": {
+    "message": "ჯერ დააწყვილეთ TV FlingPort-ში."
+  },
+  "openPanel": {
+    "message": "FlingPort-ის პანელის გახსნა"
+  },
+  "settings": {
+    "message": "პარამეტრები"
+  },
+  "searching": {
+    "message": "მოწყობილობების ძიება…"
+  },
+  "noDevice": {
+    "message": "მოწყობილობა არ არის"
+  },
+  "rescan": {
+    "message": "ხელახლა ძიება"
+  },
+  "optionsTitle": {
+    "message": "FlingPort-ის გაფართოების პარამეტრები"
+  },
+  "optShareTabs": {
+    "message": "FlingPort-მა დაინახოს, რომელი ჩანართია ღია"
+  },
+  "optShareTabsHint": {
+    "message": "მაშინ პანელის „ამ ჩანართის ტრანსლირება“ და საერთო მალსახმობი ამ ბრაუზერთან იმუშავებს. მისამართი გადაეცემა მხოლოდ აპს FlingPort ამ კომპიუტერზე (127.0.0.1) და არასდროს ინტერნეტს. პირადი ფანჯრების ჩანართები არასდროს გადაიცემა."
+  },
+  "optPause": {
+    "message": "ტრანსლირების შემდეგ ვიდეოს აქ დაპაუზება"
+  },
+  "optPauseHint": {
+    "message": "რომ ხმა ორჯერ არ ისმოდეს."
+  },
+  "optPort": {
+    "message": "FlingPort-ის აპის პორტი"
+  },
+  "optPortHint": {
+    "message": "დატოვეთ 47613: თუ ეს პორტი სხვა პროგრამას უკავია, FlingPort აიღებს შემდეგ თავისუფალს და გაფართოება იპოვის მას. სხვა რიცხვი მხოლოდ მაშინ, თუ fling.json-ში მითითებულია bridge_port."
+  },
+  "optConnected": {
+    "message": "დაკავშირებულია: FlingPort $1 ($2) · TV: $3"
+  },
+  "credit": {
+    "message": "FlingPort არის Fling-ის პორტი (Damion Rashford, Tatiana)."
+  },
+  "optNotify": {
+    "message": "შეტყობინება ვიდეოს შეცვლისას"
+  },
+  "optNotifyHint": {
+    "message": "შეტყობინება აპისგან FlingPort ახალი სათაურით. იგივე გადამრთველია, რაც „შეტყობინება ვიდეოს შეცვლისას“ FlingPort-ის პანელში."
+  },
+  "cmdCastNow": {
+    "message": "ამ ჩანართის ტრანსლირება მიმდინარე მომენტიდან"
+  },
+  "cmdPlayPause": {
+    "message": "დაკვრა / პაუზა TV-ზე"
+  },
+  "cmdSeekBack": {
+    "message": "30 წმ უკან"
+  },
+  "cmdSeekForward": {
+    "message": "30 წმ წინ"
+  },
+  "cmdVolUp": {
+    "message": "TV-ის ხმის აწევა"
+  },
+  "cmdVolDown": {
+    "message": "TV-ის ხმის დაწევა"
+  },
+  "menuCastAudio": {
+    "message": "ამ აუდიოს ტრანსლირება"
+  },
+  "menuCastFromHere": {
+    "message": "ტრანსლირება ამ მომენტიდან"
+  },
+  "menuTypeOnTv": {
+    "message": "„%s“ — აკრეფა TV-ზე"
+  },
+  "seekHint": {
+    "message": "დააწკაპუნეთ ამ ადგილზე გადასასვლელად"
+  },
+  "prevVideo": {
+    "message": "წინა ვიდეო (P)"
+  },
+  "nextVideo": {
+    "message": "შემდეგი ვიდეო (N)"
+  },
+  "castFromStart": {
+    "message": "ტრანსლირება თავიდან"
+  },
+  "castFrom": {
+    "message": "ამ ჩანართის ტრანსლირება $1-დან"
+  },
+  "recent": {
+    "message": "ბოლოდროინდელი"
+  },
+  "clear": {
+    "message": "გასუფთავება"
+  },
+  "optCasting": {
+    "message": "ტრანსლირება"
+  },
+  "optPrivacy": {
+    "message": "კონფიდენციალურობა"
+  },
+  "optShortcuts": {
+    "message": "კლავიატურის მალსახმობები"
+  },
+  "optConnection": {
+    "message": "კავშირი"
+  },
+  "optEditShortcuts": {
+    "message": "მალსახმობების შეცვლა…"
+  },
+  "optNoShortcut": {
+    "message": "არ არის დაყენებული"
+  },
+  "optShortcutsFirefox": {
+    "message": "გახსენით about:addons, დააწკაპუნეთ კბილანას და აირჩიეთ „გაფართოებების ღილაკებით მართვა“."
+  },
+  "optShortcutsManual": {
+    "message": "გახსენით ბრაუზერის გაფართოებების გვერდი და იპოვეთ „კლავიატურის მალსახმობები“."
+  },
+  "optCheck": {
+    "message": "შენახვა და შემოწმება"
+  },
+  "optPortBad": {
+    "message": "შეიყვანეთ რიცხვი 1024-დან 65535-მდე."
+  },
+  "optRecent": {
+    "message": "ბოლო ტრანსლირებების დამახსოვრება"
+  },
+  "optRecentHint": {
+    "message": "ისინი ჩანს ბრაუზერში FlingPort-ის ღილაკის ქვეშ, იმასთან ერთად, რაც თავად FlingPort-მა გაუშვა ამ კომპიუტერიდან. თუ გამორთულია, ამ ბრაუზერიდან გაშვებული არ დაიმახსოვრება. პირადი ფანჯრებიდან არაფერი ინახება. „ახლა გასუფთავება“ ასუფთავებს FlingPort-ის სიასაც."
+  },
+  "clearRecent": {
+    "message": "ახლა გასუფთავება"
+  },
+  "clearSure": {
+    "message": "გასასუფთავებლად კვლავ დააჭირეთ"
+  },
+  "cleared": {
+    "message": "გასუფთავდა"
+  },
+  "optExtId": {
+    "message": "გაფართოების ID (bridge_extension_ids-ისთვის fling.json-ში):"
+  },
+  "ytTo": {
+    "message": "მოწყობილობა:"
+  },
+  "ytCast": {
+    "message": "TV-ზე ტრანსლირება"
+  },
+  "ytLater": {
+    "message": "ახლა არა"
+  },
+  "ytNever": {
+    "message": "აღარ მკითხო"
+  },
+  "ytOffer": {
+    "message": "YouTube-ის ვიდეოების TV-ზე ტრანსლირების შეთავაზება"
+  },
+  "ytOfferOn": {
+    "message": "ჩართვა"
+  },
+  "optAskYoutube": {
+    "message": "YouTube-ის ვიდეოების TV-ზე ტრანსლირების შეთავაზება"
+  },
+  "optAskYoutubeHint": {
+    "message": "YouTube-ის ვიდეოს გვერდებზე ჩნდება პატარა ბარათი „გავუშვათ TV-ზე?“ მოწყობილობის არჩევით. საჭიროა წვდომა youtube.com-ზე — ბრაუზერი ერთხელ იკითხავს; გვერდების მისამართები გადაეცემა მხოლოდ FlingPort-ს ამ კომპიუტერზე."
+  },
+  "pickTv": {
+    "message": "TV არჩეული არაა — აირჩიეთ ზემოთ."
+  },
+  "embeddedVideo": {
+    "message": "ვიდეო $HOST$-დან ამ გვერდზე",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "noTvHint": {
+    "message": "TV ჯერ ვერ მოიძებნა — შეამოწმეთ, რომ ჩართულია და იმავე ქსელშია, შემდეგ დააჭირეთ „ხელახლა ძიება“."
+  },
+  "volumeAria": {
+    "message": "ხმა"
+  },
+  "deviceAria": {
+    "message": "ტელევიზორი"
+  },
+  "queueAdd": {
+    "message": "რიგში დამატება"
+  },
+  "queue": {
+    "message": "რიგი"
+  },
+  "queuePlay": {
+    "message": "რიგის დაკვრა"
+  },
+  "queueNow": {
+    "message": "ახლა"
+  },
+  "queueMore": {
+    "message": "…და კიდევ $1"
+  },
+  "queueUp": {
+    "message": "ზემოთ"
+  },
+  "queueDown": {
+    "message": "ქვემოთ"
+  },
+  "queueRemove": {
+    "message": "რიგიდან ამოშლა"
+  },
+  "queueItemPlay": {
+    "message": "ახლავე დაკვრა"
+  },
+  "menuQueuePage": {
+    "message": "ამ გვერდის რიგში დამატება"
+  },
+  "menuQueueLink": {
+    "message": "ამ ბმულის რიგში დამატება"
+  },
+  "menuQueueMedia": {
+    "message": "ამ ვიდეოს ან აუდიოს რიგში დამატება"
+  },
+  "videosHere": {
+    "message": "ვიდეოები ამ გვერდზე"
+  },
+  "videoNo": {
+    "message": "ვიდეო $1"
+  },
+  "fileOnPc": {
+    "message": "ფაილი ამ კომპიუტერზე"
+  },
+  "busyTitle": {
+    "message": "FlingPort არ პასუხობს"
+  },
+  "busyBody": {
+    "message": "ის გაშვებულია ამ კომპიუტერზე, მაგრამ დაკავებულია. ცოტა მოიცადეთ. თუ არ გაივლის, გადატვირთეთ FlingPort."
+  },
+  "tvSilent": {
+    "message": "„$NAME$“ არ პასუხობს.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "tvSilentShort": {
+    "message": "არ პასუხობს"
+  },
+  "why_no_network": {
+    "message": "ეს კომპიუტერი სახლის ქსელში არაა. ჩართეთ Wi-Fi ან შეაერთეთ კაბელი."
+  },
+  "why_other_network": {
+    "message": "როგორც ჩანს, ტელევიზორი სხვა ქსელშია. დააკავშირეთ კომპიუტერი და ტელევიზორი ერთსა და იმავე როუტერთან."
+  },
+  "why_vpn": {
+    "message": "სახლის ქსელს VPN იკავებს. დაუშვით მასში ლოკალურ ქსელზე წვდომა ან გამორთეთ იგი."
+  },
+  "why_vpn_or_off": {
+    "message": "ტელევიზორი გამორთულია ან მას VPN უშლის ხელს. შეამოწმეთ ტელევიზორი, შემდეგ VPN-ში დაუშვით ლოკალურ ქსელზე წვდომა."
+  },
+  "why_off": {
+    "message": "კომპიუტერის ქსელი წესრიგშია. სავარაუდოდ, ტელევიზორი გამორთულია ან კავშირი დაკარგა."
+  },
+  "needNewApp": {
+    "message": "ეს FlingPort გაფართოებაზე ძველია. განაახლეთ FlingPort, რომ გქონდეთ რიგი და ბოლოების საერთო სია."
+  },
+  "needNewExt": {
+    "message": "გაფართოება FlingPort-ზე ძველია. გადატვირთეთ იგი; თუ ეს სტრიქონი დარჩება, განაახლეთ ბრაუზერში."
+  },
+  "restartExt": {
+    "message": "გადატვირთვა"
+  },
+  "errQueueFull": {
+    "message": "რიგი სავსეა."
+  },
+  "errGone": {
+    "message": "სია ახლახან შეიცვალა. სცადეთ ხელახლა."
+  },
+  "errNoQueue": {
+    "message": "ეს ტელევიზორი რიგს ვერ უკრავს."
+  },
+  "errNotAllowed": {
+    "message": "FlingPort კომპიუტერის ეკრანზე კითხულობს, დაუშვას თუ არა ეს გაფართოება. იქ დააჭირეთ „დაშვება“."
+  },
+  "notAllowedTitle": {
+    "message": "დაუშვით ეს გაფართოება"
+  },
+  "noTv": {
+    "message": "TV არჩეული არაა"
+  },
+  "ytAsk": {
+    "message": "გავუშვათ TV-ზე?"
+  }
+}

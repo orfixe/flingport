@@ -315,7 +315,8 @@ class Module {
 			return;
 		}
 
-		const translationFile = translations[language];
+		// FlingPort's codes are short; modules call the same languages pt-br and zh-cn
+		const translationFile = translations[language] || translations[{ pt: "pt-br", zh: "zh-cn" }[language]];
 		const translationsFallbackFile = translations[fallbackLanguage];
 
 		if (!translationFile) {

@@ -1,0 +1,369 @@
+{
+  "locale": {
+    "message": "ar"
+  },
+  "extName": {
+    "message": "FlingPort — الإرسال إلى التلفاز"
+  },
+  "extDesc": {
+    "message": "يرسل علامة التبويب إلى Chromecast / Google TV ويتحكم في التلفاز. يحتاج إلى تطبيق FlingPort (Windows وmacOS وLinux)."
+  },
+  "cmdCastTab": {
+    "message": "إرسال علامة التبويب هذه إلى التلفاز"
+  },
+  "menuCastLink": {
+    "message": "إرسال هذا الرابط"
+  },
+  "menuCastMedia": {
+    "message": "إرسال هذا الفيديو"
+  },
+  "menuCastPage": {
+    "message": "إرسال هذه الصفحة"
+  },
+  "notWebPage": {
+    "message": "ليست صفحة ويب"
+  },
+  "offlineTitle": {
+    "message": "تطبيق FlingPort لا يعمل"
+  },
+  "offlineBody": {
+    "message": "تعمل هذه الإضافة مع تطبيق FlingPort. شغّل FlingPort على هذا الكمبيوتر وستتصل من تلقاء نفسها."
+  },
+  "offlineGuide": {
+    "message": "كيفية تثبيت FlingPort ←"
+  },
+  "retry": {
+    "message": "أعد المحاولة"
+  },
+  "back30": {
+    "message": "رجوع 30 ث"
+  },
+  "fwd30": {
+    "message": "تقديم 30 ث"
+  },
+  "playPause": {
+    "message": "تشغيل / إيقاف مؤقت (المسافة)"
+  },
+  "stop": {
+    "message": "إيقاف الإرسال"
+  },
+  "playing": {
+    "message": "قيد التشغيل"
+  },
+  "castTab": {
+    "message": "إرسال علامة التبويب هذه"
+  },
+  "castTabInstead": {
+    "message": "إرسال هذه بدلًا من الحالي"
+  },
+  "casting": {
+    "message": "جارٍ الإرسال…"
+  },
+  "resumeAt": {
+    "message": "استئناف على التلفاز عند $1"
+  },
+  "openVideoPage": {
+    "message": "افتح صفحة ويب في هذا المتصفح ثم أعد المحاولة."
+  },
+  "needCatt": {
+    "message": "يحتاج FlingPort إلى catt — افتح لوحة FlingPort."
+  },
+  "pairHint": {
+    "message": "اقرن التلفاز في FlingPort أولًا."
+  },
+  "openPanel": {
+    "message": "فتح لوحة FlingPort"
+  },
+  "settings": {
+    "message": "الإعدادات"
+  },
+  "searching": {
+    "message": "جارٍ البحث عن الأجهزة…"
+  },
+  "noDevice": {
+    "message": "لم يُعثر على جهاز"
+  },
+  "rescan": {
+    "message": "البحث مجددًا"
+  },
+  "optionsTitle": {
+    "message": "إعدادات إضافة FlingPort"
+  },
+  "optShareTabs": {
+    "message": "السماح لـ FlingPort برؤية علامة التبويب المفتوحة"
+  },
+  "optShareTabsHint": {
+    "message": "عندها يعمل «إرسال علامة التبويب هذه» في اللوحة والاختصار العام مع هذا المتصفح. يصل العنوان إلى تطبيق FlingPort على هذا الكمبيوتر فقط (127.0.0.1)، ولا يذهب إلى الإنترنت أبدًا. لا تُشارَك علامات تبويب النوافذ الخاصة أبدًا."
+  },
+  "optPause": {
+    "message": "إيقاف الفيديو هنا مؤقتًا بعد الإرسال"
+  },
+  "optPauseHint": {
+    "message": "حتى لا يُسمع الصوت مرتين."
+  },
+  "optPort": {
+    "message": "منفذ تطبيق FlingPort"
+  },
+  "optPortHint": {
+    "message": "اتركه 47613: إذا كان برنامج آخر يستخدم هذا المنفذ، يأخذ FlingPort المنفذ الحر التالي وتجده الإضافة. استخدم رقمًا آخر فقط إذا كان bridge_port محددًا في fling.json."
+  },
+  "optConnected": {
+    "message": "متصل بـ FlingPort $1 ($2) · التلفاز: $3"
+  },
+  "credit": {
+    "message": "FlingPort نسخة منقولة من Fling (Damion Rashford, Tatiana)."
+  },
+  "optNotify": {
+    "message": "أبلِغ عند تغيّر الفيديو"
+  },
+  "optNotifyHint": {
+    "message": "إشعار من تطبيق FlingPort بالعنوان الجديد. هو المفتاح نفسه «أبلِغ عند تغيّر الفيديو» في لوحة FlingPort."
+  },
+  "cmdCastNow": {
+    "message": "إرسال علامة التبويب هذه من اللحظة الحالية"
+  },
+  "cmdPlayPause": {
+    "message": "تشغيل / إيقاف مؤقت على التلفاز"
+  },
+  "cmdSeekBack": {
+    "message": "رجوع 30 ث"
+  },
+  "cmdSeekForward": {
+    "message": "تقديم 30 ث"
+  },
+  "cmdVolUp": {
+    "message": "رفع صوت التلفاز"
+  },
+  "cmdVolDown": {
+    "message": "خفض صوت التلفاز"
+  },
+  "menuCastAudio": {
+    "message": "إرسال هذا الصوت"
+  },
+  "menuCastFromHere": {
+    "message": "الإرسال من هذه اللحظة"
+  },
+  "menuTypeOnTv": {
+    "message": "كتابة «%s» على التلفاز"
+  },
+  "seekHint": {
+    "message": "انقر للانتقال إلى هذه النقطة"
+  },
+  "prevVideo": {
+    "message": "الفيديو السابق (P)"
+  },
+  "nextVideo": {
+    "message": "الفيديو التالي (N)"
+  },
+  "castFromStart": {
+    "message": "الإرسال من البداية"
+  },
+  "castFrom": {
+    "message": "إرسال علامة التبويب هذه من $1"
+  },
+  "recent": {
+    "message": "الأخيرة"
+  },
+  "clear": {
+    "message": "مسح"
+  },
+  "optCasting": {
+    "message": "الإرسال"
+  },
+  "optPrivacy": {
+    "message": "الخصوصية"
+  },
+  "optShortcuts": {
+    "message": "اختصارات لوحة المفاتيح"
+  },
+  "optConnection": {
+    "message": "الاتصال"
+  },
+  "optEditShortcuts": {
+    "message": "تغيير الاختصارات…"
+  },
+  "optNoShortcut": {
+    "message": "غير معيّن"
+  },
+  "optShortcutsFirefox": {
+    "message": "افتح about:addons، وانقر على الترس، واختر «أدِر اختصارات الامتدادات»."
+  },
+  "optShortcutsManual": {
+    "message": "افتح صفحة الإضافات في متصفحك وابحث عن «اختصارات لوحة المفاتيح»."
+  },
+  "optCheck": {
+    "message": "حفظ وتحقق"
+  },
+  "optPortBad": {
+    "message": "أدخل رقمًا من 1024 إلى 65535."
+  },
+  "optRecent": {
+    "message": "تذكّر ما أُرسل مؤخرًا"
+  },
+  "optRecentHint": {
+    "message": "يظهر تحت زر FlingPort في المتصفح، مع ما أرسله FlingPort نفسه من هذا الكمبيوتر. عند الإيقاف، لا يُحفظ ما يُرسل من هذا المتصفح. لا يُحفظ شيء من النوافذ الخاصة. «مسح الآن» يُفرغ قائمة FlingPort أيضًا."
+  },
+  "clearRecent": {
+    "message": "مسح الآن"
+  },
+  "clearSure": {
+    "message": "اضغط مرة أخرى للمسح"
+  },
+  "cleared": {
+    "message": "تم المسح"
+  },
+  "optExtId": {
+    "message": "معرّف الإضافة (لـ bridge_extension_ids في fling.json):"
+  },
+  "ytTo": {
+    "message": "إلى:"
+  },
+  "ytCast": {
+    "message": "إرسال إلى التلفاز"
+  },
+  "ytLater": {
+    "message": "ليس الآن"
+  },
+  "ytNever": {
+    "message": "عدم السؤال مجددًا"
+  },
+  "ytOffer": {
+    "message": "عرض إرسال فيديوهات YouTube إلى التلفاز"
+  },
+  "ytOfferOn": {
+    "message": "تفعيل"
+  },
+  "optAskYoutube": {
+    "message": "عرض إرسال فيديوهات YouTube إلى التلفاز"
+  },
+  "optAskYoutubeHint": {
+    "message": "تظهر بطاقة صغيرة «هل تريد الإرسال إلى التلفاز؟» في صفحات فيديو YouTube مع اختيار الجهاز. يلزم الوصول إلى youtube.com — يسأل المتصفح مرة واحدة؛ ولا تصل عناوين الصفحات إلا إلى FlingPort على هذا الكمبيوتر."
+  },
+  "pickTv": {
+    "message": "لم يُحدد تلفاز — اختر واحدًا من الأعلى."
+  },
+  "embeddedVideo": {
+    "message": "فيديو من $HOST$ في هذه الصفحة",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "noTvHint": {
+    "message": "لم يُعثر على تلفاز بعد — تأكد من أنه يعمل وعلى الشبكة نفسها، ثم اضغط «البحث مجددًا»."
+  },
+  "volumeAria": {
+    "message": "مستوى الصوت"
+  },
+  "deviceAria": {
+    "message": "التلفاز"
+  },
+  "queueAdd": {
+    "message": "إضافة إلى الطابور"
+  },
+  "queue": {
+    "message": "الطابور"
+  },
+  "queuePlay": {
+    "message": "تشغيل الطابور"
+  },
+  "queueNow": {
+    "message": "الآن"
+  },
+  "queueMore": {
+    "message": "…و$1 أخرى"
+  },
+  "queueUp": {
+    "message": "نقل لأعلى"
+  },
+  "queueDown": {
+    "message": "نقل لأسفل"
+  },
+  "queueRemove": {
+    "message": "إزالة من الطابور"
+  },
+  "queueItemPlay": {
+    "message": "تشغيل الآن"
+  },
+  "menuQueuePage": {
+    "message": "إضافة هذه الصفحة إلى الطابور"
+  },
+  "menuQueueLink": {
+    "message": "إضافة هذا الرابط إلى الطابور"
+  },
+  "menuQueueMedia": {
+    "message": "إضافة هذا الفيديو أو الصوت إلى الطابور"
+  },
+  "videosHere": {
+    "message": "الفيديوهات في هذه الصفحة"
+  },
+  "videoNo": {
+    "message": "فيديو $1"
+  },
+  "fileOnPc": {
+    "message": "ملف على هذا الكمبيوتر"
+  },
+  "busyTitle": {
+    "message": "FlingPort لا يستجيب"
+  },
+  "busyBody": {
+    "message": "إنه يعمل على هذا الكمبيوتر لكنه مشغول. انتظر لحظة. إذا استمر ذلك، فأعد تشغيل FlingPort."
+  },
+  "tvSilent": {
+    "message": "«$NAME$» لا يستجيب.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "tvSilentShort": {
+    "message": "لا يستجيب"
+  },
+  "why_no_network": {
+    "message": "هذا الكمبيوتر ليس على الشبكة المنزلية. شغّل Wi-Fi أو وصّل الكابل."
+  },
+  "why_other_network": {
+    "message": "يبدو أن التلفاز على شبكة أخرى. وصّل الكمبيوتر والتلفاز بالراوتر نفسه."
+  },
+  "why_vpn": {
+    "message": "يستولي VPN على الشبكة المنزلية. اسمح فيه بالوصول إلى الشبكة المحلية أو أوقفه."
+  },
+  "why_vpn_or_off": {
+    "message": "التلفاز مطفأ أو يحجبه VPN. تحقق من التلفاز، ثم اسمح في VPN بالوصول إلى الشبكة المحلية."
+  },
+  "why_off": {
+    "message": "شبكة الكمبيوتر سليمة. على الأرجح التلفاز مطفأ أو انقطع عن الشبكة."
+  },
+  "needNewApp": {
+    "message": "إصدار FlingPort هذا أقدم من الإضافة. حدّث FlingPort للحصول على الطابور والقائمة المشتركة للأخيرة."
+  },
+  "needNewExt": {
+    "message": "الإضافة أقدم من FlingPort. أعد تشغيلها؛ وإذا بقي هذا السطر، فحدّثها في المتصفح."
+  },
+  "restartExt": {
+    "message": "إعادة التشغيل"
+  },
+  "errQueueFull": {
+    "message": "الطابور ممتلئ."
+  },
+  "errGone": {
+    "message": "تغيّرت القائمة للتو. أعد المحاولة."
+  },
+  "errNoQueue": {
+    "message": "لا يستطيع هذا التلفاز تشغيل طابور."
+  },
+  "errNotAllowed": {
+    "message": "يسأل FlingPort على شاشة الكمبيوتر عمّا إذا كنت تسمح لهذه الإضافة. اضغط هناك «سماح»."
+  },
+  "notAllowedTitle": {
+    "message": "اسمح لهذه الإضافة"
+  },
+  "noTv": {
+    "message": "لم يُحدد تلفاز"
+  },
+  "ytAsk": {
+    "message": "هل تريد الإرسال إلى التلفاز؟"
+  }
+}

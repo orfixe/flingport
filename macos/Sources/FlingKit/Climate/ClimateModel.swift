@@ -10,6 +10,7 @@ public struct ClimateError: Error, Equatable, Sendable, CustomStringConvertible 
     public enum Code: String, Sendable, CaseIterable {
         case address, insecure, unreachable, tls, redirect
         case notHA = "not_ha"
+        case starting            // Home Assistant is there, but not up yet, or broken (5xx)
         case auth, blocked, busy, missing, unavailable, refused, invalid, locked
         case shortcut            // no shortcut of that name
         case output              // the shortcut ran and gave no temperature
@@ -23,8 +24,10 @@ public struct ClimateError: Error, Equatable, Sendable, CustomStringConvertible 
 
 /// One thermostat or sensor, as flingport.climate gives it.
 public struct ClimateSource: Equatable, Sendable {
+    public enum Kind: String, Sendable { case thermostat, sensor }
     public var id: String
     public var name: String
+    public var kind: Kind
     public var current: Double?
     public var target: Double?
     public var low: Double?
@@ -40,8 +43,9 @@ public struct ClimateSource: Equatable, Sendable {
     public var readAt: Int64?            // ms since 1970
     public var error: ClimateError.Code?
 
-    public init(id: String, name: String, error: ClimateError.Code? = nil) {
+    public init(id: String, name: String, kind: Kind = .thermostat, error: ClimateError.Code? = nil) {
         self.id = id
+        self.kind = kind
         self.name = name
         self.error = error
     }
@@ -49,7 +53,7 @@ public struct ClimateSource: Equatable, Sendable {
     /// For JSONSerialization: every key is there, null when unknown.
     public var json: [String: Any] {
         func v(_ x: Any?) -> Any { x ?? NSNull() }
-        var d: [String: Any] = ["id": id, "name": name, "unit": unit, "modes": modes, "canSet": canSet]
+        var d: [String: Any] = ["id": id, "name": name, "kind": kind.rawValue, "unit": unit, "modes": modes, "canSet": canSet]
         d["current"] = v(current)
         d["target"] = v(target)
         d["low"] = v(low)
@@ -186,6 +190,22 @@ public enum ClimateProto {
         return "\(scheme)://\(shown)\(port)"
     }
 
+    /// Where a Home Assistant may be for what was typed. Without a port: at home on its usual one first, then as typed;
+    /// over https (a proxy, an address on the internet) as typed first.
+    public static func places(_ typed: String, usual: Int = 8123) throws -> [String] {
+        let clean = try cleanURL(typed)
+        guard var u = URLComponents(string: clean), u.port == nil, !hasPort(typed) else { return [clean] }
+        u.port = usual
+        guard let other = u.string else { return [clean] }
+        return u.scheme == "https" ? [clean, other] : [other, clean]
+    }
+
+    /// ":80" typed by hand is meant, though URLs drop it.
+    private static func hasPort(_ typed: String) -> Bool {
+        let text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        return URLComponents(string: text.contains("://") ? text : "http://" + text)?.port != nil
+    }
+
     public static func cleanToken(_ typed: String) throws -> String {
         let t = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         guard matches(t, "[A-Za-z0-9._~+/=-]{8,4096}") else { throw ClimateError(.auth) }
@@ -196,7 +216,8 @@ public enum ClimateProto {
 
     static func rounded(_ v: Double, _ digits: Int) -> Double {
         let p = pow(10.0, Double(digits))
-        return (v * p).rounded() / p
+        let r = (v * p).rounded() / p
+        return r.isFinite ? r : v          // 1e308: an infinity isn't JSON, and every card would lose its answer
     }
 
     /// A finite number (Home Assistant sends sensor values as text), else nil.
@@ -215,8 +236,8 @@ public enum ClimateProto {
     static func unitOf(_ v: Any?) -> String? {
         guard let s = v as? String else { return nil }
         switch s {
-        case "°C", "C": return "C"
-        case "°F", "F": return "F"
+        case "°C", "C", "\u{2103}": return "C"
+        case "°F", "F", "\u{2109}": return "F"
         default: return nil
         }
     }

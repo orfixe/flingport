@@ -337,6 +337,10 @@ class PanelTest(Base):
             p.close_view()
             QTest.qWait(wait)
             self.assertFalse(p._view_box.isVisible())
+            for _ in range(20):                              # X11: the window manager's word on the size comes later
+                if p.width() == p._fit(p.screen().availableGeometry()).width():
+                    break
+                QTest.qWait(50)
             self.assertEqual(p.width(), p._fit(p.screen().availableGeometry()).width())
             p.hide()
 

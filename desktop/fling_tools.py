@@ -36,6 +36,7 @@ from dataclasses import dataclass, field
 from typing import Callable
 from urllib.parse import urljoin, urlparse
 
+import fling_conf as CF
 import fling_platform as P
 
 # ---------------------------------------------------------------- places
@@ -87,7 +88,6 @@ class Release:
     abi: str = ""                 # Android APKs: the processor it is built for ("" = all)
     signers: list = field(default_factory=list)   # APKs: signer certificate SHA-256s the index lists
     trust: str = "checksum"       # "signer": no checksum is published — only a pinned signing key checks it
-    date: str = ""                # "signer" sources: the file's date on the publisher's site
 
 
 @dataclass
@@ -181,7 +181,7 @@ def _open(url: str, timeout: float = 30, headers: dict | None = None):
             raise ToolError("GitHub временно ограничил число запросов — попробуйте через час") from e
         raise ToolError(f"сервер ответил кодом {e.code}") from e
     except urllib.error.URLError as e:
-        raise ToolError("нет связи с сервером загрузки") from e
+        raise ToolError(NO_NET) from e
 
 
 def _get_bytes(url: str, timeout: float = 30, limit: int = 8 << 20) -> bytes:
@@ -309,6 +309,15 @@ def _save(d: dict) -> None:
 
 def _update(fn) -> dict:
     with _STORE_LOCK:
+        try:
+            CF.read_held(STORE, 1.0)        # held by another program: _load() would say "nothing chosen"
+        except FileNotFoundError:
+            pass
+        except OSError as e:                # … and saving that would forget every choice
+            print("tools.json is held, not changed:", type(e).__name__, flush=True)
+            d = {}
+            fn(d)
+            return d
         d = _load()
         fn(d)
         _save(d)
@@ -460,7 +469,7 @@ def latest(key: str, fresh: bool = False) -> Release | None:
     if not tool.latest:
         return None
     cached = _load().get("latest", {}).get(key)
-    if not fresh and isinstance(cached, dict) and time.time() - cached.get("t", 0) < LATEST_TTL:
+    if not fresh and isinstance(cached, dict) and 0 <= time.time() - cached.get("t", 0) < LATEST_TTL:
         try:
             return Release(**cached["rel"])
         except Exception:
@@ -543,6 +552,34 @@ def run_now(key: str, action: str = "install") -> Copy:
         raise ToolError(j.message or "не вышло")
     path = resolve(key) or TOOLS[key].own_exe()
     return Copy(path, "fling", j.version, owned=True)
+
+
+NO_NET = "нет связи с сервером загрузки"
+ADB_FETCHING = "Скачиваю ADB с сайта Google. Это нужно один раз…"
+ADB_OFFLINE = ("Для этого нужен ADB, а интернета сейчас нет. Подключитесь и повторите: "
+               "FlingPort скачает ADB с сайта Google.")
+
+
+def need_adb(said: Callable[[str], None] | None = None) -> str | None:
+    """adb for something just asked for: fetched from Google when this computer has none (a setup may
+    come without it: docs/packaging-licenses.md). None: it is here, else why not (Russian).
+    said(text): told once, before a download. Blocking: a background thread."""
+    if P.adb_available():
+        return None
+    if said:
+        said(ADB_FETCHING)
+    try:
+        run_now("adb")
+    except ToolError as e:
+        return ADB_OFFLINE if str(e) == NO_NET else str(e)
+    return None if P.adb_available() else "не вышло"
+
+
+def adb_after_update(used: bool) -> None:
+    """The setup before this one brought adb and this one didn't: whoever uses ADB gets it back without
+    a click. Quiet: without internet the first use asks again."""
+    if used and P.IS_WIN and P.FROZEN and not P.adb_available():
+        threading.Thread(target=need_adb, daemon=True, name="toolkit-adb").start()
 
 
 def _work(j: Job, copy: Copy | None, worker: Callable[[Job], str] | None = None):
@@ -700,7 +737,7 @@ def _unpack(archive: str, out: str, j: Job) -> None:
         with tarfile.open(archive, tar_mode) as t:
             members = t.getmembers()
             files = [m for m in members if m.isfile()]
-            n = 0
+            n, links = 0, []
             _step(j, "unpack", 0, len(files))
             for m in members:
                 d = dest_of(m.name)
@@ -709,7 +746,9 @@ def _unpack(archive: str, out: str, j: Job) -> None:
                 if m.isdir():
                     os.makedirs(d, exist_ok=True)
                     continue
-                if not m.isfile():                # links, devices: never
+                if m.issym() and not P.IS_WIN:
+                    links.append((d, m.linkname))
+                if not m.isfile():                # devices and the like: never
                     continue
                 os.makedirs(os.path.dirname(d), exist_ok=True)
                 with t.extractfile(m) as src, open(d, "wb") as dst:
@@ -718,6 +757,7 @@ def _unpack(archive: str, out: str, j: Job) -> None:
                     os.chmod(d, (m.mode & 0o755) | 0o600)
                 n += 1
                 _step(j, "unpack", n, len(files))
+            _link_names(out, links)
     else:
         import zipfile
         with zipfile.ZipFile(archive) as z:
@@ -750,6 +790,28 @@ def _work_dir(tool: Tool) -> str:
     return d
 
 
+NOEXEC = "папка FlingPort на диске, с которого программы не запускаются (noexec) — установите программу из пакетов"
+
+
+def _noexec(folder: str) -> bool:
+    """Linux: a disk mounted so that nothing on it runs."""
+    try:
+        return P.IS_LINUX and bool(os.statvfs(folder).f_flag & os.ST_NOEXEC)
+    except (OSError, AttributeError):
+        return False
+
+
+def _link_names(out: str, links: list) -> None:
+    """Links of a tar to a file beside them: FFmpeg's libraries carry the names the program asks for as links.
+    links: [(where, what it points to)]. A link to anywhere else is left out."""
+    for _ in range(3):                            # a link to a link
+        for d, to in links:
+            if "/" in to or "\\" in to or to in ("", ".", ".."):
+                continue
+            if not os.path.lexists(d) and os.path.isfile(os.path.join(os.path.dirname(d), to)):
+                os.symlink(to, d)
+
+
 def _test_and_mark(tool: Tool, folder: str, j: Job, record: dict) -> str:
     """Run the new copy's version command (only after its checksum passed)."""
     exe = os.path.join(folder, tool.bin, _exe(tool.exe))
@@ -760,7 +822,7 @@ def _test_and_mark(tool: Tool, folder: str, j: Job, record: dict) -> str:
     _step(j, "test")
     ver = _run_version(tool, exe)
     if not ver:
-        raise ToolError("новая копия не запускается на этом компьютере")
+        raise ToolError(NOEXEC if _noexec(folder) else "новая копия не запускается на этом компьютере")
     record.update(tool=tool.key, version=ver, installed=time.strftime("%Y-%m-%dT%H:%M:%S"),
                   by="FlingPort")
     with open(os.path.join(folder, MARK), "w", encoding="utf-8") as f:
@@ -924,7 +986,8 @@ def _platform_tools_latest() -> Release:
     if P.IS_LINUX and not _linux_x86_64():
         # Google builds the Linux zip for x86-64 only: on a Raspberry Pi or another ARM computer its adb
         # does not start ("Exec format error"). The distribution has its own (apt install adb).
-        raise ToolError("Google не выпускает adb для этого процессора — установите его из пакетов (sudo apt install adb)")
+        raise ToolError(P.from_packages(
+            _tr("Google не выпускает adb для этого процессора — установите его из пакетов (sudo apt install adb)")))
     host = "windows" if P.IS_WIN else "macosx" if P.IS_MAC else "linux"
     root = ET.fromstring(_get_bytes(_SDK_REPO + "repository2-3.xml", 30))
 
@@ -1094,12 +1157,21 @@ register(Tool(
     note="Устанавливается вместе с FlingPort.",
 ))
 
+def _ytdlp_copy() -> Copy | None:
+    """The yt-dlp links are read with: the built-in one, or the newer one fling_ytdlp downloaded."""
+    c = _builtin("yt-dlp", "yt_dlp.version")()
+    if c:
+        import fling_ytdlp
+        c.version = fling_ytdlp.current() or c.version
+    return c
+
+
 register(Tool(
     key="yt-dlp", title="yt-dlp",
     purpose="Прямые ссылки на видео с сайтов для отправки на ТВ.",
     license="Unlicense", license_url="https://github.com/yt-dlp/yt-dlp/blob/master/LICENSE",
     homepage="https://github.com/yt-dlp/yt-dlp",
-    builtin=_builtin("yt-dlp", "yt_dlp.version"),
+    builtin=_ytdlp_copy,
     note="Устанавливается вместе с FlingPort.",
 ))
 
@@ -1198,6 +1270,7 @@ EN_PHRASES = [
     ("в архиве опасные пути — установка отменена", "the archive has unsafe paths — installation cancelled"),
     ("в архиве нет программы ", "the archive has no program "),
     ("новая копия не запускается на этом компьютере", "the new copy doesn't run on this computer"),
+    (NOEXEC, "FlingPort's folder is on a disk that programs can't run from (noexec) — install the program from your packages"),
     ("папка занята — закройте то, что её использует (например, экран ТВ), и повторите",
      "the folder is in use — close whatever uses it (the TV screen, for example) and try again"),
     ("FlingPort не умеет устанавливать эту программу", "FlingPort can't install this program"),
@@ -1210,6 +1283,9 @@ EN_PHRASES = [
     ("контрольные суммы scrcpy не совпадают — установка отменена",
      "scrcpy's checksums don't match — installation cancelled"),
     ("не вышло", "it didn't work"),
+    (ADB_FETCHING, "Downloading ADB from Google. This is needed once…"),
+    (ADB_OFFLINE, "This needs ADB, and there is no internet right now. Connect and try again: "
+                  "FlingPort will download ADB from Google."),
     # the Catalog tab and the jobs it starts (fling_catalog keeps the rest of its texts)
     ("Каталог", "Catalog"),
     ("Источник:", "Source:"),
@@ -1454,7 +1530,7 @@ class ToolCard(QFrame):
         v.addWidget(self.copies_title)
         self.copies = QVBoxLayout(); self.copies.setSpacing(2); self.copies.setContentsMargins(0, 0, 0, 0)
         v.addLayout(self.copies)
-        self.actions = QHBoxLayout(); self.actions.setSpacing(6); self.actions.setContentsMargins(0, 6, 0, 0)
+        self.actions = _F.SMALL.Flow(6); self.actions.setContentsMargins(0, 6, 0, 0)
         v.addLayout(self.actions)
         self.lic = _F.label("", 10.5, T.fg_a(0.45), wrap=True)
         self.lic.setOpenExternalLinks(True)
@@ -1504,7 +1580,8 @@ class ToolCard(QFrame):
         if copies is None:
             self.info.setText(_tr("Ищу на компьютере…")); self.path.set_full("")
         elif cur is None:
-            self.info.setText(_tr("Не найден на этом компьютере.") +
+            # the red pill says "not found" and the button below installs it: nothing to add
+            self.info.setText("" if pill and tool.installable else _tr("Не найден на этом компьютере.") +
                               ("" if tool.installable else " " + _tr(tool.note)))
             self.path.set_full("")
         else:
@@ -1517,12 +1594,14 @@ class ToolCard(QFrame):
                 line += ". " + _tr("Нужна версия {v} или новее.").format(v=tool.min_version)
             self.info.setText(line)
             self.path.set_full(cur.path)
-        self.path.setVisible(bool(self.path._full))
+        self.info.setVisible(bool(self.info.text()))
         # copies list (only programs with more than the one in use, or a choice to make)
         _clear(self.copies)
         listed = [c for c in (copies or []) if c.path]
         show = bool(tool.dir and listed)
         self.copies_title.setVisible(show)
+        # the list below has it already, with "In use" beside it
+        self.path.setVisible(bool(self.path._full) and not (show and cur in listed))
         if show:
             for c in listed:
                 self.copies.addWidget(self._copy_row(c, cur))
@@ -1538,6 +1617,8 @@ class ToolCard(QFrame):
                 self.actions.addWidget(_F.small_button(_tr("Установить") + f" {rel.version}", self._install))
             elif rel:
                 self.actions.addWidget(_primary(_tr("Установить") + f" {rel.version}", self._install))
+            elif cur and cur.path and compatible(tool, cur):       # it works: nothing has to be installed
+                self.actions.addWidget(_F.small_button("Установить", self._install))
             else:
                 self.actions.addWidget(_primary("Установить", self._install))
         if tool.dir and not running:

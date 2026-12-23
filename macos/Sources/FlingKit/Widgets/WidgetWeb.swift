@@ -386,7 +386,7 @@ public final class WidgetRunner: ObservableObject {
         guard on != visible else { return }
         if !on { emit("visible", #"{"visible":false}"#) }
         visible = on
-        bridge.active = on
+        if on { bridge.active = true } else { bridge.closing() }
         leaving?.cancel()
         leaving = nil
         if on {

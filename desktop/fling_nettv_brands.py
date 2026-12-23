@@ -19,6 +19,16 @@ import threading
 import time
 import uuid
 
+
+def loads(text):
+    """A device's JSON. Brackets in brackets without end are a RecursionError, which no `except ValueError` catches
+    and which in a Qt slot takes the whole program down: here they are one more answer that isn't JSON."""
+    try:
+        return json.loads(text)
+    except RecursionError:
+        raise ValueError("JSON nested too deep") from None
+
+
 # ---------------------------------------------------------------- Vizio (SmartCast HTTPS)
 
 VIZIO_PORTS = (7345, 9000)
@@ -87,7 +97,7 @@ def vizio_item(obj, *names: str):
 def vizio_info(text: str) -> dict | None:
     """{name, model} from /state/device/deviceinfo (or similar); None when it isn't Vizio JSON."""
     try:
-        m = json.loads(text)
+        m = loads(text)
     except (TypeError, ValueError):
         return None
     if not isinstance(m, dict):
@@ -108,7 +118,7 @@ def vizio_info(text: str) -> dict | None:
 
 def vizio_pair_start_parse(text: str) -> dict | None:
     try:
-        m = json.loads(text)
+        m = loads(text)
     except (TypeError, ValueError):
         return None
     if not isinstance(m, dict):
@@ -128,7 +138,7 @@ def vizio_pair_start_parse(text: str) -> dict | None:
 
 def vizio_pair_token(text: str) -> str | None:
     try:
-        m = json.loads(text)
+        m = loads(text)
     except (TypeError, ValueError):
         return None
     if not isinstance(m, dict):
@@ -140,7 +150,7 @@ def vizio_pair_token(text: str) -> str | None:
 def vizio_power_on(text: str) -> bool | None:
     """True when the set reports power on from /state/device/power_mode."""
     try:
-        m = json.loads(text)
+        m = loads(text)
     except (TypeError, ValueError):
         return None
     v = vizio_item(m, "power_mode", "PowerMode") if isinstance(m, dict) else None
@@ -232,7 +242,7 @@ def bravia_ircc_body(code: str) -> tuple[str, str]:
 def bravia_system_info(text: str) -> dict | None:
     """{name, model, mac?} from getSystemInformation result JSON."""
     try:
-        m = json.loads(text)
+        m = loads(text)
     except (TypeError, ValueError):
         return None
     if not isinstance(m, dict):
@@ -257,7 +267,7 @@ def bravia_system_info(text: str) -> dict | None:
 
 def bravia_power_status(text: str) -> bool | None:
     try:
-        m = json.loads(text)
+        m = loads(text)
     except (TypeError, ValueError):
         return None
     res = m.get("result") if isinstance(m, dict) else None
@@ -270,7 +280,7 @@ def bravia_power_status(text: str) -> bool | None:
 def bravia_remote_map(text: str) -> dict[str, str]:
     """name → IRCC code from getRemoteControllerInfo."""
     try:
-        m = json.loads(text)
+        m = loads(text)
     except (TypeError, ValueError):
         return {}
     res = m.get("result") if isinstance(m, dict) else None
@@ -353,7 +363,7 @@ def vidaa_certs_of(conf: dict) -> tuple[str | None, str | None]:
 
 def vidaa_token_parse(text: str) -> dict | None:
     try:
-        m = json.loads(text)
+        m = loads(text)
     except (TypeError, ValueError):
         return None
     if not isinstance(m, dict):

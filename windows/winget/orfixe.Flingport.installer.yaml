@@ -2,7 +2,7 @@
 # signed SHA256SUMS.txt. The setup is the one on GitHub Releases, unchanged (windows/fling.iss):
 # per-user, no admin rights, %LOCALAPPDATA%\Programs\Fling. Flingport updates itself afterwards
 # (fling_update); winget sees the new version through the same uninstall entry.
-# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
 PackageIdentifier: orfixe.Flingport
 PackageVersion: ${VERSION}
 InstallerType: inno
@@ -26,4 +26,4 @@ Installers:
     InstallerUrl: https://github.com/orfixe/flingport/releases/download/v${VERSION}/Flingport-Setup-${VERSION}.exe
     InstallerSha256: ${SHA256:Flingport-Setup-${VERSION}.exe}
 ManifestType: installer
-ManifestVersion: 1.10.0
+ManifestVersion: 1.28.0

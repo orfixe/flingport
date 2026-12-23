@@ -1,0 +1,369 @@
+{
+  "locale": {
+    "message": "ro"
+  },
+  "extName": {
+    "message": "FlingPort — trimite pe TV"
+  },
+  "extDesc": {
+    "message": "Trimite această filă pe Chromecast / Google TV și controlează televizorul. Necesită aplicația FlingPort (Windows, macOS, Linux)."
+  },
+  "cmdCastTab": {
+    "message": "Trimite această filă pe TV"
+  },
+  "menuCastLink": {
+    "message": "Trimite acest link"
+  },
+  "menuCastMedia": {
+    "message": "Trimite acest videoclip"
+  },
+  "menuCastPage": {
+    "message": "Trimite această pagină"
+  },
+  "notWebPage": {
+    "message": "Nu este o pagină web"
+  },
+  "offlineTitle": {
+    "message": "Aplicația FlingPort nu este pornită"
+  },
+  "offlineBody": {
+    "message": "Această extensie lucrează cu aplicația FlingPort. Porniți FlingPort pe acest computer și se conectează singură."
+  },
+  "offlineGuide": {
+    "message": "Cum se instalează FlingPort →"
+  },
+  "retry": {
+    "message": "Încearcă din nou"
+  },
+  "back30": {
+    "message": "Înapoi 30 s"
+  },
+  "fwd30": {
+    "message": "Înainte 30 s"
+  },
+  "playPause": {
+    "message": "Redare / Pauză (Spațiu)"
+  },
+  "stop": {
+    "message": "Oprește transmisia"
+  },
+  "playing": {
+    "message": "Redare"
+  },
+  "castTab": {
+    "message": "Trimite această filă"
+  },
+  "castTabInstead": {
+    "message": "Trimite în schimb această filă"
+  },
+  "casting": {
+    "message": "Se transmite…"
+  },
+  "resumeAt": {
+    "message": "Continuă pe TV la $1"
+  },
+  "openVideoPage": {
+    "message": "Deschideți o pagină web în acest browser, apoi încercați din nou."
+  },
+  "needCatt": {
+    "message": "FlingPort are nevoie de catt — deschideți panoul FlingPort."
+  },
+  "pairHint": {
+    "message": "Asociați mai întâi televizorul în FlingPort."
+  },
+  "openPanel": {
+    "message": "Deschide panoul FlingPort"
+  },
+  "settings": {
+    "message": "Setări"
+  },
+  "searching": {
+    "message": "Se caută dispozitive…"
+  },
+  "noDevice": {
+    "message": "Niciun dispozitiv găsit"
+  },
+  "rescan": {
+    "message": "Caută din nou"
+  },
+  "optionsTitle": {
+    "message": "Setările extensiei FlingPort"
+  },
+  "optShareTabs": {
+    "message": "Permite FlingPort să vadă ce filă este deschisă"
+  },
+  "optShareTabsHint": {
+    "message": "Astfel „Trimite această filă” din panou și scurtătura globală funcționează cu acest browser. Adresa ajunge doar la aplicația FlingPort de pe acest computer (127.0.0.1), niciodată pe internet. Filele din ferestrele private nu sunt transmise niciodată."
+  },
+  "optPause": {
+    "message": "Pune videoclipul pe pauză aici după trimitere"
+  },
+  "optPauseHint": {
+    "message": "Ca sunetul să nu se audă de două ori."
+  },
+  "optPort": {
+    "message": "Portul aplicației FlingPort"
+  },
+  "optPortHint": {
+    "message": "Lăsați 47613: dacă alt program ocupă portul, FlingPort îl ia pe următorul liber, iar extensia îl găsește. Alt număr doar dacă bridge_port este setat în fling.json."
+  },
+  "optConnected": {
+    "message": "Conectat la FlingPort $1 ($2) · TV: $3"
+  },
+  "credit": {
+    "message": "FlingPort este o portare a aplicației Fling (Damion Rashford, Tatiana)."
+  },
+  "optNotify": {
+    "message": "Notifică când se schimbă videoul"
+  },
+  "optNotifyHint": {
+    "message": "O notificare de la aplicația FlingPort cu noul titlu. Este același comutator ca „Notifică când se schimbă videoul” din panoul FlingPort."
+  },
+  "cmdCastNow": {
+    "message": "Trimite această filă din momentul curent"
+  },
+  "cmdPlayPause": {
+    "message": "Redare / pauză pe TV"
+  },
+  "cmdSeekBack": {
+    "message": "Înapoi 30 s"
+  },
+  "cmdSeekForward": {
+    "message": "Înainte 30 s"
+  },
+  "cmdVolUp": {
+    "message": "Mărește volumul televizorului"
+  },
+  "cmdVolDown": {
+    "message": "Micșorează volumul televizorului"
+  },
+  "menuCastAudio": {
+    "message": "Trimite acest fișier audio"
+  },
+  "menuCastFromHere": {
+    "message": "Trimite din acest moment"
+  },
+  "menuTypeOnTv": {
+    "message": "Scrie „%s” pe TV"
+  },
+  "seekHint": {
+    "message": "Faceți clic pentru a sări la acest punct"
+  },
+  "prevVideo": {
+    "message": "Videoul anterior (P)"
+  },
+  "nextVideo": {
+    "message": "Videoul următor (N)"
+  },
+  "castFromStart": {
+    "message": "Trimite de la început"
+  },
+  "castFrom": {
+    "message": "Trimite această filă de la $1"
+  },
+  "recent": {
+    "message": "Recente"
+  },
+  "clear": {
+    "message": "Șterge"
+  },
+  "optCasting": {
+    "message": "Transmisie"
+  },
+  "optPrivacy": {
+    "message": "Confidențialitate"
+  },
+  "optShortcuts": {
+    "message": "Comenzi rapide de la tastatură"
+  },
+  "optConnection": {
+    "message": "Conexiune"
+  },
+  "optEditShortcuts": {
+    "message": "Schimbă comenzile rapide…"
+  },
+  "optNoShortcut": {
+    "message": "nesetat"
+  },
+  "optShortcutsFirefox": {
+    "message": "Deschideți about:addons, faceți clic pe rotița dințată și alegeți „Gestionează comenzile rapide ale extensiilor”."
+  },
+  "optShortcutsManual": {
+    "message": "Deschideți pagina de extensii a browserului și căutați „Comenzi rapide de la tastatură”."
+  },
+  "optCheck": {
+    "message": "Salvează și verifică"
+  },
+  "optPortBad": {
+    "message": "Introduceți un număr între 1024 și 65535."
+  },
+  "optRecent": {
+    "message": "Reține trimiterile recente"
+  },
+  "optRecentHint": {
+    "message": "Apar sub butonul FlingPort din browser, împreună cu ce a trimis FlingPort însuși de pe acest computer. Dacă este oprit, trimiterile din acest browser nu sunt reținute. Din ferestrele private nu se salvează nimic. „Golește acum” golește și lista din FlingPort."
+  },
+  "clearRecent": {
+    "message": "Golește acum"
+  },
+  "clearSure": {
+    "message": "Apăsați din nou pentru a goli"
+  },
+  "cleared": {
+    "message": "Golit"
+  },
+  "optExtId": {
+    "message": "ID-ul extensiei (pentru bridge_extension_ids în fling.json):"
+  },
+  "ytTo": {
+    "message": "Pe:"
+  },
+  "ytCast": {
+    "message": "Trimite pe TV"
+  },
+  "ytLater": {
+    "message": "Nu acum"
+  },
+  "ytNever": {
+    "message": "Nu mai întreba"
+  },
+  "ytOffer": {
+    "message": "Propune trimiterea videoclipurilor YouTube pe TV"
+  },
+  "ytOfferOn": {
+    "message": "Activează"
+  },
+  "optAskYoutube": {
+    "message": "Propune trimiterea videoclipurilor YouTube pe TV"
+  },
+  "optAskYoutubeHint": {
+    "message": "Pe paginile video YouTube apare un mic card „Trimiteți pe TV?”, cu alegerea dispozitivului. Necesită acces la youtube.com — browserul întreabă o singură dată; adresele paginilor ajung doar la FlingPort pe acest computer."
+  },
+  "pickTv": {
+    "message": "Niciun TV ales — alegeți unul sus."
+  },
+  "embeddedVideo": {
+    "message": "Videoclip de pe $HOST$ în această pagină",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "noTvHint": {
+    "message": "Niciun TV găsit încă — verificați că este pornit și în aceeași rețea, apoi apăsați „Caută din nou”."
+  },
+  "volumeAria": {
+    "message": "Volum"
+  },
+  "deviceAria": {
+    "message": "TV"
+  },
+  "queueAdd": {
+    "message": "Adaugă la coadă"
+  },
+  "queue": {
+    "message": "Coadă"
+  },
+  "queuePlay": {
+    "message": "Redă coada"
+  },
+  "queueNow": {
+    "message": "Acum"
+  },
+  "queueMore": {
+    "message": "…și încă $1"
+  },
+  "queueUp": {
+    "message": "Mută în sus"
+  },
+  "queueDown": {
+    "message": "Mută în jos"
+  },
+  "queueRemove": {
+    "message": "Elimină din coadă"
+  },
+  "queueItemPlay": {
+    "message": "Redă acum"
+  },
+  "menuQueuePage": {
+    "message": "Adaugă această pagină la coadă"
+  },
+  "menuQueueLink": {
+    "message": "Adaugă acest link la coadă"
+  },
+  "menuQueueMedia": {
+    "message": "Adaugă acest videoclip sau audio la coadă"
+  },
+  "videosHere": {
+    "message": "Videoclipuri în această pagină"
+  },
+  "videoNo": {
+    "message": "Videoclipul $1"
+  },
+  "fileOnPc": {
+    "message": "Fișier de pe acest computer"
+  },
+  "busyTitle": {
+    "message": "FlingPort nu răspunde"
+  },
+  "busyBody": {
+    "message": "Rulează pe acest computer, dar este ocupat. Așteptați puțin. Dacă nu trece, reporniți FlingPort."
+  },
+  "tvSilent": {
+    "message": "„$NAME$” nu răspunde.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "tvSilentShort": {
+    "message": "nu răspunde"
+  },
+  "why_no_network": {
+    "message": "Acest computer nu este în rețeaua de acasă. Porniți Wi-Fi sau conectați cablul."
+  },
+  "why_other_network": {
+    "message": "Televizorul pare să fie în altă rețea. Conectați computerul și televizorul la același router."
+  },
+  "why_vpn": {
+    "message": "Un VPN preia rețeaua de acasă. Permiteți în el accesul la rețeaua locală sau opriți-l."
+  },
+  "why_vpn_or_off": {
+    "message": "Televizorul este oprit sau îl blochează un VPN. Verificați televizorul, apoi permiteți în VPN accesul la rețeaua locală."
+  },
+  "why_off": {
+    "message": "Rețeaua computerului este în regulă. Probabil televizorul este oprit sau a pierdut conexiunea."
+  },
+  "needNewApp": {
+    "message": "Acest FlingPort este mai vechi decât extensia. Actualizați FlingPort pentru coadă și lista comună de recente."
+  },
+  "needNewExt": {
+    "message": "Extensia este mai veche decât FlingPort. Reporniți-o; dacă rândul rămâne, actualizați-o în browser."
+  },
+  "restartExt": {
+    "message": "Repornește"
+  },
+  "errQueueFull": {
+    "message": "Coada este plină."
+  },
+  "errGone": {
+    "message": "Lista tocmai s-a schimbat. Încercați din nou."
+  },
+  "errNoQueue": {
+    "message": "Acest televizor nu poate reda o coadă."
+  },
+  "errNotAllowed": {
+    "message": "FlingPort întreabă pe ecranul computerului dacă permiteți această extensie. Apăsați acolo „Permite”."
+  },
+  "notAllowedTitle": {
+    "message": "Permiteți această extensie"
+  },
+  "noTv": {
+    "message": "Niciun TV selectat"
+  },
+  "ytAsk": {
+    "message": "Trimiteți pe TV?"
+  }
+}

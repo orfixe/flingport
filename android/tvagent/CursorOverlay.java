@@ -7,7 +7,6 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
-import android.net.LocalServerSocket;
 import android.net.LocalSocket;
 import android.os.Build;
 import android.os.Handler;
@@ -17,8 +16,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
 
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
+import java.util.concurrent.atomic.AtomicLong;
 
 /** FlingPort's cursor on the TV, exactly where the computer's mouse points in LIVE.
  *
@@ -29,81 +27,90 @@ import java.io.InputStreamReader;
  *
  *  Protocol on the abstract socket "fling-cursor" (FlingPort: adb forward tcp:N localabstract:fling-cursor),
  *  one line each:  M <x> <y>   x, y in 0..65535 of the screen   ·   H  hide   ·   P  ping → "ok"
+ *  Hidden after QUIET_MS without a word (a computer that lost the network says no goodbye; the next
+ *  move shows it again), taken off the screen when the last client is gone.
  *  Needs "draw over other apps" (appops SYSTEM_ALERT_WINDOW, set by FlingPort over ADB). */
 final class CursorOverlay {
     private static final String SOCKET = "fling-cursor";
+    private static final int MAX_LINE = 64;
+    private static final long QUIET_MS = 20000;
     private final Context ctx;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private WindowManager wm;
     private View view;
     private WindowManager.LayoutParams lp;
-    private volatile boolean running;
+    private Door door;
+    private int clients;                                            // ui thread
+    private volatile Object mover;                                  // whose moves the cursor follows
+    private final Runnable quiet = this::hideNow;
+    private static final long NONE = -1, HIDE = -2;
+    private final AtomicLong next = new AtomicLong(NONE);           // the latest word not drawn yet
 
     CursorOverlay(Context ctx) { this.ctx = ctx.getApplicationContext(); }
 
-    void start() {
-        if (running) return;
-        running = true;
-        Thread t = new Thread(this::serve, "fling-cursor");
-        t.setDaemon(true);
-        t.start();
-    }
+    void start() { if (door == null) door = new Door(SOCKET, this::client); }
 
-    private void serve() {
-        LocalServerSocket server;
+    private void client(LocalSocket s) throws Exception {
+        ui.post(() -> clients++);
         try {
-            server = new LocalServerSocket(SOCKET);
-        } catch (Throwable e) {
-            running = false;
-            return;
-        }
-        while (running) {
-            final LocalSocket s;
-            try {
-                s = server.accept();
-            } catch (Throwable e) {
-                continue;
-            }
-            Thread t = new Thread(() -> client(s), "fling-cursor-client");   // the computer and the phone at once
-            t.setDaemon(true);
-            t.start();
-        }
-    }
-
-    private void client(LocalSocket s) {
-        try (LocalSocket sock = s;
-             BufferedReader in = new BufferedReader(new InputStreamReader(sock.getInputStream(), "UTF-8"))) {
-            int uid = sock.getPeerCredentials().getUid();
-            if (uid != 2000 && uid != 0) return;                       // adb only
+            Wire.Lines in = new Wire.Lines(s.getInputStream(), MAX_LINE);
             String line;
-            while ((line = in.readLine()) != null) {
+            while ((line = in.next()) != null) {
                 if (line.startsWith("M ")) {
                     String[] f = line.split(" ");
-                    if (f.length == 3) move(Integer.parseInt(f[1]), Integer.parseInt(f[2]));
+                    if (f.length == 3) move(s, Integer.parseInt(f[1]), Integer.parseInt(f[2]));
                 } else if (line.equals("H")) {
-                    hide();
+                    hide(s);
                 } else if (line.equals("P")) {
-                    sock.getOutputStream().write("ok\n".getBytes("UTF-8"));
+                    s.getOutputStream().write("ok\n".getBytes("UTF-8"));
                 }
             }
-        } catch (Throwable ignored) {}
-        hide();                                                       // this one went away: no cursor left behind
+        } finally {
+            ui.post(() -> {
+                boolean mine = mover == s;
+                if (mine) mover = null;
+                if (--clients <= 0) remove();                       // no window left behind
+                else if (mine) hideNow();                           // the other one's cursor stays
+            });
+        }
     }
 
-    private void move(final int nx, final int ny) {
-        ui.post(() -> {
-            if (!ensure()) return;
-            DisplayMetrics m = new DisplayMetrics();
-            wm.getDefaultDisplay().getRealMetrics(m);
-            lp.x = Math.max(0, Math.min(m.widthPixels - 1, (int) ((long) nx * m.widthPixels / 65536)));
-            lp.y = Math.max(0, Math.min(m.heightPixels - 1, (int) ((long) ny * m.heightPixels / 65536)));
-            if (view.getVisibility() != View.VISIBLE) view.setVisibility(View.VISIBLE);
-            try { wm.updateViewLayout(view, lp); } catch (Throwable ignored) {}
-        });
+    /** A mouse says more places than the TV shows frames: only the latest word counts, a place or "hide". */
+    private void move(Object who, int nx, int ny) {
+        mover = who;
+        say((long) Math.max(0, Math.min(65535, nx)) << 16 | Math.max(0, Math.min(65535, ny)));
     }
 
-    private void hide() {
-        ui.post(() -> { if (view != null) view.setVisibility(View.GONE); });
+    private void hide(Object who) {
+        if (mover == null || mover == who) say(HIDE);               // another client's cursor stays
+    }
+
+    private void say(long what) { if (next.getAndSet(what) == NONE) ui.post(this::draw); }
+
+    private void draw() {
+        long at = next.getAndSet(NONE);
+        if (at == HIDE) hideNow();
+        if (at < 0 || !ensure()) return;
+        DisplayMetrics m = new DisplayMetrics();
+        wm.getDefaultDisplay().getRealMetrics(m);
+        // one pixel beside the place itself: Android 12+ drops a click that lands on another app's window
+        lp.x = (int) ((at >> 16) * m.widthPixels / 65536) + 1;
+        lp.y = (int) ((at & 0xFFFF) * m.heightPixels / 65536) + 1;
+        if (view.getVisibility() != View.VISIBLE) view.setVisibility(View.VISIBLE);
+        try { wm.updateViewLayout(view, lp); } catch (Throwable ignored) {}
+        ui.removeCallbacks(quiet);
+        ui.postDelayed(quiet, QUIET_MS);
+    }
+
+    private void hideNow() {
+        ui.removeCallbacks(quiet);
+        if (view != null) view.setVisibility(View.GONE);
+    }
+
+    private void remove() {
+        hideNow();
+        if (view != null) try { wm.removeView(view); } catch (Throwable ignored) {}
+        view = null;
     }
 
     @SuppressWarnings("deprecation")
@@ -132,11 +139,8 @@ final class CursorOverlay {
     }
 
     void stop() {
-        running = false;
-        ui.post(() -> {
-            if (view != null) try { wm.removeView(view); } catch (Throwable ignored) {}
-            view = null;
-        });
+        if (door != null) door.stop();
+        ui.post(this::remove);
     }
 
     /** A plain arrow pointer: white with a dark outline, the tip at the view's top-left. */

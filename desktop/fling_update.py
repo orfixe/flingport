@@ -16,14 +16,20 @@ Checks GitHub on its own: 1.5 minutes after the start, then whenever 20 hours ha
   Otherwise (Linux, running from source, automatic install off):
       a notification; Settings → About shows Install / Download and Skip this version.
 
+yt-dlp, which finds the videos on web pages, is updated on its own between releases (fling_ytdlp): once a
+day after the check above, in a helper process.
+
 conf: upd_check (check by itself, True), upd_auto (install by itself, True),
-      upd_skip (the version not to offer again), upd_checked (time of the last check)."""
+      upd_skip (the version not to offer again), upd_checked (time of the last check),
+      upd_gone (since when the project's page is missing; -1: the person was told),
+      ytdlp_auto (update yt-dlp by itself, True), ytdlp_checked (when it last looked)."""
 from __future__ import annotations
 
 import hashlib
 import json
 import os
 import re
+import shlex
 import subprocess
 import threading
 import time
@@ -32,6 +38,7 @@ import urllib.request
 
 from PyQt6.QtCore import QObject, QTimer, pyqtSignal
 
+import fling_notice as NT
 import fling_platform as P
 
 REPO = "orfixe/flingport"
@@ -39,7 +46,24 @@ API = f"https://api.github.com/repos/{REPO}/releases/latest"
 WEB = f"https://github.com/{REPO}"
 DIR = os.path.join(P.DATA, "updates")
 CHECK_EVERY = 20 * 3600
+GONE = "Страница FlingPort на GitHub не открывается: обновлений пока не будет. Программа работает как раньше. " \
+       "Не скачивайте FlingPort с других сайтов."
+GONE_WAIT = 3 * 86400           # a missing page is said by itself only when it stays missing this long
 SETUP_LOG = os.path.join(os.path.dirname(P.LOG), "setup.log")     # the last update's; goes into the report
+
+
+class Gone(OSError):
+    """GitHub answers, but the project's page is not there: removed, renamed away or closed."""
+
+
+def gone_step(since: float, now: float) -> tuple[float, bool]:
+    """The page is missing at `now`, first seen so at `since` (0: never, -1: already said)
+    → (what to remember, say it now?). Said once, and not for a page that is missing for a day."""
+    if since < 0:
+        return -1, False
+    if not since or since > now:                 # the first time, or the clock was set back
+        return now, False
+    return (-1, True) if now - since >= GONE_WAIT else (since, False)
 
 
 def ver(s: str) -> tuple:
@@ -75,11 +99,13 @@ def latest() -> dict:
         loc = r.headers.get("Location", "")
         code = getattr(r, "status", None) or getattr(r, "code", "?")
     if "/releases/tag/" not in loc:
+        if code == 404:                          # the website itself says so, not only the API
+            raise Gone("github.com: HTTP 404")
         raise OSError(f"github.com: HTTP {code}")
     tag = loc.rsplit("/", 1)[-1]
     v = tag.lstrip("vV")
     base = f"{WEB}/releases/download/{tag}/"
-    names = [*setup_names(v), "SHA256SUMS.txt", "SHA256SUMS.txt.minisig"]   # the first that exists is used
+    names = [*setup_names(v), linux_name(v), "SHA256SUMS.txt", "SHA256SUMS.txt.minisig"]   # the first that exists is used
     return {"version": v, "tag": tag, "page": f"{WEB}/releases/tag/{tag}", "assets": {n: base + n for n in names}}
 
 
@@ -127,6 +153,30 @@ def _guard() -> str | None:
 def setup_names(v: str) -> tuple[str, str]:
     """The setup's name in a release, the new one first. Releases until 0.9.x carry both."""
     return f"Flingport-Setup-{v}.exe", f"Fling-Setup-{v}.exe"
+
+
+def linux_name(v: str) -> str:
+    return f"Flingport-Setup-{v}-linux.run"
+
+
+def linux_step(rel: dict | None) -> tuple[str, str] | None:
+    """Linux, installed by the .run: (the address of the new one, the command that installs it once it is
+    downloaded). None: a package, an AppImage or a source folder is updated its own way."""
+    if not rel or not P.IS_LINUX or os.environ.get("FLING_APP_DIR"):
+        return None
+    if os.path.realpath(os.path.dirname(os.path.abspath(__file__))) != \
+            os.path.realpath(os.path.join(P.HOME, ".local", "share", "fling")):
+        return None
+    name = linux_name(rel["version"])
+    url = rel["assets"].get(name, "")
+    if not re.fullmatch(r"\d+(\.\d+){0,3}", rel["version"]) or not url.startswith(WEB + "/releases/download/"):
+        return None
+    folder = P.downloads_dir()
+    home = os.path.join(P.HOME, "")
+    path = os.path.join(folder, name)
+    if path.startswith(home):
+        return url, "bash ~/" + shlex.quote(path[len(home):])
+    return url, "bash " + shlex.quote(path)
 
 
 def fetch_verified(rel: dict) -> str:
@@ -279,23 +329,29 @@ class Updater(QObject):
         else:
             print(f"update: {v} was not installed, see {SETUP_LOG}", flush=True)
             self.conf["upd_failed"] = v          # not by itself again: it would close FlingPort every day
-            self.notify(self.F.tr("Обновление до %s не установилось, работает прежняя версия. Повторить: Настройки → О программе.") % v)
+            self.notify(NT.Note(self.F.tr("Обновление до %s не установилось, работает прежняя версия. Повторить: Настройки → О программе.") % v,
+                                "error", "about"))
         self._save()
 
     def _maybe(self):
-        if self.conf.get("upd_check", True) and time.time() - float(self.conf.get("upd_checked", 0)) > CHECK_EVERY:
+        self.update_ytdlp()
+        if self.conf.get("upd_check", True) and not 0 <= time.time() - float(self.conf.get("upd_checked", 0)) <= CHECK_EVERY:
             self.check(manual=False)
 
     def check(self, manual=True):
         if self._busy:
             return
         self._busy = True
+        if manual:
+            self.update_ytdlp(now=True)
         self.status.emit("checking")
         call = self.state.bridge.call.emit
 
         def work():
             try:
                 rel, err = latest(), None
+            except Gone:
+                rel, err = None, GONE
             except Exception as e:
                 rel, err = None, str(e)
             call(lambda: self._checked(rel, err, manual))
@@ -303,11 +359,23 @@ class Updater(QObject):
 
     def _checked(self, rel, err, manual):
         self._busy = False
+        if err == GONE:
+            print("update: the project's page is not there (HTTP 404)", flush=True)
+            self.status.emit("gone")
+            self.conf["upd_checked"] = time.time()
+            self.conf["upd_gone"], say = gone_step(float(self.conf.get("upd_gone") or 0), time.time())
+            if manual:
+                self.conf["upd_gone"] = -1       # Settings shows it now
+            elif say:
+                self.notify(self.F.tr(GONE))
+            self._save()
+            return
         if err or not rel:
             print("update: check failed:", err, flush=True)
             self.status.emit("error:" + (err or "?"))
             return
         self.conf["upd_checked"] = time.time()
+        self.conf.pop("upd_gone", None)
         self._save()
         F = self.F
         newer = ver(rel["version"]) > ver(F.VERSION)
@@ -326,7 +394,7 @@ class Updater(QObject):
         if self.can_install() and self.conf.get("upd_auto", True) and not manual:
             self.download(rel)
         elif not manual:
-            self.notify(F.tr("Новая версия FlingPort %s: Настройки → О программе.") % rel["version"])
+            self.notify(NT.Note(F.tr("Новая версия FlingPort %s: Настройки → О программе.") % rel["version"], page="about"))
 
     def skip(self):
         if self.rel:
@@ -358,7 +426,7 @@ class Updater(QObject):
         if err:
             print("update: download failed:", err, flush=True)
             self.status.emit("error:" + err)
-            self.notify(F.tr("Обновление FlingPort не скачалось: ") + err)
+            self.notify(NT.Note(F.tr("Обновление FlingPort не скачалось: ") + err, "error", "about"))
             return
         self.ready = (rel["version"], path)
         self.status.emit("ready")
@@ -385,7 +453,14 @@ class Updater(QObject):
                 return True
         except Exception:
             pass
-        return False
+        # with the panel closed: a film this computer sends to the TV stopped in the middle for an
+        # update, and a sleep timer was forgotten (the TV stayed on all night)
+        m, rx = getattr(s, "media", None), getattr(s, "rx", None)
+        if m is not None and (m.phase in ("loading", "playing") or m.phase == "showing" and m.count > 1):
+            return True
+        if getattr(s, "cast_in_flight", False) or rx is not None and (rx.sleep_at or rx._run):
+            return True
+        return any(t.name in ("fling-push", "fling-apk") for t in threading.enumerate())   # a file or an app on its way
 
     def _install_if_idle(self):
         if not self.ready or self._busy_with_tv():
@@ -439,6 +514,47 @@ class Updater(QObject):
             P.kill_helpers(keep=(setup.pid,))           # anything a worker thread started meanwhile
             self.quit_app()
         QTimer.singleShot(1500, quit_now)
+
+    # ---- yt-dlp between releases (fling_ytdlp)
+
+    _ytdlp_busy = False
+
+    def update_ytdlp(self, now=False):
+        """Look for a newer yt-dlp once a day; `now`: the person pressed "Check for updates"."""
+        on = self.conf.get("upd_check", True) and self.conf.get("ytdlp_auto", True)
+        due = not 0 <= time.time() - float(self.conf.get("ytdlp_checked", 0)) <= CHECK_EVERY
+        if self._ytdlp_busy or not self.conf.get("ytdlp_auto", True) or not (now or (on and due)):
+            return
+        import fling_ytdlp as YD
+        if not YD.possible():
+            return
+        self._ytdlp_busy = True
+        call = self.state.bridge.call.emit
+
+        def work():
+            r = YD.update_in_helper(now)
+            call(lambda: self._ytdlp_done(r))
+        threading.Thread(target=work, daemon=True, name="fling-ytdlp-update").start()
+
+    def _ytdlp_done(self, r):
+        self._ytdlp_busy = False
+        print("update: yt-dlp:", r.get("state"), r.get("version") or r.get("why") or "", flush=True)
+        if not self.conf.get("ytdlp_auto", True):       # switched off meanwhile
+            self.set_ytdlp(False)
+        elif r.get("state") not in ("offline", "error"):    # no connection: again in 3 hours
+            self.conf["ytdlp_checked"] = time.time()
+            self._save()
+
+    def set_ytdlp(self, on: bool):
+        """The switch in Settings. Off: also back to the yt-dlp this FlingPort was built with."""
+        import fling_ytdlp as YD
+        self.conf["ytdlp_auto"] = bool(on)
+        self.conf.pop("ytdlp_checked", None)
+        if on:
+            self.update_ytdlp()
+        elif not self._ytdlp_busy:                      # else _ytdlp_done does it
+            YD.forget()
+        self._save()
 
     def _save(self):
         try:

@@ -75,6 +75,17 @@ public final class WidgetStateCheck {
         check("IR-only: no recheck", !WidgetState.offerRecheck(true, true, true, false, 0));
         check("up and idle: no recheck", !WidgetState.offerRecheck(true, false, false, false, 0));
 
+        check("a short message is one toast", WidgetState.toasts("ТВ не отвечает.").equals(java.util.Arrays.asList("ТВ не отвечает.")));
+        check("a long one goes by sentences", WidgetState.toasts("Похоже, ТВ в другой сети. Подключите телефон и ТВ к одному роутеру.")
+                .equals(java.util.Arrays.asList("Похоже, ТВ в другой сети.", "Подключите телефон и ТВ к одному роутеру.")));
+
+        String fail = WidgetState.fail(12, 26, t);
+        check("the key that didn't go", WidgetState.failed(fail, 12, t, 2000) == 26 && WidgetState.failed(fail, 12, t + 1999, 2000) == 26);
+        check("only for a moment", WidgetState.failed(fail, 12, t + 2000, 2000) == 0 && WidgetState.failed(fail, 12, t - 1, 2000) == 0);
+        check("only on the widget that was tapped", WidgetState.failed(fail, 13, t, 2000) == 0);
+        check("nothing kept, or something else", WidgetState.failed(null, 12, t, 2000) == 0 && WidgetState.failed("", 12, t, 2000) == 0
+                && WidgetState.failed("12:x:1", 12, t, 2000) == 0 && WidgetState.failed("12:26", 12, t, 2000) == 0);
+
         check("TalkBack invites when away", WidgetState.inviteRecheck(WidgetState.OFFLINE));
         check("TalkBack invites when stale", WidgetState.inviteRecheck(WidgetState.UNKNOWN));
         check("TalkBack quiet when online", !WidgetState.inviteRecheck(WidgetState.ONLINE));

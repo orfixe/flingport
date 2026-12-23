@@ -15,6 +15,13 @@ enum PlainWords {
         "Offline": "Не в сети",
         "“{name}” doesn't answer: it is off or asleep, or on another network.":
             "«{name}» не отвечает: выключен, спит или в другой сети.",
+        // why it is silent (FlingKit/TVSilence.swift), in the PC build's words
+        "The TV seems to be on another network. Connect the computer and the TV to the same router.":
+            "Похоже, ТВ в другой сети. Подключите компьютер и ТВ к одному роутеру.",
+        "The TV is off or a VPN is in the way. Check the TV, then allow local network access in the VPN.":
+            "ТВ выключен или его закрывает VPN. Проверьте ТВ, затем разрешите в VPN доступ к локальной сети.",
+        "This computer's network is fine. The TV is probably off or has lost its connection.":
+            "Сеть компьютера в порядке. Скорее всего, ТВ выключен или отключился от сети.",
         "Wake": "Разбудить",
         "Wake-on-LAN and Cast wake: works when the TV sleeps on this network":
             "Wake-on-LAN и пробуждение Cast: сработает, если ТВ спит в этой сети",

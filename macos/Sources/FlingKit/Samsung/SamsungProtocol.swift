@@ -73,7 +73,7 @@ public enum SamsungProtocol {
     }
 
     public static func parse(_ text: String) -> Event {
-        guard let obj = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any],
+        guard let obj = (try? SafeJSON.object(with: Data(text.utf8))) as? [String: Any],
               let ev = obj["event"] as? String else { return .other }
         let data = obj["data"] as? [String: Any]
         switch ev {
@@ -143,7 +143,7 @@ public enum SamsungProtocol {
     // MARK: - /api/v2/ (the TV's own description)
 
     public static func deviceInfo(json data: Data, ip: String) -> SamsungTV? {
-        guard let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+        guard let obj = (try? SafeJSON.object(with: data)) as? [String: Any],
               let dev = obj["device"] as? [String: Any], !dev.isEmpty else { return nil }
         let raw = (dev["name"] as? String) ?? (obj["name"] as? String) ?? "Samsung TV"
         let model = (dev["modelName"] as? String) ?? (dev["model"] as? String) ?? ""

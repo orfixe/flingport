@@ -60,7 +60,7 @@ public final class WidgetLibrary {
 
     private func load() {
         guard let data = try? Data(contentsOf: index) else { return }
-        guard let records = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else {
+        guard let records = (try? SafeJSON.object(with: data)) as? [[String: Any]] else {
             // kept for a look, not overwritten by the next change
             try? FileManager.default.moveItem(at: index, to: root.appendingPathComponent("index-damaged-\(UUID().uuidString).json"))
             return
@@ -184,7 +184,7 @@ public final class WidgetLibrary {
 /// JSON text ↔ values, for the config and the bridge.
 enum WidgetJSON {
     static func parse(_ text: String) -> Any? {
-        try? JSONSerialization.jsonObject(with: Data(text.utf8), options: [.fragmentsAllowed])
+        try? SafeJSON.object(with: Data(text.utf8), options: [.fragmentsAllowed])
     }
 
     static func object(_ text: String) -> [String: Any]? { parse(text) as? [String: Any] }

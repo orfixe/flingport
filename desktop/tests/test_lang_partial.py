@@ -65,7 +65,7 @@ class Coverage(unittest.TestCase):
 
     def test_the_guide_counts(self):
         guide = F._guide_lines()
-        self.assertGreater(len(guide), 50)
+        self.assertGreater(len(guide), 40)       # 50 on Linux: the Windows rows are not there
         with mock.patch.dict(PK.PACKS, {"de": {k: v for k, v in PK.PACKS["de"].items() if k not in guide}}), \
                 mock.patch.dict(F._COVER, clear=True):
             self.assertLess(L.coverage("de", PK.PACKS["de"], F._COVER.get("full") or
@@ -140,7 +140,7 @@ class Pickers(unittest.TestCase):
         w._page = S.SettingsWindow._page
         w._hr = lambda: S.SettingsWindow._hr(w)
         w._set_lang = saved.append
-        for n in ("_set_notify_tv", "_set_stay_open", "_set_compact", "_set_tabs", "_open_climate"):
+        for n in ("_set_notify_tv", "_set_stay_open", "_set_tabs", "_open_climate"):
             setattr(w, n, lambda *a: None)
         with mock.patch.object(F, "login_enabled", lambda: False):
             page = S.SettingsWindow._page_general(w)

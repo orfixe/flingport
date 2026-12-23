@@ -22,10 +22,12 @@ import android.media.VolumeProvider;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.net.Uri;
+import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.widget.Toast;
 
@@ -50,7 +52,7 @@ public class CastService extends Service implements Cast.Listener {
     static final String EXTRA_HOST = "host", EXTRA_URIS = "uris", EXTRA_TYPE = "type";
     private static final String CHANNEL = "playing";
     private static final int ID = 1;
-    private static final long GRACE = 30000, IDLE_STOP = 20000;
+    private static final long GRACE = 30000, IDLE_STOP = 20000, DONE_STOP = 4000;
 
     /** URLs of the phone files in the current queue, in order (read by MainActivity for prev/next). */
     static volatile List<String> queue = Collections.emptyList();
@@ -64,7 +66,7 @@ public class CastService extends Service implements Cast.Listener {
      *  (`am start-foreground-service -n app.fling.debug/app.fling.CastService -a app.fling.DEMO --es title … --es sub … --es app … --ez stuck true`). */
     private static final String ACTION_DEMO = "app.fling.DEMO";
     private boolean demo;
-    private boolean over;                     // destroyed: a cover or a title that comes later is dropped
+    private volatile boolean over;                     // destroyed: a cover or a title that comes later is dropped
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService bg = Executors.newSingleThreadExecutor();
@@ -77,6 +79,19 @@ public class CastService extends Service implements Cast.Listener {
     private boolean relativeVolume;
     private Cast.Status st;
     private long graceUntil, idleSince;
+    private int reading;                      // shares whose files are being looked at: with many files this takes its time
+    private boolean sending;                  // files went to the TV and nothing of them has played yet
+    private PowerManager.WakeLock wake;
+    private WifiManager.WifiLock wifi;
+    /** The TV has its own remote and player (Samsung, LG…): no Cast session, the file is only served. */
+    private TvLinks links;
+    private TvLink link;
+    private MediaServer.Item served;          // what it plays; null: nothing yet
+    private ServeRule rule;
+    private boolean asking;                   // the TV is being asked how it goes
+    private Resume book;                      // where films were left
+    private String takenUp;                   // the file already set to where it was left
+    private long takenAt, bookAt;
     private String artUrl;
     private Bitmap art;
     private String iconOf;                    // the app whose icon `icon` and `iconArt` are
@@ -106,6 +121,7 @@ public class CastService extends Service implements Cast.Listener {
         prefs = getSharedPreferences("fling", MODE_PRIVATE);
         look = CardLook.parse(prefs.getString("card", null));
         prefs.registerOnSharedPreferenceChangeListener(onPrefs);
+        book = new Resume(prefs.getString("resume", null));
         cast = new Cast(this, this);
         atv = new Atv(this, new Atv.Listener() {
             public void onPower(Boolean on) {}
@@ -119,8 +135,8 @@ public class CastService extends Service implements Cast.Listener {
         nm.createNotificationChannel(ch);
         session = new MediaSession(this, "FlingPort");
         session.setCallback(new MediaSession.Callback() {
-            @Override public void onPlay() { toggle(); }
-            @Override public void onPause() { toggle(); }
+            @Override public void onPlay() { if (st == null || !st.playing() || st.stuck()) toggle(); }    // headphones say which: not the opposite
+            @Override public void onPause() { if (st == null || st.playing()) toggle(); }
             @Override public void onSkipToNext() { skip(1); }
             @Override public void onSkipToPrevious() { skip(-1); }
             /** Headphones' own keys: they work whatever buttons the card has. */
@@ -133,8 +149,8 @@ public class CastService extends Service implements Cast.Listener {
             }
             @Override public void onFastForward() { seek(MainActivity.SEEK); }
             @Override public void onRewind() { seek(-MainActivity.SEEK); }
-            @Override public void onSeekTo(long ms) { cast.seekTo(ms / 1000.0); }
-            @Override public void onStop() { cast.stop(); }
+            @Override public void onSeekTo(long ms) { if (link == null) cast.seekTo(ms / 1000.0); }
+            @Override public void onStop() { handle(ACTION_STOP); }
             @Override public void onCustomAction(String a, android.os.Bundle extras) { handle(a); }
         });
         Intent open = new Intent(this, Flingport.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -145,13 +161,22 @@ public class CastService extends Service implements Cast.Listener {
         String h = i == null ? null : i.getStringExtra(EXTRA_HOST);
         if (h == null) h = host != null ? host : prefs.getString("host", null);
         // Android requires startForeground() promptly after startForegroundService()
-        startForeground();
+        try { startForeground(); }
+        catch (Exception e) {                                      // started from where Android doesn't allow it now
+            Diag.log("cast", "foreground refused: " + e);
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         if (h == null) { stopSelf(); return START_NOT_STICKY; }
         if (!h.equals(host)) {
             if (host != null) cast.leave();
             host = h;
             st = null;
-            cast.connect(h);
+            served = null;
+            rule = null;
+            sending = false;
+            link = links().of(h);
+            if (link == null) cast.connect(h);
             setupVolume();
         }
         String a = i == null ? ACTION_SHOW : i.getAction();
@@ -168,7 +193,7 @@ public class CastService extends Service implements Cast.Listener {
             return START_NOT_STICKY;
         }
         if (ACTION_LOCAL.equals(a)) castLocal(i);
-        else if (ACTION_SHOW.equals(a)) { graceUntil = Math.max(graceUntil, SystemClock.elapsedRealtime() + GRACE); cast.refresh(); }
+        else if (ACTION_SHOW.equals(a)) { graceUntil = Math.max(graceUntil, SystemClock.elapsedRealtime() + GRACE); if (link == null) cast.refresh(); }
         else if (a != null) handle(a);
         main.removeCallbacks(watchdog);
         main.postDelayed(watchdog, 5000);
@@ -182,8 +207,12 @@ public class CastService extends Service implements Cast.Listener {
         over = true;
         prefs.unregisterOnSharedPreferenceChangeListener(onPrefs);
         main.removeCallbacksAndMessages(null);
+        keep();
+        hold(false);
         queue = Collections.emptyList();
         MediaServer.stop();
+        stopForeground(STOP_FOREGROUND_REMOVE);
+        getSystemService(NotificationManager.class).cancel(ID);    // one posted after stopSelf() would stay for good
         session.release();
         cast.disconnect();
         atv.disconnect();
@@ -198,6 +227,9 @@ public class CastService extends Service implements Cast.Listener {
         final String type = i.getStringExtra(EXTRA_TYPE);
         final String h = host;
         if (uris == null || uris.isEmpty()) return;
+        if (link != null) { serve(uris.get(0), type, h, link); return; }
+        reading++;
+        update();
         graceUntil = SystemClock.elapsedRealtime() + 60000;   // reading big files and starting the player take a while
         dismissed = null;
         bg.execute(() -> {
@@ -216,16 +248,108 @@ public class CastService extends Service implements Cast.Listener {
             }
             final String error = err;
             main.post(() -> {
-                if (list.isEmpty()) { toast(error != null ? error : L.t("Не удалось открыть файл.")); graceUntil = 0; stopIfIdle(true); return; }
+                reading--;
+                if (over) return;
+                if (list.isEmpty()) {
+                    toast(error != null ? error : L.t("Не удалось открыть файл."));
+                    if (reading == 0 && !sending) { graceUntil = 0; stopIfIdle(true); }   // else another share is on its way
+                    return;
+                }
+                if (!h.equals(host)) return;                       // another TV got a newer share meanwhile
                 if (error != null) toast(L.f("Пропущено файлов: %d — %s", uris.size() - list.size(), error));
                 queue = Collections.unmodifiableList(urls);
+                takenUp = null;
+                sending = true;
                 cast.load(list);
                 graceUntil = SystemClock.elapsedRealtime() + 60000;
             });
         });
     }
 
-    private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
+    private TvLinks links() {
+        if (links == null) atv.links = links = new TvLinks(this, (k, state, message) -> {
+            // the TV asks for permission or refuses the file: only this connection hears it
+            if (message != null && !message.isEmpty() && !state.equals("offline"))
+                main.post(() -> { if (!over && k == link) toast(message); });
+        });
+        return links;
+    }
+
+    /** A Samsung or an LG plays the phone's file by itself; the phone stays up for it as for Cast. */
+    private void serve(Uri uri, String type, String h, TvLink k) {
+        reading++;
+        graceUntil = SystemClock.elapsedRealtime() + 60000;
+        update();
+        bg.execute(() -> {
+            MediaServer.Item it = null;
+            String err = null;
+            try {
+                it = MediaServer.publish(this, uri, type, h);
+                if (over) { if (!running) MediaServer.stop(); return; }    // stopped while the file was looked at
+                k.play(h, it.url, it.title, it.mime);
+            } catch (Exception e) { err = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage(); }
+            final MediaServer.Item now = it;
+            final String error = err;
+            main.post(() -> {
+                reading--;
+                if (over) return;
+                if (error != null) toast(L.f("ТВ не принял файл: %s", error));
+                if (!h.equals(host)) return;                       // another TV got a newer one meanwhile
+                if (reading == 0) graceUntil = 0;
+                if (error == null) {
+                    served = now;
+                    rule = new ServeRule(SystemClock.elapsedRealtime());
+                    queue = Collections.singletonList(now.url);
+                    Cast.Status s = new Cast.Status();
+                    s.state = "PLAYING";
+                    s.contentId = now.url;
+                    s.title = now.title;
+                    s.subtitle = now.artist;
+                    s.imageUrl = now.thumbUrl;
+                    s.noTime = true;
+                    st = s;
+                }
+                if (served == null && reading == 0) stopSelf(); else update();
+            });
+        });
+    }
+
+    /** Every few seconds: does the TV still play it? */
+    private void ask() {
+        if (rule == null || asking) return;
+        asking = true;
+        final ServeRule r = rule;
+        final TvLink k = link;
+        final String h = host;
+        bg.execute(() -> {
+            int s = ServeRule.UNKNOWN;
+            boolean there = true;
+            try {
+                s = k.player(h);
+                if (s == ServeRule.UNKNOWN) {
+                    there = false;
+                    for (int p : k.ports()) if (Tailnet.connectMs(h, p, 2000) >= 0) { there = true; break; }
+                }
+            } catch (Exception e) { there = false; }
+            final int told = s;
+            final boolean answers = there;
+            main.post(() -> {
+                asking = false;
+                if (over || r != rule) return;
+                r.heard(SystemClock.elapsedRealtime(), told, answers);
+                if (st != null && told != ServeRule.UNKNOWN && told != ServeRule.OVER) st.state = r.paused() ? "PAUSED" : "PLAYING";
+                update();
+            });
+        });
+    }
+
+    /** The remote's own line for messages while it is on the screen (main thread): a toast has room for two lines only. */
+    static java.util.function.Consumer<String> screen;
+
+    private void toast(String s) {
+        if (screen != null) screen.accept(s);
+        else Toast.makeText(this, s, Toast.LENGTH_LONG).show();
+    }
 
     // ------------------------------------------------------------ controls
 
@@ -243,7 +367,7 @@ public class CastService extends Service implements Cast.Listener {
         else {
             boolean own = SamsungProto.parseLink(k.value) != null;     // a Samsung's own app: a link, not a package
             String link = own ? k.value : "";
-            for (String[] t : MainActivity.TV_APPS) if (t[2].equals(k.value)) link = t[1];
+            for (String[] t : TvApps.TV_APPS) if (t[2].equals(k.value)) link = t[1];
             i.setAction(RemoteWidget.A_OPEN).putExtra("app", new String[]{k.label, link, own ? "" : k.value});
         }
         sendBroadcast(i);
@@ -322,9 +446,9 @@ public class CastService extends Service implements Cast.Listener {
             case ACTION_TOGGLE: toggle(); break;
             case ACTION_BACK: seek(-MainActivity.SEEK); break;
             case ACTION_FWD: seek(MainActivity.SEEK); break;
-            case ACTION_PREV: cast.queueJump(-1); break;
-            case ACTION_NEXT: cast.queueJump(1); break;
-            case ACTION_STOP: cast.stop(); queue = Collections.emptyList(); stopSelf(); break;
+            case ACTION_PREV: if (link != null) seek(-1); else cast.queueJump(-1); break;
+            case ACTION_NEXT: if (link != null) seek(1); else cast.queueJump(1); break;
+            case ACTION_STOP: keep(); if (link == null) cast.stop(); else if (served != null) link.stopPlayer(host); queue = Collections.emptyList(); stopSelf(); break;
             case ACTION_DISMISS:   // swiped away: a phone file keeps playing, so its controls come back
                 if (st != null && queueIndex(st.contentId) >= 0) { post(); break; }
                 dismissed = st == null ? "" : String.valueOf(st.contentId);
@@ -340,6 +464,12 @@ public class CastService extends Service implements Cast.Listener {
 
     private void toggle() {
         if (st == null) return;
+        if (link != null) {
+            atv.key(host, Atv.PLAY_PAUSE);
+            st.state = st.playing() ? "PAUSED" : "PLAYING";        // until the TV says it itself
+            update();
+            return;
+        }
         // same rule as the app: the remote key works for every TV app, Cast only for Cast sessions
         if (paired() && (st.stuck() || queueIndex(st.contentId) < 0)) { atv.key(host, Atv.PLAY_PAUSE); return; }
         if (st.playing()) cast.pause(); else cast.play();
@@ -347,6 +477,7 @@ public class CastService extends Service implements Cast.Listener {
     }
 
     private void seek(int s) {
+        if (link != null) { atv.key(host, s > 0 ? Atv.FFWD : Atv.REWIND); return; }
         if (st != null && st.stuck()) {
             if (paired()) for (int i = 0; i < 3; i++) atv.key(host, s > 0 ? Atv.FFWD : Atv.REWIND);
             return;
@@ -358,14 +489,96 @@ public class CastService extends Service implements Cast.Listener {
 
     @Override public void onStatus(Cast.Status s) {
         final Cast.Status c = s == null ? null : s.copy();
-        main.post(() -> { if (!demo) { st = c; update(); } });
+        main.post(() -> {
+            if (demo || link != null) return;                      // the last word of a Cast TV left for a Samsung
+            st = c;
+            if (sending && c != null && queueIndex(c.contentId) >= 0 && (c.hasMedia() || photo())) { sending = false; graceUntil = 0; }
+            takeUp();
+            update();
+        });
     }
 
-    @Override public void onError(String message) {}
+    /** A button that didn't work: nobody else hears of it here. Files on their way go on. */
+    @Override public void onError(String message) { main.post(() -> { if (!over) toast(message); }); }
+
+    /** The TV couldn't open the file. */
+    @Override public void onLoadFailed(String message) {
+        main.post(() -> {
+            if (over) return;
+            toast(message);
+            if (!sending) return;
+            sending = false;
+            queue = Collections.emptyList();                       // nothing of ours plays: no card for it
+            if (reading == 0) stopSelf();
+        });
+    }
+
+    /** A photo of ours is on the TV: it may report IDLE while it is shown. A film that reports it is over. */
+    private boolean photo() {
+        if (st == null || !Cast.DEFAULT_RECEIVER.equals(st.appId)) return false;
+        MediaServer.Item it = MediaServer.item(st.contentId);
+        return it != null && it.kind.equals("image");
+    }
+
+    // ------------------------------------------------------------ films go on from where they were left
+
+    private static String key(MediaServer.Item it) {
+        if (it == null || !it.kind.equals("video") || it.size <= 0) return null;
+        try {
+            byte[] d = java.security.MessageDigest.getInstance("SHA-256").digest((it.title + "|" + it.size).getBytes("UTF-8"));
+            StringBuilder b = new StringBuilder();
+            for (int i = 0; i < 8; i++) b.append(String.format(java.util.Locale.ROOT, "%02x", d[i]));
+            return b.toString();
+        } catch (Exception e) { return null; }
+    }
+
+    private void takeUp() {
+        if (st == null || !st.hasMedia() || st.duration <= 0) return;
+        MediaServer.Item it = MediaServer.item(st.contentId);
+        String k = key(it);
+        if (k == null) return;
+        long now = SystemClock.elapsedRealtime();
+        if (!it.url.equals(takenUp)) {
+            takenUp = it.url;
+            takenAt = now;
+            int at = book.at(k);
+            if (at > 0 && st.elapsedNow() < at) {
+                cast.seekTo(at);
+                Toast.makeText(this, L.f("Продолжаю с %s: %s", Resume.clock(at), it.title), Toast.LENGTH_LONG).show();
+            }
+            return;
+        }
+        if (now - takenAt < 10000) return;                         // the TV still tells the place before the jump
+        if (book.seen(k, st.elapsedNow(), st.duration) && now - bookAt > 30000) keep();
+    }
+
+    private void keep() {
+        bookAt = SystemClock.elapsedRealtime();
+        if (book != null) prefs.edit().putString("resume", book.toString()).apply();
+    }
+
+    /** While the TV reads a film off this phone, the phone may lock its screen but not doze off. */
+    private void hold(boolean on) {
+        if (on == (wake != null)) return;
+        try {
+            if (on) {
+                wake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "flingport:cast");
+                wake.acquire(6 * 3600_000L);
+                wifi = ((WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE))
+                        .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "flingport:cast");
+                wifi.acquire();
+            } else {
+                if (wake.isHeld()) wake.release();
+                if (wifi != null && wifi.isHeld()) wifi.release();
+                wake = null;
+                wifi = null;
+            }
+        } catch (Exception e) { Diag.log("cast", "locks: " + e); }
+    }
 
     private final Runnable watchdog = new Runnable() {
         @Override public void run() {
-            cast.refresh();
+            if (link == null) cast.refresh(); else ask();
             stopIfIdle(false);
             main.postDelayed(this, 5000);
         }
@@ -374,10 +587,22 @@ public class CastService extends Service implements Cast.Listener {
     private void stopIfIdle(boolean now) {
         long t = SystemClock.elapsedRealtime();
         if (demo) return;
-        boolean busy = st != null && (st.hasMedia() || (queueIndex(st.contentId) >= 0 && Cast.DEFAULT_RECEIVER.equals(st.appId)));
-        if (busy || t < graceUntil) { idleSince = 0; return; }
+        if (link != null) {
+            MediaServer.Item it = served;
+            boolean busy = reading > 0 || t < graceUntil;
+            hold(reading > 0 || rule != null && rule.awake(t, it.readAt, it.kind.equals("image")));
+            if (!busy && (rule == null || rule.over(t, it.readAt, it.open.get() > 0, it.whole))) {
+                Diag.log("cast", "the TV has done with the file");
+                stopSelf();
+            }
+            return;
+        }
+        int own = st == null ? -1 : queueIndex(st.contentId);
+        hold(sending || reading > 0 || own >= 0 && st.playing());
+        if (media() || reading > 0 || t < graceUntil) { idleSince = 0; return; }
         if (idleSince == 0) idleSince = t;
-        if (now || t - idleSince > IDLE_STOP) stopSelf();
+        // the last of the phone's files is over: nothing follows; else the next video may be a moment away
+        if (now || t - idleSince > (own >= 0 && own == queue.size() - 1 ? DONE_STOP : IDLE_STOP)) stopSelf();
     }
 
     private void setupVolume() {
@@ -422,7 +647,7 @@ public class CastService extends Service implements Cast.Listener {
         int state = st.playing() ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED;
         PlaybackState.Builder pb = new PlaybackState.Builder()
                 .setActions(actions)
-                .setState(state, (long) (st.elapsedNow() * 1000), st.playing() && !stuck ? 1f : 0f, SystemClock.elapsedRealtime());
+                .setState(state, (long) (st.elapsedNow() * 1000), "PLAYING".equals(st.state) ? (float) (st.rate > 0 ? st.rate : 1) : 0f, SystemClock.elapsedRealtime());
         for (int i = 0; i < CardLook.SLOTS; i++) {
             if (slots[i].equals(CardLook.NONE) || (i == CardLook.LEFT && prev) || (i == CardLook.RIGHT && next)) continue;
             pb.addCustomAction(new PlaybackState.CustomAction.Builder(actionOf(slots[i], i), slotName(slots[i]), slotIcon(slots[i])).build());
@@ -447,7 +672,7 @@ public class CastService extends Service implements Cast.Listener {
 
     // ------------------------------------------------------------ what plays, in words and in a picture
 
-    private boolean media() { return st != null && (st.hasMedia() || queueIndex(st.contentId) >= 0); }   // a photo may report IDLE
+    private boolean media() { return st != null && (st.hasMedia() || photo()); }
 
     /** The app that plays, by the name the TV gives it; or null. A session that tells nothing about
      *  itself may be left from long ago: then the app on the TV's screen now, as in MainActivity. */
@@ -459,7 +684,7 @@ public class CastService extends Service implements Cast.Listener {
 
     /** The video's title; unknown: the app's name ("YouTube"), which says more than "Playing". */
     private String title() {
-        if (!media()) return L.t("Связываюсь с ТВ…");
+        if (!media()) return sending || reading > 0 ? L.t("Отправляю на ТВ…") : st == null ? L.t("Связываюсь с ТВ…") : L.t("На ТВ сейчас ничего не играет.");
         if (!st.stuck()) {
             if (st.title != null) return st.title;
             if (ytTitle != null && ytId != null && ytId.equals(st.contentId)) return ytTitle;
@@ -531,7 +756,7 @@ public class CastService extends Service implements Cast.Listener {
         String name = appName();
         String pkg = null;
         if (name != null) {
-            for (String[] a : MainActivity.TV_APPS) if (a[0].equalsIgnoreCase(name) && TvIcons.icon(this, a[2]) != null) pkg = a[2];
+            for (String[] a : TvApps.TV_APPS) if (a[0].equalsIgnoreCase(name) && TvIcons.icon(this, a[2]) != null) pkg = a[2];
             if (pkg == null) pkg = TvIcons.byLabel(this, name);
         }
         if ((pkg == null || TvIcons.icon(this, pkg) == null) && tvApp != null && (st.stuck() || st.appName == null)) pkg = tvApp;

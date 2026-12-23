@@ -135,17 +135,25 @@ class RingTest(M.Base):
             self.assertTrue(b.toolTip())
         self.assertFalse(self.keys["ok"].on_ring)
 
+    def point(self, deg, want):
+        """The pointer over a quarter. With X11 it is the real one: the window has to be up, the news comes later."""
+        for i in range(20):
+            QTest.mouseMove(self.ring, self.at(deg + i % 2))
+            if self.ring._hover == want:
+                break
+            QTest.qWait(50)
+
     def test_hover_lights_a_quarter(self):
         MO.set_mode("off")                                    # no easing: the state at once
         self.show(self.pad)
         rest = self.ring.quarter_colors("right")
-        QTest.mouseMove(self.ring, self.at(0))
+        self.point(0, "right")
         self.assertEqual(self.ring._hover, "right")
         fill, ink = self.ring.quarter_colors("right")
         self.assertAlmostEqual(fill.alphaF(), 0.07, places=2)
         self.assertNotEqual(ink.rgba(), rest[1].rgba())
         self.assertEqual(self.ring.quarter_colors("up")[0].alpha(), 0)
-        QTest.mouseMove(self.ring, self.at(-90))
+        self.point(-90, "up")
         self.assertEqual(self.ring._hover, "up")
         self.assertEqual(self.ring.quarter_colors("right")[0].alpha(), 0)
         self.ring.leaveEvent(QEvent(QEvent.Type.Leave))

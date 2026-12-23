@@ -85,6 +85,8 @@ public actor AndroidTVRemote {
     static let maxWaitingKeys = 3
     /// Keys waiting for a reconnect right now.
     public private(set) var waitingKeys = 0
+    /// The keys on their way, in the order they were pressed (`inTurn`).
+    private var keyLine: [UUID] = []
     /// Host -> when the TV last refused this Mac (after the retries).
     private var refusedAt: [String: Date] = [:]
     /// Hosts whose pairing mark FlingPort dropped in this run: one later attempt
@@ -333,23 +335,41 @@ public actor AndroidTVRemote {
         get async { await remote.isOn }
     }
 
+    /// Port: is the session to `host` there now?
+    func isUp(_ host: String) async -> Bool {
+        let up = await remote.isConnected, at = await remote.connectedHost
+        return up && at == host
+    }
+
     /// Toggles power, connecting first if needed. Pass `host` on the first call;
     /// later calls fall back to the last host used.
     public func togglePower(host: String? = nil) async throws {
-        try await ensureConnected(host: host, keyPressedAt: Date())
-        try await remote.powerToggle()
+        try await inTurn(host: host) { try await self.remote.powerToggle() }
     }
 
     /// Sends any keycode (see `ATVKeyCode`), connecting on demand.
     public func pressKey(_ code: Int32, host: String? = nil) async throws {
-        try await ensureConnected(host: host, keyPressedAt: Date())
-        try await remote.sendKey(code)
+        try await inTurn(host: host) { try await self.remote.sendKey(code) }
+    }
+
+    /// Port: keys go out in the order they were pressed. Those that waited for the same connect
+    /// all woke up at once, and "1 2 3" arrived as "3 1 2".
+    private func inTurn(host: String?, _ send: () async throws -> Void) async throws {
+        let pressed = Date(), me = UUID()
+        keyLine.append(me)
+        defer { keyLine.removeAll { $0 == me } }
+        try await ensureConnected(host: host, keyPressedAt: pressed)
+        while keyLine.first != me {
+            try? await Task.sleep(nanoseconds: 2_000_000)
+            // late, or another TV was chosen meanwhile
+            guard Date().timeIntervalSince(pressed) <= keyWait, host == nil || lastHost == host else { throw ATVError.commandDropped }
+        }
+        try await send()
     }
 
     /// Port: key down / key up for a held key, connecting on demand.
     func holdKey(_ code: Int32, down: Bool, host: String? = nil) async throws {
-        try await ensureConnected(host: host, keyPressedAt: Date())
-        try await remote.sendKey(code, down: down)
+        try await inTurn(host: host) { try await self.remote.sendKey(code, down: down) }
     }
 
     /// Launches an app, connecting on demand. A bare app id (no URL scheme)

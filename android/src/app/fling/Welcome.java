@@ -18,9 +18,8 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 /** First launch: pick a language (all supported codes), then the regular first-run tips (Tour).
- *  FlingPort is already in the phone's language and that language's row is the chosen one; there
- *  is no "As the system" row here. Tapping the chosen row saves nothing (FlingPort goes on
- *  following the phone), another row saves its code (LangPacks.firstRunChoice).
+ *  FlingPort is already in the phone's language: "As in the system" stands first and is the chosen
+ *  one, it saves nothing. A language's own row saves its code (LangPacks.firstRunChoice).
  *  Covers the screen once (prefs "welcome_done"); Settings → About replays the tips. */
 final class Welcome {
     private Welcome() {}
@@ -62,22 +61,27 @@ final class Welcome {
         list.setPadding(0, 0, 0, ui.dp(8));
 
         final View[] chosen = new View[1];
-        for (String code : LangPacks.ordered(L.resolve("auto"))) {
-            boolean on = code.equals(current);
+        final boolean following = LangPacks.follows(L.lang(a));
+        java.util.List<String> codes = new java.util.ArrayList<>();
+        codes.add("auto");
+        java.util.Collections.addAll(codes, LangPacks.ordered(L.resolve("auto")));
+        for (String code : codes) {
+            boolean auto = code.equals("auto"), on = auto ? following : !following && code.equals(current);
             LinearLayout b = ui.col();
             b.setGravity(Gravity.CENTER);
             b.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
             b.setBackground(ui.rippleRound(on ? ui.accA(0.16f) : ui.fgA(0.06f), 14));
-            b.addView(ui.text(LangPacks.flag(code) + "  " + LangPacks.nativeName(code), 17, ui.fg, true));
-            String mark = L.partialMark(code);              // pale, in the language shown now
-            b.addView(ui.text(LangPacks.continueIn(code) + (mark.isEmpty() ? "" : " · " + mark), 12, ui.mute, false));
+            b.addView(ui.text(LangPacks.flag(code) + "  " + (auto ? L.t("Как в системе") : LangPacks.nativeName(code)), 17, ui.fg, true));
+            String mark = L.partialMark(auto ? L.resolve("auto") : code);              // pale, in the language shown now
+            b.addView(ui.text((auto ? L.t("сейчас: ") + LangPacks.nativeName(L.resolve("auto")) : LangPacks.continueIn(code))
+                    + (mark.isEmpty() ? "" : " · " + mark), 12, ui.mute, false));
             b.setMinimumHeight(ui.dp(48));
             b.setClickable(true);
             b.setFocusable(true);
             b.setOnClickListener(v -> {
                 if (closing[0]) return;
                 closing[0] = true;
-                String save = LangPacks.firstRunChoice(L.lang(a), current, code);
+                String save = LangPacks.firstRunChoice(L.lang(a), code);
                 if (save != null) L.setLang(a, save);
                 finish[0].run();
             });
@@ -106,6 +110,9 @@ final class Welcome {
             }
             return ins;
         });
+        // TalkBack stays in the languages: the main screen under them is not there yet
+        final View under = a.findViewById(android.R.id.content);
+        if (under != null) under.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         decor.addView(overlay, new FrameLayout.LayoutParams(-1, -1));
 
         col.setAlpha(0f);
@@ -117,6 +124,7 @@ final class Welcome {
                 .ease(AnimationUtils.loadInterpolator(a, android.R.interpolator.fast_out_linear_in))
                 .end(() -> {
                     decor.removeView(overlay);
+                    if (under != null) under.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
                     done.run();
                 }).start();
     }

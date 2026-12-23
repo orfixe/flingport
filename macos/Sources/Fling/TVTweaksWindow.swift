@@ -336,7 +336,7 @@ struct TVTweaksView: View {
             tag = mine ? (tr("disabled by FlingPort"), Color.green) : (tr("already off"), Color.secondary)
         }
         return HStack(alignment: .top, spacing: 10) {
-            Toggle("", isOn: Binding(get: { model.ticked.contains(o.pkg) },
+            Toggle(o.tweak.name, isOn: Binding(get: { model.ticked.contains(o.pkg) },
                                      set: { on in if on { model.ticked.insert(o.pkg) } else { model.ticked.remove(o.pkg) } }))
                 .toggleStyle(.checkbox).labelsHidden()
                 .disabled(o.disabled || model.busy)
@@ -362,7 +362,7 @@ struct TVTweaksView: View {
             return tr(TweakWords.animWord(k)) + " " + (v == "null" ? "1" : v)
         }.joined(separator: ", ")
         return HStack(alignment: .top, spacing: 10) {
-            Toggle("", isOn: $model.animTicked).toggleStyle(.checkbox).labelsHidden()
+            Toggle(tr("Faster animations (×0.5)"), isOn: $model.animTicked).toggleStyle(.checkbox).labelsHidden()
                 .disabled(det.animFast || model.busy)
             VStack(alignment: .leading, spacing: 2) {
                 HStack {

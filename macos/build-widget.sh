@@ -19,7 +19,7 @@ NAME=FlingportWidget
 X="$APP/Contents/PlugIns/$NAME.appex/Contents"
 rm -rf "$APP/Contents/PlugIns/$NAME.appex"
 mkdir -p "$X/MacOS" "$X/Resources"
-SRC=("$ROOT"/macos/DesktopWidget/*.swift "$ROOT/macos/Sources/FlingKit/DeskRemote.swift")
+SRC=("$ROOT"/macos/DesktopWidget/*.swift "$ROOT/macos/Sources/FlingKit/DeskRemote.swift" "$ROOT/macos/Sources/FlingKit/SafeJSON.swift")
 echo '["AppIntent","EntityQuery","AppEntity","TransientEntity","AppEnum","AppShortcutProviding","AppShortcutsProvider","AnyResolverProviding","AppIntentsPackage","DynamicOptionsProvider","_IntentValueRepresentable","_AssistantIntentsProvider","_GenerativeFunctionExtractable","IntentValueQuery","Resolver"]' > "$W/protocols.json"
 for arch in arm64 x86_64; do
   xcrun swiftc -parse-as-library -application-extension -swift-version 5 -O -wmo -module-name "$NAME" \

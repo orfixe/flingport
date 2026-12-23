@@ -1,0 +1,16 @@
+{
+  "name": "mmm-flingporttools",
+  "version": "1.0.0",
+  "description": "TV tools: screenshot, inputs, settings, optimising, restart. Works only as it comes with FlingPort.",
+  "license": "MIT",
+  "author": "orfixe",
+  "private": true,
+  "main": "MMM-FlingPortTools.js",
+  "scripts": {
+    "test": "node --test test/model.test.mjs"
+  },
+  "flingport": {
+    "permissions": ["tools"],
+    "hosts": []
+  }
+}

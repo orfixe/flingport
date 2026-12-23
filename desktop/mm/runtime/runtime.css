@@ -61,6 +61,8 @@ body {
 .regular { font-family: var(--font-primary), sans-serif; font-weight: 400 }
 .bold { font-family: var(--font-primary), sans-serif; font-weight: 700 }
 .align-right { text-align: right }
+[dir="rtl"] .align-right { text-align: left }
+[dir="rtl"] .align-left { text-align: right }
 .align-left { text-align: left }
 
 header {
@@ -86,6 +88,14 @@ sup { font-size: 50%; line-height: 50% }
 /* The default clock draws its analog face with a white border in the element's own style */
 .clock .clock-circle { border-color: var(--color-text-bright) !important }
 
+/* The Wi-Fi card (a third-party module, kept as it is): the code in the middle, its lines in a readable size */
+.MMM-WiFiPassword #WiFiPassword { text-align: center; line-height: normal }
+.MMM-WiFiPassword header { text-align: start; border: 0; padding: 0; margin-bottom: 8px; text-transform: none; font-size: 13px }
+.MMM-WiFiPassword .qr-image.layout-vertical { box-sizing: content-box; margin: 0 auto; border-radius: 10px }
+.MMM-WiFiPassword #textDiv { margin-top: 8px }
+.MMM-WiFiPassword #textDiv p { margin: 3px 0 0; font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text }
+.MMM-WiFiPassword #textDiv b { font-weight: 400; color: var(--color-text-dimmed) }
+
 /* Motion off: transitions and animations are at their end at once */
 .still *, .still *::before, .still *::after {
   transition: none !important;
@@ -105,7 +115,7 @@ sup { font-size: 50%; line-height: 50% }
   color: var(--color-text-bright);
   font: inherit;
   line-height: 1.35;
-  text-align: left;
+  text-align: start;
   overflow-wrap: anywhere;
   cursor: pointer;
 }

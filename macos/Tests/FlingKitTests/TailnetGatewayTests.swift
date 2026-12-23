@@ -16,7 +16,7 @@ import Testing
     /// A "TV" that echoes what it gets, on a free port.
     private func echoTV() async throws -> (NWListener, UInt16) {
         let params = NWParameters.tcp
-        params.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
+        params.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: TestPort.next())
         let l = try NWListener(using: params)
         let q = queue
         l.newConnectionHandler = { c in
@@ -38,7 +38,7 @@ import Testing
     /// A port nothing listens on now.
     private func freePort() async throws -> UInt16 {
         let params = NWParameters.tcp
-        params.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
+        params.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: TestPort.next())
         let l = try NWListener(using: params)
         l.newConnectionHandler = { $0.cancel() }      // NWListener won't start without one
         let port = Locked<UInt16>(0)

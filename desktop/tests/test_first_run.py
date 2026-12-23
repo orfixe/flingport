@@ -104,8 +104,7 @@ class Guide(M.PanelTest):
                 if key == "side":
                     self.assertEqual(c.spot.targets, [self.panel.corner.side])
                 c.act()
-            step = "Step {} of 3" if F.LANG == "en" else "Шаг {} из 3"
-            self.assertEqual(seen, [(step.format(i), True, True) for i in (1, 2, 3)])
+            self.assertEqual(seen, [(f"{i} / 3", True, True) for i in (1, 2, 3)])
             self.assertEqual(c.ended, "done")
             self.assertTrue(s.conf["first_run_done"])
 
@@ -185,16 +184,43 @@ class Pill(M.PanelTest):
             p.apply_layout({**LY.preset("classic"), "keys": size})
             p.place()
             QTest.qWait(50)
-            row = [c.tabs, c.side, c.menu]
+            own = c.side.look == c.side.ROW                         # its word needs a row of its own
+            row = [c.tabs, c.menu] if own else [c.tabs, c.side, c.menu]
             for a, b in zip(row, row[1:]):
                 self.assertLessEqual(a.geometry().right(), b.geometry().left(), (size, a, b))
             self.assertLessEqual(c.menu.geometry().right(), c.width(), size)
-            if size == "s":
-                self.assertFalse(c.side.wide)                       # the smallest keys: the icon only
-            # the word is drawn only with room for it (whole texts with the real fonts: test_text_fits)
-            if c.side.wide:
-                need = c.tabs.sizeHint().width() + c.side.full_width() + c.menu.sizeHint().width()
-                self.assertLessEqual(need, c.width(), size)
+            # the word is always there, and whole (whole texts with the real fonts: test_text_fits)
+            self.assertGreaterEqual(c.side.width(), c.side.width_as(c.side.look), size)
+            if own:
+                self.assertGreater(c.side.y(), c.tabs.geometry().bottom())
+                self.assertLessEqual(c.side.geometry().bottom(), c.height())
+
+    def test_the_second_window_s_word_in_long_languages(self):
+        p = self.panel
+        self._open()
+        c, looks = p.corner, set()
+        for word in ("Cast", "Casting", "Übertragung"):
+            with mock.patch.object(type(c.side), "text_now", lambda b, w=word: w):
+                for size in "sml":
+                    p.apply_layout({**LY.preset("classic"), "keys": size})
+                    p.place()
+                    QTest.qWait(30)
+                    looks.add(c.side.look)
+                    self.assertGreaterEqual(c.side.width(), c.side.width_as(c.side.look), (word, size))
+                    if c.side.look != c.side.ROW:
+                        self.assertGreater(c.side.x(), c.tabs.geometry().right(), (word, size))
+                        self.assertLessEqual(c.side.geometry().right(), c.menu.x(), (word, size))
+        self.assertIn(c.side.FULL, looks)
+        # a word too wide for the corner gets a row of its own; how long that is depends on the system's font
+        word = "Übertragung"
+        while c.side.look != c.side.ROW and len(word) < 60:
+            word += "sch"
+            with mock.patch.object(type(c.side), "text_now", lambda b: word):
+                p.apply_layout({**LY.preset("classic"), "keys": "s"})
+                p.place()
+                QTest.qWait(30)
+        self.assertEqual(c.side.look, c.side.ROW)
+        self.assertGreaterEqual(c.side.y(), c.tabs.geometry().bottom(), word)
 
 
 if __name__ == "__main__":

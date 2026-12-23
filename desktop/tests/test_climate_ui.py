@@ -14,7 +14,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("FLING_NO_GUARD", "1")
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.dirname(__file__))
-from PyQt6.QtWidgets import QApplication  # noqa: E402
+from PyQt6.QtWidgets import QApplication, QLabel  # noqa: E402
 
 import fling_app as F  # noqa: E402
 import fling_climate as C  # noqa: E402
@@ -58,8 +58,9 @@ class ClimateWindowTest(unittest.TestCase):
     def test_set_up_and_forget(self):
         self.assertFalse(self.win.save.isVisibleTo(self.win))
         self.type(self.ha.url, TOKEN)
-        self.assertTrue(self.win.http.isVisibleTo(self.win))
+        self.assertFalse(self.win.http.isVisibleTo(self.win))      # this computer: nobody else sees the token
         self.test_and_wait()
+        self.assertEqual(self.win.status.text(), "Связь есть. Выберите, что показывать. Найдено термостатов: 2, датчиков: 1.")
         self.assertEqual([t["name"] for _, t in self.win.boxes], ["Attic & roof", "Demo hallway"])
         self.win.run_save()                                 # nothing chosen yet
         self.assertEqual(self.conf, {})
@@ -73,6 +74,92 @@ class ClimateWindowTest(unittest.TestCase):
         self.win.run_forget()
         self.assertEqual(self.conf, {})
         self.assertFalse(self.hub.snapshot()["configured"])
+
+    def test_the_warning_about_http(self):
+        for url, warned in (("10.0.0.5", True), ("http://homeassistant.local:8123", True), ("localhost:8123", False),
+                            ("http://127.0.0.1:8123", False), ("https://ha.example.com", False), ("", False)):
+            self.type(url=url)
+            self.assertIs(self.win.http.isVisibleTo(self.win), warned, url)
+
+    def test_the_token_can_be_shown(self):
+        hidden, shown = UI.QLineEdit.EchoMode.Password, UI.QLineEdit.EchoMode.Normal
+        self.assertFalse(self.win.eye.isEnabled())
+        self.type(self.ha.url, TOKEN)
+        self.assertEqual(self.win.token.echoMode(), hidden)
+        self.win.eye.click()
+        self.assertEqual(self.win.token.echoMode(), shown)
+        self.test_and_wait()
+        self.win.boxes[1][0].setChecked(True)
+        self.win.run_save()
+        self.assertEqual((self.win.token.echoMode(), self.win.eye.isEnabled()), (hidden, False))
+
+    def test_an_address_without_the_port(self):
+        """homeassistant.local: Home Assistant is on :8123, not on :80; the field gets the address that answered."""
+        port = int(self.ha.url.rsplit(":", 1)[1])
+        with mock.patch.object(C, "PORT", port):
+            for typed in ("127.0.0.1", "http://127.0.0.1"):
+                self.type(typed, TOKEN)
+                self.test_and_wait()
+                self.assertEqual(self.win.url.text(), self.ha.url, typed)
+                self.assertTrue(self.win.save.isVisibleTo(self.win))
+            self.win.boxes[1][0].setChecked(True)
+            self.win.run_save()
+            self.assertEqual(self.hub.settings.login()[0], self.ha.url)
+            self.type("127.0.0.1", "")                          # the saved token knows its address
+            self.test_and_wait()
+            self.assertTrue(self.win.save.isVisibleTo(self.win))
+            n = len(self.ha.log)
+            self.type("127.0.0.1", "another-token-1234")        # Home Assistant said no: that is the answer
+            self.test_and_wait()
+            self.assertEqual(self.win.status.text(), F.tr(UI.ERRORS["auth"]))
+            self.assertEqual(len(self.ha.log), n + 1)
+
+    def test_what_can_be_chosen_comes_into_view(self):
+        """On a low screen the thermostats stood below the edge after the test, and nothing said so."""
+        self.win.show()
+        self.win._tall = 360
+        self.win.resize(480, 360)
+        self.type(self.ha.url, TOKEN)
+        self.test_and_wait()
+        for _ in range(5):
+            APP.processEvents()
+        row = self.win._rows[0]
+        top = row.mapTo(self.win.page.viewport(), row.rect().topLeft()).y()
+        self.assertTrue(0 <= top < self.win.page.viewport().height(), top)
+
+    def test_which_failure_is_told(self):
+        """Nothing on :8123, a router's page on :80: the page is what the person can act on."""
+        tried = []
+
+        class Client:
+            def __init__(self, url, token):
+                self.url = url
+
+            def choices(self):
+                tried.append(self.url)
+                raise C.ClimateError("unreachable" if self.url.endswith(":8123") else "not_ha")
+        with mock.patch.object(C, "HomeAssistant", Client):
+            self.type("homeassistant.local", TOKEN)
+            self.test_and_wait()
+        self.assertEqual(tried, ["http://homeassistant.local:8123", "http://homeassistant.local"])
+        self.assertEqual(self.win.status.text(), F.tr(UI.ERRORS["not_ha"]))
+        self.assertEqual(self.win.url.text(), "homeassistant.local")
+
+    def test_starting(self):
+        self.ha.status = 503
+        self.type(self.ha.url, TOKEN)
+        self.test_and_wait()
+        self.assertEqual(self.win.status.text(), F.tr(UI.ERRORS["starting"]))
+
+    def test_what_each_entity_shows(self):
+        self.ha.states["sensor.demo_h"] = sensor("sensor.demo_h", "humidity", "unavailable", "%", "Bath")
+        self.type(self.ha.url, TOKEN)
+        self.test_and_wait()
+        self.assertEqual(self.win.temperature.itemText(1), "Demo shelf · 20\u00a0°C")
+        self.assertEqual(self.win.humidity.itemText(1), "Bath · нет показаний")
+        self.assertEqual(self.win.list.itemAt(1).widget().findChild(QLabel).text(), "Demo hallway · 21,8\u00a0°C")
+        with mock.patch.object(F, "LANG", "en"):
+            self.assertEqual(UI.reading((21.5, "°C")), "21.5\u00a0°C")
 
     def test_wrong_token(self):
         self.type(self.ha.url, "another-token-1234")

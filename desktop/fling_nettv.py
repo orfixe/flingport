@@ -43,6 +43,8 @@ from http.client import HTTPConnection, HTTPSConnection
 
 import fling_gateway as GW
 import fling_keys as KV
+import fling_tvtrust as TR
+from fling_nettv_brands import loads      # a device's JSON
 
 KINDS = {"webos": "LG", "roku": "Roku", "philips": "Philips", "viera": "Panasonic"}
 STALE_PRESS = 6.0        # s: a key press that waited this long in a remote's queue is dropped
@@ -322,7 +324,7 @@ PHILIPS_SYSTEM = ("system", "6/system", "1/system")   # where sets of each API a
 def philips_system(text: str) -> dict | None:
     """{name, model, api} from GET /system; None when it isn't a JointSpace answer."""
     try:
-        m = json.loads(text)
+        m = loads(text)
     except ValueError:
         return None
     if not isinstance(m, dict) or not ({"api_version", "menulanguage", "softwareversion"} & m.keys()
@@ -337,7 +339,7 @@ def philips_system(text: str) -> dict | None:
 
 def philips_macs(text: str) -> list[str]:
     try:
-        devs = json.loads(text)
+        devs = loads(text)
     except ValueError:
         return []
     wired, other = [], []
@@ -352,7 +354,7 @@ def philips_macs(text: str) -> list[str]:
 def philips_power(text: str) -> bool | None:
     """GET /<api>/powerstate: True on, False standby or off, None unknown."""
     try:
-        m = json.loads(text)
+        m = loads(text)
     except ValueError:
         return None
     st = str(m.get("powerstate") or "").strip().lower() if isinstance(m, dict) else ""
@@ -418,9 +420,31 @@ class _LanHttps(urllib.request.HTTPSHandler):
         return self.do_open(conn, req)
 
 
+class _SameHost(urllib.request.HTTPRedirectHandler):
+    """A TV may send on to another page of its own; not to this computer or another host (HTTPError then)."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not _on_tv(newurl, urllib.parse.urlparse(req.full_url).hostname):
+            return None
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _on_tv(url: str, host: str | None) -> bool:
+    """An http(s) address on `host` itself. What a TV's answer names is asked only then."""
+    try:
+        u = urllib.parse.urlparse(url or "")
+        return u.scheme in ("http", "https") and bool(host) and u.hostname == host.lower()
+    except ValueError:
+        return False
+
+
 def lan_open(req, timeout: float):
-    """urlopen for a TV at home: never through the system's proxy, by connect()."""
-    return urllib.request.build_opener(urllib.request.ProxyHandler({}), _LanHttp(), _LanHttps()).open(req, timeout=timeout)
+    """urlopen for a TV at home: never through the system's proxy, by connect(). http(s) only: urlopen's own
+    file: and ftp: would let a TV's answer name a file here or a share (//host: Windows sends the login hash)."""
+    o = urllib.request.OpenerDirector()
+    for h in (urllib.request.ProxyHandler({}), urllib.request.UnknownHandler(), _LanHttp(), _LanHttps(),
+              urllib.request.HTTPDefaultErrorHandler(), _SameHost(), urllib.request.HTTPErrorProcessor()):
+        o.add_handler(h)
+    return o.open(req, timeout=timeout)
 
 
 class Refused(Exception):
@@ -720,6 +744,30 @@ def detour(ip: str) -> dict | None:
     return max(at, key=lambda c: c["net"].prefixlen)
 
 
+def why_silent(ip: str) -> str | None:
+    """What this computer's own network says about a TV that doesn't answer: "no_network", "other_network",
+    "vpn" (a VPN has taken the home network in and the TV is there behind it), "vpn_or_off" (such a VPN, and
+    nobody has said whether the TV is there), "off" (it is up to the TV). None: can't tell (a tailnet
+    address, a name). Reads cards, routes and what the last check heard (arp_nudge); sends nothing."""
+    try:
+        a = ipaddress.ip_address(ip)
+    except ValueError:
+        return None
+    if a.version != 4 or GW.is_tailnet_ip(ip):
+        return None
+    home = home_cards()
+    if not home:
+        return "no_network"
+    if not any(a in c["net"] for c in home):
+        return "other_network"
+    if not detour(ip):
+        return "off"
+    at, there = _at_home.get(ip, (0.0, None))
+    if there is None or time.monotonic() - at > 120:
+        return "vpn_or_off"
+    return "vpn" if there else "off"
+
+
 def bind_card(s, card: dict) -> None:
     """What this socket sends leaves by `card`, whatever the routes say. OSError: not allowed."""
     if sys.platform == "win32":
@@ -959,6 +1007,9 @@ def talks_back(ip: str, ports, timeout: float = 2.0, wait: float = 2.0) -> bool:
     return bool(Asks({p: lambda p=p: one(p) for p in ports}, timeout + wait).first(*ports))
 
 
+_at_home: dict[str, tuple[float, bool]] = {}            # ip → (when, was it there), as arp_nudge last heard
+
+
 def arp_nudge(ip: str, src: str | None = None) -> bool:
     """Asks the home network itself (ARP, from the network card) whether `ip` is there; True: it is.
     Windows sends to a neighbour it last found unreachable through another route, a VPN's tunnel
@@ -974,7 +1025,9 @@ def arp_nudge(ip: str, src: str | None = None) -> bool:
     mac, n = (ctypes.c_ubyte * 6)(), ctypes.c_ulong(6)
     try:
         dst_n, src_n = (struct.unpack("<I", socket.inet_aton(a))[0] for a in (ip, src))
-        return ctypes.windll.iphlpapi.SendARP(dst_n, src_n, ctypes.byref(mac), ctypes.byref(n)) == 0 and n.value == 6
+        there = ctypes.windll.iphlpapi.SendARP(dst_n, src_n, ctypes.byref(mac), ctypes.byref(n)) == 0 and n.value == 6
+        _at_home[ip] = time.monotonic(), there
+        return there
     except (OSError, AttributeError, ValueError):
         return False
 
@@ -1218,7 +1271,7 @@ class _Ws:
 
     def recv(self, deadline: float) -> str | None:
         """The next text message; None when the other end closed."""
-        parts = b""
+        parts = None
         while True:
             b0, b1 = self._read(2, deadline)
             n = b1 & 0x7F
@@ -1238,8 +1291,13 @@ class _Ws:
             if op == 0x9:
                 self._send(0xA, data)
                 continue
-            if op in (0x1, 0x0):
-                parts += data
+            # A continuation inherits the type of the first frame, even across a ping.
+            if op == 0x2:
+                parts = None
+            elif op == 0x1:
+                parts = bytearray()
+            if op in (0x1, 0x0) and parts is not None:
+                parts.extend(data)
                 if b0 & 0x80:
                     return parts.decode("utf-8", "replace")
             # 0x2 binary, 0xA pong: not ours
@@ -1271,10 +1329,13 @@ def _webos(tv: dict, conf: dict, work, timeout: float = 3.0):
     ip, key = (tv or {}).get("ip"), _webos_key(tv or {}, conf)
     if not ip or not key:
         return None
+    keys = KV.store({}, "webos_keys")
+    pin = KV.pin(keys, tv)
     deadline = time.monotonic() + timeout
     with _lock:
         first = _webos_port.get(ip)
-    order = [(True, 3001), (False, 3000)]
+    # a set that once showed its certificate has the TLS port: its key never goes out in the open again
+    order = [(True, 3001)] if pin else [(True, 3001), (False, 3000)]
     if first in order:
         order.remove(first)
         order.insert(0, first)
@@ -1286,10 +1347,13 @@ def _webos(tv: dict, conf: dict, work, timeout: float = 3.0):
         except (OSError, ValueError):
             continue
         try:
+            seen = TR.pin_of(ws.s.getpeercert(True)) if tls else ""
+            if pin and seen != pin:
+                return None                             # not the TV that took this key: the remote will ask it
             ws.send(webos_register(key))
             reg_by = deadline
             while True:
-                m = json.loads(ws.recv(reg_by) or "null")
+                m = loads(ws.recv(reg_by) or "null")
                 if not isinstance(m, dict):
                     return None
                 p = m.get("payload") if isinstance(m.get("payload"), dict) else {}
@@ -1303,6 +1367,7 @@ def _webos(tv: dict, conf: dict, work, timeout: float = 3.0):
                     # The TV may be about to ask: a known key is "registered" at once, so wait a
                     # moment only, then close — closing takes the question off the screen.
                     reg_by = min(deadline, time.monotonic() + 0.5)
+            KV.good(keys, tv, seen)
             with _lock:
                 _webos_port[ip] = (tls, port)
             seq = [0]
@@ -1312,7 +1377,7 @@ def _webos(tv: dict, conf: dict, work, timeout: float = 3.0):
                 id_ = f"vol{seq[0]}"
                 ws.send(webos_request(id_, uri, payload))
                 while True:
-                    a = json.loads(ws.recv(deadline) or "null")
+                    a = loads(ws.recv(deadline) or "null")
                     if not isinstance(a, dict):
                         return None
                     if a.get("id") == id_:
@@ -1383,7 +1448,7 @@ _philips_base: dict[str, str] = {}                       # ip → the base that 
 def philips_volume(text: str) -> tuple[int, int, int, bool] | None:
     """(current, min, max, muted) from GET /<api>/audio/volume."""
     try:
-        m = json.loads(text)
+        m = loads(text)
     except ValueError:
         return None
     if not isinstance(m, dict):
@@ -1506,10 +1571,10 @@ def _renderer_at(ip: str, url: str, deadline: float) -> dict | None:
     except Exception:
         return None
     rc = upnp_parse_description(xml, url)
-    if not rc:
+    if not rc or not _on_tv(rc["control"], ip):          # controls elsewhere: not this TV's
         return None
     out = {"control": rc["control"], "max": 100, "min": 0, "service": rc["service"]}
-    if rc["scpd"] and deadline - time.monotonic() > 0.1:
+    if _on_tv(rc["scpd"], ip) and deadline - time.monotonic() > 0.1:
         try:
             r = upnp_volume_range(http("GET", rc["scpd"], timeout=min(_T, deadline - time.monotonic())).decode("utf-8", "replace"))
             if r:
@@ -2057,7 +2122,7 @@ def kodi_headers(auth) -> dict:
 
 def kodi_result(text: str):
     try:
-        m = json.loads(text)
+        m = loads(text)
     except ValueError:
         raise KodiError("not JSON-RPC") from None
     if not isinstance(m, dict) or ("result" not in m and m.get("error") is None):
@@ -2520,6 +2585,12 @@ def make_remotes(conf: dict, save) -> dict:
 
             def send():
                 c = code
+                if c == 223:                            # the sleep timer, but POWER toggles: a set in standby
+                    try:                                # keeps the port and refuses to tell its volume
+                        self._call("/dmr/control_0", soap(UPNP_RC, "GetMute", InstanceID=0, Channel="Master"))
+                    except Refused as e:
+                        if e.code != 404:               # 404: no media renderer here, so nothing to learn
+                            return
                 if c == 85:                             # play / pause is two buttons on this TV
                     c = 127 if getattr(self, "_play_pause", True) else 126
                 self._call("/nrc/control_0", soap(VIERA_NRC, "X_SendKey", X_KeyEvent=VIERA_KEYS[c]))
@@ -2541,17 +2612,51 @@ def make_remotes(conf: dict, save) -> dict:
             self._QWebSocket = QWebSocket
             self.ws = None
             self.ptr = None
-            self._plain = False
+            self._plain = self._ask = self._changed = False
+            self._pin = ""
+            self.again = False                          # paired before, but its key isn't sent to where it is now
             self._seq = 0
             self._pending: list = []                    # keys pressed while their socket was opening
             self._play_pause = True                     # play / pause is two buttons on this TV
             self._timer = QTimer(self)
             self._timer.setSingleShot(True)
             self._timer.timeout.connect(self._on_wait)
+            # a TV whose Wi-Fi dropped closes nothing: the link said "ready" and the first keys went nowhere
+            self._beat = QTimer(self)
+            self._beat.setInterval(5000)
+            self._beat.timeout.connect(self._ping)
+            self._unanswered: int | None = None         # pings since its last word; None: it never answered one
+
+        def _set(self, st: str):
+            if st != self.state:
+                self._unanswered = None
+                if st == "ready":
+                    self._beat.start()
+                else:
+                    self._beat.stop()
+            super()._set(st)
+
+        def _heard(self, ws, pong: bool = False):
+            if ws is self.ws and self.state == "ready" and (pong or self._unanswered is not None):
+                self._unanswered = 0
+
+        def _ping(self):
+            if self.ws is None or self.state != "ready":
+                return
+            if self._unanswered is not None:            # a set that never answers a ping is left alone
+                if self._unanswered >= 3:
+                    print(f"webos: {(self.tv or {}).get('ip')}: no word for 15 s, the link is dropped", flush=True)
+                    self.close()                        # the next online check connects again
+                    return
+                self._unanswered += 1
+            self.ws.ping()
 
         def _socket(self, url: str, on_text, on_closed, on_error):
             ws = self._QWebSocket("", parent=self)
-            ws.sslErrors.connect(lambda _errs, w=ws: w.ignoreSslErrors())   # the TV's certificate is self-signed
+            conf_ = ws.sslConfiguration()               # no authority vouches for a TV: every certificate is looked at
+            conf_.setCaCertificates([])
+            ws.setSslConfiguration(conf_)
+            ws.sslErrors.connect(lambda _errs, w=ws: self._on_certificate(w))
             ws.textMessageReceived.connect(on_text)
             ws.disconnected.connect(lambda w=ws: on_closed(w))
             err = getattr(ws, "errorOccurred", None) or getattr(ws, "error", None)
@@ -2560,19 +2665,35 @@ def make_remotes(conf: dict, save) -> dict:
             ws.open(QUrl(url))
             return ws
 
+        def _on_certificate(self, ws):
+            """Self-signed: taken as it is, unless this address showed another one when the TV took its key."""
+            if self._pin and TR.qt_pin(ws) != self._pin:
+                print("webos: the TV's certificate is another one, its key isn't sent", flush=True)
+                self._changed = True
+                return
+            ws.ignoreSslErrors()
+
         def _keys(self):
             return KV.store(conf, "webos_keys")
 
-        def connect_to(self, tv: dict, plain: bool = False):
+        def connect_to(self, tv: dict, plain: bool = False, ask: bool = False):
+            """`ask`: without the key kept for this TV, so that the TV itself asks (fling_tvtrust)."""
             self.close()
-            self.tv, self._plain = tv, plain
+            self.tv, self._plain, self._ask, self._changed = tv, plain, ask, False
+            key = None if ask else _webos_key(tv, conf)
+            self._pin = KV.pin(self._keys(), tv) if key else ""
+            if plain and self._pin:                     # it has the TLS port: never in the open again
+                key, self._pin = None, ""
+            self.again = not key and KV.knows(self._keys(), tv)
             self.apps = []
             self._set("connecting")
             tls_port, plain_port = PORTS["webos"]
             url = f"ws://{tv['ip']}:{plain_port}/" if plain else f"wss://{tv['ip']}:{tls_port}/"
             ws = self._socket(url, self._on_message, self._on_closed, self._on_error)
             ws.connected.connect(lambda w=ws: w is self.ws and w.sendTextMessage(
-                webos_register(_webos_key(tv, conf))))
+                webos_register(key)))
+            ws.pong.connect(lambda _ms, _data, w=ws: self._heard(w, pong=True))
+            ws.textMessageReceived.connect(lambda _t, w=ws: self._heard(w))
             self.ws = ws
             self._timer.start(8000)
 
@@ -2589,7 +2710,9 @@ def make_remotes(conf: dict, save) -> dict:
 
         def _fail(self):
             tv = self.tv
-            if tv and not self._plain and self.state == "connecting":
+            if tv and self._changed and self.state == "connecting":
+                self.connect_to(tv, ask=True)           # another certificate at its address: the TV has to ask
+            elif tv and not self._plain and not self._ask and not self._pin and self.state == "connecting":
                 self.connect_to(tv, plain=True)         # a set that has only the open port
             else:
                 self._timer.stop()
@@ -2622,7 +2745,7 @@ def make_remotes(conf: dict, save) -> dict:
 
         def _on_message(self, text: str):
             try:
-                m = json.loads(text)
+                m = loads(text)
             except ValueError:
                 return
             if not isinstance(m, dict):
@@ -2633,8 +2756,12 @@ def make_remotes(conf: dict, save) -> dict:
             if typ == "registered":
                 self._timer.stop()
                 key = p.get("client-key")
-                if key and tv and KV.VAULT.folder is not None:
-                    KV.put(self._keys(), tv, str(key))
+                pin = "" if self._plain else TR.qt_pin(self.ws)
+                if tv and KV.VAULT.folder is not None:
+                    if key:
+                        KV.put(self._keys(), tv, str(key), pin)
+                    elif not self.again:
+                        KV.good(self._keys(), tv, pin)
                 elif key and tv:
                     self._keys()[tv["ip"]] = str(key)
                     if tv.get("mac"):                   # the address changes (DHCP), the TV doesn't
@@ -2652,8 +2779,13 @@ def make_remotes(conf: dict, save) -> dict:
             elif id_ == "power":                        # off(): an older set has no such question
                 if typ == "error" or p.get("returnValue") is False or webos_is_on(p):
                     self._request(URI_OFF)
-            elif typ == "response" and id_ == "ptr":
-                self._open_pointer(p.get("socketPath"))
+            elif id_ == "ptr":
+                if typ == "response" and webos_socket(p.get("socketPath")):
+                    self._open_pointer(p.get("socketPath"))
+                else:                                   # no socket for the keys: they waited for it in silence
+                    self._refused("keys", m)
+            elif typ == "error" and str(id_).startswith("c"):   # a launch, a file, a text, "off"
+                self._refused(id_, m)
             elif typ == "response" and id_ == "apps":
                 self.apps = webos_launch_points(p)
                 self.state_changed.emit(self.state)     # the tiles made from this list
@@ -2668,6 +2800,13 @@ def make_remotes(conf: dict, save) -> dict:
                     elif key:                           # and to know the TV again under a new address
                         self._keys().setdefault(macs[0], key)   # never over another TV's key: the MAC is its word
                     save()
+
+        def _refused(self, what, m: dict):
+            print(f"webos: {what} refused: {str(m.get('error'))[:120]}", flush=True)
+            if what != "keys" or self._pending:         # asked for at connect: said once a key is pressed
+                self.said.emit("ТВ отклонил команду")
+            if what == "keys":
+                self._pending = []
 
         def _open_pointer(self, path):
             u = webos_socket(path)

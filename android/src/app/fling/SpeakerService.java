@@ -78,6 +78,12 @@ public class SpeakerService extends Service {
     private PowerManager.WakeLock wake;
     private WifiManager.WifiLock wifi;
     private int mutedFrom = -1;
+    private int codec = -1;                                        // what the phone's sound is encoded as; -1: not recording yet
+    private byte[][] config;                                       // the encoder's own packet, which every connection starts with
+    /** Tries after the connection dropped while it played: the phone keeps recording, the TV gets what comes next. */
+    private static final int TRIES = 6;
+    private int tries;
+    private boolean played;                                        // the TV has taken the sound at least once
     private String lastHelperLine;
 
     /** After the person agreed in the system dialog: from MainActivity. */
@@ -171,56 +177,79 @@ public class SpeakerService extends Service {
     // ------------------------------------------------------------ the pipeline
 
     private void run() {
+        while (!stopping) {
+            long from = android.os.SystemClock.elapsedRealtime();
+            try {
+                play();
+                return;
+            } catch (Exception e) {
+                if (stopping) return;
+                Diag.log("speaker", String.valueOf(e));
+                if (android.os.SystemClock.elapsedRealtime() - from > 15000) tries = 0;       // it played well in between
+                if (!played || tries >= TRIES) {                   // never played, or the TV stays away
+                    String why = Scrcpy.message(e, host, 5555, false);
+                    main.post(() -> finish(L.f("Звук на ТВ остановлен: %s", why)));
+                    return;
+                }
+                AdbLink l = link;
+                link = null;
+                if (l != null) l.close();
+                status(L.t("Переподключение…"));
+                try { Thread.sleep(Math.min(8000, 1000L << tries++)); } catch (InterruptedException i) { return; }
+            }
+        }
+    }
+
+    /** One connection to the TV, until it ends: returns when stopped, throws when the TV is lost. */
+    private void play() throws Exception {
+        lastHelperLine = null;
         SecureRandom rnd = new SecureRandom();
         byte[] token = new byte[SpeakerProto.TOKEN];
         rnd.nextBytes(token);
         byte[] id = new byte[4];
         rnd.nextBytes(id);
         String sock = "fling-speaker-" + SpeakerProto.hex(id);
-        try {
-            AdbLink l = AdbLink.open(new Adb(this), host, 5555);
-            link = l;
-            if (stopping) { l.close(); return; }                   // stopped while connecting
-            String cmd = TvIcons.helper(this, link, host, "Speaker", sock + " " + SpeakerProto.hex(token));
-            AdbLink.Stream shell = link.open("shell:" + cmd, 5000);
-            daemon(() -> drainShell(shell), "speaker-log");
-            AdbLink.Stream s = connect(shell, "localabstract:" + sock);
-            String hello = line(s);
+        AdbLink l = AdbLink.open(new Adb(this), host, 5555);
+        link = l;
+        if (stopping) { l.close(); return; }                       // stopped while connecting
+        String cmd = TvIcons.helper(this, l, host, "Speaker", sock + " " + SpeakerProto.hex(token));
+        AdbLink.Stream shell = l.open("shell:" + cmd, 5000);
+        daemon(() -> drainShell(shell), "speaker-log");
+        AdbLink.Stream s = connect(l, shell, "localabstract:" + sock);
+        String hello = line(s);
+        if (codec < 0) {
             boolean opus = encoder("audio/opus"), aac = encoder(MediaFormat.MIMETYPE_AUDIO_AAC);
-            Integer codec = SpeakerProto.pick(hello, opus, aac);
-            if (codec == null) throw new IOException(L.t("Помощник на ТВ устарел — обновите FlingPort"));
-
+            Integer pick = SpeakerProto.pick(hello, opus, aac);
+            if (pick == null) throw new Scrcpy.Said(L.t("Помощник на ТВ устарел — обновите FlingPort"));
             queue = new SpeakerProto.Queue(Math.max(lagMs, 120) * 1000L);
             final byte[][][] csd = new byte[1][][];
             final CountDownLatch ready = new CountDownLatch(1);
-            int used = startCapture(codec, csd, ready);
+            int used = startCapture(pick, csd, ready);
             if (used != SpeakerProto.RAW && !ready.await(3, TimeUnit.SECONDS)) throw new IOException("encoder gave no config");
-            s.write(SpeakerProto.header(token, used, RATE, CHANNELS, lagMs, csd[0]));
-            String answer = line(s);
-            if (!"OK".equals(answer)) throw new IOException(L.f("ТВ не может играть звук: %s", answer == null ? "?" : answer.replaceFirst("^ERR ", "")));
-            if (mute) muteSpeaker(true);
-            status(L.f("Играет на ТВ · %s", SpeakerProto.name(used)));
-            Diag.log("speaker", "playing " + SpeakerProto.name(used) + " lag " + lagMs + " ms");
-            while (!stopping) {
-                byte[] p = queue.take(2000);
-                if (stopping) break;
-                if (!s.isOpen()) throw new IOException(lastHelperLine != null ? lastHelperLine : L.t("ТВ закрыл соединение"));
-                s.write(p != null ? p : SpeakerProto.KEEP_ALIVE);
-            }
-        } catch (Exception e) {
-            if (stopping) return;
-            Diag.log("speaker", String.valueOf(e));
-            String why = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
-            main.post(() -> finish(L.f("Звук на ТВ остановлен: %s", why)));
+            codec = used;
+            config = csd[0] == null ? new byte[0][] : csd[0];
+        }
+        s.write(SpeakerProto.header(token, codec, RATE, CHANNELS, lagMs, codec == SpeakerProto.RAW ? null : config));
+        String answer = line(s);
+        if (!"OK".equals(answer)) throw new Scrcpy.Said(L.f("ТВ не может играть звук: %s", answer == null ? "?" : answer.replaceFirst("^ERR ", "")));
+        played = true;
+        if (mute) muteSpeaker(true);
+        status(L.f("Играет на ТВ · %s", SpeakerProto.name(codec)));
+        Diag.log("speaker", "playing " + SpeakerProto.name(codec) + " lag " + lagMs + " ms");
+        while (!stopping) {
+            byte[] p = queue.take(2000);
+            if (stopping) break;
+            if (!s.isOpen()) throw new Scrcpy.Said(L.t("ТВ закрыл соединение"));
+            s.write(p != null ? p : SpeakerProto.KEEP_ALIVE);
         }
     }
 
     /** The helper makes its socket a moment after it starts: ask every 50 ms, for 10 s at most. */
-    private AdbLink.Stream connect(AdbLink.Stream shell, String service) throws Exception {
+    private AdbLink.Stream connect(AdbLink l, AdbLink.Stream shell, String service) throws Exception {
         IOException last = null;
         for (int i = 0; i < 200 && !stopping; i++) {
             if (!shell.isOpen()) break;
-            try { return link.open(service, 3000); } catch (IOException e) { last = e; }
+            try { return l.open(service, 3000); } catch (IOException e) { last = e; }
             Thread.sleep(50);
         }
         Thread.sleep(300);
@@ -269,7 +298,7 @@ public class SpeakerService extends Service {
         int min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_STEREO, AudioFormat.ENCODING_PCM_16BIT);
         rec = new AudioRecord.Builder().setAudioPlaybackCaptureConfig(cfg).setAudioFormat(fmt)
                 .setBufferSizeInBytes(Math.max(min, CHUNK_FRAMES * 4 * 4)).build();
-        if (rec.getState() != AudioRecord.STATE_INITIALIZED) throw new IOException(L.t("Android не дал записать звук"));
+        if (rec.getState() != AudioRecord.STATE_INITIALIZED) throw new Scrcpy.Said(L.t("Android не дал записать звук"));
         int used = codec;
         if (codec != SpeakerProto.RAW) {
             try {
@@ -408,6 +437,8 @@ public class SpeakerService extends Service {
         if (queue != null) queue.close();
         Thread t = capturing;
         if (t == null || !t.isAlive()) releaseCapture();           // else the capture thread lets them go (stopping)
+        Thread w = worker;
+        if (w != null && w != Thread.currentThread()) w.interrupt();          // it may be waiting to try again
         AdbLink l = link;
         link = null;
         if (l != null) l.close();                                  // the helper on the TV sees the socket go and exits
@@ -466,7 +497,7 @@ public class SpeakerService extends Service {
                 .setShowWhen(false)
                 .setCategory(Notification.CATEGORY_SERVICE)
                 .setContentIntent(PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE))
-                .addAction(new Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_tile), L.t("Остановить"), stop).build())
+                .addAction(new Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_n_stop), L.t("Остановить"), stop).build())
                 .build();
     }
 

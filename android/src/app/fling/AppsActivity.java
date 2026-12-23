@@ -11,10 +11,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
-import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.net.Uri;
 import android.os.Build;
@@ -35,7 +33,6 @@ import android.view.WindowInsetsController;
 import android.widget.BaseAdapter;
 import android.widget.EditText;
 import android.widget.FrameLayout;
-import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
@@ -100,7 +97,9 @@ public class AppsActivity extends Activity {
     private Adapter adapter;
     private LinearLayout pickBar;
     private TextView pickCount;
-    private final List<TextView> filterChips = new ArrayList<>(), sortChips = new ArrayList<>();
+    private LinearLayout sortKey;
+    private View[] notPicking = {};                               // in a low window they make room for the list while apps are picked
+    private ScrollView nothing;                                  // in the list's place: why it is empty
 
     @Override protected void attachBaseContext(Context base) { super.attachBaseContext(base); Ui.applyNight(this, base); }
 
@@ -144,30 +143,13 @@ public class AppsActivity extends Activity {
     }
 
     private TextView button(String label, int textColor, int base, View.OnClickListener on) {
-        TextView t = ui.new Fit(label, 14, textColor, true, 2);       // two buttons in a row: a long name on two lines, not "Оптимизац…"
+        TextView t = ui.new Fit(label, 14, textColor, true, 4);       // two buttons in a row: a long name on two lines, not "Оптимизац…"
         t.setGravity(Gravity.CENTER);
         t.setMinHeight(ui.dp(48));
         t.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10));
         t.setBackground(press(base, 14));
         t.setOnClickListener(on);
         return t;
-    }
-
-    private TextView chip(String label, View.OnClickListener on) {
-        TextView t = ui.text(label, 13, ui.onTonal, false);
-        t.setGravity(Gravity.CENTER);
-        t.setSingleLine(true);
-        t.setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8));
-        t.setMinHeight(ui.dp(48));
-        t.setEllipsize(TextUtils.TruncateAt.END);
-        t.setOnClickListener(on);
-        return t;
-    }
-
-    private void styleChip(TextView t, boolean on) {
-        t.setBackground(press(on ? ui.primC : ui.tonal, 10));
-        t.setTextColor(on ? ui.onPrimC : ui.onTonal);
-        t.setTypeface(Typeface.create(on ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));
     }
 
     private void build() {
@@ -212,7 +194,7 @@ public class AppsActivity extends Activity {
         back.setBackground(pressOval(ui.tonal));
         back.setContentDescription(L.t("Назад"));
         header.addView(back);
-        TextView title = ui.new Fit(L.t("Приложения ТВ"), 24, ui.fg, true, 1);
+        TextView title = ui.new Fit(L.t("Приложения ТВ"), 24, ui.fg, true, 2);
         title.setPadding(ui.dp(10), 0, ui.dp(8), 0);
         header.addView(title, Ui.lpW(1));
         View refresh = ui.key("refresh", null, 36, false, v -> load());
@@ -221,18 +203,23 @@ public class AppsActivity extends Activity {
         header.addView(refresh);
         root.addView(header);
 
+        if (host == null) { root.addView(ui.noTv(this)); refresh.setVisibility(View.GONE); return; }   // nothing below works without one
+
         // another screen installs APKs; started by name, it may not be in this build
-        TextView install = button(L.t("Установить APK"), ui.onPrimC, ui.primC, v -> {
+        View install = ui.tile("download", L.t("Установить APK"), true, v -> {
             try {
                 startActivity(Guard.ours(new Intent().setClassName(this, "app.fling.InstallActivity").putExtra("host", host).putExtra("port", port)));
             } catch (Exception e) { toast(L.t("Недоступно в этой версии")); }
         });
-        TextView tidy = button(L.t("Оптимизация"), ui.onTonal, ui.tonal, v ->
+        View tidy = ui.tile("broom", L.t("Оптимизация"), false, v ->
                 startActivity(new Intent(this, CleanupActivity.class).putExtra("host", host).putExtra("port", port)));
-        LinearLayout tools = ui.row();
-        tools.addView(install, ui.margins(new LinearLayout.LayoutParams(0, -1, 1), 0, 0, 8, 0));   // -1: as tall as the other when its name takes two lines
-        tools.addView(tidy, new LinearLayout.LayoutParams(0, -1, 1));
-        root.addView(tools, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 10));
+        LinearLayout tools = ui.col();
+        ui.grid(tools, java.util.Arrays.asList(install, tidy), ui.across(), 0);
+        // large letters or a low window: the keys scroll away with the list, else nothing would be left of it
+        final android.content.res.Configuration cf = getResources().getConfiguration();
+        final boolean tight = cf.screenHeightDp / cf.fontScale < 480;
+        LinearLayout keys = tight ? ui.col() : root;
+        keys.addView(tools, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 10));
 
         EditText search = ui.field(L.t("Поиск"), false);
         search.addTextChangedListener(new TextWatcher() {
@@ -242,30 +229,44 @@ public class AppsActivity extends Activity {
         });
         root.addView(search, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 10));
 
-        // filters and sorting: one scrollable row of chips each
         String[] filters = {L.t("Пользовательские"), L.t("Системные"), L.t("Отключённые")};
-        root.addView(chipRow(filters, filterChips, i -> { filter = i; apply(); }, filter), ui.margins(Ui.lp(-1, -2), 0, 0, 0, 8));
-        String[] sorts = {L.t("Имя"), L.t("Дата"), L.t("Размер")};
-        root.addView(chipRow(sorts, sortChips, i -> { sort = i; apply(); }, sort), ui.margins(Ui.lp(-1, -2), 0, 0, 0, 8));
+        keys.addView(ui.segmented(filters, filter, i -> { filter = i; apply(); }), ui.margins(Ui.lp(-1, -2), 0, 0, 0, 4));
 
+        // how many there are, and in what order
+        LinearLayout line = ui.row();
         status = ui.text("", 13, ui.mute, false);
-        status.setPadding(ui.dp(4), ui.dp(2), ui.dp(4), ui.dp(6));
-        root.addView(status);
+        status.setPadding(ui.dp(4), ui.dp(8), ui.dp(8), ui.dp(8));
+        line.addView(status, Ui.lpW(1));
+        sortKey = ui.row();
+        sortKey.setGravity(Gravity.CENTER);
+        sortKey.setMinimumHeight(ui.dp(48));
+        sortKey.setPadding(ui.dp(12), 0, ui.dp(12), 0);
+        sortKey.setBackground(ui.rippleRound(0, 14));
+        sortKey.setOnClickListener(v -> askSort());
+        line.addView(sortKey);
+        root.addView(line);
+        sorted();
 
         list = new ListView(this);
         list.setDivider(null);
         list.setSelector(new ColorDrawable(0));
         list.setClipToPadding(false);
         list.setPadding(0, 0, 0, ui.dp(16));
+        if (tight) list.addHeaderView(keys, null, false);
         adapter = new Adapter();
         list.setAdapter(adapter);
         list.setOnItemClickListener((p, v, pos, id) -> {
+            pos -= list.getHeaderViewsCount();
+            if (pos < 0) return;
             App a = shown.get(pos);
             if (!picked.isEmpty()) toggle(a);
             else sheet(a);
         });
-        list.setOnItemLongClickListener((p, v, pos, id) -> { toggle(shown.get(pos)); return true; });
+        list.setOnItemLongClickListener((p, v, pos, id) -> { if (pos >= list.getHeaderViewsCount()) toggle(shown.get(pos - list.getHeaderViewsCount())); return true; });
         root.addView(list, new LinearLayout.LayoutParams(-1, 0, 1f));
+        nothing = new ScrollView(this);
+        nothing.setVisibility(View.GONE);
+        root.addView(nothing, new LinearLayout.LayoutParams(-1, 0, 1f));
 
         // several apps at once (long press picks): the actions for all of them
         pickBar = ui.col();
@@ -277,38 +278,52 @@ public class AppsActivity extends Activity {
         pickCount.setPadding(ui.dp(4), 0, 0, 0);
         top.addView(pickCount, Ui.lpW(1));
         TextView allBtn = button(L.t("Все"), ui.onTonal, ui.tonal, v -> { for (App a : shown) picked.add(a.pkg); refreshPicks(); });
-        top.addView(allBtn, ui.margins(Ui.lp(-2, -2), 0, 0, 6, 0));
+        top.addView(allBtn, ui.margins(Ui.lp(-2, -2), 8, 0, 6, 0));
         TextView none = button("✕", ui.onTonal, ui.tonal, v -> { picked.clear(); refreshPicks(); });
         none.setContentDescription(L.t("Отмена"));
         top.addView(none);
         pickBar.addView(top, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 8));
-        LinearLayout acts = ui.row();
-        acts.addView(button(L.t("Остановить"), ui.onTonal, ui.tonal, v -> bulk(0)), ui.margins(Ui.lpW(1), 0, 0, 4, 0));
-        acts.addView(button(L.t("Очистить"), ui.onTonal, ui.tonal, v -> bulk(1)), ui.margins(Ui.lpW(1), 2, 0, 2, 0));
-        acts.addView(button(L.t("Отключить"), ui.onTonal, ui.tonal, v -> bulk(2)), ui.margins(Ui.lpW(1), 2, 0, 2, 0));
-        acts.addView(button(L.t("Удалить"), ui.redInk, ui.tonal, v -> bulk(3)), ui.margins(Ui.lpW(1), 4, 0, 0, 0));
-        pickBar.addView(acts);
+        List<View> acts = new ArrayList<>();
+        acts.add(bulkKey("stop", L.t("Остановить"), 0));
+        acts.add(bulkKey("broom", L.t("Очистить"), 1));
+        acts.add(bulkKey("off", L.t("Отключить"), 2));
+        acts.add(bulkKey("trash", L.t("Удалить"), 3));
+        ui.grid(pickBar, acts, cf.screenWidthDp / cf.fontScale >= 560 ? 4 : 2, 0);
+        if (tight) notPicking = new View[]{search, line, tools, keys.getChildAt(1)};
         pickBar.setVisibility(View.GONE);
         root.addView(pickBar, ui.margins(Ui.lp(-1, -2), 0, 4, 0, 10));
     }
 
-    private View chipRow(String[] items, List<TextView> into, java.util.function.IntConsumer on, int selected) {
-        HorizontalScrollView sc = new HorizontalScrollView(this);
-        sc.setHorizontalScrollBarEnabled(false);
+    /** An action for all the picked apps: its icon and name in a line, the bar stays low. */
+    private View bulkKey(String glyph, String name, int op) {
+        int ink = op == 3 ? ui.redInk : ui.onTonal;
         LinearLayout r = ui.row();
-        for (int i = 0; i < items.length; i++) {
-            final int idx = i;
-            TextView t = chip(items[i], v -> {
-                for (int j = 0; j < into.size(); j++) styleChip(into.get(j), j == idx);
-                on.accept(idx);
-            });
-            styleChip(t, i == selected);
-            into.add(t);
-            r.addView(t, ui.margins(Ui.lp(-2, -2), 0, 0, 6, 0));
-        }
-        sc.addView(r);
-        return sc;
+        r.setGravity(Gravity.CENTER);
+        r.setMinimumHeight(ui.dp(48));
+        r.setPadding(ui.dp(8), ui.dp(6), ui.dp(8), ui.dp(6));
+        r.setBackground(press(op == 3 ? Ui.blend(ui.card, ui.red, ui.dark ? 0.16f : 0.1f) : ui.tonal, 14));
+        r.addView(ui.icon(glyph, ink, 18));
+        TextView t = ui.new Fit(name, 14, ink, true, 3);
+        r.addView(t, ui.margins(new LinearLayout.LayoutParams(-2, -2, 0), 8, 0, 0, 0));
+        r.setContentDescription(name);
+        r.setOnClickListener(v -> bulk(op));
+        return r;
     }
+
+    private void sorted() {
+        String now = new String[]{L.t("Имя"), L.t("Дата"), L.t("Размер")}[sort];
+        sortKey.removeAllViews();
+        sortKey.addView(ui.icon("sort", ui.accentInk, 18));
+        sortKey.addView(ui.text(now, 14, ui.accentInk, true), ui.margins(Ui.lp(-2, -2), 8, 0, 0, 0));
+        sortKey.setContentDescription(L.t("Порядок") + ": " + now);
+    }
+
+    private void askSort() {
+        ui.ask(this, L.t("Порядок"), null, null, new String[]{L.t("Имя"), L.t("Дата"), L.t("Размер"), L.t("Отмена")},
+                new Runnable[]{() -> order(0), () -> order(1), () -> order(2), null});
+    }
+
+    private void order(int by) { sort = by; sorted(); apply(); }
 
     // ================================================================ the list
 
@@ -316,9 +331,18 @@ public class AppsActivity extends Activity {
      *  (the TV takes 2–4 s for it). */
     private File cached() { return new File(getCacheDir(), "tv-apps-" + host.replaceAll("[^\\w.-]", "_") + ".txt"); }
 
+    /** "Повторить" when the TV wants its permission: only now does it ask on its screen, so say where to look. */
+    private void again() {
+        boolean asks = InstallActivity.unasked();
+        if (asks) adb.promptNow(host);
+        load();
+        if (asks) say(L.t("На ТВ: «Разрешить отладку?» → «Всегда разрешать» → «Разрешить»."), false);
+    }
+
     private void load() {
-        if (host == null) { status.setText(L.t("Устройство не выбрано")); return; }
-        status.setText(L.t("Загружаю список…"));
+        if (host == null) return;
+        instead(null);
+        say(L.t("Загружаю список…"), false);
         final boolean first = all.isEmpty();
         io.execute(() -> {
             if (first) {
@@ -335,7 +359,7 @@ public class AppsActivity extends Activity {
                     if (attempt > 0) Thread.sleep(700L * attempt);
                     raw = TvIcons.list(this, adb, host);
                     got.addAll(parseAll(raw));
-                } catch (Exception e) { err = e.getMessage(); }
+                } catch (Exception e) { err = InstallActivity.why(e); }
             }
             if (!got.isEmpty()) {
                 try (FileOutputStream o = new FileOutputStream(cached())) { o.write(raw.getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
@@ -344,10 +368,27 @@ public class AppsActivity extends Activity {
             final String why = err;
             h.post(() -> {
                 if (isFinishing() || isDestroyed()) return;
-                if (why != null && got.isEmpty()) { status.setText(L.t("ТВ не ответил: ") + why); return; }
+                if (why != null && got.isEmpty()) {
+                    if (all.isEmpty()) { say("", false); instead(ui.state("tv_play", why, L.t("Повторить"), this::again)); }
+                    else say(why, true);                                 // the list of last time stays
+                    return;
+                }
                 show(got, false);
             });
         });
+    }
+
+    private void say(String s, boolean bad) {
+        status.setText(s);
+        status.setTextColor(bad ? ui.redInk : ui.mute);
+    }
+
+    /** A card in the list's place; null: the list. */
+    private void instead(View card) {
+        nothing.removeAllViews();
+        if (card != null) nothing.addView(card);
+        nothing.setVisibility(card == null ? View.GONE : View.VISIBLE);
+        list.setVisibility(card == null ? View.VISIBLE : View.GONE);
     }
 
     private static List<App> parseAll(String raw) {
@@ -410,7 +451,7 @@ public class AppsActivity extends Activity {
         else if (sort == 2) Collections.sort(shown, (x, y) -> { int c = Long.compare(y.size, x.size); return c != 0 ? c : byName.compare(x, y); });
         else Collections.sort(shown, byName);
         adapter.notifyDataSetChanged();
-        status.setText(all.isEmpty() ? "" : shown.isEmpty() ? L.t("Нет приложений") : L.f("Приложений: %d", shown.size()));
+        say(all.isEmpty() ? "" : shown.isEmpty() ? L.t("Нет приложений") : L.f("Приложений: %d", shown.size()), false);
     }
 
     /** Icons the phone hasn't kept yet, read from the TV a few at a time (kept for next time). */
@@ -453,7 +494,7 @@ public class AppsActivity extends Activity {
         final LinearLayout root = ui.row();
         final ImageView icon = new ImageView(AppsActivity.this);
         final TextView name = ui.text("", 15, ui.fg, true), sub = ui.text("", 12, ui.mute, false), tag = ui.text("", 11, ui.mute, true);
-        final View check = new View(AppsActivity.this);
+        final Ui.Tick check = ui.new Tick();
 
         Holder() {
             root.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8));
@@ -461,12 +502,12 @@ public class AppsActivity extends Activity {
             root.setBackground(press(0, 14));
             root.setTag(this);
             root.setLayoutParams(new ListView.LayoutParams(-1, -2));
-            root.addView(check, ui.margins(Ui.lp(ui.dp(20), ui.dp(20)), 0, 0, 10, 0));
+            root.addView(check, ui.margins(Ui.lp(ui.dp(24), ui.dp(24)), 0, 0, 10, 0));
             root.addView(icon, ui.margins(Ui.lp(ui.dp(40), ui.dp(40)), 0, 0, 12, 0));
             LinearLayout c = ui.col();
             name.setSingleLine(true);
             name.setEllipsize(TextUtils.TruncateAt.END);
-            sub.setSingleLine(true);
+            sub.setMaxLines(2);                                       // the version, size and date at a large font
             sub.setEllipsize(TextUtils.TruncateAt.END);
             c.addView(name);
             c.addView(sub, ui.margins(Ui.lp(-1, -2), 0, 4, 0, 0));
@@ -489,12 +530,8 @@ public class AppsActivity extends Activity {
             tag.setTextColor(a.removed || a.disabled ? ui.orangeInk : ui.onSurfVar);
             boolean picking = !picked.isEmpty();
             check.setVisibility(picking ? View.VISIBLE : View.GONE);
-            if (picking) {
-                boolean on = picked.contains(a.pkg);
-                GradientDrawable g = ui.oval(on ? ui.accent : 0);
-                if (!on) g.setStroke(ui.dp(2), ui.fgA(0.35f));
-                check.setBackground(g);
-            }
+            check.set(picked.contains(a.pkg));
+            root.setSelected(picking && check.on);
         }
     }
 
@@ -552,6 +589,7 @@ public class AppsActivity extends Activity {
     private void refreshPicks() {
         backClearsPicks(!picked.isEmpty());
         pickBar.setVisibility(picked.isEmpty() ? View.GONE : View.VISIBLE);
+        for (View v : notPicking) v.setVisibility(picked.isEmpty() ? View.VISIBLE : View.GONE);
         pickCount.setText(L.f("Выбрано: %d", picked.size()));
         adapter.notifyDataSetChanged();
     }
@@ -563,109 +601,71 @@ public class AppsActivity extends Activity {
 
     // ================================================================ one app
 
-    /** A sheet from the bottom: the app's details and what can be done to it. */
+    /** The app: what it is, what can be done with it, and apart from that its removal. */
     private void sheet(App a) {
-        Dialog d = new Dialog(this);
-        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        LinearLayout box = ui.col();
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(ui.card);
-        float r = ui.dp(28);
-        bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
-        if (ui.card == ui.page) bg.setStroke(Math.max(1, ui.dp(1)), ui.fgA(0.16f));
-        box.setBackground(bg);
-        box.setPadding(ui.dp(20), ui.dp(20), ui.dp(20), ui.dp(16));
-
-        LinearLayout head = ui.row();
+        final Dialog[] d = new Dialog[1];
+        LinearLayout col = ui.col();
+        LinearLayout who = ui.row();
         ImageView ic = new ImageView(this);
         Bitmap b = TvIcons.icon(this, a.pkg);
         if (b != null) ic.setImageBitmap(b); else ic.setImageDrawable(ui.round(ui.surfVar, 12));
-        head.addView(ic, ui.margins(Ui.lp(ui.dp(48), ui.dp(48)), 0, 0, 14, 0));
+        who.addView(ic, ui.margins(Ui.lp(ui.dp(48), ui.dp(48)), 0, 0, 12, 0));
         LinearLayout names = ui.col();
-        TextView nm = ui.text(a.label, 19, ui.fg, true);
-        names.addView(nm);
-        TextView pk = ui.text(a.pkg, 12, ui.mute, false);
-        pk.setTextIsSelectable(true);
-        names.addView(pk, ui.margins(Ui.lp(-1, -2), 0, 4, 0, 0));
-        head.addView(names, Ui.lpW(1));
-        box.addView(head);
-
-        LinearLayout info = ui.col();
-        addInfo(info, L.t("Версия"), a.ver.isEmpty() ? String.valueOf(a.code) : a.ver + " (" + a.code + ")");
-        if (a.size > 0) addInfo(info, L.t("Размер"), size(a.size));
-        if (!date(a.first).isEmpty()) addInfo(info, L.t("Установлено"), date(a.first));
-        if (!date(a.last).isEmpty() && a.last != a.first) addInfo(info, L.t("Обновлено"), date(a.last));
+        names.addView(ui.text(a.label, 19, ui.fg, true));
         String state = a.removed ? L.t("Удалено") : a.disabled ? L.t("Отключено") : "";
         String kind = a.system ? L.t("Системное") : L.t("Пользовательское");
-        addInfo(info, L.t("Тип"), state.isEmpty() ? kind : kind + " · " + state);
-        box.addView(info, ui.margins(Ui.lp(-1, -2), 0, 12, 0, 8));
+        names.addView(ui.text(state.isEmpty() ? kind : kind + " · " + state, 13, state.isEmpty() ? ui.mute : ui.orangeInk, false),
+                ui.margins(Ui.lp(-1, -2), 0, 4, 0, 0));
+        who.addView(names, Ui.lpW(1));
+        LinearLayout head = ui.row();
+        head.setGravity(Gravity.TOP);
+        head.addView(who, Ui.lpW(1));
+        View x = ui.key("close", null, 40, false, v -> d[0].dismiss());
+        x.setContentDescription(L.t("Закрыть"));
+        head.addView(x, ui.margins(Ui.lp(ui.dp(40), ui.dp(40)), 8, 0, 0, 0));
+        col.addView(head);
+        TextView pk = ui.text(a.pkg, 12, ui.mute, false);
+        pk.setTextIsSelectable(true);
+        col.addView(pk, ui.margins(Ui.lp(-1, -2), 0, 10, 0, 0));
+
+        List<View> cells = new ArrayList<>();
+        cells.add(ui.fact(L.t("Версия"), a.ver.isEmpty() ? String.valueOf(a.code) : a.ver + " (" + a.code + ")"));
+        if (a.size > 0) cells.add(ui.fact(L.t("Размер"), size(a.size)));
+        if (!date(a.first).isEmpty()) cells.add(ui.fact(L.t("Установлено"), date(a.first)));
+        if (!date(a.last).isEmpty() && a.last != a.first) cells.add(ui.fact(L.t("Обновлено"), date(a.last)));
+        ui.grid(col, cells, ui.across(), 12);
 
         boolean vital = VITAL.contains(a.pkg);
-        List<TextView> btns = new ArrayList<>();
-        if (a.removed) {
-            btns.add(button(L.t("Вернуть"), ui.onPrimC, ui.primC, v -> { d.dismiss(); run(a, L.t("Вернуть"), "cmd package install-existing " + a.pkg); }));
-        } else {
+        cells.clear();
+        if (a.removed) cells.add(act(d, "refresh", L.t("Вернуть"), true, () -> run(a, L.t("Вернуть"), "cmd package install-existing " + a.pkg)));
+        else {
             if (a.launch != null && !a.disabled)
-                btns.add(button(L.t("Открыть"), ui.onPrimC, ui.primC, v -> { d.dismiss(); run(a, L.t("Открыть"), "am start -n " + a.launch); }));
-            btns.add(button(L.t("Остановить"), ui.onTonal, ui.tonal, v -> { d.dismiss(); run(a, L.t("Остановить"), "am force-stop " + a.pkg); }));
-            btns.add(button(L.t("Разрешения"), ui.onTonal, ui.tonal, v -> { d.dismiss(); permissions(a); }));
-            btns.add(button(L.t("Скачать APK"), ui.onTonal, ui.tonal, v -> { d.dismiss(); download(a); }));
+                cells.add(act(d, "tv_play", L.t("Открыть"), true, () -> run(a, L.t("Открыть"), "am start -n " + a.launch)));
+            if (a.disabled && !vital) cells.add(act(d, "power", L.t("Включить"), true, () -> run(a, L.t("Включить"), "pm enable " + a.pkg)));
+            cells.add(act(d, "stop", L.t("Остановить"), false, () -> run(a, L.t("Остановить"), "am force-stop " + a.pkg)));
+            cells.add(act(d, "shield", L.t("Разрешения"), false, () -> permissions(a)));
+            cells.add(act(d, "download", L.t("Скачать APK"), false, () -> download(a)));
             if (!vital) {
-                btns.add(button(L.t("Очистить данные"), ui.onTonal, ui.tonal, v -> {
-                    d.dismiss();
-                    confirm(L.f("Очистить данные «%s»?", a.label), L.t("Настройки и файлы приложения удалятся."), L.t("Очистить"),
-                            () -> run(a, L.t("Очистить данные"), "pm clear " + a.pkg));
-                }));
-                if (a.disabled) btns.add(button(L.t("Включить"), ui.onTonal, ui.tonal, v -> { d.dismiss(); run(a, L.t("Включить"), "pm enable " + a.pkg); }));
-                else btns.add(button(L.t("Отключить"), ui.onTonal, ui.tonal, v -> {
-                    d.dismiss();
-                    confirm(L.f("Отключить «%s»?", a.label), L.t("Приложение скроется с ТВ, пока его не включат."), L.t("Отключить"),
-                            () -> run(a, L.t("Отключить"), "pm disable-user --user 0 " + a.pkg));
-                }));
-                btns.add(button(L.t("Удалить"), ui.redInk, Ui.alpha(ui.red, ui.dark ? 0.16f : 0.1f), v -> {
-                    d.dismiss();
-                    confirm(L.f("Удалить «%s»?", a.label), a.system ? L.t("Системное приложение: ТВ может работать хуже. Вернуть можно здесь же.") : null,
-                            L.t("Удалить"), () -> run(a, L.t("Удалить"), uninstall(a)));
-                }));
+                cells.add(act(d, "broom", L.t("Очистить данные"), false, () ->
+                        confirm(L.f("Очистить данные «%s»?", a.label), L.t("Настройки и файлы приложения удалятся."), L.t("Очистить"),
+                                () -> run(a, L.t("Очистить данные"), "pm clear " + a.pkg))));
+                if (!a.disabled) cells.add(act(d, "off", L.t("Отключить"), false, () ->
+                        confirm(L.f("Отключить «%s»?", a.label), L.t("Приложение скроется с ТВ, пока его не включат."), L.t("Отключить"),
+                                () -> run(a, L.t("Отключить"), "pm disable-user --user 0 " + a.pkg))));
             }
         }
-        // two columns of buttons
-        LinearLayout grid = ui.col();
-        for (int i = 0; i < btns.size(); i += 2) {
-            LinearLayout rw = ui.row();
-            rw.addView(btns.get(i), ui.margins(Ui.lpW(1), 0, 0, i + 1 < btns.size() ? 4 : 0, 0));
-            if (i + 1 < btns.size()) rw.addView(btns.get(i + 1), ui.margins(Ui.lpW(1), 4, 0, 0, 0));
-            grid.addView(rw, ui.margins(Ui.lp(-1, -2), 0, 8, 0, 0));
-        }
-        box.addView(grid);
-
-        ScrollView sc = new ScrollView(this);
-        sc.addView(box);
-        sc.setOnApplyWindowInsetsListener((v, ins) -> {
-            int bottom = Build.VERSION.SDK_INT >= 30 ? ins.getInsets(WindowInsets.Type.navigationBars()).bottom : ins.getSystemWindowInsetBottom();
-            box.setPadding(ui.dp(20), ui.dp(20), ui.dp(20), ui.dp(16) + bottom);
-            return ins;
-        });
-        d.setContentView(sc);
-        Window w = d.getWindow();
-        if (w != null) {
-            w.setBackgroundDrawable(new ColorDrawable(0));
-            int screen = getResources().getDisplayMetrics().widthPixels;
-            w.setLayout(Math.min(screen, ui.dp(560)), ViewGroup.LayoutParams.WRAP_CONTENT);
-            w.setGravity(Gravity.BOTTOM);
-            if (Build.VERSION.SDK_INT >= 30) w.setDecorFitsSystemWindows(false);
-        }
-        d.show();
+        ui.grid(col, cells, ui.across(), 14);
+        if (!vital && !a.removed) col.addView(ui.danger(L.t("Удалить"), v -> {
+            d[0].dismiss();
+            confirm(L.f("Удалить «%s»?", a.label), a.system ? L.t("Системное приложение: ТВ может работать хуже. Вернуть можно здесь же.") : null,
+                    L.t("Удалить"), () -> run(a, L.t("Удалить"), uninstall(a)));
+        }), ui.margins(Ui.lp(-1, -2), 0, 10, 0, 0));
+        d[0] = ui.ask(this, null, null, col, new String[0], new Runnable[0]);
+        d[0].setTitle(a.label);                                            // not drawn: TalkBack says it as the window opens
     }
 
-    private void addInfo(LinearLayout into, String k, String v) {
-        LinearLayout row = ui.row();
-        row.setPadding(0, ui.dp(4), 0, ui.dp(4));
-        row.addView(ui.text(k, 14, ui.mute, false), Ui.lpW(1));
-        TextView t = ui.text(v, 14, ui.fg, false);
-        t.setGravity(Gravity.END);
-        row.addView(t, Ui.lpW(1.6f));
-        into.addView(row);
+    private View act(Dialog[] d, String glyph, String name, boolean main, Runnable go) {
+        return ui.tile(glyph, name, main, v -> { d[0].dismiss(); go.run(); });
     }
 
     private static String uninstall(App a) {
@@ -684,7 +684,7 @@ public class AppsActivity extends Activity {
             String err;
             try (AdbLink link = AdbLink.open(adb, host, port)) {
                 err = failure(link.shell(cmd, 30000));
-            } catch (Exception e) { err = e.getMessage(); }
+            } catch (Exception e) { err = InstallActivity.why(e); }
             final String why = err;
             h.post(() -> {
                 if (isFinishing() || isDestroyed()) return;
@@ -740,7 +740,7 @@ public class AppsActivity extends Activity {
                         String e = failure(link.shell(cmd, 30000));
                         if (e == null) ok++; else lastErr = a.label + ": " + e;
                     }
-                } catch (Exception e) { lastErr = e.getMessage(); }
+                } catch (Exception e) { lastErr = InstallActivity.why(e); }
                 final int done = ok;
                 final String why = lastErr;
                 h.post(() -> {
@@ -766,12 +766,12 @@ public class AppsActivity extends Activity {
                     String[] f = line.trim().split("\t", -1);
                     if (f.length >= 3 && PERM.matcher(f[0]).matches()) perms.add(f);
                 }
-            } catch (Exception e) { err = e.getMessage(); }
+            } catch (Exception e) { err = InstallActivity.why(e); }
             final String why = err;
             h.post(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 apply();
-                if (why != null) { toast(L.t("ТВ не ответил: ") + why); return; }
+                if (why != null) { toast(why); return; }
                 showPermissions(a, perms);
             });
         });
@@ -798,7 +798,7 @@ public class AppsActivity extends Activity {
                 io.execute(() -> {
                     String err;
                     try (AdbLink link = AdbLink.open(adb, host, port)) { err = failure(link.shell(cmd, 15000)); }
-                    catch (Exception e) { err = e.getMessage(); }
+                    catch (Exception e) { err = InstallActivity.why(e); }
                     final String why = err;
                     h.post(() -> {
                         if (why != null) { sw.set(!want, false); toast(L.f("Не удалось: %s", why)); }
@@ -853,7 +853,7 @@ public class AppsActivity extends Activity {
                     });
                     saved.add(name);
                 }
-            } catch (Exception e) { err = e.getMessage(); }
+            } catch (Exception e) { err = InstallActivity.why(e); }
             final String why = err;
             h.post(() -> {
                 if (isFinishing() || isDestroyed()) return;

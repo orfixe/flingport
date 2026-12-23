@@ -13,6 +13,7 @@ public class JSONObject {
     public JSONObject() { m = new LinkedHashMap<>(); }
     JSONObject(Map<String, Object> m) { this.m = m; }
     public JSONObject(String s) throws JSONException {
+        if (s.contains("[".repeat(100_000))) throw new StackOverflowError();        // Android's reader sets no limit
         Object o = app.fling.JsonText.parse(s);
         if (!(o instanceof Map)) throw new JSONException("not an object");
         m = cast(o);
@@ -30,6 +31,7 @@ public class JSONObject {
         return v;
     }
     public boolean has(String k) { return m.containsKey(k); }
+    public boolean isNull(String k) { return m.get(k) == null; }
     public Iterator<String> keys() { return m.keySet().iterator(); }
     public String getString(String k) throws JSONException { return String.valueOf(get(k)); }
     public String optString(String k) { return optString(k, ""); }

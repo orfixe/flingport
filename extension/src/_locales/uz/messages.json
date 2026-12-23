@@ -1,0 +1,369 @@
+{
+  "locale": {
+    "message": "uz"
+  },
+  "extName": {
+    "message": "FlingPort — TVga uzatish"
+  },
+  "extDesc": {
+    "message": "Bu varaqni Chromecast / Google TVga uzatadi va TVni boshqaradi. FlingPort ilovasi kerak (Windows, macOS, Linux)."
+  },
+  "cmdCastTab": {
+    "message": "Bu varaqni TVga uzatish"
+  },
+  "menuCastLink": {
+    "message": "Bu havolani uzatish"
+  },
+  "menuCastMedia": {
+    "message": "Bu videoni uzatish"
+  },
+  "menuCastPage": {
+    "message": "Bu sahifani uzatish"
+  },
+  "notWebPage": {
+    "message": "Bu veb-sahifa emas"
+  },
+  "offlineTitle": {
+    "message": "FlingPort ilovasi ishlamayapti"
+  },
+  "offlineBody": {
+    "message": "Bu kengaytma FlingPort ilovasi bilan ishlaydi. Shu kompyuterda FlingPortni ishga tushiring, u o‘zi ulanadi."
+  },
+  "offlineGuide": {
+    "message": "FlingPortni qanday o‘rnatish →"
+  },
+  "retry": {
+    "message": "Qayta urinish"
+  },
+  "back30": {
+    "message": "30 s orqaga"
+  },
+  "fwd30": {
+    "message": "30 s oldinga"
+  },
+  "playPause": {
+    "message": "Ijro / Pauza (Probel)"
+  },
+  "stop": {
+    "message": "Uzatishni toʻxtatish"
+  },
+  "playing": {
+    "message": "Ijro etilmoqda"
+  },
+  "castTab": {
+    "message": "Bu varaqni uzatish"
+  },
+  "castTabInstead": {
+    "message": "O‘rniga bu varaqni uzatish"
+  },
+  "casting": {
+    "message": "Uzatilmoqda…"
+  },
+  "resumeAt": {
+    "message": "TVda $1 dan davom ettirish"
+  },
+  "openVideoPage": {
+    "message": "Bu brauzerda veb-sahifani oching va qayta urinib ko‘ring."
+  },
+  "needCatt": {
+    "message": "FlingPortga catt kerak — FlingPort panelini oching."
+  },
+  "pairHint": {
+    "message": "Avval TVni FlingPortda juftlang."
+  },
+  "openPanel": {
+    "message": "FlingPort panelini ochish"
+  },
+  "settings": {
+    "message": "Sozlamalar"
+  },
+  "searching": {
+    "message": "Qurilmalar qidirilmoqda…"
+  },
+  "noDevice": {
+    "message": "Qurilma topilmadi"
+  },
+  "rescan": {
+    "message": "Qayta qidirish"
+  },
+  "optionsTitle": {
+    "message": "FlingPort kengaytmasi sozlamalari"
+  },
+  "optShareTabs": {
+    "message": "FlingPort qaysi varaq ochiqligini ko‘rsin"
+  },
+  "optShareTabsHint": {
+    "message": "Shunda paneldagi “Bu varaqni uzatish” va umumiy tezkor tugma shu brauzer bilan ishlaydi. Manzil faqat shu kompyuterdagi FlingPort ilovasiga (127.0.0.1) boradi, internetga hech qachon chiqmaydi. Maxfiy oynalardagi varaqlar hech qachon uzatilmaydi."
+  },
+  "optPause": {
+    "message": "Uzatgandan keyin videoni shu yerda to‘xtatib turish"
+  },
+  "optPauseHint": {
+    "message": "Ovoz ikki marta eshitilmasligi uchun."
+  },
+  "optPort": {
+    "message": "FlingPort ilovasi porti"
+  },
+  "optPortHint": {
+    "message": "47613 qolsin: bu portni boshqa dastur band qilgan bo‘lsa, FlingPort keyingi bo‘shini oladi, kengaytma esa uni topadi. Boshqa raqam faqat fling.json faylida bridge_port berilgan bo‘lsa kerak."
+  },
+  "optConnected": {
+    "message": "FlingPort $1 ($2) bilan ulangan · TV: $3"
+  },
+  "credit": {
+    "message": "FlingPort — Fling dasturining porti (Damion Rashford, Tatiana)."
+  },
+  "optNotify": {
+    "message": "Video almashganda xabar berish"
+  },
+  "optNotifyHint": {
+    "message": "FlingPort ilovasidan yangi nom bilan bildirishnoma. FlingPort panelidagi “Video almashganda xabar berish” bilan bitta sozlama."
+  },
+  "cmdCastNow": {
+    "message": "Bu varaqni hozirgi joyidan uzatish"
+  },
+  "cmdPlayPause": {
+    "message": "TVda ijro / pauza"
+  },
+  "cmdSeekBack": {
+    "message": "30 s orqaga"
+  },
+  "cmdSeekForward": {
+    "message": "30 s oldinga"
+  },
+  "cmdVolUp": {
+    "message": "TV ovozini balandlatish"
+  },
+  "cmdVolDown": {
+    "message": "TV ovozini pasaytirish"
+  },
+  "menuCastAudio": {
+    "message": "Bu audioni uzatish"
+  },
+  "menuCastFromHere": {
+    "message": "Shu joydan boshlab uzatish"
+  },
+  "menuTypeOnTv": {
+    "message": "TVda “%s” deb yozish"
+  },
+  "seekHint": {
+    "message": "Shu joyga o‘tish uchun bosing"
+  },
+  "prevVideo": {
+    "message": "Oldingi video (P)"
+  },
+  "nextVideo": {
+    "message": "Keyingi video (N)"
+  },
+  "castFromStart": {
+    "message": "Boshidan uzatish"
+  },
+  "castFrom": {
+    "message": "Bu varaqni $1 dan uzatish"
+  },
+  "recent": {
+    "message": "Yaqinda ochilganlar"
+  },
+  "clear": {
+    "message": "Tozalash"
+  },
+  "optCasting": {
+    "message": "Uzatish"
+  },
+  "optPrivacy": {
+    "message": "Maxfiylik"
+  },
+  "optShortcuts": {
+    "message": "Tezkor tugmalar"
+  },
+  "optConnection": {
+    "message": "Ulanish"
+  },
+  "optEditShortcuts": {
+    "message": "Tezkor tugmalarni o‘zgartirish…"
+  },
+  "optNoShortcut": {
+    "message": "belgilanmagan"
+  },
+  "optShortcutsFirefox": {
+    "message": "about:addons sahifasini oching, tishli g‘ildirakni bosing va “Manage Extension Shortcuts” bandini tanlang."
+  },
+  "optShortcutsManual": {
+    "message": "Brauzerning kengaytmalar sahifasini oching va “Tezkor tugmalar” bo‘limini toping."
+  },
+  "optCheck": {
+    "message": "Saqlash va tekshirish"
+  },
+  "optPortBad": {
+    "message": "1024 dan 65535 gacha son kiriting."
+  },
+  "optRecent": {
+    "message": "Oxirgi uzatilganlarni eslab qolish"
+  },
+  "optRecentHint": {
+    "message": "Ular brauzerdagi FlingPort tugmasi ostida, FlingPortning o‘zi shu kompyuterdan uzatganlari bilan birga ko‘rinadi. O‘chirilgan bo‘lsa, shu brauzerdan uzatilganlar eslab qolinmaydi. Maxfiy oynalardan hech narsa saqlanmaydi. “Hozir tozalash” FlingPortdagi ro‘yxatni ham tozalaydi."
+  },
+  "clearRecent": {
+    "message": "Hozir tozalash"
+  },
+  "clearSure": {
+    "message": "Tozalash uchun yana bosing"
+  },
+  "cleared": {
+    "message": "Tozalandi"
+  },
+  "optExtId": {
+    "message": "Kengaytma ID raqami (fling.json faylidagi bridge_extension_ids uchun):"
+  },
+  "ytTo": {
+    "message": "Qurilma:"
+  },
+  "ytCast": {
+    "message": "TVga uzatish"
+  },
+  "ytLater": {
+    "message": "Hozir emas"
+  },
+  "ytNever": {
+    "message": "Boshqa so‘ralmasin"
+  },
+  "ytOffer": {
+    "message": "YouTube videolarini TVga uzatishni taklif qilish"
+  },
+  "ytOfferOn": {
+    "message": "Yoqish"
+  },
+  "optAskYoutube": {
+    "message": "YouTube videolarini TVga uzatishni taklif qilish"
+  },
+  "optAskYoutubeHint": {
+    "message": "YouTube video sahifalarida qurilma tanlanadigan kichik “TVga uzatilsinmi?” kartasi chiqadi. youtube.com saytiga ruxsat kerak — brauzer bir marta so‘raydi; sahifa manzillari faqat shu kompyuterdagi FlingPortga boradi."
+  },
+  "pickTv": {
+    "message": "TV tanlanmagan — yuqoridan tanlang."
+  },
+  "embeddedVideo": {
+    "message": "Bu sahifada $HOST$ videosi",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "noTvHint": {
+    "message": "TV hali topilmadi — u yoqilgan va o‘sha tarmoqda ekanini tekshiring, so‘ng “Qayta qidirish” tugmasini bosing."
+  },
+  "volumeAria": {
+    "message": "Ovoz balandligi"
+  },
+  "deviceAria": {
+    "message": "TV"
+  },
+  "queueAdd": {
+    "message": "Navbatga qo‘shish"
+  },
+  "queue": {
+    "message": "Navbat"
+  },
+  "queuePlay": {
+    "message": "Navbatni ijro etish"
+  },
+  "queueNow": {
+    "message": "Hozir"
+  },
+  "queueMore": {
+    "message": "…va yana $1 ta"
+  },
+  "queueUp": {
+    "message": "Yuqoriga"
+  },
+  "queueDown": {
+    "message": "Pastga"
+  },
+  "queueRemove": {
+    "message": "Navbatdan olib tashlash"
+  },
+  "queueItemPlay": {
+    "message": "Hozir ijro etish"
+  },
+  "menuQueuePage": {
+    "message": "Bu sahifani navbatga qo‘shish"
+  },
+  "menuQueueLink": {
+    "message": "Bu havolani navbatga qo‘shish"
+  },
+  "menuQueueMedia": {
+    "message": "Bu video yoki audioni navbatga qo‘shish"
+  },
+  "videosHere": {
+    "message": "Bu sahifadagi videolar"
+  },
+  "videoNo": {
+    "message": "Video $1"
+  },
+  "fileOnPc": {
+    "message": "Shu kompyuterdagi fayl"
+  },
+  "busyTitle": {
+    "message": "FlingPort javob bermayapti"
+  },
+  "busyBody": {
+    "message": "U shu kompyuterda ishlab turibdi, lekin band. Biroz kuting. O‘tib ketmasa, FlingPortni qayta ishga tushiring."
+  },
+  "tvSilent": {
+    "message": "“$NAME$” javob bermayapti.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "tvSilentShort": {
+    "message": "javob bermayapti"
+  },
+  "why_no_network": {
+    "message": "Bu kompyuter uy tarmog‘ida emas. Wi-Fi’ni yoqing yoki kabelni ulang."
+  },
+  "why_other_network": {
+    "message": "TV boshqa tarmoqda ko‘rinadi. Kompyuter va TV’ni bitta routerga ulang."
+  },
+  "why_vpn": {
+    "message": "Uy tarmog‘ini VPN egallab olgan. Unda mahalliy tarmoqqa kirishga ruxsat bering yoki uni o‘chiring."
+  },
+  "why_vpn_or_off": {
+    "message": "TV o‘chiq yoki unga VPN xalaqit bermoqda. TV’ni tekshiring, so‘ng VPN’da mahalliy tarmoqqa kirishga ruxsat bering."
+  },
+  "why_off": {
+    "message": "Kompyuter tarmog‘i joyida. Ehtimol, TV o‘chiq yoki tarmoqdan uzilgan."
+  },
+  "needNewApp": {
+    "message": "Bu FlingPort kengaytmadan eskiroq. Navbat va umumiy oxirgilar ro‘yxati uchun FlingPortni yangilang."
+  },
+  "needNewExt": {
+    "message": "Kengaytma FlingPortdan eskiroq. Uni qayta ishga tushiring; bu satr qolsa, uni brauzerda yangilang."
+  },
+  "restartExt": {
+    "message": "Qayta ishga tushirish"
+  },
+  "errQueueFull": {
+    "message": "Navbat to‘lgan."
+  },
+  "errGone": {
+    "message": "Ro‘yxat hozirgina o‘zgardi. Qayta urinib ko‘ring."
+  },
+  "errNoQueue": {
+    "message": "Bu TV navbatni ijro eta olmaydi."
+  },
+  "errNotAllowed": {
+    "message": "FlingPort kompyuter ekranida bu kengaytmaga ruxsat berish-bermaslikni so‘rayapti. O‘sha yerda “Ruxsat berish” tugmasini bosing."
+  },
+  "notAllowedTitle": {
+    "message": "Bu kengaytmaga ruxsat bering"
+  },
+  "noTv": {
+    "message": "TV tanlanmagan"
+  },
+  "ytAsk": {
+    "message": "TVga uzatilsinmi?"
+  }
+}

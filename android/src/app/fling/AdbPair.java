@@ -147,7 +147,9 @@ final class AdbPair {
         try (Socket raw = Lan.socket(host)) {                                     // closed too when the TV or its TLS doesn't answer
             raw.connect(new InetSocketAddress(InetAddress.getByName(host), port), 4000);
             raw.setSoTimeout(15000);
-            pair(wrap(c, raw, host, port), code, adbPubKey);
+            try (Limit all = new Limit(raw, 40_000)) {
+                try { pair(wrap(c, raw, host, port), code, adbPubKey); } catch (IOException e) { throw all.why(e); }
+            }
         }
     }
 
@@ -171,6 +173,7 @@ final class AdbPair {
             writePacket(out, 1, gcm(Cipher.ENCRYPT_MODE, aes, info));             // PEER_INFO
             byte[] reply;
             try { reply = readPacket(in, 1); }
+            catch (java.net.SocketTimeoutException e) { throw e; }                // silence says nothing about the code
             catch (IOException e) { throw new IOException(L.t("Код не подошёл — проверьте его на экране ТВ.")); }
             try { gcm(Cipher.DECRYPT_MODE, aes, reply); }
             catch (Exception e) { throw new IOException(L.t("Код не подошёл — проверьте его на экране ТВ.")); }

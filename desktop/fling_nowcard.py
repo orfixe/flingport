@@ -232,15 +232,18 @@ def show(title: str, text: str, url: str | None, icon: str | None, on_click) -> 
                 small if small is not None and not small.isNull() else None, on_click).appear()
 
     got = Art.cache.get(url or "")
-    if not url or got is not None:
+    # the TV names the cover: file:////host/share would give that host the Windows login hash (F.Artwork.set_url)
+    if not url or got is not None or QUrl(url).scheme() not in ("http", "https"):
         card(got)
         return
     if Art.nam is None:
         from PyQt6.QtNetwork import QNetworkAccessManager
         Art.nam = QNetworkAccessManager()
     r = Art.nam.get(QNetworkRequest(QUrl(url)))
+    Art.asked.add(r)                                 # else garbage before it answers (F.Artwork._fetch)
 
     def came():
+        Art.asked.discard(r)
         pic = QPixmap()
         if r.error() == QNetworkReply.NetworkError.NoError:
             pic.loadFromData(r.readAll())

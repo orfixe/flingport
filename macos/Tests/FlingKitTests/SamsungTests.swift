@@ -367,7 +367,7 @@ struct SamsungTests {
                 await state.startTVPairing()
                 let said = await until { state.lastError != nil && state.lastError != SamsungText.pressAllow }
                 #expect(said)
-                #expect(state.lastError == (vpn ? TVFindText.vpnBlocks : SamsungText.noAnswer))
+                #expect(state.lastError == (vpn ? TVFindText.vpnBlocks : NetTVText.remoteOffNote))
                 #expect(state.errorFix == .retry)
             }
         }
@@ -399,6 +399,7 @@ struct SamsungTests {
             await state.findTVs()
             #expect(state.devices.map(\.ip) == ["127.0.0.1"])
             #expect(state.isSamsungSelected)
+            #expect(!state.takesFiles, "files go through Cast: the panel doesn't offer them here")
             let selected = try #require(state.selectedDevice)
             #expect(state.kind(of: selected) == .samsung)
             #expect(state.chooserLabel(selected) == "Sim TV — Samsung")

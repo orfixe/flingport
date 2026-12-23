@@ -46,7 +46,7 @@ private final class Typed: @unchecked Sendable {
     }
 
     @MainActor @Test func tvAnsweringOnlyOnItsADBPortIsOnline() async throws {
-        let listener = try NWListener(using: .tcp, on: .any)
+        let listener = try NWListener(using: .tcp, on: TestPort.next())
         listener.newConnectionHandler = { $0.cancel() }
         listener.start(queue: .global())
         defer { listener.cancel() }
@@ -266,7 +266,7 @@ private final class FakeAgent: @unchecked Sendable {
         guard s >= 0 else { throw POSIXError(.EIO) }
         var addr = sockaddr_in()
         addr.sin_family = sa_family_t(AF_INET)
-        addr.sin_port = 0
+        addr.sin_port = TestPort.next().rawValue.bigEndian
         addr.sin_addr.s_addr = inet_addr("127.0.0.1")
         let size = socklen_t(MemoryLayout<sockaddr_in>.size)
         let bound = withUnsafePointer(to: &addr) {

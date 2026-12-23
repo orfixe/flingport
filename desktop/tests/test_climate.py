@@ -46,6 +46,20 @@ class AddressTest(unittest.TestCase):
                 C.clean_url(text)
             self.assertEqual(e.exception.code, "insecure", text)
 
+    def test_addresses_to_try(self):
+        for typed, want in (
+                ("homeassistant.local", ["http://homeassistant.local:8123", "http://homeassistant.local"]),
+                ("192.0.2.10", ["https://192.0.2.10", "https://192.0.2.10:8123"]),        # not a home address
+                ("10.0.0.5", ["http://10.0.0.5:8123", "http://10.0.0.5"]),
+                ("10.0.0.5:80", ["http://10.0.0.5:80"]), ("homeassistant.local:8123/lovelace", ["http://homeassistant.local:8123"]),
+                ("http://10.0.0.5", ["http://10.0.0.5", "http://10.0.0.5:8123"]),
+                ("ha.example.com", ["https://ha.example.com", "https://ha.example.com:8123"]),
+                ("[fd00::5]", ["http://[fd00::5]:8123", "http://[fd00::5]"])):
+            self.assertEqual(C.addresses(typed), want, typed)
+        for url, own in (("http://localhost:8123", True), ("http://127.0.0.2", True), ("http://[::1]:8123", True),
+                         ("http://10.0.0.5:8123", False), ("http://homeassistant.local", False)):
+            self.assertIs(C.is_this_computer(url), own, url)
+
     def test_token(self):
         self.assertEqual(C.clean_token(f"  {TOKEN}\n"), TOKEN)
         for bad in ("", "short", "two words here", "line\r\nX-Evil: 1", None):
@@ -63,12 +77,21 @@ class AddressTest(unittest.TestCase):
         self.assertEqual(e.exception.code, "insecure")
         connect.assert_not_called()
 
+    def test_home_name_with_both_addresses(self):
+        """A public IPv6 address beside the home one: only the home one is used, not neither."""
+        c = C._HomeConnection("ha.local", 8123)
+        answer = [(23, 1, 6, "", ("2001:db8::9", 8123, 0, 0)), (2, 1, 6, "", ("192.168.77.5", 8123))]
+        with mock.patch.object(C.socket, "getaddrinfo", return_value=answer), \
+                mock.patch.object(C.socket, "create_connection") as connect:
+            c.connect()
+        self.assertEqual([a.args[0] for a in connect.call_args_list], [("192.168.77.5", 8123)])
+
 
 class StateTest(unittest.TestCase):
     def test_ecobee(self):
         s = C.thermostat(ecobee(), "C", 1000)
         self.assertEqual(s, {
-            "id": HALL_ID, "name": "Demo hallway", "current": 21.8, "target": 22.2, "low": None, "high": None,
+            "id": HALL_ID, "kind": "thermostat", "name": "Demo hallway", "current": 21.8, "target": 22.2, "low": None, "high": None,
             "min": 7.2, "max": 33.3, "step": 0.5, "unit": "C", "humidity": 34.0, "mode": "heat",
             "modes": ["off", "heat", "cool", "heat_cool"], "canSet": True, "readAt": 1000, "error": None})
         self.assertNotIn("demo_hallway", s["id"])
@@ -163,7 +186,7 @@ class ClientTest(ServerCase):
     def test_statuses(self):
         for status, get, post in ((401, "auth", "auth"), (403, "blocked", "blocked"), (429, "busy", "busy"),
                                   (404, "missing", "refused"), (400, "not_ha", "refused"),
-                                  (500, "unreachable", "refused"), (502, "unreachable", "refused")):
+                                  (500, "starting", "refused"), (502, "starting", "starting"), (503, "starting", "starting")):
             self.ha.status = status
             self.error(get, self.client()._state, HALL)
             self.error(post, self.client().send, HALL_ID, {"target": 21.0})
@@ -212,7 +235,14 @@ class ClientTest(ServerCase):
             self.ha.states[s["entity_id"]] = s
         c = self.client().choices()
         self.assertEqual([t["name"] for t in c["thermostats"]], ["Attic", "Demo hallway"])
-        self.assertEqual(c["temperature"], [{"entity": "sensor.demo_t", "name": "Shelf"}])
+        self.assertEqual(c["temperature"], [{"entity": "sensor.demo_t", "name": "Shelf", "now": (20.0, "°C")}])
+        self.assertEqual(c["humidity"][0]["now"], (40.0, "%"))
+        self.assertEqual([t["now"] for t in c["thermostats"]], [(21.8, "°C")] * 2)
+        self.ha.lose("sensor.demo_t")
+        self.ha.states[HALL] = ecobee(current_temperature=...)
+        c = self.client().choices()
+        self.assertIsNone(c["temperature"][0]["now"])
+        self.assertEqual([t["now"] for t in c["thermostats"]], [(21.8, "°C"), None])
         self.assertEqual([h["entity"] for h in c["humidity"]], ["sensor.demo_h"])
 
     def test_token_is_not_shown(self):
@@ -380,7 +410,7 @@ class HubTest(ServerCase):
         with mock.patch.object(C, "REFRESH", 0.0), mock.patch.object(C, "RETRY", 0.0):
             s = self.hub.get(True)["sources"][0]
             self.assertEqual((s["error"], s["current"], s["readAt"], s["canSet"]),
-                             ("unreachable", 21.8, first["readAt"], False))
+                             ("starting", 21.8, first["readAt"], False))
             self.ha.status = None
             self.ha.states[HALL] = ecobee(mode="unavailable")
             s = self.hub.get(True)["sources"][0]
@@ -389,6 +419,56 @@ class HubTest(ServerCase):
             self.ha.states[HALL] = ecobee(current_temperature=19)
             s = self.hub.get(True)["sources"][0]
             self.assertEqual((s["error"], s["current"], s["canSet"]), (None, 19.0, True))
+
+    def test_a_target_stays_with_its_mode(self):
+        self.setup_hub(HALL)
+        self.open()
+        h = self.hub
+        src = h._find(HALL_ID)
+        h._expect[HALL_ID] = (h._clock() + C.EXPECT, {"target": 19.0}, src["mode"])     # sent, not reported yet
+        self.assertEqual(h.snapshot()["sources"][0]["target"], 19.0)
+        other = next(m for m in ("cool", "heat") if m != src["mode"])
+        h._sources = [dict(src, mode=other, target=26.0)]
+        self.assertEqual(h.snapshot()["sources"][0]["target"], 26.0)
+
+    def test_a_late_reading_does_not_undo_a_refusal(self):
+        self.setup_hub(HALL)
+        self.open()
+        h, read = self.hub, self.hub._client.read
+
+        def late(now):
+            got = read(now)
+            h._fail(h._gen, "auth")                      # a change was refused while this one was on its way
+            return got
+        with mock.patch.object(h._client, "read", late):
+            h._refresh(0.0)
+        self.assertEqual(h.snapshot()["sources"][0]["error"], "auth")
+
+    def test_the_answer_to_a_change_is_lost(self):
+        self.setup_hub(HALL)
+        self.open()
+        h, send = self.hub, self.hub._client.send
+
+        def lost(sid, want):
+            send(sid, want)
+            raise C.ClimateError("unreachable")
+        with mock.patch.object(h._client, "send", lost):
+            self.error("unreachable", h.set, HALL_ID, {"target": 20})
+        self.wait(lambda: h.snapshot()["sources"][0]["target"] == 20.0)      # at once, not a minute later
+
+    def test_restart_of_home_assistant(self):
+        """What the real one (2026.12.3 in Docker) answers one after another while it restarts."""
+        self.setup_hub(HALL)
+        self.open()
+        seen = []
+        with mock.patch.object(C, "REFRESH", 0.0), mock.patch.object(C, "RETRY", 0.0):
+            for hang_up, state in ((True, "RUNNING"), (False, "NOT_RUNNING"), (False, "STARTING"), (False, "RUNNING")):
+                self.ha.hang_up, self.ha.state = hang_up, state
+                s = self.hub.get(True)["sources"][0]
+                seen.append((s["error"], s["current"]))
+                if state != "RUNNING":                   # the settings form doesn't say "nothing found"
+                    self.error("starting", C.HomeAssistant(self.ha.url, TOKEN).choices)
+        self.assertEqual(seen, [("unreachable", 21.8), ("starting", 21.8), ("starting", 21.8), (None, 21.8)])
 
     def test_missing_entity(self):
         self.setup_hub(HALL, "climate.demo_gone")
@@ -412,6 +492,52 @@ class HubTest(ServerCase):
         self.assertEqual((s["name"], s["current"], s["humidity"], s["target"], s["canSet"]),
                          ("Demo shelf", 19.5, 41.0, None, False))
         self.error("invalid", self.hub.set, s["id"], {"target": 20})
+
+    def test_a_silent_sensor_is_a_sensor(self):
+        self.ha.states["sensor.demo_t"] = sensor("sensor.demo_t", "temperature", "19.5", "℃")
+        self.ha.states["sensor.demo_h"] = sensor("sensor.demo_h", "humidity", "41", "%")
+        self.setup_hub(temperature="sensor.demo_t", humidity="sensor.demo_h")
+        s, = self.open()["sources"]
+        self.assertEqual((s["kind"], s["current"], s["error"]), ("sensor", 19.5, None))
+        first = s["readAt"]
+        with mock.patch.object(C, "REFRESH", 0.0), mock.patch.object(C, "RETRY", 0.0):
+            self.ha.lose("sensor.demo_h")                        # no humidity: the temperature goes on
+            self.ha.states["sensor.demo_t"]["state"] = "20.5"
+            s, = self.hub.get()["sources"]
+            self.assertEqual((s["current"], s["humidity"], s["error"]), (20.5, None, None))
+            self.ha.lose("sensor.demo_t")
+            s, = self.hub.get()["sources"]
+            self.assertEqual((s["kind"], s["current"], s["error"]), ("sensor", 20.5, "unavailable"))
+            self.assertGreaterEqual(s["readAt"], first)
+            self.ha.codes["/api/states/sensor.demo_t"] = 404
+            self.assertEqual(self.hub.get()["sources"][0]["error"], "missing")
+
+    def test_humidity_alone_that_is_silent(self):
+        self.ha.states["sensor.demo_h"] = sensor("sensor.demo_h", "humidity", "unknown", "%")
+        self.setup_hub(humidity="sensor.demo_h")
+        s, = self.open()["sources"]
+        self.assertEqual((s["kind"], s["error"]), ("sensor", "unavailable"))
+
+    def test_one_path_that_fails(self):
+        """The thermostat answers, its separate sensor's address gives 500: Home Assistant is in trouble."""
+        self.ha.states["sensor.demo_t"] = sensor("sensor.demo_t", "temperature", "20", "°C")
+        self.ha.codes["/api/states/sensor.demo_t"] = 500
+        self.setup_hub(HALL, temperature="sensor.demo_t")
+        self.assertEqual(self.open()["sources"][0]["error"], "starting")
+
+    def test_thermostats_of_other_makes(self):
+        self.ha.states[HALL] = ecobee(mode="auto", current_temperature=..., target_temp_step=0.1)
+        self.setup_hub(HALL)
+        s, = self.open()["sources"]
+        self.assertEqual((s["kind"], s["mode"], s["current"], s["target"], s["low"], s["step"], s["canSet"]),
+                         ("thermostat", "auto", None, 22.2, None, 0.5, True))
+        self.ha.states[HALL] = ecobee(mode="auto", target_temp_step=1, target_temp_low=19.0, target_temp_high=24.0)
+        with mock.patch.object(C, "REFRESH", 0.0):
+            s, = self.hub.get(True)["sources"]
+            self.assertEqual((s["target"], s["low"], s["high"], s["step"]), (None, 19.0, 24.0, 1.0))
+            self.ha.lose(HALL)
+            s, = self.hub.get(True)["sources"]
+            self.assertEqual((s["error"], s["low"], s["canSet"]), ("unavailable", 19.0, False))
 
     def test_fahrenheit_of_an_older_version(self):
         """No temperature_unit in the state: the unit is taken from /api/config."""

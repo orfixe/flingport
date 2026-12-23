@@ -569,7 +569,7 @@ class NetRemotes(unittest.TestCase):
     def test_lg_key_is_kept_under_the_tvs_mac_too(self):
         r = self.remotes["webos"]
         r.tv = {"ip": "192.0.2.31", "kind": "webos"}
-        r.state = "connecting"
+        r.state, r._plain = "connecting", True           # no socket here, so no certificate either
         r._on_message(json.dumps({"type": "registered", "id": "reg", "payload": {"client-key": "k1"}}))
         self.assertEqual(self.conf["webos_keys"], {"192.0.2.31": "k1"})
         r._on_message(json.dumps({"type": "response", "id": "net",

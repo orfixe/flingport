@@ -1,11 +1,12 @@
 # Template: tools/package_manifests.py fills ${VERSION}.
-# yaml-language-server: $schema=https://aka.ms/winget-manifest.locale.1.10.0.schema.json
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.locale.1.28.0.schema.json
 PackageIdentifier: orfixe.Flingport
 PackageVersion: ${VERSION}
 PackageLocale: ru-RU
 Publisher: orfixe
+PrivacyUrl: https://github.com/orfixe/flingport/blob/main/PRIVACY.ru.md
 PackageName: FlingPort
-License: MIT (код порта); встроенные части — под своими лицензиями
+License: MIT
 ShortDescription: Пульт для телевизора, который ещё и отправляет видео на ТВ, — из трея.
 Description: |-
   FlingPort — пульт и трансляция для Chromecast, Google TV и Android TV, а также телевизоров
@@ -14,4 +15,4 @@ Description: |-
   сделан с их разрешения.
 ReleaseNotesUrl: https://github.com/orfixe/flingport/releases/tag/v${VERSION}
 ManifestType: locale
-ManifestVersion: 1.10.0
+ManifestVersion: 1.28.0

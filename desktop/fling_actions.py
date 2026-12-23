@@ -20,9 +20,11 @@ import time
 
 from PyQt6.QtCore import QObject, QTimer
 
+import fling_samsung as SV
+
 PROTOCOL = 2
 FEATURES = ["actions", "volume_step", "keys_as_actions", "scene", "dim", "sleep_timer", "tv_power",
-            "toggle_panel", "cast_tab"]
+            "toggle_panel", "cast_tab", "scene_stop", "tv_group"]
 
 MAX_DELTA = 10          # clicks in one request
 MAX_PENDING = 30        # clicks waiting to be sent as keys, each way
@@ -56,6 +58,14 @@ SIMPLE = [
     ("open_panel", "app", "Открыть пульт", "Open the remote"),
     ("toggle_panel", "app", "Открыть / скрыть пульт", "Show / hide the remote"),
     ("cast_tab", "app", "Отправить вкладку браузера", "Cast the browser tab"),
+    ("scene_stop", "scenes", "Остановить сцену", "Stop the scene"),
+    # the TVs ticked in "Several TVs…"; what became of each is in GET /v1/status, "group"
+    ("group_up", "group", "Все отмеченные: громче", "Ticked TVs: louder"),
+    ("group_down", "group", "Все отмеченные: тише", "Ticked TVs: quieter"),
+    ("group_mute", "group", "Все отмеченные: без звука", "Ticked TVs: mute"),
+    ("group_unmute", "group", "Все отмеченные: вернуть звук", "Ticked TVs: unmute"),
+    ("group_pause", "group", "Все отмеченные: пауза", "Ticked TVs: pause"),
+    ("group_off", "group", "Все отмеченные: выключить", "Ticked TVs: turn off"),
 ]
 # id, group, Russian, English, parameter name, lowest, highest
 NUMBERS = [
@@ -63,8 +73,12 @@ NUMBERS = [
     ("volume", "volume", "Громкость: уровень", "Volume: level", "level", 0, 100),
     ("dim", "picture", "Затемнение", "Dim", "level", 0, 100),
     ("sleep_timer", "power", "Таймер сна, минут", "Sleep timer, minutes", "minutes", 0, 600),
+    ("group_volume", "group", "Все отмеченные: громкость", "Ticked TVs: volume", "level", 0, 100),
 ]
-NOTABLE = {"power", "tv_on", "tv_off"}
+NOTABLE = {"power", "tv_on", "tv_off", "group_off"}
+# these don't need a chosen TV: the ticked ones, the scene's own
+NO_TV = {"open_panel", "toggle_panel", "cast_tab", "scene", "scene_stop"} | {
+    a[0] for a in SIMPLE + NUMBERS if a[0].startswith("group_")}
 TV_KEYS = {"rewind", "ffwd", "mute", "up", "down", "left", "right", "ok", "back", "home", "settings", "power"}
 IDS = {a[0] for a in SIMPLE} | {a[0] for a in NUMBERS} | {"launch", "scene"}
 TITLE = {a[0]: (a[2], a[3]) for a in SIMPLE + NUMBERS}
@@ -193,14 +207,15 @@ def steps(F, state) -> Steps:
 def level(state) -> tuple:
     """(volume 0…100 or None, muted or None): what the TV itself reports, else the Cast volume."""
     tva = getattr(state, "tva", None)
-    if tva is not None and state.remote_ready:      # a box: the TV behind it is what is heard
+    sv = SV.is_sv(state.device)                     # a Samsung, an LG…: no Cast volume, and never the 50 of it
+    if tva is not None and (state.remote_ready or sv):      # a box: the TV behind it is what is heard
         if tva.active() is True:
             v = tva.volume()
             return v["level"], bool(v["muted"])
         if tva.asking() is True:
             return None, None
     tv = state.tv_volume
-    if state.remote_ready:
+    if state.remote_ready or sv:
         if isinstance(tv, dict) and tv.get("max"):
             return round(100 * tv.get("level", 0) / tv["max"]), bool(tv.get("muted"))
         return None, None
@@ -241,7 +256,7 @@ def run(F, state, panel, body: dict) -> bool:
     """Carry out one of this module's actions. False: not one of ours (the bridge has its own)."""
     a = body.get("action")
     ctl = lambda: F.R.controller(state)                       # noqa: E731
-    if a in IDS and a not in ("open_panel", "toggle_panel", "cast_tab"):
+    if a in IDS and a not in NO_TV:
         if a in TV_KEYS and a != "power":
             need_tv(state, keys=True)
         elif a in ("volume_step", "vol_up", "vol_down", "volume"):
@@ -263,7 +278,15 @@ def run(F, state, panel, body: dict) -> bool:
         name = str(body.get("name") or "").strip()
         if name.casefold() not in [n.casefold() for n in scene_names(F, state)]:
             raise Bad("bad_param", f"no scene named {name!r}")
-        ctl().run_scene_named(name)
+        if ctl().run_scene_named(name) is False:
+            raise Bad("no_device", "the scene has no TV to run on", 409)
+    elif a == "scene_stop":
+        ctl().stop_scene()
+    elif isinstance(a, str) and a in IDS and a.startswith("group_"):
+        cmd = a[len("group_"):]
+        level = number(body, "level", 0, 100) if cmd == "volume" else 0
+        if not F.R.GR.group(state).run("set" if cmd == "volume" else cmd, level):
+            raise Bad("no_group", "no TVs are ticked in “Several TVs…”", 409)
     elif a == "dim":
         ctl().set_dim(number(body, "level", 0, 100))
     elif a == "sleep_timer":
@@ -271,7 +294,7 @@ def run(F, state, panel, body: dict) -> bool:
     elif a == "toggle_panel":
         panel.toggle()
     elif a == "cast_tab":
-        state.cast_tab(notify=not panel.isVisible())
+        state.cast_tab(notify=not panel.on_screen())
     else:
         return False
     return True
@@ -294,8 +317,8 @@ def message(F, state, body: dict) -> str:
         return f"{text}: {str(body.get('name') or '').strip()}"
     if a == "launch":
         return text
-    if a in ("dim", "sleep_timer"):
-        return f"{text}: {body.get('level' if a == 'dim' else 'minutes')}"
+    if a in ("dim", "sleep_timer", "group_volume"):
+        return f"{text}: {body.get('minutes' if a == 'sleep_timer' else 'level')}"
     return text
 
 

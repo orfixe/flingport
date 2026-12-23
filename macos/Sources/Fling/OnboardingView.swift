@@ -10,7 +10,7 @@ struct OnboardingView: View {
             Text(tr("FlingPort needs permission"))
                 .font(.system(size: 13, weight: .semibold))
 
-            Text(tr("macOS asks separately for each app. FlingPort needs \(list) so it can read the address of your frontmost tab."))
+            Text(trf("macOS asks separately for each app. FlingPort needs {apps} so it can read the address of your frontmost tab.", ["apps": list]))
                 .font(.system(size: 11.5))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -23,7 +23,7 @@ struct OnboardingView: View {
                 .font(.system(size: 12))
             }
 
-            HStack(spacing: 8) {
+            FlowRow {
                 // Re-probing is what raises the system consent dialog per app.
                 Button(tr("Grant access")) { Task { await onRecheck() } }
                 Button(tr("Open Settings")) { PermissionProbe.openAutomationSettings() }
@@ -35,8 +35,7 @@ struct OnboardingView: View {
     }
 
     private var list: String {
-        let names = missing.map(\.displayName)
-        guard names.count > 1 else { return names.first ?? "your browser" }
-        return names.dropLast().joined(separator: ", ") + " and " + names[names.count - 1]
+        // port: "A, B and C" in the app's own language
+        missing.map(\.displayName).formatted(.list(type: .and).locale(Locale(identifier: Lang.current)))
     }
 }

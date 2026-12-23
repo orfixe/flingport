@@ -49,6 +49,15 @@ class StalePress(Base):
             spin(lambda: False, 0.1)
         self.assertEqual(r.keys, [])
 
+    def test_a_press_on_a_silent_tv_is_answered(self):
+        """The TV takes the connection and says nothing: the handshake may wait a minute."""
+        self.pair(IP)
+        self.how[IP] = "silent"
+        s = self.state()
+        with unittest.mock.patch.object(A.ATV, "STALE_PRESS", 0.2):
+            s.tv_key(19)
+            self.assertTrue(spin(lambda: s.last_error == A.ATV.UNANSWERED))
+
     def test_a_fresh_press_goes(self):
         self.pair(IP)
         s = self.state()

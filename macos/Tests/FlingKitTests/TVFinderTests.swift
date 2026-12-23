@@ -280,7 +280,7 @@ private final class Way: @unchecked Sendable {
 
     /// A VPN's tunnel: every port opens, nothing ever answers.
     @Test func anOpenPortIsNotATV() async throws {
-        let listener = try NWListener(using: .tcp, on: .any)
+        let listener = try NWListener(using: .tcp, on: TestPort.next())
         let kept = Locked<[NWConnection]>([])
         listener.newConnectionHandler = { c in kept.mutate { $0.append(c) }; c.start(queue: .global()) }
         listener.start(queue: .global())
@@ -300,7 +300,7 @@ private final class Way: @unchecked Sendable {
         let identity = try ATVCertificateStore(directory: dir).loadIdentity()
         let tls = NWProtocolTLS.Options()
         sec_protocol_options_set_local_identity(tls.securityProtocolOptions, try #require(sec_identity_create(identity)))
-        let listener = try NWListener(using: NWParameters(tls: tls), on: .any)
+        let listener = try NWListener(using: NWParameters(tls: tls), on: TestPort.next())
         let kept = Locked<[NWConnection]>([])
         listener.newConnectionHandler = { c in kept.mutate { $0.append(c) }; c.start(queue: .global()) }
         listener.start(queue: .global())

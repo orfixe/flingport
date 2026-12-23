@@ -7,6 +7,8 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(__file__))
+if sys.platform == "win32":                 # real letters: words are measured below
+    os.environ.setdefault("QT_QPA_FONTDIR", os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts"))
 import test_motion as M  # noqa: E402
 from PyQt6.QtCore import QEvent, QObject, QRect, Qt  # noqa: E402
 from PyQt6.QtTest import QTest  # noqa: E402
@@ -120,7 +122,8 @@ class Mini(M.PanelTest):
             self.assertEqual((g[0].left(), g[-1].right() + 1), (0, k.width()))
             self.assertAlmostEqual(g[3].center().x() * 2 + 1, k.width(), delta=1)
             gaps = [b.left() - a.right() - 1 for a, b in zip(g, g[1:])]
-            inside, between = [gaps[i] for i in (0, 2, 3, 5)], [gaps[i] for i in (1, 4)]
+            inside, between = [gaps[i] for i in (0, 2, 3)], [gaps[i] for i in (1, 4)]
+            self.assertGreaterEqual(gaps[5], 2 * max(inside), (size, gaps))           # Power isn't hit for Stop
             self.assertGreaterEqual(min(between), 2 * max(inside), (size, gaps))      # Stop isn't hit for forward
             self.assertGreaterEqual(min(r.width() for r in g), MINI.KEY_MIN)
 
@@ -175,16 +178,38 @@ class Mini(M.PanelTest):
 
     def test_nothing_plays(self):
         m = self.show()
-        self.assertEqual(self.seen(m.send, m.link, m.ext, m.pick), [True, True, False, False])
-        self.st.tab = None                                                  # no page: the copied link only
+        self.assertEqual(self.seen(m.send, m.link, m.file, m.pick), [True, True, False, False])
+        self.st.tab = None                                                  # no page: a file or the copied link
         self.show()
-        self.assertEqual(self.seen(m.tab, m.send, m.link), [False, False, True])
-        self.st.conf.pop("ext_seen")                                        # no extension: a way to install it
+        self.assertEqual(self.seen(m.tab, m.send, m.file, m.link), [False, False, True, True])
+        with mock.patch.object(self.st.media, "play_files_dialog") as f:
+            m.file.click()
+        f.assert_called_once_with()
+        self.assertFalse(self.panel.isVisible())                            # the dialog isn't behind the panel
+        self.panel.show()
+        self.st.conf.pop("ext_seen")                                        # no extension: the full view offers it
         self.show()
-        self.assertEqual(self.seen(m.tab, m.ext, m.link), [True, True, True])
+        self.assertEqual(self.seen(m.tab, m.file, m.link), [False, True, True])
         self.st.conf["hide_tabs"] = True
         self.show()
-        self.assertEqual(self.seen(m.tab, m.ext, m.send, m.link), [False, False, False, True])
+        self.assertEqual(self.seen(m.tab, m.file, m.send, m.link), [False, True, False, True])
+
+    @unittest.skipUnless(sys.platform == "win32", "measured with the fonts of Windows")
+    def test_two_long_words_stand_apart(self):
+        """French at the smallest keys: both words whole, neither key over the other."""
+        self.st.tab = None
+        self.show()
+        self.panel.apply_layout({**LY.preset("classic"), "keys": "s"})
+        m = self.panel.mini
+        m.file.setText(" Fichier vers la TV"); m.link.setText(" Lien vers la TV")
+        self.show()
+        self._open()
+        at = [QRect(b.mapTo(m, b.rect().topLeft()), b.size()) for b in (m.file, m.link)]
+        self.assertFalse(at[0].intersects(at[1]), at)
+        self.assertLessEqual(at[1].right(), self.panel.body_w - F.EDGE_KEY)
+        for b in (m.file, m.link):
+            pad = int(b._pad.split(":0 ")[1].split("px")[0])
+            self.assertGreaterEqual(b.width(), b.fontMetrics().horizontalAdvance(b.text()) + 19 + 2 * pad, b.text())
 
     def test_no_tv_offers_the_list(self):
         self.st.device = None
@@ -238,6 +263,9 @@ class Mini(M.PanelTest):
 
     def test_one_step_to_the_full_view_and_back(self):
         p = self.panel
+        away = mock.patch.object(F.Panel, "_hide_if_away", lambda s: None)      # Linux: no window manager here
+        away.start()                                                            # says the panel is the active one
+        self.addCleanup(away.stop)
         for geo in (QRect(0, 0, 1707, 1019), QRect(0, 0, 600, 1019)):       # with a second window and without
             for side in (True, False):
                 for playing in (False, True):
@@ -267,7 +295,7 @@ class Mini(M.PanelTest):
         self.st.conf["compact"] = False
         p.sync()
         self.assertEqual((p.layout_now, p.body_w), (lay, LY.PANEL_W["l"]))
-        self.assertEqual(self.seen(p.corner, p.switch, p.mini, p.mini.tools, p.b_modes), [True, True, False, False, False])
+        self.assertEqual(self.seen(p.corner, p.foot_tools, p.mini, p.mini.tools, p.b_modes), [True, True, False, False, False])
 
     def test_hidden_blocks_stay_hidden(self):
         p = self.panel

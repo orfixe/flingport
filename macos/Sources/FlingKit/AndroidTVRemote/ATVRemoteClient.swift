@@ -252,7 +252,6 @@ public actor ATVRemoteClient {
         guard isConnected, let connection else { throw ATVError.notConnected }
         guard !text.isEmpty else { throw ATVError.invalidText }
         await waitForImeAnswer()
-        ATVLog.shared.log("remote", "send ime edit (\(text.unicodeScalars.count) chars) counter=\(imeCounter) field=\(imeFieldCounter)")
         try await connection.send(ATVRemoteMessage.imeBatchEdit(text: text,
                                                                 imeCounter: imeCounter,
                                                                 fieldCounter: imeFieldCounter))
@@ -395,9 +394,7 @@ public actor ATVRemoteClient {
         if let field = message.textField { emit(.textField(field)) }
         if let fieldCounter = message.imeFieldCounter, message.imeFromKeyInject || message.imeFieldFromShow || fieldCounter > imeFieldCounter { imeFieldCounter = fieldCounter }
         if message.imeFieldFromShow || message.imeFromKeyInject { noteImeAnswer() }
-        if message.imeCounter != nil || message.imeFieldCounter != nil {
-            ATVLog.shared.log("remote", "recv ime counter=\(message.imeCounter.map(String.init) ?? "-") field=\(message.imeFieldCounter.map(String.init) ?? "-") → now \(imeCounter)/\(imeFieldCounter)")
-        }
+        // port: neither these nor sendText are logged: a line for every letter typed
         if let sessionId = message.voiceBeginSessionId, let cont = voiceBeginContinuation {
             voiceBeginContinuation = nil
             voiceTimeoutTask?.cancel()

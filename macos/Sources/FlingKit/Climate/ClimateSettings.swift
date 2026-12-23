@@ -35,10 +35,13 @@ public struct KeychainClimateSecrets: ClimateSecrets {
     }
 
     public func set(_ name: String, _ value: String) throws {
-        try delete(name)
-        var q = query(name)
-        q[kSecValueData as String] = Data(value.utf8)
-        guard SecItemAdd(q as CFDictionary, nil) == errSecSuccess else { throw ClimateError(.locked) }
+        // changed in place: a refusal leaves the old one as it was
+        let data = [kSecValueData as String: Data(value.utf8)]
+        var status = SecItemUpdate(query(name) as CFDictionary, data as CFDictionary)
+        if status == errSecItemNotFound {
+            status = SecItemAdd(query(name).merging(data) { $1 } as CFDictionary, nil)
+        }
+        guard status == errSecSuccess else { throw ClimateError(.locked) }
     }
 
     public func delete(_ name: String) throws {

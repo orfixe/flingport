@@ -68,6 +68,26 @@ enum ShotLive {
             }
         }
         if wanted("dialogs") { dialogs() }
+        #if DEBUG
+        if only == "hands" { ShotBoard.hands() }
+        if only == "cards" { ShotCards.run(into: folder, suffix: suffix) }
+        if wanted("board") { ShotBoard.run() }
+        // the TV's details: opened while the TV is being asked, then with its answer (the window grows)
+        if wanted("tvinfo") {
+            for (name, model) in TVInfoModel.demos(tv: "Demo TV") where name != "asking" {
+                let answer = model.phase
+                model.phase = .asking
+                let w = TVInfoWindow.open(model)
+                settle(0.4)
+                if name == "whole" { capture(CGWindowID(w.windowNumber), "live-tv-info-asking") }
+                model.phase = answer
+                settle(0.6)
+                capture(CGWindowID(w.windowNumber), "live-tv-info-\(name)")
+                print("tv-info \(name): window \(w.frame.size), content \(w.contentView?.fittingSize ?? .zero)")
+            }
+            TVInfoWindow.close()
+        }
+        #endif
         // the first run's welcome in the panel, its language list open
         if wanted("firstrun") {
             FirstRunCenter.shared.step = .welcome
@@ -190,7 +210,7 @@ enum ShotLive {
             .compactMap { ($0[kCGWindowNumber as String] as? Int).map { CGWindowID($0) } }
     }
 
-    private static func capture(_ id: CGWindowID, _ name: String) {
+    static func capture(_ id: CGWindowID, _ name: String) {
         let path = "\(folder)/\(name)-\(suffix).png"
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")

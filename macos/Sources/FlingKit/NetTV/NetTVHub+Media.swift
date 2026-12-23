@@ -82,8 +82,13 @@ extension NetTVHub {
         if await media.refreshNowPlaying(tv), selected?.ip == tv.ip { onChange?() }
     }
 
+    /// The panel opened: what was asked seldom while it was closed is asked now.
+    func readMediaNow() {
+        if mediaPoll != nil, let tv = selected { startMediaPoll(tv) }
+    }
+
     /// While a Kodi or a renderer is chosen and answers: what plays and its volume every 4 s
-    /// (changed with its own remote too).
+    /// (changed with its own remote too), every 20 s while nobody sees it (the desktop widget's pace).
     private func startMediaPoll(_ tv: NetTV) {
         mediaPoll?.cancel()
         guard tv.kind.capabilities.contains(.nowPlaying) else { return }
@@ -92,7 +97,7 @@ extension NetTVHub {
                 guard let self, self.selected?.ip == tv.ip, self.state == .ready else { return }
                 await self.mediaNowPlaying(tv)
                 await self.readVolume(tv)
-                try? await Task.sleep(for: .seconds(4))
+                for n in 0..<5 where !Task.isCancelled && (n == 0 || !self.isSeen()) { try? await Task.sleep(for: self.mediaEvery) }
             }
         }
     }
