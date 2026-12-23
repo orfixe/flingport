@@ -18,6 +18,7 @@ enum Live {
                             : tr("FlingPort — TV cursor: click here, ⌥ or ⌘ gives the mouse back")
         }
         s.onError = { error in Live.report(error) }
+        s.onADB = { ip, port in ADBGlue.shared.worked(ip: ip, port: port) }
         s.onUntypable = { text in
             // letters scrcpy can't type (Russian, accented) go through the TV remote
             guard let state = Live.state else { return }

@@ -191,7 +191,7 @@ struct TourOverlay: View {
 
     private static let texts: [(title: String, body: String)] = [
         ("The remote", "Arrows, volume, apps, typing. The Mac's keyboard works too."),
-        ("Mini apps", "Casting, tabs and widgets. This button shows or hides the window."),
+        (SideWindowPill.name, "Casting, tabs and widgets. This button shows or hides the window."),
         ("Settings", "Themes, the language, the size of the keys and what the panel shows."),
     ]
 
@@ -230,7 +230,7 @@ struct TourOverlay: View {
         return VStack(alignment: .leading, spacing: 6) {
             Text(String(format: tr("Step %d of %d"), i + 1, FirstRunStep.tourSteps))
                 .font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
-            Text(tr(t.title)).font(.system(size: 13.5, weight: .semibold))
+            Text(verbatim: t.title == SideWindowPill.name ? t.title : tr(t.title)).font(.system(size: 13.5, weight: .semibold))
             Text(tr(t.body)).font(.system(size: 11.5)).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {

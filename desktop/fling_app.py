@@ -6461,26 +6461,28 @@ def fill_theme_menu(menu, conf):
 
 
 class CornerBar(QWidget):
-    """The panel's top row: Remote | LIVE, the second window, and the menu (settings, catalog, view, guide)."""
-    GAP = 6                                     # between the three
+    """The panel's top row. In one groove: Apps (the second window), Remote, LIVE; then the menu
+    (settings, catalog, view, guide)."""
+    GAP = 6                                     # at least, between the groove and the menu
 
     def __init__(self, panel):
         super().__init__()
         self.panel = panel
-        col = QVBoxLayout(self); col.setContentsMargins(0, 0, 0, 0); col.setSpacing(0)
-        lay = self._row = QHBoxLayout(); lay.setContentsMargins(EDGE_KEY, 7, EDGE_KEY, 0); lay.setSpacing(0)
-        self._under, self._own_row = QHBoxLayout(), False       # the second window's button, when its word needs the row
-        self._under.setContentsMargins(0, 0, 0, 0)
-        col.addLayout(lay); col.addLayout(self._under)
-        self.tabs = SectionSwitch("remote", lambda: None, panel.go_live)
-        lay.addWidget(self.tabs)
-        lay.addStretch(1)
+        lay = QHBoxLayout(self); lay.setContentsMargins(EDGE_KEY, 7, EDGE_KEY, 0); lay.setSpacing(0)
+        self.group = QWidget(); self.group.setObjectName("group")
+        self.group.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.group.setStyleSheet(f"QWidget#group{{background:{Theme.css(T.surface2)};border-radius:{SEG_R}px}}")
+        self.group.setFixedHeight(SEG_H)
+        g = QHBoxLayout(self.group); g.setContentsMargins(0, 0, 0, 0); g.setSpacing(0)
         self.side = SidePill()                          # the second window: casting, widgets, the menu
         self.side.clicked.connect(lambda: panel.show_side(panel._side != "open"))
-        lay.addWidget(self.side)
-        lay.addSpacing(self.GAP)
+        g.addWidget(self.side)
+        self.tabs = SectionSwitch("remote", lambda: None, panel.go_live)
+        g.addWidget(self.tabs)
+        lay.addWidget(self.group)
+        lay.addStretch(1)
         # one named button for what isn't the remote: four grey icons said nothing. As high and as round
-        # as its neighbours, in the switch's own grey
+        # as its neighbour, in the same grey
         self.menu = QToolButton()
         self.menu.setText(tr("Меню") + " ▾")
         self.menu.setFont(font(12))
@@ -6559,32 +6561,17 @@ class CornerBar(QWidget):
         self.fit_side()
 
     def fit_side(self):
-        """The second window's button always says its word: with its icon, a little smaller, without the
-        icon, with less room around the words (German, Armenian), and at worst on a row of its own."""
-        lay = self._row
-        m = lay.contentsMargins()
-        room = self.width() - (m.left() + m.right() + 2 * self.GAP)
-        full, less = self._menu_w(Segmented.PAD), self._menu_w(5)
-        wide = self.tabs.width_at(Segmented.PAD)
-        slim = self.tabs.width_at(Segmented.PAD_SLIM)
-        for look, tabs, menu in ((SidePill.FULL, wide, full), (SidePill.TIGHT, wide, full), (SidePill.WORD, wide, full),
-                                 (SidePill.WORD, slim, full), (SidePill.SLIM, slim, less)):
-            if self.side.width_as(look) <= room - tabs - menu:
-                break
-        else:
-            look, tabs, menu = SidePill.ROW, wide, full
-        self.menu.setFixedWidth(menu if not self.side.isHidden() else full)
-        self.tabs.set_pad(Segmented.PAD_SLIM if tabs == slim and not self.side.isHidden() else Segmented.PAD)
-        own = look == SidePill.ROW
-        if own != self._own_row:
-            self._own_row = own
-            self._row.removeWidget(self.side); self._under.removeWidget(self.side)
-            (self._under.addWidget(self.side) if own else self._row.insertWidget(2, self.side))
-        self._under.setContentsMargins(EDGE_KEY, 6 if own and not self.side.isHidden() else 0, EDGE_KEY, 0)
-        self.side.set_look(look)
+        """Everything says its word; where it is tight (a long language, a wide system font), with less
+        room around the words."""
+        room = self.width() - 2 * EDGE_KEY - self.GAP
+        side = 0 if self.side.isHidden() else self.side.width()
+        wide = side + self.tabs.width_at(Segmented.PAD) + self._menu_w(Segmented.PAD) <= room
+        self.tabs.set_pad(Segmented.PAD if wide else Segmented.PAD_SLIM)
+        self.menu.setFixedWidth(self._menu_w(Segmented.PAD if wide else 5))
 
     def sync(self, side="off", playing=False):
         self.side.setVisible(side in ("open", "closed"))
+        self.side.set_way(self.panel.side_right())
         self.fit_side()
         self.side.set_state(side == "open", playing and side == "closed")
         self.side.setToolTip("Скрыть трансляцию и мини-приложения" if side == "open" else
@@ -6592,74 +6579,63 @@ class CornerBar(QWidget):
 
 
 class SidePill(QPushButton):
-    """The corner's button for the second window (casting, widgets, the menu): an icon and a short
-    word on the accent, as high and round as the switch beside it, so the extra window is never a grey icon among others (as on the Mac).
-    Hidden: the accent at 13 % (20 % under the mouse); open: at 26 % — never filled like the chosen
-    tab beside it, else two things look chosen;
-    hidden while something plays: the accent at 26 % and a dot on its corner that pulses once when
-    it lights. The word is drawn here: a phrase of its own would turn up inside longer
-    texts in English."""
-    LABEL = ("Трансляция", "Casting")
-    H, ICON, PAD = SEG_H, 14, 9
-    FULL, TIGHT, WORD, SLIM, ROW = range(5)        # icon and word; smaller; the word alone; with less around it; as wide as its row
+    """"Apps": opens and hides the second window (the mini apps and casting; its tooltip says so).
+    First in the groove of Remote | LIVE. The arrow points to where the window comes out, left or right
+    of the panel, and turns round while it is open: back the way it goes in. Open: a light tint, never
+    filled like the chosen tab beside it, else two things look chosen. Hidden while something plays: a
+    dot on its corner that pulses once when it lights."""
+    LABEL = "Apps"                                 # like "LIVE": the same in every language
+    H, PAD, ARROW = SEG_H, 9, 6
 
     def __init__(self):
         super().__init__()
-        self.on, self.badge = False, False
+        self.on, self.badge, self.right = False, False, False
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setProperty("ringRadius", SEG_R)
         self.setStyleSheet("QPushButton{border:none;background:transparent;padding:0}")
         self._tint = Tint(self)
         self._pulse = Tween(self, lambda _: self.update(), 1.0, ms=2 * WINDOW_MS)
-        self.look = self.FULL
-        self.setFixedHeight(self.H)
-        self.setFixedWidth(self.sizeHint().width())
+        self._open = Tween(self, lambda _: self.update(), 0.0, ms=WINDOW_MS)       # 0 hidden, 1 open
+        self._turn = Tween(self, lambda _: self.update(), 180.0, ms=WINDOW_MS)     # the arrow: 0 right, 180 left
+        self.setFixedSize(self.sizeHint())
 
-    def text_now(self) -> str:
-        return tr(self.LABEL[0])
-
-    def width_as(self, look) -> int:
-        """How wide it is with that look (ROW: at least)."""
-        w = QFontMetrics(self._font(look)).horizontalAdvance(self.text_now())
-        return 2 * self._pad(look) + (0 if look in (self.WORD, self.SLIM) else self.ICON + 5) + w + 1
-
-    def _pad(self, look) -> int:
-        return self.PAD - 3 if look in (self.TIGHT, self.SLIM) else self.PAD
-
-    def set_look(self, look):
-        if look != self.look:
-            self.look = look
-            self.setMinimumWidth(self.width_as(look))
-            self.setMaximumWidth(16777215 if look == self.ROW else self.width_as(look))
-            self.setSizePolicy(QSizePolicy.Policy.Expanding if look == self.ROW else QSizePolicy.Policy.Fixed,
-                               QSizePolicy.Policy.Fixed)
-            self.update()
-
-    def _font(self, look):
-        return font(11 if look in (self.TIGHT, self.WORD, self.SLIM) else 11.5, QFont.Weight.DemiBold)
+    def _font(self):
+        return font(11.5, QFont.Weight.DemiBold)
 
     def sizeHint(self):
-        return QSize(self.width_as(getattr(self, "look", self.FULL)), self.H)
+        return QSize(2 * self.PAD + self.ARROW + 5 + QFontMetrics(self._font()).horizontalAdvance(self.LABEL) + 3, self.H)
+
+    def set_way(self, right: bool):
+        """Which side of the panel the window stands on."""
+        if right != self.right:
+            self.right = right
+            self._aim()
+
+    def _aim(self):
+        self._turn.to(0.0 if self.right != self.on else 180.0, now=not self.isVisible())
 
     def set_state(self, on: bool, badge: bool):
         lit = badge and not self.badge
         if (on, badge) != (self.on, self.badge):
             self.on, self.badge = on, badge
+            self._open.to(1.0 if on else 0.0, now=not self.isVisible())
+            self._aim()
             self.update()
         if lit:                                    # once, when it lights: not on every sync
             self._pulse.v = 0.0
             self._pulse.to(1.0)
 
     def colors(self) -> tuple:
-        """(background, text) now, hover and press eased in."""
-        strong = self.on or self.badge
-        bg = T.acc_a(0.26 if strong else 0.13)
-        fg = Theme.mix(T.accent, T.fg, 0.6 if strong else 0.0 if T.dark else 0.25)
+        """(background, text) now: opening, hover and press eased in."""
+        k = self._open.v
+        bg = T.acc_a(0.22 * k)
+        lively = Theme.mix(T.accent, T.fg, 0.5)
+        fg = Theme.mix(Theme.mix(T.surface2, T.fg, 0.78), lively, max(k, 0.8 if self.badge else 0.0))
         if self._tint.hov > 0:
-            bg = _alpha_mix(bg, T.acc_a(0.32 if strong else 0.20), self._tint.hov)
+            bg = _alpha_mix(bg, T.acc_a(0.14 + 0.14 * k), self._tint.hov)
         if self._tint.prs > 0:
-            bg, fg = Theme.mix(bg, T.primary, self._tint.prs), Theme.mix(fg, T.on_primary, self._tint.prs)
+            bg = _alpha_mix(bg, T.acc_a(0.40), self._tint.prs)
         return bg, fg
 
     def paintEvent(self, e):
@@ -6668,27 +6644,33 @@ class SidePill(QPushButton):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(bg)
-        r = QRectF(self.rect())
-        p.drawRoundedRect(r, SEG_R, SEG_R)
-        s = self.ICON
-        left = (self.width() - self.width_as(self.look)) // 2 + self._pad(self.look)
-        if self.look not in (self.WORD, self.SLIM):
-            p.drawPixmap(left, (self.H - s) // 2, glyph("casting", s, fg).pixmap(QSize(s, s), self.devicePixelRatioF()))
-            left += s + 5
+        r = QRectF(self.rect()).adjusted(2, 2, -3, -2)          # in the groove, as the tabs' pill is
+        p.drawRoundedRect(r, SEG_PILL_R, SEG_PILL_R)
+        p.setBrush(T.fg_a(0.14))                                # a hair line: a button, then the two tabs
+        p.drawRect(QRectF(self.width() - 1, 8, 1, self.height() - 16))
+        a, mid = self.ARROW, r.center().y()
+        word = QFontMetrics(self._font()).horizontalAdvance(self.LABEL)
+        left = r.left() + self.PAD - 1
+        p.save()                                                # on the side the window comes out
+        p.translate(left + word + 5 + a / 2 if self.right else left + a / 2, mid)
+        p.rotate(self._turn.v)
+        p.setPen(QPen(fg, 1.7, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+        p.drawPolyline(QPolygonF([QPointF(-1.8, -3.8), QPointF(2.0, 0), QPointF(-1.8, 3.8)]))
+        p.restore()
         p.setPen(fg)
-        p.setFont(self._font(self.look))
-        p.drawText(QRectF(left, 0, r.width() - left, r.height()),
-                   Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, self.text_now())
-        if self.badge:                             # something plays in the hidden window: a 7 px dot
-            c = QPointF(r.right() - 4.5, 4.5)
+        p.setFont(self._font())
+        p.drawText(QRectF(left + (0 if self.right else a + 5), 0, word + 4, self.height()),
+                   Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, self.LABEL)
+        if self.badge:                             # something plays in the hidden window: a 6 px dot
+            c = QPointF(r.right() - 4, r.top() + 4)
             k = self._pulse.v
             p.setPen(Qt.PenStyle.NoPen)
             if k < 1.0:                            # a halo that grows and fades, once
                 halo = QColor(T.accent); halo.setAlphaF(0.45 * (1 - k))
                 p.setBrush(halo)
-                p.drawEllipse(c, 3.5 + 6 * k, 3.5 + 6 * k)
+                p.drawEllipse(c, 3 + 6 * k, 3 + 6 * k)
             p.setBrush(T.accent)
-            p.drawEllipse(c, 3.5, 3.5)
+            p.drawEllipse(c, 3, 3)
         p.end()
 
 
@@ -8425,7 +8407,7 @@ class VolumeRow(QWidget):
     """Volume slider. With the TV reporting its volume over the remote session it shows and
     sets the TV's own level on the TV's scale; otherwise the Cast volume (catt).
     kind="box": the Android TV box's own volume, shown under the TV's when the box sits on a
-    TV FlingPort drives directly (fling_tvaudio); `caption()` labels the two rows."""
+    TV FlingPort drives directly (fling_tvaudio)."""
     def __init__(self, state: State, kind: str = "main"):
         super().__init__()
         self.state = state
@@ -8433,10 +8415,6 @@ class VolumeRow(QWidget):
         lay = QHBoxLayout(self)
         lay.setContentsMargins(14, 3, 14, 3)
         lay.setSpacing(9)
-        self.cap = label("", 10.5, T.fg_a(0.6), QFont.Weight.DemiBold)
-        self.cap.setFixedWidth(96)
-        self.cap.hide()
-        lay.addWidget(self.cap)
         self.ic = QPushButton(); self.ic.setFixedSize(18, 18); self.ic.setIconSize(QSize(18, 18))
         self.ic.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.ic.setStyleSheet("QPushButton{border:none;background:transparent}")
@@ -8470,15 +8448,6 @@ class VolumeRow(QWidget):
 
     def _pct_text(self, v) -> str:
         return f"{self._pct(v)}%"
-
-    def caption(self, text: str | None):
-        """The device's own name in front of the slider (elided; the full name in the tooltip)."""
-        text = re.sub(r"^\[TV\]\s*", "", text or "").strip()     # Samsung: "[TV] Samsung Q80 (55)"
-        from PyQt6.QtGui import QFontMetrics
-        fm = QFontMetrics(self.cap.font())
-        self.cap.setText(fm.elidedText(text, Qt.TextElideMode.ElideRight, self.cap.width()))
-        self.cap.setToolTip(text)
-        self.cap.setVisible(bool(text))
 
     def _moved(self, v):
         if self._updating:
@@ -8570,6 +8539,47 @@ class VolumeRow(QWidget):
         else:
             self.setToolTip("Спрашиваю громкость у телевизора…" if asked
                             else "Громкость телевизора" if tv else "Громкость трансляции")
+
+
+class FoldLine(QPushButton):
+    """The name of what is under it, with an arrow that turns as it opens (the box's own volume under
+    the TV's, as on the Mac)."""
+    def __init__(self, on):
+        super().__init__()
+        self.words, self.open = "", True
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setStyleSheet("QPushButton{border:none;background:transparent}")
+        self.setProperty("ringRadius", 6)
+        self.setFixedHeight(18)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        self._tint = Tint(self)
+        self._turn = Tween(self, lambda _: self.update(), 90.0, ms=WINDOW_MS)      # 0: closed, 90: open
+        self.clicked.connect(on)
+
+    def show_as(self, words: str, is_open: bool):
+        if (words, is_open) != (self.words, self.open):
+            self.words, self.open = words, is_open
+            self.setAccessibleName(words)
+            self._turn.to(90.0 if is_open else 0.0, now=not self.isVisible())
+            self.update()
+
+    def paintEvent(self, e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        fg = T.fg_a(0.62 + 0.3 * self._tint.hov)
+        p.save()
+        p.translate(5, self.height() / 2)
+        p.rotate(self._turn.v)
+        p.setPen(QPen(fg, 1.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+        p.drawPolyline(QPolygonF([QPointF(-1.5, -3.2), QPointF(1.7, 0), QPointF(-1.5, 3.2)]))
+        p.restore()
+        f = tabular(font(10.5, QFont.Weight.Medium))
+        p.setFont(f); p.setPen(fg)
+        r = QRectF(14, 0, self.width() - 14, self.height())
+        p.drawText(r, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                   QFontMetrics(f).elidedText(self.words, Qt.TextElideMode.ElideMiddle, int(r.width())))    # the level is at its end
+        p.end()
 
 
 # ---------------------------------------------------------------- the panel (PanelView.swift)
@@ -8667,6 +8677,7 @@ class TvScreen(QObject):
         self.live_quality = "auto"   # live picture: auto / clear / smooth / saver (QUALITY)
         self.output = []             # what the running scrcpy printed so far
         self.on_feed = None          # LIVE in "TV cursor" mode: takes Fling Agent's cursor feed once it is open
+        self.unwanted = False        # closed while it was still connecting: no picture is started for nobody
         self._quiet = set()          # processes we stopped ourselves: their exit is no error
         self._h265_off = {}          # ip → until when (monotonic) H.265 is skipped: its encoder was busy
 
@@ -8720,7 +8731,7 @@ class TvScreen(QObject):
 
     def open(self, mode="screen", on_started=None):
         """on_started(process, window title): for "live", to find and embed scrcpy's window."""
-        self._on_started = on_started
+        self._on_started, self.unwanted = on_started, False
         s = self.state
         ip, tv = s.ip, s.device
         if not ip:
@@ -8763,7 +8774,10 @@ class TvScreen(QObject):
             if s.last_error == self.CONNECTING:
                 s._set(last_error=None)
             if r and r.get("feed"):
-                on_feed(r["feed"], ip == s.ip)
+                on_feed(r["feed"], ip == s.ip and not self.unwanted)
+            if self.unwanted:
+                self._asked = None
+                return
             if ip != s.ip:                           # another TV chosen meanwhile: not its picture
                 asked, self._asked = self._asked, None
                 if asked:
@@ -10285,6 +10299,7 @@ class LiveWindow(QWidget):
         self.side.setCurrentIndex(0)
         self.yt_stop()                            # the YouTube page closes, so its sound stops with LIVE
         self._drop_container()
+        self.state.screen.unwanted = True         # still connecting: the TV isn't asked for a picture any more
         self.state.screen.stop()
         self._full = False
         super().closeEvent(e)
@@ -11328,29 +11343,37 @@ class Panel(QWidget):
         self.r_vol = VolumeRow(state)
         self.r_vol.layout().setContentsMargins(14, 8, 14, 4)
         self.r_vol.hide()
+        self.vol_tv = plain(label("", 10.5, T.fg_a(0.62), QFont.Weight.Medium))
+        self.vol_tv.setContentsMargins(14, 8, 14, 0)
+        self.vol_tv.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        self.vol_tv.hide()
+        rl.addWidget(self.vol_tv)
         rl.addWidget(self.r_vol)
-        # one slider: the TV's (r_vol) when it tells its level; the box's (r_vol_box) when it
-        # doesn't (keys for the TV) or it is off. The box's own level otherwise sits under it as
-        # a note, with "Even out" to hand the volume to the TV without the room getting louder.
+        # a box on a TV that tells its level: two sliders, as on the Mac. The TV's (r_vol) under its
+        # name, the box's own (r_vol_box) under a line that folds it away (conf "box_volume"), with
+        # "Even out" to hand the volume to the TV without the room getting louder. A TV that tells
+        # no level (keys for it) or is off: the box's slider alone, and vol_note says why.
         self.r_vol_box = VolumeRow(state, "box")
         self.r_vol_box.layout().setContentsMargins(14, 8, 14, 4)
         self.r_vol_box.hide()
-        rl.addWidget(self.r_vol_box)
         self.vol_note = QWidget()
         vn = QHBoxLayout(self.vol_note); vn.setContentsMargins(14, 0, 14, 4); vn.setSpacing(6)
         self.vol_note_text = label("", 10.5, T.fg_a(0.55))
+        self.vol_fold = FoldLine(self._fold_box_volume)
         self.vol_even = QToolButton()
         self.vol_even.setText("Выровнять")
         self.vol_even.setFont(font(10.5))
         self.vol_even.setCursor(Qt.CursorShape.PointingHandCursor)
         self.vol_even.setStyleSheet(f"QToolButton{{border:none;padding:0 6px;color:{Theme.css(T.accent)};{T.link_css}"
                                     "background:transparent}")
+        self.vol_even.setFixedWidth(QFontMetrics(self.vol_even.font()).horizontalAdvance(tr("Выровнять")) + 14)
         Wash(self.vol_even, T.acc_a(0.12), 6)
         self.vol_even.setToolTip("Приставка на максимум, телевизор тише — громкость в комнате не изменится")
         self.vol_even.clicked.connect(self._even_volume)
-        vn.addWidget(self.vol_note_text, 1); vn.addWidget(self.vol_even)
+        vn.addWidget(self.vol_fold, 1); vn.addWidget(self.vol_note_text, 1); vn.addWidget(self.vol_even)
         self.vol_note.hide()
         rl.addWidget(self.vol_note)
+        rl.addWidget(self.r_vol_box)
         self.vol_keys = VK.row(state)
         self.vol_keys.layout().setContentsMargins(14, 6, 14, 4)
         rl.addWidget(self.vol_keys)
@@ -12359,6 +12382,12 @@ class Panel(QWidget):
     def _picking(self) -> bool:
         return self._devices is not None and self._devices.isVisible()
 
+    def _fold_box_volume(self):
+        """The box's own slider, shown or folded away; kept."""
+        self.state.conf["box_volume"] = not self.state.conf.get("box_volume", True)
+        save_conf(self.state.conf)
+        self.sync()
+
     def _even_volume(self):
         """The box to its top, the TV down by as much: the same loudness, one slider from now on.
         The TV goes down first and the box up after, so the room is never louder on the way."""
@@ -12370,8 +12399,8 @@ class Panel(QWidget):
         if lvl >= top:
             return
         tv_now = s.tva.want if s.tva.want is not None else int(s.tva.volume()["level"])
-        s.tva.box_want = top                        # the note goes at once, not after the box's next read
-        self.vol_note.hide()
+        s.tva.box_want = top                        # its slider goes at once, not after the box's next read
+        self.vol_even.hide()
         goal = max(0, round(tv_now * lvl / top))
         s.tva.set_level(goal)
         gen = s.tva._gen                            # another box chosen meanwhile: not its volume
@@ -12719,16 +12748,15 @@ class Panel(QWidget):
         self.r_sleep_alone.sync()
         if not show_remote or self.r_sleep.isVisibleTo(self):
             self.r_sleep_alone.hide()
-        # one volume slider (see the block above): the TV's when it tells its level, else the box's
+        # the TV's slider when it tells its level, and the box's own under it (see the block above)
         asked = volume_asked(s)                    # the same row, "…" until the TV answers
         tv_vol = tv_volume_known(s) is not None or asked
         boxv = s.tva.box_volume()
         both = tv_vol and s.tva.active() and boxv is not None
         box_only = not tv_vol and boxv is not None
         self.r_vol.setVisible(tv_vol)
-        self.r_vol_box.setVisible(box_only)
-        self.r_vol.caption(None)
-        self.r_vol_box.caption(None)
+        unfolded = s.conf.get("box_volume", True) is not False
+        self.r_vol_box.setVisible(box_only or both and unfolded)
         note, even = "", False
         box_lvl = s.tva.box_want if s.tva.box_want is not None else int(boxv["level"]) if boxv else 0
         if both and box_lvl < int(boxv["max"]):
@@ -12737,8 +12765,20 @@ class Panel(QWidget):
             note = "ТВ не отвечает — ползунок меняет громкость приставки"
         self.vol_note_text.setText(note)
         self.vol_even.setVisible(even)
-        self.vol_note.setVisible(bool(note))
-        if box_only:
+        self.vol_note.setVisible(both or bool(note))
+        self.vol_tv.setVisible(both)
+        self.vol_fold.setVisible(both)
+        self.vol_note_text.setVisible(not both)
+        if both:
+            named = lambda d: re.sub(r"^\[TV\]\s*", "", (d or {}).get("name") or "").strip()     # "[TV] Samsung Q80"
+            self.vol_tv.setText(named(s.tva.tv()) or tr("Телевизор"))
+            box = named(s.device) or s.ip
+            self.vol_fold.show_as(box if unfolded else f"{box}: {round(100 * box_lvl / (int(boxv['max']) or 15))}%", unfolded)
+            self.vol_fold.setToolTip(note)
+        self.vol_note.layout().setContentsMargins(14, 2 if both else 0, 8, 0 if both and unfolded else 4)      # its word ends at 14 too
+        self.r_vol.layout().setContentsMargins(14, 1 if both else 8, 14, 4)
+        self.r_vol_box.layout().setContentsMargins(14, 0 if both else 8, 14, 4)
+        if box_only or both:
             self.r_vol_box.sync()
         self.vol_keys.setVisible(not tv_vol)
         if tv_vol:
@@ -13020,7 +13060,14 @@ class Panel(QWidget):
 
     NAME_MIN, NAME_LEAST = 60, 40      # px the TV's name keeps in the last row; beside a sign that comes and goes
 
+    def side_right(self) -> bool:
+        """The second window stands on the panel's right: the taskbar is at the screen's left edge."""
+        scr = QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()
+        return bool(scr) and scr.availableGeometry().left() > scr.geometry().left()
+
     def show_side(self, on: bool):
+        if not on:
+            self.side.leave()
         self.state.conf["side_window"] = bool(on)
         save_conf(self.state.conf)
         self._widgets_show(self._w_want)
@@ -14959,8 +15006,11 @@ class HelpShot(QWidget):
             # window is between them, and the line ran through it ("Menu" beside the second window's key)
             far = (box.right() - rr.right() if right else rr.left() - box.left()) > HELP_BADGE
             if blocked or far:
-                q = QPointF(rr.left() if right else rr.right(), max(rr.top(), HELP_BADGE / 2 + 1))
-                help_badge(p, q, n)
+                near = [o for _, o, oy, _ in placed if o is not rr and abs(oy - y) < HELP_BADGE]
+                ends = (rr.left(), rr.right()) if right else (rr.right(), rr.left())
+                # the corner with no other part at it ("Apps" and "Remote | LIVE" stand side by side)
+                free = [x for x in ends if all(min(abs(x - o.left()), abs(x - o.right())) > HELP_BADGE for o in near)]
+                help_badge(p, QPointF((free or ends)[0], max(rr.top(), HELP_BADGE / 2 + 1)), n)
                 continue
             x = box.right() + self.GUTTER - HELP_BADGE / 2 if right else HELP_BADGE / 2
             p.drawLine(QPointF(x + (-HELP_BADGE / 2 if right else HELP_BADGE / 2), y),

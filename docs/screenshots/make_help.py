@@ -133,13 +133,12 @@ def child(lang: str, theme: str, out: str):
     pump(0.4)
     agent = by_text(panel, QLabel, "Fling Agent")
     files = by_text(panel.side, F.MenuRow, "Файл на ТВ")
-    tabs = next((w for w in panel.corner.children() if type(w).__name__ == "SectionSwitch"), None)
     picture, box = both(panel)
     shots = {"panel": {
         "size": [box.width(), box.height()], "png": picture,
         "rects": {
             "win_remote": rect(panel, panel), "win_side": rect(panel, panel.side),
-            "tabs": rect(panel, tabs), "side": rect(panel, panel.corner.side), "menu": rect(panel, panel.corner.menu),
+            "tabs": rect(panel, panel.corner.tabs), "side": rect(panel, panel.corner.side), "menu": rect(panel, panel.corner.menu),
             "keys": rect(panel, panel.kb_switch), "now": rect(panel, panel.b_tv), "power": rect(panel, panel.r_power),
             "pad": rect(panel, panel.b_modes), "vol": rect(panel, panel.b_vol), "apps": rect(panel, panel.grid_box),
             "agent": rect(panel, agent.parentWidget() if agent else None), "kb": rect(panel, panel.b_kb),

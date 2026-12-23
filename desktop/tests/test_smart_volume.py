@@ -1,4 +1,4 @@
-"""One volume slider: gentle clicks, louder only in steps, the box's note and "Even out"."""
+"""The volume sliders: gentle clicks, louder only in steps, the box's own and "Even out"."""
 import os
 import sys
 import unittest
@@ -149,6 +149,32 @@ class Asking(unittest.TestCase):
     def test_the_tv_itself_at_full_volume_is_shown_in_the_end(self):
         s, a = self.tva(cec={"192.0.2.10": None})
         self.assertEqual(A.tv_volume_known(s)["level"], 15)
+
+
+class ClosedWhileConnecting(unittest.TestCase):
+    """LIVE closed before the TV answered: no picture is started for nobody."""
+    def opened(self, close: bool):
+        jobs = []
+        st = mock.MagicMock()
+        st.ip, st.device, st.conf, st.last_error = "192.0.2.10", {"ip": "192.0.2.10"}, {"live_enc": {}}, None
+        st.bg = lambda work, done, own=False: jobs.append(done)
+        sc = A.TvScreen.__new__(A.TvScreen)
+        A.QObject.__init__(sc)
+        sc.state, sc.busy, sc.unwanted, sc.on_feed, sc.live_mouse, sc.proc = st, False, False, None, "sdk", None
+        sc._start = mock.MagicMock()
+        sc.open("live")
+        if close:
+            sc.unwanted = True                                     # LiveWindow.closeEvent
+        jobs[0]({"exe": "scrcpy"}, None)
+        return sc
+
+    def test_open(self):
+        self.opened(False)._start.assert_called_once()
+
+    def test_closed(self):
+        sc = self.opened(True)
+        sc._start.assert_not_called()
+        self.assertFalse(sc.busy)
 
 
 class EvenOut(unittest.TestCase):

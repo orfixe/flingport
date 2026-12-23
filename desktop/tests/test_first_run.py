@@ -157,11 +157,10 @@ class Pill(M.PanelTest):
         p.show_side(False)
         self.assertEqual((b.on, b.badge), (False, False))
         self.assertNotEqual(b.colors()[0], open_bg)
-        self.assertAlmostEqual(b.colors()[0].alphaF(), 0.13, places=2)
+        self.assertAlmostEqual(b.colors()[0].alphaF(), 0.0, places=2)
         with mock.patch.object(type(p.state), "panel", property(lambda s: "casting")):
             p.sync()
             self.assertEqual((b.on, b.badge), (False, True))
-            self.assertAlmostEqual(b.colors()[0].alphaF(), 0.26, places=2)
             self.assertEqual(b._pulse.v, 1.0)                       # motion off: the pulse is over at once
             p.show_side(True)
             self.assertEqual((b.on, b.badge), (True, False))        # open: what plays is in sight
@@ -176,6 +175,61 @@ class Pill(M.PanelTest):
         b.set_state(False, True)                                    # the same again: no second pulse
         self.assertEqual(b._pulse.v, 1.0)
 
+    def test_the_arrow_points_where_the_window_goes(self):
+        p, b = self.panel, self.panel.corner.side
+        self.os = False                                             # animations off
+        self._open()
+        for right, opens, closes in ((False, 180.0, 0.0), (True, 0.0, 180.0)):     # 0: ›, 180: ‹
+            with mock.patch.object(type(p), "side_right", lambda s, r=right: r):
+                p.show_side(False)
+                self.assertEqual(b._turn.v, opens, right)
+                p.show_side(True)
+                self.assertEqual(b._turn.v, closes, right)
+
+    def test_the_window_slides_and_ends_in_its_place(self):
+        p = self.panel
+        self._open()
+        QTest.qWait(300)
+        self.os = True
+        with mock.patch.object(type(p.side), "_moves", lambda s: True):
+            p.show_side(False)
+            self.assertFalse(p.side.isVisible())                    # hidden at once: only its picture goes on
+            self.assertIsNotNone(p.side._leaving)
+            p.show_side(True)                                       # back before the picture is gone
+            self.assertIsNone(p.side._leaving)
+            QTest.qWait(400)
+            self.assertEqual((p.side.isVisible(), p.side.windowOpacity(), p.side.pos()), (True, 1.0, p.side._home))
+            self.assertFalse(p.side.geometry().intersects(p.geometry()))
+            p.show_side(False)
+            QTest.qWait(400)
+            self.assertIsNone(p.side._leaving)
+
+    def test_two_sliders_the_tv_s_and_the_box_s(self):
+        p, tva = self.panel, self.panel.state.tva
+        self._open()
+        p.state.conf.pop("box_volume", None)
+        box, tv = {"level": 9, "max": 15}, {"level": 18, "max": 100, "muted": False}
+        with mock.patch.multiple(tva, active=lambda: True, volume=lambda: dict(tv), box_volume=lambda: dict(box),
+                                 tv=lambda: {"name": "[TV] Samsung Q80", "kind": "samsung", "ip": "192.0.2.30"}, set_box=mock.DEFAULT) as m, \
+                mock.patch.object(F, "tv_volume_known", lambda s: dict(tv)):
+            p.sync()
+            see = lambda: tuple(w.isVisibleTo(p.b_vol) for w in (p.r_vol, p.r_vol_box, p.vol_fold, p.vol_even))
+            self.assertEqual(see(), (True, True, True, True))
+            self.assertEqual((p.vol_tv.text(), p.r_vol.slider.value(), p.r_vol_box.slider.value()), ("Samsung Q80", 18, 9))
+            p.r_vol_box.slider.setValue(8)                          # moves the box, not the TV
+            m["set_box"].assert_called_once_with(8)
+            p.vol_fold.click()
+            self.assertEqual(see(), (True, False, True, True))
+            self.assertTrue(p.vol_fold.words.endswith(": 60%"), p.vol_fold.words)
+            self.assertIs(p.state.conf["box_volume"], False)        # kept
+            box["level"] = 15
+            p.vol_fold.click()
+            self.assertEqual(see(), (True, True, True, False))      # at its top: nothing to even out
+        with mock.patch.object(tva, "box_volume", lambda: None), mock.patch.object(F, "tv_volume_known", lambda s: dict(tv)):
+            p.sync()                                                # no box, or it hands its keys to the TV
+            self.assertEqual(see(), (True, False, False, False))
+            self.assertFalse(p.vol_tv.isVisibleTo(p.b_vol))
+
     def test_the_top_row_fits_every_panel_width(self):
         p = self.panel
         self._open()
@@ -184,45 +238,11 @@ class Pill(M.PanelTest):
             p.apply_layout({**LY.preset("classic"), "keys": size})
             p.place()
             QTest.qWait(50)
-            own = c.side.look == c.side.ROW                         # its word needs a row of its own
-            row = [c.tabs, c.menu] if own else [c.tabs, c.side, c.menu]
-            self.assertEqual({(w.y(), w.height()) for w in row}, {(c.tabs.y(), F.SEG_H)}, size)      # one line, one height
-            self.assertEqual(c.width() - c.menu.geometry().right() - 1, c.tabs.x(), size)            # the same edge on both sides
-            for a, b in zip(row, row[1:]):
-                self.assertLessEqual(a.geometry().right(), b.geometry().left(), (size, a, b))
-            self.assertLessEqual(c.menu.geometry().right(), c.width(), size)
-            # the word is always there, and whole (whole texts with the real fonts: test_text_fits)
-            self.assertGreaterEqual(c.side.width(), c.side.width_as(c.side.look), size)
-            if own:
-                self.assertGreater(c.side.y(), c.tabs.geometry().bottom())
-                self.assertLessEqual(c.side.geometry().bottom(), c.height())
-
-    def test_the_second_window_s_word_in_long_languages(self):
-        p = self.panel
-        self._open()
-        c, looks = p.corner, set()
-        for word in ("Cast", "Casting", "Übertragung"):
-            with mock.patch.object(type(c.side), "text_now", lambda b, w=word: w):
-                for size in "sml":
-                    p.apply_layout({**LY.preset("classic"), "keys": size})
-                    p.place()
-                    QTest.qWait(30)
-                    looks.add(c.side.look)
-                    self.assertGreaterEqual(c.side.width(), c.side.width_as(c.side.look), (word, size))
-                    if c.side.look != c.side.ROW:
-                        self.assertGreater(c.side.x(), c.tabs.geometry().right(), (word, size))
-                        self.assertLessEqual(c.side.geometry().right(), c.menu.x(), (word, size))
-        self.assertIn(c.side.FULL, looks)
-        # a word too wide for the corner gets a row of its own; how long that is depends on the system's font
-        word = "Übertragung"
-        while c.side.look != c.side.ROW and len(word) < 60:
-            word += "sch"
-            with mock.patch.object(type(c.side), "text_now", lambda b: word):
-                p.apply_layout({**LY.preset("classic"), "keys": "s"})
-                p.place()
-                QTest.qWait(30)
-        self.assertEqual(c.side.look, c.side.ROW)
-        self.assertGreaterEqual(c.side.y(), c.tabs.geometry().bottom(), word)
+            self.assertEqual({(w.y(), w.height()) for w in (c.group, c.menu)}, {(c.group.y(), F.SEG_H)}, size)   # one line, one height
+            self.assertEqual(c.width() - c.menu.geometry().right() - 1, c.group.x(), size)      # the same edge on both sides
+            self.assertLess(c.group.geometry().right(), c.menu.x(), size)
+            self.assertEqual((c.side.x(), c.side.geometry().right() + 1), (0, c.tabs.x()), size)      # Apps | Remote | LIVE
+            self.assertGreaterEqual(c.side.width(), c.side.sizeHint().width(), size)
 
 
 if __name__ == "__main__":

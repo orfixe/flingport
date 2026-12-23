@@ -17,7 +17,7 @@ import sys
 import time
 
 from PyQt6.QtCore import Qt, QRectF, QPointF, QSize, QUrl, QTimer, pyqtSignal
-from PyQt6.QtGui import (QColor, QConicalGradient, QDesktopServices, QFont, QFontMetricsF, QGuiApplication,
+from PyQt6.QtGui import (QColor, QConicalGradient, QDesktopServices, QFont, QFontMetricsF, QGuiApplication, QPolygonF,
                          QIcon, QImage, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap)
 from PyQt6.QtWidgets import (QAbstractButton, QApplication, QButtonGroup, QFrame, QGridLayout,
                              QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QScrollArea, QSizePolicy,
@@ -829,31 +829,26 @@ class PreviewPanel(QWidget):
             p.restore()
 
         y = panel.top() + 9
-        # header: "Remote | ● LIVE", the panel's segmented control, the second window, "Menu"
+        # header: "‹ Apps | Remote | ● LIVE" in the panel's one groove, "Menu"
         key, on_key = tn["tonal"], tn["on_tonal"]                     # every key
         pill, on_pill = tn["primary_container"], tn["on_primary_container"]   # the chosen item, OK
         mw = min(70.0, width(tr("Меню") + " ▾", 9) + 12)              # "Menu" takes its own width…
         live_w = width("LIVE", 9.5) + 16
-        pw = min(max(44.0, width("Пульт", 9.5, QFont.Weight.DemiBold) + 14), R - mw - 8 - 26 - 8 - L - 4 - live_w)
-        cast = tr(F.SidePill.LABEL[0])                               # its word too, where there is room
-        cast_w = word_w(cast, QFont.Weight.DemiBold)
-        u = small(cast_w, R - mw - 8 - 8 - (L + pw + live_w + 4) - 12)
-        side_w = cast_w * u + 12 if u >= 0.65 else 26
-        side_x = R - mw - 8 - side_w
+        side_w = width(F.SidePill.LABEL, 9.5, QFont.Weight.DemiBold) + 20
+        pw = min(max(44.0, width("Пульт", 9.5, QFont.Weight.DemiBold) + 14), R - mw - 8 - L - 4 - live_w - side_w)
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(tn["surface2"])      # …and "Remote" what is left of the row
-        p.drawRoundedRect(QRectF(L, y, pw + live_w + 4, 22), F.SEG_R, F.SEG_R)
-        p.setBrush(pill); p.drawRoundedRect(QRectF(L + 2, y + 2, pw, 18), F.SEG_PILL_R, F.SEG_PILL_R)
-        text(L + 5, y + 2, pw - 6, 18, "Пульт", 9.5, on_pill, QFont.Weight.DemiBold, Qt.AlignmentFlag.AlignHCenter)
+        p.drawRoundedRect(QRectF(L, y, side_w + pw + live_w + 4, 22), F.SEG_R, F.SEG_R)
+        p.setBrush(_a(fg, 0.14)); p.drawRect(QRectF(L + side_w - 0.5, y + 6, 1, 10))
+        p.setPen(QPen(_a(fg, 0.78), 1.4, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+        p.drawPolyline(QPolygonF([QPointF(L + 10, y + 8), QPointF(L + 7, y + 11), QPointF(L + 10, y + 14)]))
+        text(L + 14, y + 2, side_w - 15, 18, F.SidePill.LABEL, 9.5, _a(fg, 0.78), QFont.Weight.DemiBold)
+        x = L + side_w
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(pill); p.drawRoundedRect(QRectF(x + 2, y + 2, pw, 18), F.SEG_PILL_R, F.SEG_PILL_R)
+        text(x + 5, y + 2, pw - 6, 18, "Пульт", 9.5, on_pill, QFont.Weight.DemiBold, Qt.AlignmentFlag.AlignHCenter)
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor("#ff453a"))
-        p.drawEllipse(QPointF(L + pw + 9, y + 11), 2.5, 2.5)
-        text(L + pw + 15, y + 2, live_w - 12, 18, "LIVE", 9.5, _a(fg, 0.7), QFont.Weight.Normal)
-        p.setPen(Qt.PenStyle.NoPen); p.setBrush(_a(acc, 0.13))       # the second window's button, hidden state
-        p.drawRoundedRect(QRectF(side_x, y, side_w, 22), F.SEG_R, F.SEG_R)
-        ink = acc if dark else F.Theme.mix(acc, fg, 0.25)
-        if u >= 0.65:
-            words(side_x + side_w / 2, y + 11, cast, u, ink, QFont.Weight.DemiBold)
-        else:
-            glyph("casting", side_x + 7, y + 5, 12, ink)
+        p.drawEllipse(QPointF(x + pw + 9, y + 11), 2.5, 2.5)
+        text(x + pw + 15, y + 2, live_w - 12, 18, "LIVE", 9.5, _a(fg, 0.7), QFont.Weight.Normal)
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(tn["surface2"])
         p.drawRoundedRect(QRectF(R - mw, y, mw, 22), F.SEG_R, F.SEG_R)
         text(R - mw, y + 2, mw, 18, tr("Меню") + " ▾", 9, _a(fg, 0.8), align=Qt.AlignmentFlag.AlignHCenter)

@@ -19,13 +19,16 @@ struct PanelHeader: View {
         HStack(spacing: 6) {
             Button { Live.toggle(.screen, state) } label: {
                 Text("LIVE").font(.system(size: 10.5, weight: .bold)).tracking(0.5)
-                    .padding(.horizontal, 7).padding(.vertical, 2.5)
+                    .padding(.horizontal, 8).frame(height: 21)          // as high as "Apps" beside it
                     .background(Capsule().fill(screen.running == .screen ? Color.red : Color.secondary.opacity(0.18)))
                     .foregroundStyle(screen.running == .screen ? Color.white : Color.primary)
             }
             .buttonStyle(.plain)
             .help(tr(screen.running == .screen ? "Close the screen" : "Screen in its own window"))
             .accessibilityLabel(tr(screen.running == .screen ? "Close the screen" : "Screen in its own window"))
+            // port: beside LIVE, as both open a window of their own: tabs, what plays, widgets; shown or hidden (kept).
+            SideWindowPill(column: column, playing: state.panel == .casting || adb.nowPlaying.isLive)
+                .tourSpot(.side)
             icon(screen.running == .mouseOnly ? "cursorarrow.motionlines.click" : "cursorarrow.motionlines",
                  screen.running == .mouseOnly ? "Close the mouse" : "Mouse only, no picture") {
                 Live.toggle(.mouseOnly, state)
@@ -49,9 +52,6 @@ struct PanelHeader: View {
             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
             .help(tr("More"))
             .accessibilityLabel(tr("More"))
-            // port: the second window beside the remote (tabs, what plays, widgets), shown or hidden (kept).
-            SideWindowPill(column: column, playing: state.panel == .casting || adb.nowPlaying.isLive)
-                .tourSpot(.side)
             icon("arrow.down.right.and.arrow.up.left", "Mini view") { mini = true }
         }
         .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 4)
@@ -104,10 +104,11 @@ private struct ConnectView: View {
     }
 }
 
-/// Port (as the PC): the second window's button in the panel's header, named after what is there: "Mini apps"
-/// (the icon alone where the words don't fit), on a light tint while the window is open; hidden while something
-/// plays: a dot.
+/// Port (as the PC): the second window's button in the panel's header: "Apps" with four tiles, on a light
+/// tint while the window is open; hidden while something plays: a dot.
 struct SideWindowPill: View {
+    /// The button's name in every language, like LIVE: never through `tr`, which has "Apps" for the TV's apps.
+    static let name = "Apps"
     @ObservedObject var column: WidgetColumn
     let playing: Bool
     @State private var hovering = false
@@ -116,12 +117,9 @@ struct SideWindowPill: View {
         let open = !column.hidden
         let badge = !open && playing
         Button { column.hidden.toggle() } label: {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 5) {
-                    symbol(open)
-                    Text(tr("Mini apps")).font(.system(size: 11.5, weight: .medium)).lineLimit(1).fixedSize()
-                }
-                symbol(open)
+            HStack(spacing: 5) {
+                Image(systemName: open ? "square.grid.2x2.fill" : "square.grid.2x2").font(.system(size: 12))
+                Text(verbatim: Self.name).font(.system(size: 11.5, weight: .medium)).lineLimit(1).fixedSize()
             }
             .foregroundStyle(Color.accentColor)
             .padding(.horizontal, 8).frame(height: 21)
@@ -141,10 +139,5 @@ struct SideWindowPill: View {
         .animation(.easeOut(duration: 0.15), value: open)
         .help(tr(open ? "Hide the side window" : playing ? "Show what plays on the TV" : "Show the side window"))
         .accessibilityLabel(tr(open ? "Hide the side window" : playing ? "Show what plays on the TV" : "Show the side window"))
-    }
-
-    /// The same size as the icons beside it.
-    private func symbol(_ open: Bool) -> some View {
-        Image(systemName: open ? "sidebar.squares.right" : "sidebar.right").font(.system(size: 13))
     }
 }

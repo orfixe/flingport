@@ -92,7 +92,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Windows, Linux, macOS: Connection, Theme and Settings stand in the panel's last row, beside the TV's name; a click on the name picks another TV. On Windows and Linux their names are under the icons where they fit, in the compact view too (Back, Home and Power as well), and Tab and a screen reader reach the TV's name.
 - Windows, Linux: messages stand at the top of the panel. While it is open, notifications appear there instead of over it.
 - Windows, Linux: the panel says that the browser extension is optional, and "Don't show" puts its offer away.
-- Windows, Linux: the second window's button says what it opens: "Casting", with a casting icon.
+- Windows, Linux: the second window's button is named "Apps" (mini apps and casting) and stands beside Remote and LIVE. Its arrow points to where the window opens.
+- Windows, Linux: with a box on a TV that FlingPort reaches, the panel has two volume sliders: the TV's and, under it, the box's own. A click on the box's name folds it away.
+- Windows, Linux: LIVE closed while it is still connecting no longer starts the picture on the TV.
 - The browser extension has the look of the panel: the TV and the settings on top, one clear key for the tab, what plays in a card of its own with −30 and +30, and a new settings page and YouTube card.
 - The browser extension speaks all 31 languages of FlingPort, Arabic from right to left.
 - The browser extension says why the TV doesn't answer, when FlingPort is busy or waits for your “Allow”, and which of the two is out of date, and offers “Search again” when there is no TV. Its recent casts are one list with FlingPort's.

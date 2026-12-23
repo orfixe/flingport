@@ -138,6 +138,36 @@ struct CECVolumeTests {
         }
     }
 
+    /// LIVE had the box over ADB and the panel never asked it: one slider, the box's own, for a TV that is known.
+    @MainActor @Test func aBoxLIVEReachedIsAskedToo() async {
+        let ip = "192.0.2.9", name = "cec-\(UUID().uuidString)"
+        let d = UserDefaults(suiteName: name)!
+        defer { d.removePersistentDomain(forName: name) }
+        let store = UserDefaultsADBPortStore(defaults: d), r = ADBScriptRunner()
+        r.on(["cec_setting get"], stdout: output(setting: "volume_control_enabled = 0", cec: "hdmi_cec_enabled = 1"))
+        r.on(["dumpsys media_session"], stdout: "Sessions Stack - have 0 sessions:\n__UP__\n100.0 50.0\n")
+        r.on(["devices"], stdout: "List of devices attached\n\(ip):5555\tdevice\n")
+        let c = ADBController(locate: { "/adb" }, makeClient: {
+            ADBClient(executable: $0, runner: r, store: store, probe: { _, _ in true })
+        })
+        var told: [String] = []
+        c.onCECVolume = { ip, cec in if cec != nil { told.append(ip) } }
+        c.use(ip: ip)
+        c.tick(); await c.settle()
+        #expect(r.calls.isEmpty, "ADB never worked for it: not asked, the TV would show a question")
+
+        c.worked(ip: "192.0.2.10", port: 5555); await c.settle()
+        #expect(store.port(for: "192.0.2.10") == 5555 && store.port(for: ip) == nil, "each TV its own")
+        #expect(told.isEmpty)
+
+        c.worked(ip: ip, port: 5555); await c.settle()
+        #expect(store.port(for: ip) == 5555 && c.isConnected)
+        #expect(told == [ip])
+
+        c.worked(ip: ip, port: 41234); await c.settle()
+        #expect(store.port(for: ip) == 5555, "wireless debugging's port lasts until the TV restarts")
+    }
+
     @MainActor @Test func withoutADBNothingIsSwitched() async {
         let c = ADBController(locate: { nil })
         c.use(ip: "192.0.2.9")

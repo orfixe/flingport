@@ -212,7 +212,7 @@ def start(lang: str, home: str) -> dict:
     w.close()
 
     F._adb_ready_error = lambda ip, what: None
-    # closed while it was connecting: no picture without its window
+    # closed while it was connecting: scrcpy is not even started
     st, w = live()
     w.close()
     run_jobs()
@@ -292,7 +292,7 @@ class LiveStart(unittest.TestCase):
         got = self.run_in("start", lang)
         self.assertEqual(got, {
             "no adb": [True, True, adb], "jobs": 1, "reopened": [True, True, adb],
-            "closed meanwhile": [False], "broken": [True, True, broken],
+            "closed meanwhile": [], "broken": [True, True, broken],
             "hidden": [None, True, True], "late": [True, True, late], "shown": [True, False, False],
             "blank": blank, "frames": "", "still": "",
             "codec": [True, False, 2, [], None, True], "one search": [1, True, True],

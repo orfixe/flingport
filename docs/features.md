@@ -118,8 +118,8 @@
   With it FlingPort shows at once what the TV plays, and opens apps quicker. What it sees: [Privacy](../PRIVACY.md#what-each-part-sees).
 
 ## Android TV box on a TV
-- One slider for the TV's volume, and the box's own level beside it when the box is quieter than its top:
-  *Even out* lowers the TV once and raises the box. Many TVs don't let a box change their volume over
+- Two sliders: the TV's volume and, under it, the box's own, which folds away. When the box is quieter than its
+  top, *Even out* lowers the TV once and raises the box. Many TVs don't let a box change their volume over
   HDMI‑CEC, so FlingPort talks to the TV over the network. Samsung, LG, Philips, Panasonic, Roku and TVs
   with UPnP are supported.
 - *Optimise TV* switches off the maker's ad and tracking apps. They are not removed, and *Restore all*

@@ -168,6 +168,17 @@ public final class ADBController: ObservableObject {
         return await TVReachability.talksBack(host: ip, port: UInt16(exactly: port ?? 5555) ?? 5555, timeout: 2)
     }
 
+    /// LIVE got through to this TV over ADB: kept as after "Connect ADB". Without it the panel never asked
+    /// a box what is behind it, and showed the box's own volume alone.
+    public func worked(ip: String, port: Int) {
+        guard let c = adb() else { return }
+        // a port that is kept stays: this one may be wireless debugging's, good until the TV restarts
+        if c.savedPort(ip) == nil { c.remember(port: port, for: ip) }
+        guard ip == self.ip, !isConnected else { return }
+        backoff[ip] = nil
+        pollSoon()                      // the TV's own answer says "connected"
+    }
+
     private func after(_ reach: ADBReach, announce: ADBAnnounce, ip: String) {
         switch reach {
         case .device(let port):

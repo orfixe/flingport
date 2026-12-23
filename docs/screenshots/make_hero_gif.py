@@ -85,7 +85,7 @@ CONTROLS = [("pc", "dpad", "Menus and apps", "Arrows: the keyboard drives the TV
             ("pc", "num", "Channels and inputs", "Numbers, CH, Input, Guide"),
             ("phone", 2, "A cursor from the sofa", "Mouse: slide to move, tap to click"),
             ("pc", "media", "Films and series", "Media: seek, subtitles, audio track"),
-            ("pc", "media", "TV behind a box", "One smart slider for the TV and the box")]
+            ("pc", "media", "TV behind a box", "Two sliders: the TV and the box")]
 
 
 def path(*p):

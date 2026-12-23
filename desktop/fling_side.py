@@ -5,8 +5,8 @@ keeps the remote. It opens and closes with the panel; the panel's corner button 
 (fling.json "side_window", on by default)."""
 from __future__ import annotations
 
-from PyQt6.QtCore import QEvent, QRect, QRectF, Qt, QTimer
-from PyQt6.QtGui import QColor, QFont, QKeySequence, QPainter, QPen, QShortcut
+from PyQt6.QtCore import QEvent, QPoint, QRect, QRectF, Qt, QTimer
+from PyQt6.QtGui import QColor, QFont, QKeySequence, QPainter, QPainterPath, QPen, QShortcut
 from PyQt6.QtWidgets import QFrame, QHBoxLayout, QScrollArea, QVBoxLayout, QWidget
 
 F = None          # the fling_app module (bind)
@@ -15,6 +15,7 @@ MIN_W = 318       # the menu's theme and language row needs this much
 GAP = 10          # between the two windows
 EDGE = 10         # the cards' distance from the window's edge
 HEAD_H = 46
+SLIDE, SLIDE_MS = 10, 170     # it comes out from the panel's side and goes back there: px (within GAP), ms
 
 EN = [
     ("Трансляция и мини-приложения", "Casting and mini apps"),
@@ -52,6 +53,43 @@ def beside(panel: QRect, av: QRect, want_h: int, top: bool, left: bool) -> QRect
 
 def room(av: QRect, panel_w: int) -> bool:
     return av.width() >= panel_w + GAP + width(panel_w) + 16
+
+
+class Leaving(QWidget):
+    """The second window's picture, sliding back to the panel as it fades. The window itself is hidden
+    at once, so nothing has to wait for the motion."""
+    def __init__(self, win, dx: int):
+        super().__init__(None, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint |
+                         Qt.WindowType.NoDropShadowWindowHint | Qt.WindowType.WindowStaysOnTopHint)
+        for a in (Qt.WidgetAttribute.WA_TranslucentBackground, Qt.WidgetAttribute.WA_ShowWithoutActivating,
+                  Qt.WidgetAttribute.WA_TransparentForMouseEvents):
+            self.setAttribute(a)
+        box, scr = win.geometry(), win.screen()
+        o = scr.geometry().topLeft()
+        # from the screen: a mini app's web view is a window of its own, which grab() can't draw
+        self.pm = scr.grabWindow(0, box.x() - o.x(), box.y() - o.y(), box.width(), box.height())
+        if self.pm.isNull():
+            self.pm = win.grab()
+        self.at, self.dx = box.topLeft(), dx
+        self.setGeometry(box)
+        self.tw = F.Tween(self, self._step, 0.0, ms=SLIDE_MS)
+        self.tw.finished.connect(self.end)
+
+    def _step(self, v):
+        self.setWindowOpacity(1.0 - v)
+        self.move(self.at + QPoint(round(self.dx * v), 0))
+
+    def end(self):
+        self.tw.stop()
+        self.hide()
+        self.deleteLater()
+
+    def paintEvent(self, e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        clip = QPainterPath(); clip.addRoundedRect(QRectF(self.rect()), F.PANEL_R, F.PANEL_R)
+        p.setClipPath(clip)
+        p.drawPixmap(self.rect(), self.pm)
 
 
 class SideWindow(QWidget):
@@ -102,6 +140,8 @@ class SideWindow(QWidget):
         root.addWidget(self.scroll, 1)
         self.body.installEventFilter(self)
         self._fade = F.Tween(self, self.setWindowOpacity, ms=120)
+        self._home, self._right, self._leaving = None, False, None
+        self._slide = F.Tween(self, self._slid, 0.0, ms=SLIDE_MS)      # 1: a step nearer the panel, 0: in place
         sc = QShortcut(QKeySequence("Escape"), self)
         sc.activated.connect(panel._escape)
 
@@ -128,23 +168,58 @@ class SideWindow(QWidget):
         # a scroll bar takes its width from the cards, not from over them
         tall = self.want_height() > box.height()
         self.body.setFixedWidth(self.w - 2 - (self.scroll.verticalScrollBar().sizeHint().width() if tall else 0))
-        if self.geometry() != box:
+        self._home, self._right = box.topLeft(), left
+        if self.size() != box.size():
             self.setFixedSize(box.size())
-            self.move(box.topLeft())
+        self._slid(self._slide.v)
+
+    def _slid(self, v):
+        if self._home is not None:
+            at = self._home + QPoint(round(self._to_panel() * v), 0)
+            if self.pos() != at:
+                self.move(at)
+
+    def _to_panel(self) -> int:
+        return -SLIDE if self._right else SLIDE
+
+    def _moves(self) -> bool:
+        """Windows only, as the panel's own glide: a Wayland window can't place itself."""
+        return F.P.IS_WIN and F.motion() and self.panel.isVisible() and not getattr(self.panel, "_unrevealed", False)
+
+    def leave(self):
+        """Its button hides it: its picture goes back to the panel (set_shown(False) hides the window)."""
+        if self.isVisible() and self.windowOpacity() == 1.0 and self._moves():
+            self._gone()
+            self._leaving = w = Leaving(self, self._to_panel())
+            w.destroyed.connect(lambda _=None, w=w: self._leaving is w and setattr(self, "_leaving", None))
+            w.show()
+            w.tw.to(1.0)
+
+    def _gone(self):
+        w, self._leaving = self._leaving, None
+        if w is not None:
+            w.end()
 
     def set_shown(self, on: bool):
         if on == self.isVisible():
             return
         if not on:
             self._fade.stop()
+            self._slide.to(0.0, now=True)
             self.hide()
             return
+        self._gone()
+        moves = self._moves()
+        if moves:
+            self._slide.to(1.0, now=True)
         self._fade.v = 0.0
         self.setWindowOpacity(0.0)
         self.show()
         self.panel.dress()
         if not getattr(self.panel, "_unrevealed", False):
             self._fade.to(1.0)
+            if moves:
+                self._slide.to(0.0)
         # else: the panel is still see-through (show_panel → _reveal, 80 ms on): faded in on its
         # own now, this window came up ahead of the panel; the panel's reveal brings both in
 

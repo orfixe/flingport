@@ -361,6 +361,9 @@ public final class TVScreen: ObservableObject {
     /// pid of a freshly started scrcpy: the app brings its window to the front.
     public var onStarted: ((Int32, LiveMode) -> Void)?
 
+    /// The TV let adb in, at this port: worth keeping, the panel asks only the TVs ADB worked for.
+    public var onADB: ((_ ip: String, _ port: Int) -> Void)?
+
     private let defaults: UserDefaults
     private let runner: ProcessRunning
     private let find: (String) -> String?
@@ -441,6 +444,7 @@ public final class TVScreen: ObservableObject {
                 self.busy = false
                 switch result {
                 case .success(let serial):
+                    if let port = serial.split(separator: ":").last.flatMap({ Int($0) }) { self.onADB?(ip, port) }
                     self.stop()
                     self.start(exe: exe, adb: adb, ip: ip, serial: serial, mode: mode, mouse: nil)
                 case .failure(let e):

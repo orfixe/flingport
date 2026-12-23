@@ -25,7 +25,7 @@ HELP = {
    "• [send] Отправка на ТВ: вкладка браузера, ссылка, файлы.\n"
    "• [setup] «Подключение…» — три шага. В первый раз начните отсюда.\n"
    "• [tv] Выбранный ТВ и связь с ним. Нажмите на имя, чтобы выбрать другой.\n"
-   "• [side] Кнопка «Трансляция» открывает и прячет второе окно: отправка на ТВ, что играет и мини-приложения. Точка на ней — на ТВ что-то играет.\n"
+   "• [side] Кнопка «Apps» открывает и прячет второе окно: отправка на ТВ, что играет и мини-приложения. Точка на ней — на ТВ что-то играет.\n"
    "• «Меню» вверху панели — настройки, каталог приложений и эта справка. Внизу справки — «Пройти знакомство снова»."
   ],
   [
@@ -127,7 +127,7 @@ HELP = {
    "• [send] Casting: the browser tab, a link, files.\n"
    "• [setup] “Connection…” — three steps. Start here the first time.\n"
    "• [tv] The chosen TV and its link. Click its name to pick another one.\n"
-   "• [side] The “Casting” button shows and hides the second window: casting, what plays and mini apps. A dot on it: something is playing on the TV.\n"
+   "• [side] The “Apps” button shows and hides the second window: casting, what plays and mini apps. A dot on it: something is playing on the TV.\n"
    "• “Menu” at the top of the panel holds Settings, the app catalog and this guide. At the bottom of this guide: “Take the tour again”."
   ],
   [
@@ -245,7 +245,7 @@ WINDOWS = {
    "• [send] Отправка на ТВ: вкладка браузера, ссылка, файлы.\n"
    "• [setup] «Подключение…» — три шага. В первый раз начните отсюда.\n"
    "• [tv] Выбранный ТВ и связь с ним. Нажмите на имя, чтобы выбрать другой.\n"
-   "• [side] Кнопка «Трансляция» открывает и прячет второе окно: отправка на ТВ, что играет и мини-приложения. Точка на ней — на ТВ что-то играет.\n"
+   "• [side] Кнопка «Apps» открывает и прячет второе окно: отправка на ТВ, что играет и мини-приложения. Точка на ней — на ТВ что-то играет.\n"
    "• «Меню» вверху панели — настройки, каталог приложений и эта справка. Внизу справки — «Пройти знакомство снова».",
   "Отправить видео на ТВ":
    "• Поставьте расширение FlingPort в браузер (Chrome, Edge, Firefox). Оно сообщает FlingPort, какая вкладка открыта, и продолжает видео на ТВ с того же места.\n"
@@ -289,7 +289,7 @@ WINDOWS = {
    "• [send] Casting: the browser tab, a link, files.\n"
    "• [setup] “Connection…” — three steps. Start here the first time.\n"
    "• [tv] The chosen TV and its link. Click its name to pick another one.\n"
-   "• [side] The “Casting” button shows and hides the second window: casting, what plays and mini apps. A dot on it: something is playing on the TV.\n"
+   "• [side] The “Apps” button shows and hides the second window: casting, what plays and mini apps. A dot on it: something is playing on the TV.\n"
    "• “Menu” at the top of the panel holds Settings, the app catalog and this guide. At the bottom of this guide: “Take the tour again”.",
   "Cast video to TV":
    "• Add the FlingPort extension to the browser (Chrome, Edge, Firefox). It tells FlingPort which tab is open and continues the video on the TV from the same spot.\n"

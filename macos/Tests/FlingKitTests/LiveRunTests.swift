@@ -12,8 +12,9 @@ final class LiveRunTests: XCTestCase {
     private func expect(_ ok: Bool, _ message: String = "", line: UInt = #line) { XCTAssertTrue(ok, message, line: line) }
 
     private struct ADB: ProcessRunning {
+        var state = "device"
         func run(_ executable: String, _ args: [String], timeout: TimeInterval) throws -> ProcessResult {
-            ProcessResult(exitCode: 0, stdout: "List of devices attached\n192.0.2.7:5555\tdevice\n", stderr: "")
+            ProcessResult(exitCode: 0, stdout: "List of devices attached\n192.0.2.7:5555\t\(state)\n", stderr: "")
         }
     }
 
@@ -26,18 +27,20 @@ final class LiveRunTests: XCTestCase {
         var errors: [LiveError] = []
         var typed = ""
         var pids: [Int32] = []
+        var adbWorked: [String] = []
 
         /// Each start writes its arguments as one line of `starts`, then does `body`.
-        init(_ body: String) throws {
+        init(_ body: String, adb state: String = "device") throws {
             dir = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             let exe = dir.appendingPathComponent("scrcpy").path
             try "#!/bin/sh\necho \"$*\" >> '\(dir.path)/starts'\n\(body)\n".write(toFile: exe, atomically: true, encoding: .utf8)
             try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: exe)
-            screen = TVScreen(defaults: UserDefaults(suiteName: suite)!, runner: ADB(),
+            screen = TVScreen(defaults: UserDefaults(suiteName: suite)!, runner: ADB(state: state),
                               find: { $0 == "scrcpy" ? exe : "/nowhere/adb" })
             screen.onError = { [unowned self] in errors.append($0) }
             screen.onUntypable = { [unowned self] in typed += $0 }
+            screen.onADB = { [unowned self] ip, port in adbWorked.append("\(ip):\(port)") }
             screen.onStarted = { [unowned self] pid, _ in pids.append(pid) }
         }
 
@@ -65,6 +68,19 @@ final class LiveRunTests: XCTestCase {
     // `exec`: the script becomes the sleep, so no child is left behind
     private static let stays = "exec /bin/sleep 60"
     private static let deaf = "trap '' TERM\necho ready > \"$(dirname \"$0\")/ready\"\nwhile :; do /bin/sleep 0.2; done"
+
+    func testSaysTheTVLetADBInOnlyWhenItDid() async throws {
+        let b = try Bench(Self.stays); defer { b.close() }
+        b.screen.open(.screen, ip: Self.ip)
+        expect(await b.until { b.screen.running == .screen })
+        expect(b.adbWorked == ["192.0.2.7:5555"])
+        for state in ["unauthorized", "offline"] {
+            let no = try Bench(Self.stays, adb: state); defer { no.close() }
+            no.screen.open(.screen, ip: Self.ip)
+            expect(await no.until { !no.errors.isEmpty })
+            expect(no.adbWorked.isEmpty, state)
+        }
+    }
 
     func testStartsStopsAndAsksTwiceForOne() async throws {
         let b = try Bench(Self.stays); defer { b.close() }
