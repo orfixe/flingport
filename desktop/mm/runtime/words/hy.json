@@ -142,7 +142,7 @@
  "Wi-Fi for guests": "Wi-Fi հյուրերի համար",
  "A QR code that lets guests join the Wi-Fi": "QR կոդ, որով հյուրերը միանում են Wi-Fi-ին",
  "Screenshot": "Սքրինշոթ",
- "Settings": "Պարամետրեր",
+ "TV settings": "TV պարամետրեր",
  "Optimise": "Լավարկել",
  "Reboot": "Վերաբեռնել",
  "Connect ADB": "Միացնել ADB-ն",
@@ -156,10 +156,10 @@
  "not installed": "տեղադրված չէ",
  "not running": "չի աշխատում",
  "running": "աշխատում է",
- "App names and icons. Installs Fling Agent on the TV over ADB.": "Հավելվածների անուններ և պատկերակներ։ ADB-ով հեռուստացույցում տեղադրում է Fling Agent-ը։",
+ "A small app for the TV: shows how the TV is doing and dims the picture. Installed over ADB.": "Փոքր ծրագիր հեռուստացույցի համար. ցույց է տալիս վիճակը և մթեցնում պատկերը։ Տեղադրվում է ADB-ով։",
  "Install Fling Agent": "Տեղադրել Fling Agent-ը",
  "Update Fling Agent": "Թարմացնել Fling Agent-ը",
- "Dimming": "Մթնեցում",
+ "Dim the TV picture": "Մթեցնել պատկերը",
  "overheating": "գերտաքացում",
  "low storage": "քիչ ազատ տեղ",
  "low memory": "քիչ օպերատիվ հիշողություն",
@@ -177,5 +177,7 @@
  "Clear memory and cache": "Մաքրել հիշողությունը և քեշը",
  "Cleaning up…": "Ազատվում է…",
  "Freed: {n}": "Ազատվեց՝ {n}",
- "Already clean.": "Արդեն մաքուր է։"
+ "Already clean.": "Արդեն մաքուր է։",
+ "TV helper": "Հեռուստացույցի օգնական",
+ "First connect to the TV over ADB: FlingPort shows how.": "Նախ միացեք հեռուստացույցին ADB-ով. FlingPort-ը ցույց կտա՝ ինչպես։"
 }

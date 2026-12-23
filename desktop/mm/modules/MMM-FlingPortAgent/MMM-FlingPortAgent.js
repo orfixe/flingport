@@ -6,7 +6,9 @@
  * FlingPort says what there is (flingport.agent) and does it; the card only names one of its fixed actions.
  */
 Module.register("MMM-FlingPortAgent", {
-	defaults: {},
+	defaults: {
+		units: "C"               // the temperature: "C" or "F"
+	},
 
 	requiresVersion: "2.1.0",
 
@@ -74,7 +76,7 @@ Module.register("MMM-FlingPortAgent", {
 		d.again.setAttribute("aria-label", this.translate("CHECK"));
 		d.again.addEventListener("click", () => this.run("refresh"));
 		d.tiles = make("div", "tiles");
-		d.clean = make("button", "key wide", { type: "button" });
+		d.clean = make("button", "key wide rare", { type: "button" });
 		d.clean.addEventListener("click", () => this.run("clean"));
 		d.problems = make("div", "problems");
 		d.why = make("div", "why", { textContent: this.translate("WHY") });
@@ -89,8 +91,8 @@ Module.register("MMM-FlingPortAgent", {
 		d.dim.setAttribute("aria-label", this.translate("DIM"));
 		d.note = make("div", "note");
 		d.note.setAttribute("role", "status");
-		d.root = make("div", "card", {}, make("div", "head", {}, d.dot, make("span", "title", { textContent: "Fling Agent" }), d.state, d.again),
-			d.tiles, d.problems, d.why, d.key, d.clean, d.dim, d.note);
+		d.root = make("div", "card", {}, make("div", "head", {}, d.dot, make("span", "title", { textContent: this.translate("TITLE") }), d.state, d.again),
+			d.tiles, d.problems, d.why, d.key, d.dim, d.clean, d.note);          // what the clean-up gave stands right under its key
 		this.draw();
 	},
 
@@ -155,19 +157,21 @@ Module.register("MMM-FlingPortAgent", {
 		const action = M.action(a), off = this.sending || a.busy;
 		d.dot.className = "fpag-dot fpag-" + M.mood(a);
 		d.state.textContent = a.state === "old" || a.state === "noadb" ? "" : this.translate(a.state.toUpperCase());
-		const tiles = M.tiles(a, this.lang()), left = M.left(a, tiles);
+		const tiles = M.tiles(a, this.lang(), this.config.units), left = M.left(a, tiles);
 		d.again.hidden = !["ok", "old", "silent", "missing"].includes(a.state) || !a.online;
 		d.again.disabled = off;
 		d.again.classList.toggle("fpag-turning", this.doing === "refresh");
 		d.tiles.hidden = !tiles.length;
 		d.tiles.replaceChildren(...tiles.map((t) => this.tile(t)));
-		d.clean.hidden = a.busy !== "clean" && this.doing !== "clean" && !M.can({ ...a, busy: "" }, "clean");
+		d.clean.hidden = Boolean(action) || (a.busy !== "clean" && this.doing !== "clean" && !M.can({ ...a, busy: "" }, "clean"));
 		d.clean.disabled = off;
 		d.clean.textContent = this.translate(a.busy === "clean" || this.doing === "clean" ? "CLEANING" : "CLEAN");
 		d.problems.hidden = !left.length;
 		d.problems.replaceChildren(...left.map((p) => Object.assign(document.createElement("span"),
-			{ className: "fpag-problem", textContent: this.translate(p.code.toUpperCase()) + (p.detail ? " · " + p.detail : "") })));
-		d.why.hidden = a.state !== "missing" || !a.online;
+			{ className: "fpag-problem", textContent: this.translate(p.code.toUpperCase()) + (p.detail ? " · " + M.detail(p.detail, this.config.units) : "") })));
+		const adb = a.state === "noadb";
+		d.why.hidden = !adb && (a.state !== "missing" || !a.online);
+		d.why.textContent = this.translate(adb ? "WHY_ADB" : "WHY");
 		d.key.hidden = !action;
 		d.key.disabled = off;
 		if (action) d.key.textContent = this.translate(action === "install" && a.state === "old" ? "UPDATE" : action.toUpperCase());

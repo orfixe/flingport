@@ -142,7 +142,7 @@
  "Wi-Fi for guests": "Wi-Fi cho khách",
  "A QR code that lets guests join the Wi-Fi": "Mã QR để khách vào Wi-Fi",
  "Screenshot": "Chụp màn hình",
- "Settings": "Cài đặt",
+ "TV settings": "Cài đặt TV",
  "Optimise": "Tối ưu hóa",
  "Reboot": "Khởi động lại",
  "Connect ADB": "Kết nối ADB",
@@ -156,10 +156,10 @@
  "not installed": "chưa cài",
  "not running": "không chạy",
  "running": "đang chạy",
- "App names and icons. Installs Fling Agent on the TV over ADB.": "Tên và biểu tượng ứng dụng. Cài Fling Agent lên TV qua ADB.",
+ "A small app for the TV: shows how the TV is doing and dims the picture. Installed over ADB.": "Ứng dụng nhỏ cho TV: hiển thị tình trạng TV và làm tối hình ảnh. Cài qua ADB.",
  "Install Fling Agent": "Cài Fling Agent",
  "Update Fling Agent": "Cập nhật Fling Agent",
- "Dimming": "Làm tối",
+ "Dim the TV picture": "Làm tối hình ảnh TV",
  "overheating": "quá nóng",
  "low storage": "sắp hết dung lượng",
  "low memory": "sắp hết RAM",
@@ -177,5 +177,7 @@
  "Clear memory and cache": "Dọn bộ nhớ và bộ nhớ đệm",
  "Cleaning up…": "Đang dọn…",
  "Freed: {n}": "Đã giải phóng: {n}",
- "Already clean.": "Đã sạch sẵn."
+ "Already clean.": "Đã sạch sẵn.",
+ "TV helper": "Trợ lý trên TV",
+ "First connect to the TV over ADB: FlingPort shows how.": "Trước tiên hãy kết nối với TV qua ADB: FlingPort sẽ chỉ cách làm."
 }

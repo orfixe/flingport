@@ -142,7 +142,7 @@
  "Wi-Fi for guests": "Коноктор үчүн Wi-Fi",
  "A QR code that lets guests join the Wi-Fi": "Коноктор Wi-Fi'га туташа турган QR код",
  "Screenshot": "Скриншот",
- "Settings": "Жөндөөлөр",
+ "TV settings": "ТВ жөндөөлөрү",
  "Optimise": "Оптималдоо",
  "Reboot": "Өчүрүп күйгүзүү",
  "Connect ADB": "ADB туташтыруу",
@@ -156,10 +156,10 @@
  "not installed": "орнотулган эмес",
  "not running": "иштебей жатат",
  "running": "иштеп жатат",
- "App names and icons. Installs Fling Agent on the TV over ADB.": "Колдонмолордун аттары жана сөлөкөттөрү. ADB аркылуу ТВга Fling Agent орнотот.",
+ "A small app for the TV: shows how the TV is doing and dims the picture. Installed over ADB.": "ТВ үчүн чакан колдонмо: анын абалын көрсөтөт жана сүрөттү күңүрттөйт. ADB аркылуу орнотулат.",
  "Install Fling Agent": "Fling Agent орнотуу",
  "Update Fling Agent": "Fling Agent'ти жаңыртуу",
- "Dimming": "Караңгылатуу",
+ "Dim the TV picture": "ТВ сүрөтүн күңүрттөө",
  "overheating": "ысып кетүү",
  "low storage": "орун аз",
  "low memory": "эс тутум аз",
@@ -177,5 +177,7 @@
  "Clear memory and cache": "Эс тутумду жана кэшти тазалоо",
  "Cleaning up…": "Бошотулууда…",
  "Freed: {n}": "Бошотулду: {n}",
- "Already clean.": "Ансыз да таза."
+ "Already clean.": "Ансыз да таза.",
+ "TV helper": "ТВ жардамчысы",
+ "First connect to the TV over ADB: FlingPort shows how.": "Адегенде ТВга ADB аркылуу туташыңыз: FlingPort кантип экенин көрсөтөт."
 }

@@ -142,7 +142,7 @@
  "Wi-Fi for guests": "Wi-Fi vendégeknek",
  "A QR code that lets guests join the Wi-Fi": "QR-kód, amellyel a vendégek csatlakoznak a Wi-Fi-hez",
  "Screenshot": "Képernyőkép",
- "Settings": "Beállítások",
+ "TV settings": "TV-beállítások",
  "Optimise": "Optimalizálás",
  "Reboot": "Újraindítás",
  "Connect ADB": "ADB csatlakoztatása",
@@ -156,10 +156,10 @@
  "not installed": "nincs telepítve",
  "not running": "nem fut",
  "running": "fut",
- "App names and icons. Installs Fling Agent on the TV over ADB.": "Alkalmazásnevek és -ikonok. ADB-n át telepíti a Fling Agentet a TV-re.",
+ "A small app for the TV: shows how the TV is doing and dims the picture. Installed over ADB.": "Kis alkalmazás a TV-re: mutatja az állapotát és elsötétíti a képet. ADB-n keresztül települ.",
  "Install Fling Agent": "Fling Agent telepítése",
  "Update Fling Agent": "Fling Agent frissítése",
- "Dimming": "Sötétítés",
+ "Dim the TV picture": "A TV képének sötétítése",
  "overheating": "túlmelegedés",
  "low storage": "kevés tárhely",
  "low memory": "kevés memória",
@@ -177,5 +177,7 @@
  "Clear memory and cache": "Memória és gyorsítótár ürítése",
  "Cleaning up…": "Felszabadítás…",
  "Freed: {n}": "Felszabadítva: {n}",
- "Already clean.": "Már tiszta."
+ "Already clean.": "Már tiszta.",
+ "TV helper": "TV-segéd",
+ "First connect to the TV over ADB: FlingPort shows how.": "Először csatlakozzon a TV-hez ADB-n: a FlingPort megmutatja, hogyan."
 }

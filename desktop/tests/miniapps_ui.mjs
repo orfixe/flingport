@@ -177,7 +177,9 @@ function sleepfp(st,box){return s=>({on(ev,f){box["on"+ev]=f},state:async()=>st,
   ok(d.tiles.kids.length===3&&!d.tiles.hidden&&d.problems.kids.length===1,"agent: the numbers, and only the warning no number shows");
   hold=new Promise(r=>free=r); d.clean.click(); d.clean.click(); ok(sent.filter(x=>x==="clean").length===1&&d.clean.disabled&&d.clean.textContent==="Очищаю…","agent: one clean-up at a time"); free(); await wait(); hold=null;
   ok(d.note.textContent.startsWith("Освобождено: 312"),"agent: says how much was freed"); tell(at("ok",{facts})); ok(d.note.textContent.startsWith("Освобождено"),"agent: news of the TV leaves that there");
-  key("ok"); ok(d.tiles.hidden,"agent: no numbers, no tiles"); key("missing"); ok(d.clean.hidden&&!d.again.hidden,"agent: nothing to clear without the agent"); }
+  key("ok"); ok(d.tiles.hidden,"agent: no numbers, no tiles"); key("missing"); ok(d.clean.hidden&&!d.again.hidden,"agent: nothing to clear without the agent");
+  ok(["noadb","missing","old","silent"].every(s=>{key(s,{facts});return !d.key.hidden&&d.clean.hidden}),"agent: one big key at a time");
+  key("noadb"); const adb=d.why.textContent; ok(!d.why.hidden&&adb.includes("ADB"),"agent: says what the ADB key is for"); key("missing"); ok(!d.why.hidden&&d.why.textContent!==adb,"agent: and what the helper is"); key("ok"); ok(d.why.hidden,"agent: no lecture once it runs"); }
 { // "TV tools": the restart is asked about on the card, and a refused action is said
   let sent=[], tell, fail=false; const all={actions:["screenshot","input","settings","optimize","reboot"],online:true};
   El.prototype.focus=()=>{};

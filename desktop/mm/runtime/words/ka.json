@@ -142,7 +142,7 @@
  "Wi-Fi for guests": "Wi-Fi სტუმრებისთვის",
  "A QR code that lets guests join the Wi-Fi": "QR კოდი, რომლითაც სტუმრები Wi-Fi-ს უკავშირდებიან",
  "Screenshot": "სკრინშოტი",
- "Settings": "პარამეტრები",
+ "TV settings": "TV პარამეტრები",
  "Optimise": "ოპტიმიზაცია",
  "Reboot": "გადატვირთვა",
  "Connect ADB": "ADB-ის დაკავშირება",
@@ -156,10 +156,10 @@
  "not installed": "დაყენებული არ არის",
  "not running": "არ მუშაობს",
  "running": "მუშაობს",
- "App names and icons. Installs Fling Agent on the TV over ADB.": "აპების სახელები და ხატულები. ADB-ით აყენებს Fling Agent-ს ტელევიზორზე.",
+ "A small app for the TV: shows how the TV is doing and dims the picture. Installed over ADB.": "პატარა აპი ტელევიზორისთვის: აჩვენებს მის მდგომარეობას და აბნელებს გამოსახულებას. ყენდება ADB-ით.",
  "Install Fling Agent": "Fling Agent-ის დაყენება",
  "Update Fling Agent": "Fling Agent-ის განახლება",
- "Dimming": "დაბნელება",
+ "Dim the TV picture": "გამოსახულების დაბნელება",
  "overheating": "გადახურება",
  "low storage": "ადგილი ცოტაა",
  "low memory": "მეხსიერება ცოტაა",
@@ -177,5 +177,7 @@
  "Clear memory and cache": "მეხსიერებისა და ქეშის გასუფთავება",
  "Cleaning up…": "თავისუფლდება…",
  "Freed: {n}": "გათავისუფლდა: {n}",
- "Already clean.": "უკვე სუფთაა."
+ "Already clean.": "უკვე სუფთაა.",
+ "TV helper": "ტელევიზორის დამხმარე",
+ "First connect to the TV over ADB: FlingPort shows how.": "ჯერ დაუკავშირდით ტელევიზორს ADB-ით: FlingPort გაჩვენებთ, როგორ."
 }

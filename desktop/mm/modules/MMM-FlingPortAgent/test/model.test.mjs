@@ -44,3 +44,10 @@ test("cleaning up: when it may be asked for and what it gave", () => {
 	assert.equal(M.freed({ ram: 300 * 2 ** 20, disk: 12 * 2 ** 20 }, "en"), "312 MB");
 	for (const none of [null, true, {}, { ram: -5, disk: 2 ** 20 }]) assert.equal(M.freed(none, "en"), null);
 });
+
+test("degrees: °C unless °F is asked for; the warning goes by the TV's own", () => {
+	const at = (units, temp = 91) => M.tiles(M.read({ state: "ok", problems: [{ code: "hot" }], facts: { temp } }), "en", units).map((t) => [t.value, t.warn])[0];
+	assert.deepEqual(["C", "F", undefined, "K"].map((u) => at(u)), [["91 °C", true], ["196 °F", true], ["91 °C", true], ["91 °C", true]]);
+	assert.equal(at("F", 149)[0], "300 °F");
+	assert.deepEqual([M.detail("91 °C", "F"), M.detail("91 °C", "C"), M.detail("348 MB", "F"), M.detail(null, "F")], ["196 °F", "91 °C", "348 MB", ""]);
+});

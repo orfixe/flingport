@@ -142,7 +142,7 @@
  "Wi-Fi for guests": "Qonaqlar üçün Wi-Fi",
  "A QR code that lets guests join the Wi-Fi": "Qonaqların Wi-Fi-a qoşulması üçün QR kod",
  "Screenshot": "Skrinşot",
- "Settings": "Ayarlar",
+ "TV settings": "TV ayarları",
  "Optimise": "Optimallaşdır",
  "Reboot": "Yenidən başlat",
  "Connect ADB": "ADB-ni qoş",
@@ -156,10 +156,10 @@
  "not installed": "quraşdırılmayıb",
  "not running": "işləmir",
  "running": "işləyir",
- "App names and icons. Installs Fling Agent on the TV over ADB.": "Tətbiq adları və ikonaları. ADB ilə TV-yə Fling Agent quraşdırır.",
+ "A small app for the TV: shows how the TV is doing and dims the picture. Installed over ADB.": "TV üçün kiçik tətbiq: TV-nin vəziyyətini göstərir və təsviri qaraldır. ADB ilə quraşdırılır.",
  "Install Fling Agent": "Fling Agent quraşdırın",
  "Update Fling Agent": "Fling Agent-i yeniləyin",
- "Dimming": "Qaraltma",
+ "Dim the TV picture": "TV təsvirini qaralt",
  "overheating": "həddindən artıq qızma",
  "low storage": "yer azdır",
  "low memory": "yaddaş azdır",
@@ -177,5 +177,7 @@
  "Clear memory and cache": "Yaddaşı və keşi təmizlə",
  "Cleaning up…": "Təmizlənir…",
  "Freed: {n}": "Boşaldıldı: {n}",
- "Already clean.": "Artıq təmizdir."
+ "Already clean.": "Artıq təmizdir.",
+ "TV helper": "TV köməkçisi",
+ "First connect to the TV over ADB: FlingPort shows how.": "Əvvəlcə TV-yə ADB ilə qoşulun: FlingPort necə edəcəyinizi göstərəcək."
 }

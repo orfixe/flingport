@@ -142,7 +142,7 @@
  "Wi-Fi for guests": "访客 Wi-Fi",
  "A QR code that lets guests join the Wi-Fi": "让访客连接 Wi-Fi 的二维码",
  "Screenshot": "截图",
- "Settings": "设置",
+ "TV settings": "电视设置",
  "Optimise": "优化",
  "Reboot": "重启",
  "Connect ADB": "连接 ADB",
@@ -156,10 +156,10 @@
  "not installed": "未安装",
  "not running": "未运行",
  "running": "运行中",
- "App names and icons. Installs Fling Agent on the TV over ADB.": "应用名称和图标。通过 ADB 在电视上安装 Fling Agent。",
+ "A small app for the TV: shows how the TV is doing and dims the picture. Installed over ADB.": "电视上的小应用：显示电视状态，并可调暗画面。通过 ADB 安装。",
  "Install Fling Agent": "安装 Fling Agent",
  "Update Fling Agent": "更新 Fling Agent",
- "Dimming": "调暗",
+ "Dim the TV picture": "调暗电视画面",
  "overheating": "过热",
  "low storage": "存储空间不足",
  "low memory": "内存不足",
@@ -177,5 +177,7 @@
  "Clear memory and cache": "清理内存和缓存",
  "Cleaning up…": "正在清理…",
  "Freed: {n}": "已释放：{n}",
- "Already clean.": "已经很干净。"
+ "Already clean.": "已经很干净。",
+ "TV helper": "电视助手",
+ "First connect to the TV over ADB: FlingPort shows how.": "请先通过 ADB 连接电视：FlingPort 会告诉您怎么做。"
 }

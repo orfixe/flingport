@@ -1559,6 +1559,7 @@ def setup_fields(name: str, defaults: dict) -> list[tuple]:
             "MMM-FlingPortBreak": [("minutes", words.get("DURATION", "minutes"), "amount",
                                     (1, 180, words.get("SHORT", "{value}").replace("{value}", "{}")))],
             "MMM-FlingPortAbout": [("auto", tr("Искать самому, как только сменится фильм"), "yes", None)],
+            "MMM-FlingPortAgent": [("units", tr("Градусы"), "one", (("C", "\u200e°C"), ("F", "\u200e°F")))],
             "MMM-FlingPortClimate": [("units", tr("Градусы"), "one", (("source", tr("Как у термостата")), ("C", "\u200e°C"), ("F", "\u200e°F"))),
                                      ("showHumidity", tr("Показывать влажность"), "yes", None),
                                      ("showMode", tr("Показывать режим"), "yes", None)],

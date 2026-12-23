@@ -142,7 +142,7 @@
  "Wi-Fi for guests": "ゲスト用Wi-Fi",
  "A QR code that lets guests join the Wi-Fi": "ゲストがWi-Fiに接続するためのQRコード",
  "Screenshot": "撮影",
- "Settings": "設定",
+ "TV settings": "テレビの設定",
  "Optimise": "最適化",
  "Reboot": "再起動",
  "Connect ADB": "ADB を接続",
@@ -156,10 +156,10 @@
  "not installed": "未インストール",
  "not running": "停止中",
  "running": "動作中",
- "App names and icons. Installs Fling Agent on the TV over ADB.": "アプリの名前とアイコン。ADB経由でテレビにFling Agentをインストールします。",
+ "A small app for the TV: shows how the TV is doing and dims the picture. Installed over ADB.": "テレビ用の小さなアプリです。テレビの状態を表示し、画面を暗くします。ADB でインストールします。",
  "Install Fling Agent": "Fling Agentをインストール",
  "Update Fling Agent": "Fling Agentを更新",
- "Dimming": "減光",
+ "Dim the TV picture": "テレビの画面を暗くする",
  "overheating": "過熱",
  "low storage": "空き容量不足",
  "low memory": "メモリ不足",
@@ -177,5 +177,7 @@
  "Clear memory and cache": "メモリとキャッシュを消去",
  "Cleaning up…": "解放中…",
  "Freed: {n}": "解放しました: {n}",
- "Already clean.": "すでにきれいです。"
+ "Already clean.": "すでにきれいです。",
+ "TV helper": "テレビのヘルパー",
+ "First connect to the TV over ADB: FlingPort shows how.": "先に ADB でテレビに接続してください。方法は FlingPort が案内します。"
 }

@@ -142,7 +142,7 @@
  "Wi-Fi for guests": "Wi-Fi für Gäste",
  "A QR code that lets guests join the Wi-Fi": "Ein QR-Code, mit dem Gäste ins Wi-Fi kommen",
  "Screenshot": "Bildschirmfoto",
- "Settings": "Einstellungen",
+ "TV settings": "TV-Einstellungen",
  "Optimise": "Optimieren",
  "Reboot": "Neustart",
  "Connect ADB": "ADB verbinden",
@@ -156,10 +156,10 @@
  "not installed": "nicht installiert",
  "not running": "läuft nicht",
  "running": "läuft",
- "App names and icons. Installs Fling Agent on the TV over ADB.": "App-Namen und -Symbole. Installiert Fling Agent per ADB auf dem TV.",
+ "A small app for the TV: shows how the TV is doing and dims the picture. Installed over ADB.": "Eine kleine App für den TV: zeigt seinen Zustand und dunkelt das Bild ab. Wird per ADB installiert.",
  "Install Fling Agent": "Fling Agent installieren",
  "Update Fling Agent": "Fling Agent aktualisieren",
- "Dimming": "Abdunkeln",
+ "Dim the TV picture": "TV-Bild abdunkeln",
  "overheating": "Überhitzung",
  "low storage": "wenig Speicherplatz",
  "low memory": "wenig Arbeitsspeicher",
@@ -175,7 +175,9 @@
  "Cable": "Kabel",
  "Check now": "Jetzt prüfen",
  "Clear memory and cache": "Arbeitsspeicher und Cache leeren",
- "Cleaning up…": "Wird freigegeben…",
+ "Cleaning up…": "Wird geleert…",
  "Freed: {n}": "Freigegeben: {n}",
- "Already clean.": "Schon aufgeräumt."
+ "Already clean.": "Schon aufgeräumt.",
+ "TV helper": "TV-Helfer",
+ "First connect to the TV over ADB: FlingPort shows how.": "Zuerst per ADB mit dem TV verbinden: FlingPort zeigt, wie es geht."
 }

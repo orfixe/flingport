@@ -142,7 +142,7 @@
  "Wi-Fi for guests": "Wi-Fi สำหรับแขก",
  "A QR code that lets guests join the Wi-Fi": "คิวอาร์โค้ดให้แขกเชื่อมต่อ Wi-Fi",
  "Screenshot": "ภาพหน้าจอ",
- "Settings": "การตั้งค่า",
+ "TV settings": "การตั้งค่าทีวี",
  "Optimise": "ปรับให้เหมาะสม",
  "Reboot": "รีบูต",
  "Connect ADB": "เชื่อมต่อ ADB",
@@ -156,10 +156,10 @@
  "not installed": "ไม่ได้ติดตั้ง",
  "not running": "ไม่ทำงาน",
  "running": "ทำงานอยู่",
- "App names and icons. Installs Fling Agent on the TV over ADB.": "ชื่อและไอคอนแอป จะติดตั้ง Fling Agent บนทีวีผ่าน ADB",
+ "A small app for the TV: shows how the TV is doing and dims the picture. Installed over ADB.": "แอปเล็ก ๆ สำหรับทีวี แสดงสถานะของทีวีและหรี่ภาพ ติดตั้งผ่าน ADB",
  "Install Fling Agent": "ติดตั้ง Fling Agent",
  "Update Fling Agent": "อัปเดต Fling Agent",
- "Dimming": "การหรี่แสง",
+ "Dim the TV picture": "หรี่ภาพทีวี",
  "overheating": "ร้อนเกินไป",
  "low storage": "พื้นที่เก็บข้อมูลเหลือน้อย",
  "low memory": "หน่วยความจำเหลือน้อย",
@@ -177,5 +177,7 @@
  "Clear memory and cache": "ล้างหน่วยความจำและแคช",
  "Cleaning up…": "กำลังล้าง…",
  "Freed: {n}": "คืนพื้นที่แล้ว: {n}",
- "Already clean.": "สะอาดอยู่แล้ว"
+ "Already clean.": "สะอาดอยู่แล้ว",
+ "TV helper": "ตัวช่วยบนทีวี",
+ "First connect to the TV over ADB: FlingPort shows how.": "เชื่อมต่อทีวีผ่าน ADB ก่อน FlingPort จะแสดงวิธีให้"
 }

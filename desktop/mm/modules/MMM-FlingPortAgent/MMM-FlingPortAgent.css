@@ -58,6 +58,7 @@
   opacity: 0.14;
 }
 .fpag-wide::after { opacity: 0.26 }
+.fpag-rare::after { opacity: 0.14 }
 .fpag-problem::after { background: #e8962e; opacity: 0.24 }
 .fpag-key:hover:not(:disabled)::after { opacity: 0.34 }
 .fpag-key[aria-pressed="true"] { font-weight: 600 }
@@ -91,13 +92,13 @@
 .still .fpag-turning { animation: none; opacity: 0.5 }
 
 .fpag-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px }
-.fpag-tile { position: relative; z-index: 0; overflow: hidden; display: flex; flex-direction: column; min-width: 0; padding: 7px 10px 9px; border-radius: 10px }
+.fpag-tile { position: relative; z-index: 0; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; min-width: 0; padding: 7px 10px 9px; border-radius: 10px }
 .fpag-tile::after { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--color-text-bright); opacity: 0.06 }
 .fpag-hot::after { background: #e8962e; opacity: 0.24 }
 .fpag-name { font-size: 11px; color: var(--color-text-dimmed); overflow-wrap: anywhere }
 .fpag-hot .fpag-name { color: var(--color-text) }
 .fpag-value { min-height: 20px; font-size: 15px; font-weight: 500; line-height: 20px; color: var(--color-text-bright) }
-.fpag-line { height: 3px; margin-top: 5px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, var(--color-text-dimmed) 30%, transparent) }
+.fpag-line { align-self: stretch; height: 3px; margin-top: 5px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, var(--color-text-dimmed) 30%, transparent) }
 .fpag-part { display: block; height: 100%; border-radius: 2px; background: var(--color-accent, #4a7dd6) }
 .fpag-hot .fpag-part { background: #e8962e }
 .fpag-bar { display: inline-block; width: 4px; margin-inline-end: 3px; border-radius: 1px; background: var(--color-text-dimmed); opacity: 0.35 }

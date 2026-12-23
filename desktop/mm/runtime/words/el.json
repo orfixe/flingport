@@ -142,7 +142,7 @@
  "Wi-Fi for guests": "Wi-Fi για επισκέπτες",
  "A QR code that lets guests join the Wi-Fi": "Κωδικός QR για να συνδεθούν οι επισκέπτες στο Wi-Fi",
  "Screenshot": "Στιγμιότυπο",
- "Settings": "Ρυθμίσεις",
+ "TV settings": "Ρυθμίσεις τηλεόρασης",
  "Optimise": "Βελτιστοποίηση",
  "Reboot": "Επανεκκίνηση",
  "Connect ADB": "Σύνδεση ADB",
@@ -156,10 +156,10 @@
  "not installed": "δεν είναι εγκατεστημένο",
  "not running": "δεν εκτελείται",
  "running": "εκτελείται",
- "App names and icons. Installs Fling Agent on the TV over ADB.": "Ονόματα και εικονίδια εφαρμογών. Εγκαθιστά το Fling Agent στην TV μέσω ADB.",
+ "A small app for the TV: shows how the TV is doing and dims the picture. Installed over ADB.": "Μικρή εφαρμογή για την τηλεόραση: δείχνει την κατάστασή της και σκουραίνει την εικόνα. Εγκαθίσταται μέσω ADB.",
  "Install Fling Agent": "Εγκατάσταση Fling Agent",
  "Update Fling Agent": "Ενημέρωση Fling Agent",
- "Dimming": "Σκίαση",
+ "Dim the TV picture": "Σκίαση εικόνας τηλεόρασης",
  "overheating": "υπερθέρμανση",
  "low storage": "λίγος χώρος",
  "low memory": "λίγη μνήμη",
@@ -177,5 +177,7 @@
  "Clear memory and cache": "Εκκαθάριση μνήμης και cache",
  "Cleaning up…": "Εκκαθάριση…",
  "Freed: {n}": "Αποδεσμεύτηκαν: {n}",
- "Already clean.": "Είναι ήδη καθαρή."
+ "Already clean.": "Είναι ήδη καθαρή.",
+ "TV helper": "Βοηθός τηλεόρασης",
+ "First connect to the TV over ADB: FlingPort shows how.": "Συνδεθείτε πρώτα στην τηλεόραση μέσω ADB: το FlingPort δείχνει πώς."
 }

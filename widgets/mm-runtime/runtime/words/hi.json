@@ -142,7 +142,7 @@
  "Wi-Fi for guests": "मेहमानों के लिए Wi-Fi",
  "A QR code that lets guests join the Wi-Fi": "QR कोड, जिससे मेहमान Wi-Fi से जुड़ें",
  "Screenshot": "स्क्रीनशॉट",
- "Settings": "सेटिंग्स",
+ "TV settings": "टीवी सेटिंग्स",
  "Optimise": "ऑप्टिमाइज़",
  "Reboot": "रीबूट",
  "Connect ADB": "ADB कनेक्ट करें",
@@ -156,10 +156,10 @@
  "not installed": "इंस्टॉल नहीं है",
  "not running": "नहीं चल रहा है",
  "running": "चल रहा है",
- "App names and icons. Installs Fling Agent on the TV over ADB.": "ऐप्स के नाम और आइकॉन। ADB से टीवी पर Fling Agent इंस्टॉल करता है।",
+ "A small app for the TV: shows how the TV is doing and dims the picture. Installed over ADB.": "टीवी के लिए छोटा ऐप: उसकी स्थिति दिखाता है और तस्वीर मंद करता है। ADB से इंस्टॉल होता है।",
  "Install Fling Agent": "Fling Agent इंस्टॉल करें",
  "Update Fling Agent": "Fling Agent अपडेट करें",
- "Dimming": "डिमिंग",
+ "Dim the TV picture": "टीवी की तस्वीर मंद करें",
  "overheating": "ज़्यादा गर्म हो रहा है",
  "low storage": "स्टोरेज कम है",
  "low memory": "मेमोरी कम है",
@@ -177,5 +177,7 @@
  "Clear memory and cache": "मेमोरी और कैश साफ़ करें",
  "Cleaning up…": "खाली हो रही है…",
  "Freed: {n}": "खाली हुआ: {n}",
- "Already clean.": "पहले से साफ़ है।"
+ "Already clean.": "पहले से साफ़ है।",
+ "TV helper": "टीवी सहायक",
+ "First connect to the TV over ADB: FlingPort shows how.": "पहले ADB से टीवी से जुड़ें: FlingPort तरीका दिखाएगा।"
 }

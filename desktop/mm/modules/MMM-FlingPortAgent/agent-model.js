@@ -46,15 +46,21 @@ function amount (n, lang) {
 	}
 }
 
+/** Degrees as asked for; the TV always tells them in °C. */
+const degrees = (c, units) => units === "F" ? Math.round(c * 9 / 5 + 32) + " °F" : Math.round(c) + " °C";
+
+/** A problem's detail with its degrees as asked for ("91 °C"). */
+const detail = (text, units) => String(text ?? "").replace(/(-?\d+(?:\.\d+)?)\s*°C/, (_, c) => degrees(Number(c), units));
+
 /** The tiles: {key, value, used 0..1 or null, warn}. Only what the TV told; warn: the agent says it is a problem. */
-function tiles (a, lang) {
+function tiles (a, lang, units) {
 	const f = a.facts, bad = (code) => a.problems.some((p) => p.code === code), out = [];
 	const room = (key, free, total, code) => {
 		if (free >= 0 && total > 0 && free <= total) out.push({ key, value: amount(free, lang), used: 1 - free / total, warn: bad(code) });
 	};
 	room("MEMORY", f.ramFree, f.ramTotal, "ram_low");
 	room("STORAGE", f.diskFree, f.diskTotal, "disk_low");
-	if (f.temp > 0 && f.temp < 150) out.push({ key: "TEMP", value: Math.round(f.temp) + " °C", used: null, warn: bad("hot") });
+	if (f.temp > 0 && f.temp < 150) out.push({ key: "TEMP", value: degrees(f.temp, units), used: null, warn: bad("hot") });
 	if (f.wired) out.push({ key: "CABLE", value: "✓", used: null, warn: false });
 	else if (f.rssi < 0 && f.rssi > -127) out.push({ key: "WIFI", value: "", bars: f.rssi >= -55 ? 4 : f.rssi >= -67 ? 3 : f.rssi >= -75 ? 2 : 1, used: null, warn: bad("wifi_weak") });
 	return out;
@@ -78,7 +84,7 @@ const action = (a) => a.online || a.state === "checking" ? ACTION[a.state] || ""
 /** The colour of the dot: good is green (running), bad red (not running or not there), warn orange; idle grey: not known now. */
 const mood = (a) => !a.online ? "idle" : a.state === "ok" ? a.problems.length ? "warn" : "good" : a.state === "old" ? "warn" : a.state === "silent" || a.state === "missing" ? "bad" : "idle";
 
-const api = { LEVELS, read, action, mood, can, tiles, left, freed, amount };
+const api = { LEVELS, read, action, mood, can, tiles, left, freed, amount, detail };
 if (typeof module === "object" && module.exports) module.exports = api;
 else root.FlingPortAgent = api;
 })(globalThis);

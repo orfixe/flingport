@@ -254,7 +254,7 @@ def picture_height(name: str, config: dict) -> int:
         return _rows(n, key_cols(n), 62)
     if kind == "Favorites":
         return _rows(len(listed(config, "items", 12)) or 3, 3, 46)
-    return {"Now": 66, "Volume": 94, "VolStep": 76, "Sleep": 72, "Tools": 110, "Break": 92, "About": 70, "WiFi": 84,
+    return {"Now": 66, "Volume": 94, "VolStep": 76, "Sleep": 72, "Tools": 110, "Agent": 130, "Break": 92, "About": 70, "WiFi": 84,
             "Climate": 146 if not isinstance(config, dict) or config.get("showMode") is not False else 94}.get(kind, 58)
 
 
@@ -316,6 +316,27 @@ def paint_card(p: QPainter, name: str, config: dict) -> None:
             if i == "power":
                 red = QColor("#d9483b"); red.setAlphaF(0.22)
                 tile(p, r, color=red)
+    elif kind == "Agent":                              # the dot and its name, the TV's four numbers, the dimming
+        p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor("#34a853"))
+        p.drawEllipse(QRectF(0, 4, 9, 9))
+        word(p, 18 + 46, 8, 92, 1.3)
+        for i, r in enumerate(grid(4, 2, w, 34)):
+            r = r.translated(0, 22)
+            tile(p, r, color=T.fg_a(.07))
+            word(p, r.left() + 31, r.top() + 9, 42, .9, T.fg_a(.35))
+            if i < 2:
+                bar(p, QRectF(r.left() + 10, r.bottom() - 13, r.width() - 20, 5), (.7, .45)[i])
+            elif i == 2:
+                number(p, QRectF(r.left() + 4, r.top() + 12, 54, 20), "136°" if config.get("units") == "F" else "58°", 13)
+            else:
+                p.setPen(Qt.PenStyle.NoPen)
+                for n in range(4):
+                    p.setBrush(T.fg_a(.8 if n < 3 else .3))
+                    p.drawRoundedRect(QRectF(r.left() + 10 + n * 7, r.bottom() - 9 - n * 3, 4, 4 + n * 3), 1, 1)
+        for i, r in enumerate(grid(5, 5, w, 26)):
+            r = r.translated(0, 104)
+            tile(p, r, i == 0)
+            word(p, r.center().x(), r.center().y(), 20, .9)
     elif kind == "Break":
         minutes = config.get("minutes") if isinstance(config, dict) else None
         minutes = max(1, min(180, round(minutes))) if type(minutes) in (int, float) and 0 < minutes < 1e6 else 10

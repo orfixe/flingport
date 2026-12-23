@@ -142,7 +142,7 @@
  "Wi-Fi for guests": "Wi-Fi para visitantes",
  "A QR code that lets guests join the Wi-Fi": "Um código QR para as visitas entrarem no Wi-Fi",
  "Screenshot": "Captura de tela",
- "Settings": "Configurações",
+ "TV settings": "Configurações da TV",
  "Optimise": "Otimizar",
  "Reboot": "Reiniciar",
  "Connect ADB": "Conectar ADB",
@@ -156,10 +156,10 @@
  "not installed": "não instalado",
  "not running": "parado",
  "running": "em execução",
- "App names and icons. Installs Fling Agent on the TV over ADB.": "Nomes e ícones dos apps. Instala o Fling Agent na TV via ADB.",
+ "A small app for the TV: shows how the TV is doing and dims the picture. Installed over ADB.": "Um pequeno app para a TV: mostra o estado dela e escurece a imagem. Instalado via ADB.",
  "Install Fling Agent": "Instalar Fling Agent",
  "Update Fling Agent": "Atualizar o Fling Agent",
- "Dimming": "Escurecimento",
+ "Dim the TV picture": "Escurecer a imagem da TV",
  "overheating": "superaquecimento",
  "low storage": "pouco espaço",
  "low memory": "pouca memória",
@@ -177,5 +177,7 @@
  "Clear memory and cache": "Limpar memória e cache",
  "Cleaning up…": "Liberando…",
  "Freed: {n}": "Liberado: {n}",
- "Already clean.": "Já está limpa."
+ "Already clean.": "Já está limpa.",
+ "TV helper": "Assistente da TV",
+ "First connect to the TV over ADB: FlingPort shows how.": "Primeiro conecte-se à TV via ADB: o FlingPort mostra como."
 }

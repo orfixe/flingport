@@ -142,7 +142,7 @@
  "Wi-Fi for guests": "Mehmonlar uchun Wi-Fi",
  "A QR code that lets guests join the Wi-Fi": "Mehmonlar Wi-Fi tarmogʻiga ulanadigan QR-kod",
  "Screenshot": "Skrinshot",
- "Settings": "Sozlamalar",
+ "TV settings": "TV sozlamalari",
  "Optimise": "Optimallash",
  "Reboot": "Qayta yuklash",
  "Connect ADB": "ADBni ulash",
@@ -156,10 +156,10 @@
  "not installed": "oʻrnatilmagan",
  "not running": "ishlamayapti",
  "running": "ishlayapti",
- "App names and icons. Installs Fling Agent on the TV over ADB.": "Ilova nomlari va belgilari. ADB orqali TVga Fling Agent oʻrnatadi.",
+ "A small app for the TV: shows how the TV is doing and dims the picture. Installed over ADB.": "TV uchun kichik ilova: uning holatini ko'rsatadi va tasvirni qoraytiradi. ADB orqali o'rnatiladi.",
  "Install Fling Agent": "Fling Agent oʻrnatish",
  "Update Fling Agent": "Fling Agent’ni yangilash",
- "Dimming": "Xiralashtirish",
+ "Dim the TV picture": "TV tasvirini qoraytirish",
  "overheating": "qizib ketish",
  "low storage": "joy kam",
  "low memory": "xotira kam",
@@ -177,5 +177,7 @@
  "Clear memory and cache": "Xotira va keshni tozalash",
  "Cleaning up…": "Bo'shatilmoqda…",
  "Freed: {n}": "Bo'shatildi: {n}",
- "Already clean.": "Allaqachon toza."
+ "Already clean.": "Allaqachon toza.",
+ "TV helper": "TV yordamchisi",
+ "First connect to the TV over ADB: FlingPort shows how.": "Avval TV'ga ADB orqali ulaning: FlingPort qanday qilishni ko'rsatadi."
 }

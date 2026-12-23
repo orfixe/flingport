@@ -142,7 +142,7 @@
  "Wi-Fi for guests": "Wi-Fi pentru oaspeți",
  "A QR code that lets guests join the Wi-Fi": "Un cod QR cu care oaspeții intră pe Wi-Fi",
  "Screenshot": "Captură",
- "Settings": "Setări",
+ "TV settings": "Setările TV",
  "Optimise": "Optimizează",
  "Reboot": "Repornește",
  "Connect ADB": "Conectează ADB",
@@ -156,10 +156,10 @@
  "not installed": "neinstalat",
  "not running": "nu rulează",
  "running": "rulează",
- "App names and icons. Installs Fling Agent on the TV over ADB.": "Numele și pictogramele aplicațiilor. Instalează Fling Agent pe TV prin ADB.",
+ "A small app for the TV: shows how the TV is doing and dims the picture. Installed over ADB.": "O mică aplicație pentru televizor: arată starea lui și întunecă imaginea. Se instalează prin ADB.",
  "Install Fling Agent": "Instalează Fling Agent",
  "Update Fling Agent": "Actualizează Fling Agent",
- "Dimming": "Estompare",
+ "Dim the TV picture": "Întunecă imaginea TV",
  "overheating": "supraîncălzire",
  "low storage": "spațiu redus",
  "low memory": "memorie redusă",
@@ -177,5 +177,7 @@
  "Clear memory and cache": "Golește memoria și cache-ul",
  "Cleaning up…": "Se eliberează…",
  "Freed: {n}": "Eliberat: {n}",
- "Already clean.": "Este deja curat."
+ "Already clean.": "Este deja curat.",
+ "TV helper": "Asistent TV",
+ "First connect to the TV over ADB: FlingPort shows how.": "Conectați-vă mai întâi la televizor prin ADB: FlingPort vă arată cum."
 }

@@ -142,7 +142,7 @@
  "Wi-Fi for guests": "Wi-Fi для гасцей",
  "A QR code that lets guests join the Wi-Fi": "QR-код, каб госці падключыліся да Wi-Fi",
  "Screenshot": "Здымак экрана",
- "Settings": "Налады",
+ "TV settings": "Налады ТБ",
  "Optimise": "Аптымізацыя",
  "Reboot": "Перазагрузіць",
  "Connect ADB": "Падключыць ADB",
@@ -156,10 +156,10 @@
  "not installed": "не ўсталяваны",
  "not running": "не працуе",
  "running": "працуе",
- "App names and icons. Installs Fling Agent on the TV over ADB.": "Назвы і значкі праграм. Усталёўвае на ТВ Fling Agent праз ADB.",
+ "A small app for the TV: shows how the TV is doing and dims the picture. Installed over ADB.": "Невялікая праграма для ТБ: паказвае яго стан і зацямняе карцінку. Ставіцца праз ADB.",
  "Install Fling Agent": "Усталяваць Fling Agent",
  "Update Fling Agent": "Абнавіць Fling Agent",
- "Dimming": "Зацямненне",
+ "Dim the TV picture": "Зацямніць карцінку ТБ",
  "overheating": "перагрэў",
  "low storage": "мала месца",
  "low memory": "мала памяці",
@@ -177,5 +177,7 @@
  "Clear memory and cache": "Ачысціць памяць і кэш",
  "Cleaning up…": "Вызваляю…",
  "Freed: {n}": "Вызвалена: {n}",
- "Already clean.": "Ужо чыста."
+ "Already clean.": "Ужо чыста.",
+ "TV helper": "Памочнік на ТБ",
+ "First connect to the TV over ADB: FlingPort shows how.": "Спачатку падключыцеся да ТБ праз ADB: FlingPort пакажа, як."
 }

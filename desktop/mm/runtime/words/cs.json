@@ -142,7 +142,7 @@
  "Wi-Fi for guests": "Wi-Fi pro hosty",
  "A QR code that lets guests join the Wi-Fi": "QR kód, kterým se hosté připojí k Wi-Fi",
  "Screenshot": "Snímek",
- "Settings": "Nastavení",
+ "TV settings": "Nastavení TV",
  "Optimise": "Optimalizovat",
  "Reboot": "Restartovat",
  "Connect ADB": "Připojit ADB",
@@ -156,10 +156,10 @@
  "not installed": "nenainstalováno",
  "not running": "neběží",
  "running": "běží",
- "App names and icons. Installs Fling Agent on the TV over ADB.": "Názvy a ikony aplikací. Nainstaluje do televize Fling Agent přes ADB.",
+ "A small app for the TV: shows how the TV is doing and dims the picture. Installed over ADB.": "Malá aplikace pro TV: ukazuje, jak na tom TV je, a ztlumí obraz. Instaluje se přes ADB.",
  "Install Fling Agent": "Nainstalovat Fling Agent",
  "Update Fling Agent": "Aktualizovat Fling Agent",
- "Dimming": "Ztmavení",
+ "Dim the TV picture": "Ztlumit obraz TV",
  "overheating": "přehřívání",
  "low storage": "málo úložiště",
  "low memory": "málo paměti",
@@ -177,5 +177,7 @@
  "Clear memory and cache": "Vyčistit paměť a mezipaměť",
  "Cleaning up…": "Uvolňuji…",
  "Freed: {n}": "Uvolněno: {n}",
- "Already clean.": "Už je čisto."
+ "Already clean.": "Už je čisto.",
+ "TV helper": "Pomocník v TV",
+ "First connect to the TV over ADB: FlingPort shows how.": "Nejprve se připojte k TV přes ADB: FlingPort ukáže jak."
 }

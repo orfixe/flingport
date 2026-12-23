@@ -142,7 +142,7 @@
  "Wi-Fi for guests": "Wi-Fi untuk tamu",
  "A QR code that lets guests join the Wi-Fi": "Kode QR agar tamu tersambung ke Wi-Fi",
  "Screenshot": "Tangkapan layar",
- "Settings": "Pengaturan",
+ "TV settings": "Setelan TV",
  "Optimise": "Optimalkan",
  "Reboot": "Reboot",
  "Connect ADB": "Hubungkan ADB",
@@ -156,10 +156,10 @@
  "not installed": "tidak terpasang",
  "not running": "tidak berjalan",
  "running": "berjalan",
- "App names and icons. Installs Fling Agent on the TV over ADB.": "Nama dan ikon aplikasi. Memasang Fling Agent di TV lewat ADB.",
+ "A small app for the TV: shows how the TV is doing and dims the picture. Installed over ADB.": "Aplikasi kecil untuk TV: menampilkan kondisinya dan meredupkan gambar. Dipasang lewat ADB.",
  "Install Fling Agent": "Pasang Fling Agent",
  "Update Fling Agent": "Perbarui Fling Agent",
- "Dimming": "Peredupan",
+ "Dim the TV picture": "Redupkan gambar TV",
  "overheating": "terlalu panas",
  "low storage": "penyimpanan hampir penuh",
  "low memory": "memori hampir habis",
@@ -177,5 +177,7 @@
  "Clear memory and cache": "Bersihkan memori dan cache",
  "Cleaning up…": "Membersihkan…",
  "Freed: {n}": "Dikosongkan: {n}",
- "Already clean.": "Sudah bersih."
+ "Already clean.": "Sudah bersih.",
+ "TV helper": "Asisten TV",
+ "First connect to the TV over ADB: FlingPort shows how.": "Hubungkan dulu ke TV lewat ADB: FlingPort menunjukkan caranya."
 }

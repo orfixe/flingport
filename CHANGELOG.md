@@ -14,7 +14,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ### Added
 - **Mini apps are ready from the start** (Windows, Linux, macOS). Whoever never set them up finds five in the second window: Now on TV, Quick keys, Sleep timer and the new TV tools and Fling Agent. They follow the chosen TV.
-- **New mini app “Fling Agent”** (Windows, Linux, macOS): how FlingPort's helper on the TV is and what it warns of, one button to install, update or start it, free memory and storage, temperature and Wi-Fi, a check on request, clearing memory and cache, and dimming the picture.
+- **New mini app “Fling Agent”** (Windows, Linux, macOS): how FlingPort's helper on the TV is and what it warns of, one button to install, update or start it, free memory and storage, temperature (°C or °F) and Wi-Fi, a check on request, clearing memory and cache, and dimming the picture.
 - New mini app “TV tools” (Windows, Linux, macOS): screenshot, inputs, settings, optimising and restart, as far as the chosen TV has them.
 - Windows, Linux: Quick keys hides a key that can't work on the chosen TV; Sleep timer hides on a TV it can't turn off.
 - **Android: arranging the remote is a picture now.** Settings → Panel layout shows the remote itself: drag a block by its dots or hold it, take it off with the minus, put it back from "Add". Presets, key sizes, styles and shapes are pictures too. The pencil on the main screen opens the same picture; a tap on the app tiles or your own keys opens them for changes. The page's words no longer run into the clock.

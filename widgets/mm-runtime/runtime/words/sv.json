@@ -142,7 +142,7 @@
  "Wi-Fi for guests": "Wi-Fi för gäster",
  "A QR code that lets guests join the Wi-Fi": "En QR-kod som släpper in gäster på Wi-Fi",
  "Screenshot": "Skärmdump",
- "Settings": "Inställningar",
+ "TV settings": "TV-inställningar",
  "Optimise": "Optimera",
  "Reboot": "Starta om",
  "Connect ADB": "Anslut ADB",
@@ -156,10 +156,10 @@
  "not installed": "inte installerad",
  "not running": "körs inte",
  "running": "körs",
- "App names and icons. Installs Fling Agent on the TV over ADB.": "Appnamn och symboler. Installerar Fling Agent på TV:n via ADB.",
+ "A small app for the TV: shows how the TV is doing and dims the picture. Installed over ADB.": "En liten app för TV:n: visar hur TV:n mår och tonar ned bilden. Installeras via ADB.",
  "Install Fling Agent": "Installera Fling Agent",
  "Update Fling Agent": "Uppdatera Fling Agent",
- "Dimming": "Nedtoning",
+ "Dim the TV picture": "Tona ned TV-bilden",
  "overheating": "överhettning",
  "low storage": "lite lagring",
  "low memory": "lite minne",
@@ -177,5 +177,7 @@
  "Clear memory and cache": "Rensa minne och cache",
  "Cleaning up…": "Frigör…",
  "Freed: {n}": "Frigjort: {n}",
- "Already clean.": "Redan rent."
+ "Already clean.": "Redan rent.",
+ "TV helper": "TV-hjälpare",
+ "First connect to the TV over ADB: FlingPort shows how.": "Anslut först till TV:n via ADB: FlingPort visar hur."
 }
