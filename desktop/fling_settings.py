@@ -1879,7 +1879,7 @@ class SettingsWindow(QWidget):
                 bar = area.verticalScrollBar()
                 bar.setSingleStep(F.BTN_H + grid.verticalSpacing())
                 bar.setValue(on_key.y() - 3 * bar.singleStep())
-            QTimer.singleShot(0, center_language)
+            F.soon(area, 0, center_language)
             F._BTN_TEXT(now_key, " " + on_key.lang_name + " ▾")      # a name: as it is, not through tr()
             now_key.setAccessibleName(F.tr("Язык") + ": " + on_key.lang_name)
             if flag is not None:
@@ -1888,7 +1888,7 @@ class SettingsWindow(QWidget):
 
             def open_languages():
                 fold.setVisible(fold.isHidden())
-                QTimer.singleShot(0, center_language)
+                F.soon(area, 0, center_language)
             now_key.clicked.connect(open_languages)
         sys_name = fling_langs.native(fling_langs.system_code())
         lay.addWidget(note(F.tr("Нужен перезапуск. «Как в системе» сейчас: ") + sys_name))

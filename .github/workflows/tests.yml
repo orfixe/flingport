@@ -33,9 +33,9 @@ jobs:
           PYTHONIOENCODING: utf-8
         run: |
           set +e          # the count is written even when tests fail (bash here runs with -e -o pipefail)
-          python -X faulthandler -m unittest discover -s tests 2>&1 | tee ../pc.txt   # a crash names its test
+          bash tests/run-windows.sh 2>&1 | tee ../pc.txt   # each file in a process of its own; a crash names its test
           rc=${PIPESTATUS[0]}
-          echo "count=$(grep -oE '^Ran [0-9]+' ../pc.txt | grep -oE '[0-9]+')" >> "$GITHUB_OUTPUT"
+          echo "count=$(grep -oE '^Ran [0-9]+' ../pc.txt | tail -n 1 | grep -oE '[0-9]+')" >> "$GITHUB_OUTPUT"
           exit $rc
       - name: The setup (install, update, updates that fail)
         shell: pwsh
@@ -65,7 +65,9 @@ jobs:
             if setup; then echo "it says installed, but can't start"; exit 1; fi
             grep -q "can't start yet" out.txt
           fi
-          sudo apt-get update -q && sudo apt-get install -yq desktop-file-utils libegl1 libgl1 libxkbcommon0 libxcb-cursor0 libdbus-1-3 libfontconfig1
+          libs=$(sed -n 's/^ *apt) *fix="sudo apt-get install \([^"]*\)".*/\1/p' linux/install.sh)   # what the installer advises must be enough
+          test -n "$libs"
+          sudo apt-get update -q && sudo apt-get install -yq desktop-file-utils $libs
           setup; setup
           if grep -q "can install them later" out.txt; then echo "adb or scrcpy is missing"; exit 1; fi
           test -x "$HOME/.local/bin/fling"

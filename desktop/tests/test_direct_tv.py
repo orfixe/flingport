@@ -244,6 +244,8 @@ class OnlyAndroid(HubCase):
     """These TVs have no ADB: "Connection… → step 3" was a way to nowhere."""
 
     def test_dimming_screenshot_and_live(self):
+        fetch = mock.patch.object(A.fling_tools, "need_adb", side_effect=AssertionError("adb is fetched for a TV without ADB"))
+        fetch.start(); self.addCleanup(fetch.stop)
         for tv in (SAMSUNG, LG, ROKU):
             s, _h, _r = self.hub(tv)
             R.controller(s).set_dim(40)

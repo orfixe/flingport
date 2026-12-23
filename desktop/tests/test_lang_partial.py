@@ -17,6 +17,7 @@ for _k in ("APPDATA", "LOCALAPPDATA", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_C
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
+from PyQt6 import sip  # noqa: E402
 from PyQt6.QtWidgets import QApplication, QLabel  # noqa: E402
 
 import fling_app as F  # noqa: E402
@@ -151,10 +152,16 @@ class Pickers(unittest.TestCase):
         self.assertEqual(keys["ru"].lang_mark, "")
         self.assertIn("частично", [x.text() for x in keys["fr"].findChildren(QLabel)])
         self.assertNotIn("частично", [x.text() for x in keys["en"].findChildren(QLabel)])
-        self.assertGreaterEqual(keys["id"].minimumWidth(), 150)                   # the longest name and the word fit the key
+        for code in ("id", "de"):                                                 # the name and the word fit the key
+            words = sum(x.sizeHint().width() for x in keys[code].findChildren(QLabel))
+            self.assertGreaterEqual(keys[code].minimumWidth(), words + 20)
         keys["fr"].click()
         self.assertEqual(saved, ["fr"])                                           # the code, nothing else
-        page.deleteLater()
+        said = []
+        with mock.patch.object(sys, "excepthook", lambda *a: said.append(a[1])):   # closed at once: the list's
+            sip.delete(page)                                                       # delayed scrolling finds nothing to do
+            APP.processEvents()
+        self.assertEqual(said, [])
 
     def test_welcome(self):
         with mock.patch.object(F, "fade_in", lambda *a, **k: None):

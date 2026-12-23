@@ -2445,9 +2445,11 @@ class State(QObject):
         tv = self.device
 
         def work():
+            if SV.no_adb(tv):                               # before adb is fetched for nothing
+                return {"error": SV.ONLY_ANDROID}
             err = _adb_ready_error(ip, "Снимок экрана")     # user asked for a shot — one connect is ok
             if err:
-                return {"error": SV.ONLY_ANDROID if SV.no_adb(tv) else err}
+                return {"error": err}
             try:
                 r = P.run([_ADB, "-s", _adb_serial(ip), "exec-out", "screencap", "-p"],
                           capture_output=True, timeout=20)
@@ -8727,9 +8729,11 @@ class TvScreen(QObject):
 
         def work():
             if not _adb_quick(ip):               # already connected: no `adb connect` round
+                if SV.no_adb(tv):                # before adb is fetched for nothing
+                    return {"error": SV.ONLY_ANDROID}
                 err = _adb_ready_error(ip, what)
                 if err:
-                    return {"error": SV.ONLY_ANDROID if SV.no_adb(tv) else err}
+                    return {"error": err}
             exe = P.find_scrcpy()
             if not exe:
                 if P.IS_LINUX and not P.scrcpy_asset_prefix():

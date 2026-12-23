@@ -37,8 +37,8 @@ Use the commands below. They are the ones in the README, [docs/development.md](d
 ```sh
 pip install -r windows/requirements.txt catt
 cd desktop
-# Windows: set QT_QPA_PLATFORM=offscreen
-QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests
+bash tests/run-windows.sh             # Windows, in Git Bash; one file: bash tests/run-windows.sh test_keys
+bash tests/run-linux.sh               # Linux
 ```
 
 catt is not in `requirements.txt` (`install.ps1` installs it on its own), but the YouTube Lounge tests import its `casttube`.

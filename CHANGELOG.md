@@ -99,6 +99,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Windows, Linux: ezMod is no longer in the Catalog. On a TV that has it, it stays as it is.
 
 ### Fixed
+- Windows, Linux: LIVE and the screenshot on a Samsung, LG or Roku TV say at once that they need Android TV, without downloading ADB first.
 - Android: Retry in TV apps and Optimise TV makes the TV ask for permission; before, nothing happened.
 - Android: long widget messages are shown in full, and words no longer break in two on small phones with large text.
 - Android: the same things have the same names on the phone and the PC.

@@ -509,8 +509,8 @@ class EngineTest(Base):
                 w.close()
                 w = self.window(st, wait=False)
                 self.until(lambda: w.cat.count == 1)
-            stuck = [t for t in threading.enumerate() if t.name == "fling-library-scan"]
-            self.assertEqual(len(stuck), 1)
+            # the good folder's thread may still be on its way out: only the stuck one stays
+            self.until(lambda: len([t for t in threading.enumerate() if t.name == "fling-library-scan"]) == 1)
             gate.set()
             self.until(lambda: not w.engine.scans.busy())
 
