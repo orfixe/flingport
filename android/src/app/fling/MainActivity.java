@@ -364,6 +364,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (b != null && host == null) {                           // the screen was rebuilt (theme, language) before a TV was chosen
             pendingLocal = b.getParcelableArrayList("pendingLocal");
             pendingLocalType = b.getString("pendingLocalType");
+            if (b.getString("pendingLink") != null) {
+                setLink(b.getString("pendingLink"), b.getString("pendingLinkTitle"));
+                pendingAutoCast = true;
+            }
         }
         // not again when Android brings the screen back later (from Recents, after it needed the memory): it was sent then
         if (b == null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) handleIntent(getIntent());
@@ -372,6 +376,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     @Override protected void onSaveInstanceState(Bundle b) {
         super.onSaveInstanceState(b);
+        if (pendingAutoCast && link != null) {
+            b.putString("pendingLink", link);
+            b.putString("pendingLinkTitle", linkTitle);
+        }
         if (pendingLocal == null) return;
         b.putParcelableArrayList("pendingLocal", pendingLocal);
         b.putString("pendingLocalType", pendingLocalType);

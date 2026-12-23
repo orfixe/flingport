@@ -112,7 +112,7 @@ final class Tour {
         Motion.of(overlay).alpha(1f).ms(220).ease(decelerate).start();
         overlay.post(this::advance);                       // after the overlay has its size
         overlay.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {   // turned (LIVE isn't restarted)
-            if (index >= 0 && or > ol && (r - l != or - ol || b - t != ob - ot)) v.post(this::turned);
+            if (index >= 0 && or > ol && (r - l != or - ol || b - t != ob - ot)) v.postDelayed(this::turned, 150);   // the page under it takes its new width a moment later
         });
     }
 
@@ -144,8 +144,10 @@ final class Tour {
         if (overlay == null) return;
         Motion.cancel(bubble);
         busy = false;
-        if (steps.get(index).target.isShown()) reveal();
-        else advance();
+        if (steps.get(index).target.isShown()) {
+            busy = true;
+            scrollTo(steps.get(index).target, this::reveal);
+        } else advance();
     }
 
     private void advance() {

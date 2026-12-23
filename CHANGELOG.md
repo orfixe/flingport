@@ -102,6 +102,8 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Windows, Linux: LIVE and the screenshot on a Samsung, LG or Roku TV say at once that they need Android TV, without downloading ADB first.
 - Windows, Linux, macOS, Android: when the connection breaks while “Optimise TV” switches an app off, the app stays in “Restore all”.
 - Android: Back closes the tips instead of the app.
+- Android: on a tablet turned while the tips are open, the frame stays on the part being explained.
+- Android: a link shared before a TV is chosen is no longer lost when the language or the theme changes.
 - macOS: waiting for a slow TV, for catt or for the TV search no longer holds up the rest of FlingPort on Macs with few cores.
 - “Optimise TV”: when the connection breaks, the old animation speeds stay in “Restore all”, and a second try without a connection no longer empties it. “Restore all” no longer takes a TV's refusal for success.
 - Windows, Linux: an APK for a TV without ADB: FlingPort says so at once instead of downloading ADB first.
