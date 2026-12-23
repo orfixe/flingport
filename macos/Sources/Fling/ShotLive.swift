@@ -72,6 +72,16 @@ enum ShotLive {
         if only == "hands" { ShotBoard.hands() }
         if only == "cards" { ShotCards.run(into: folder, suffix: suffix) }
         if wanted("board") { ShotBoard.run() }
+        if only == "editor" {                      // the settings of the cards with a temperature
+            for m in ["MMM-FlingPortClimate", AgentWidgetProvider.module] {
+                guard let dir = WidgetGlue.samples.first(where: { $0.lastPathComponent == m }), let p = try? WidgetPackage.read(folder: dir) else { continue }
+                WidgetCenter.shared.install(p, hosts: [])
+                guard let one = WidgetCenter.shared.widgets.first(where: { $0.id == m }) else { continue }
+                let w = NSWindow(contentViewController: NSHostingController(rootView: WidgetEditor(widget: one) {}))
+                shoot(w, "live-editor-\(m)")
+                w.close()
+            }
+        }
         if only == "livehelp" { liveHelp(state) }
         // the TV's details: opened while the TV is being asked, then with its answer (the window grows)
         if wanted("tvinfo") {

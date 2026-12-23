@@ -12,7 +12,7 @@ public struct AgentLook: Equatable, Sendable {
     public var problems: [TVReport.Problem] = []
     /// nil: this agent can't dim.
     public var dim: Int?
-    /// Plain numbers (bytes, °C, dBm, seconds); the page words them.
+    /// Plain numbers (bytes, °C, dBm); the page words them.
     public struct Facts: Equatable, Sendable {
         public var numbers: [String: Int] = [:]
         public var wired = false
@@ -22,7 +22,7 @@ public struct AgentLook: Equatable, Sendable {
     public var facts = Facts()
 
     private static let rows = ["ram_free": "ramFree", "ram_total": "ramTotal", "disk_free": "diskFree", "disk_total": "diskTotal",
-                               "temp_c": "temp", "wifi_rssi": "rssi", "uptime": "uptime"]
+                               "temp_c": "temp", "wifi_rssi": "rssi"]
     /// From `health`'s rows; what isn't there, or isn't a number, is left out.
     static func facts(_ rows: [String: String]) -> Facts {
         var f = Facts(wired: rows["network"] == "ethernet")
@@ -38,7 +38,8 @@ public struct AgentLook: Equatable, Sendable {
 
 /// "Free up memory": Android closes what it counts as background itself and trims the apps' caches.
 public struct AgentClean: Equatable, Sendable {
-    public var ram, disk: Int
+    /// Bytes: freed, and free now.
+    public var ram, disk, ramFree, diskFree: Int
     static let command = "grep MemAvailable /proc/meminfo; df -k /data | tail -1; am kill-all; pm trim-caches 999G; sleep 1; echo ---; "
         + "grep MemAvailable /proc/meminfo; df -k /data | tail -1; echo done"
 
@@ -58,12 +59,14 @@ public struct AgentClean: Equatable, Sendable {
         guard let was = read(lines[..<mid]), let now = read(lines[mid...]) else { return nil }
         ram = max(0, now.ram - was.ram) * 1024
         disk = max(0, now.disk - was.disk) * 1024
+        ramFree = now.ram * 1024
+        diskFree = now.disk * 1024
     }
 }
 
 /// Port: `flingport.agent` for FlingPort's own "Fling Agent" card (WidgetBridge.ownAgentModule), one contract with the PC.
 ///   agent.get {}                → {"state", "code", "problems": [{"code", "detail"}], "dim", "busy", "online"} and, in ok
-///                                 and old, "facts": {ramFree, ramTotal, diskFree, diskTotal, temp, rssi, wired, uptime}
+///                                 and old, "facts": {ramFree, ramTotal, diskFree, diskTotal, temp, rssi, wired}
 ///   agent.run {"action": name}  → true: connect (ADB isn't up), install (missing, old), start (silent), refresh (checks now);
 ///                                 {"ram", "disk"} bytes freed: clean (ok, old, silent)
 ///   agent.dim {"level": N}      → true: 0, 20 … 80
@@ -126,7 +129,7 @@ public final class AgentWidgetProvider: WidgetProvider {
         widgetEvent?(data)
     }
 
-    func refresh(fresh: Bool = false) async {
+    func refresh(fresh: Bool = false, freed: AgentClean? = nil) async {
         // the answer to a press comes after a check of its own, not after the one already on its way
         while fresh, reading { try? await Task.sleep(for: .milliseconds(100)) }
         guard !reading, busy == .no, let asked = at, asked.adb else { return }
@@ -134,7 +137,13 @@ public final class AgentWidgetProvider: WidgetProvider {
         let r = await read(fresh)
         reading = false
         guard at == asked else { await refresh(); return }           // another TV meanwhile
-        if let r, busy == .no { show(r) }
+        guard var r, busy == .no else { return }
+        // the agent looks again only every 5 s: right after a clean-up its numbers may be the old ones
+        if let freed {
+            r.facts.numbers["ramFree"] = freed.ramFree
+            r.facts.numbers["diskFree"] = freed.diskFree
+        }
+        show(r)
     }
 
     private var data: [String: Any] {
@@ -180,7 +189,7 @@ public final class AgentWidgetProvider: WidgetProvider {
                 let freed = await clean()
                 busy = .no
                 widgetEvent?(data)
-                await refresh(fresh: true)
+                await refresh(fresh: true, freed: at == asked ? freed : nil)
                 guard at == asked else { throw WidgetError(ToolsWidgetProvider.notOffered) }      // another TV's card by now
                 guard let freed else { throw WidgetError(WidgetBridge.Refusal.failed) }
                 return ["ram": freed.ram, "disk": freed.disk]

@@ -80,15 +80,15 @@ enum ShotCards {
         // the agent's states, one a picture: well, with problems, not installed, no ADB
         var agent: [String: Any] = [:]
         func agentIs(_ name: String) {
-            agent = ["state": ["on": "ok", "long": "ok", "away": "missing"][name] ?? "noadb", "code": 9, "busy": "", "online": name != "none",
+            agent = ["state": ["on": "ok", "long": "ok", "clean": "ok", "away": "missing"][name] ?? "noadb", "code": 9, "busy": name == "clean" ? "clean" : "", "online": name != "none",
                      "problems": name == "long" ? [["code": "disk_low", "detail": "348 MB"], ["code": "hot", "detail": "91 °C"]] : [],
-                     "dim": (name == "on" ? 0 : name == "long" ? 40 : nil as Int?).map { $0 as Any } ?? NSNull()] as [String: Any]
+                     "dim": (name == "on" || name == "clean" ? 0 : name == "long" ? 40 : nil as Int?).map { $0 as Any } ?? NSNull()] as [String: Any]
             if on.contains(name) {
                 agent["facts"] = ["ramFree": 734_003_200, "ramTotal": 2_147_483_648, "diskFree": name == "long" ? 364_904_448 : 3_435_973_836,
-                                  "diskTotal": 8_589_934_592, "temp": name == "long" ? 91 : 47, "rssi": -58, "uptime": 273_600] as [String: Any]
+                                  "diskTotal": 8_589_934_592, "temp": name == "long" ? 91 : 47, "rssi": -58] as [String: Any]
             }
         }
-        let on = ["on", "long"]
+        let on = ["on", "long", "clean"]
         agentIs("on")
         let agents = Says { _ in agent }, tools = Says { _ in ["actions": TVTool.allCases.dropLast().map(\.rawValue), "online": true] as [String: Any] }
         WidgetBridge.ownToolsModule = { $0.module == ToolsWidgetProvider.module }
@@ -97,7 +97,9 @@ enum ShotCards {
         center.register(climate, for: "climate"); center.register(sleep, for: "sleep"); center.register(wifi, for: "wifi")
 
         let bundled = WidgetGlue.bundled
-        for dir in WidgetGlue.samples {
+        // FLING_SHOT_ONLY=<module>: that card alone
+        let only = ProcessInfo.processInfo.environment["FLING_SHOT_ONLY"]
+        for dir in WidgetGlue.samples where only == nil || dir.lastPathComponent == only {
             guard let p = try? WidgetPackage.read(folder: dir) else { print("cards: \(dir.lastPathComponent) can't be read"); continue }
             if !center.install(p, hosts: [], start: bundled[p.module.name]) { print("cards: \(p.module.name) isn't installed: \(String(describing: center.error))") }
         }
@@ -108,7 +110,7 @@ enum ShotCards {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width * 3 + 40, height: 1700), styleMask: [.borderless], backing: .buffered, defer: false)
         window.appearance = NSApp.appearance
         window.orderBack(nil)
-        for (name, on, long) in [("on", true, false), ("long", true, true), ("away", false, false), ("none", false, false)] {
+        for (name, on, long) in [("on", true, false), ("long", true, true), ("clean", true, false), ("away", false, false), ("none", false, false)] {
             var s = WidgetState()
             s.look = WidgetGlue.look()
             if name != "none" { s.tvName = long ? ShotFit.names[0] : "Demo TV"; s.online = on }

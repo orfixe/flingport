@@ -69,7 +69,7 @@ enum RUCasting {
         "Notify about the TV link": "Уведомлять о связи с ТВ",
         "Fold": "Свернуть",
         "Unfold": "Развернуть",
-        "Show the side window": "Показать второе окно (вкладки, виджеты)",
+        "Show the side window": "Показать второе окно (вкладки, мини-приложения)",
         "Show what plays on the TV": "Показать, что играет на ТВ",
         "Hide the side window": "Скрыть второе окно",
         "Wake the TV over the network": "Включать ТВ по сети",

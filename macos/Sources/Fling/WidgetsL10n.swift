@@ -18,9 +18,9 @@ enum WidgetsRU {
         "Set up…": "Настроить…",
         "Choose another…": "Выбрать другой…",
         "Undo changes": "Отменить правки",
-        "Widget settings…": "Настройки виджетов…",
-        "Widget menu": "Меню виджета",
-        "The widget wants to connect to the internet": "Виджет хочет подключиться к интернету",
+        "Widget settings…": "Настройки мини-приложений…",
+        "Widget menu": "Меню мини-приложения",
+        "The widget wants to connect to the internet": "Мини-приложение хочет подключиться к интернету",
         "Wants to connect to %@: Allow": "Хочет подключиться к %@: разрешить",
         "Included with FlingPort": "В комплекте с FlingPort",
         "Choose a module's zip file or folder": "Выберите zip-файл или папку модуля",
@@ -36,6 +36,8 @@ enum WidgetsRU {
         "On the panel": "На панели",
         "On the desktop": "На рабочем столе",
         "Got it": "Понятно",
+        "Degrees": "Градусы", "As on the thermostat": "Как у термостата",
+        "Install and start Fling Agent on the TV, see what it reports, clear memory and cache, and dim the picture": "Ставить и запускать Fling Agent на ТВ, видеть его сообщения, очищать память и кэш и затемнять картинку",
         "New: a TV remote on your desktop": "Новое: пульт ТВ на рабочем столе",
         "Right-click the desktop → Edit Widgets… → FlingPort. Three sizes: power, volume, arrows.":
             "Правый щелчок по рабочему столу → «Изменить виджеты…» → FlingPort. Три размера: питание, громкость, стрелки.",
@@ -43,7 +45,7 @@ enum WidgetsRU {
         "Add a zip…": "Добавить zip…",
         "Add a folder…": "Добавить папку…",
         "Find modules…": "Найти модули…",
-        "How to make your own widget": "Как сделать свой виджет",
+        "How to make your own widget": "Как сделать своё мини-приложение",
         "The module's folder": "Папка модуля",
         "Module in a zip": "Модуль в zip",
         "Set up climate…": "Настроить климат…",
@@ -82,11 +84,11 @@ enum WidgetsRU {
         "The module couldn't be saved:": "Не удалось сохранить модуль:",
         "The settings must be JSON in curly braces: {\"name\": \"value\"}.": "Настройки должны быть JSON в фигурных скобках: {\"имя\": \"значение\"}.",
         "This macOS can't keep widgets apart from the home network, so they stay off.":
-            "Эта macOS не может отделить виджеты от домашней сети, поэтому они выключены.",
+            "Эта macOS не может отделить мини-приложения от домашней сети, поэтому они выключены.",
         "This FlingPort was installed without its widget files. Install it again from the app's zip file.":
-            "FlingPort установлен без файлов для виджетов. Установите его заново из zip-файла приложения.",
-        "The widget stopped working.": "Виджет перестал работать.",
-        "The widget doesn't respond.": "Виджет не отвечает.",
-        "The widget couldn't be opened.": "Не удалось открыть виджет.",
+            "FlingPort установлен без файлов для мини-приложений. Установите его заново из zip-файла приложения.",
+        "The widget stopped working.": "Мини-приложение перестало работать.",
+        "The widget doesn't respond.": "Мини-приложение не отвечает.",
+        "The widget couldn't be opened.": "Не удалось открыть мини-приложение.",
     ]
 }

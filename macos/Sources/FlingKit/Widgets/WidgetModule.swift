@@ -50,7 +50,7 @@ public enum WidgetPermission: String, CaseIterable, Codable, Sendable {
         case .climateSet: return "Change the thermostat"
         case .sleep: return "Turn the TV off on a timer"
         case .tools: return "TV tools"
-        case .agent: return "TV helper"
+        case .agent: return "Install and start Fling Agent on the TV, see what it reports, clear memory and cache, and dim the picture"
         case .wifi: return "See the Wi-Fi networks saved on this Mac and, after you enter your password, their passwords"
         }
     }

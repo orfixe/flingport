@@ -132,9 +132,20 @@ private struct ToolsNoProcesses: ProcessRunning {
         for cut in ["done", "---", "500100 kB", "900002"] { #expect(AgentClean(Self.cleaned.replacingOccurrences(of: cut, with: "")) == nil) }
         #expect(AgentClean("") == nil && AgentClean("done") == nil)
         let f = AgentLook.facts(["ram_free": "734003200", "disk_total": "oops", "temp_c": "47.6", "wifi_rssi": "-58", "network": "wifi",
-                                 "uptime": "nan", "disk_free": "1e300", "kernel": "5"])
+                                 "ram_total": "nan", "disk_free": "1e300", "uptime": "5"])
         #expect(f == .init(numbers: ["ramFree": 734_003_200, "temp": 48, "rssi": -58]))
         #expect(AgentLook.facts(["network": "ethernet"]).wired && AgentLook.facts([:]) == .init())
+    }
+
+    /// °C or °F: written into the config beside what is there, and an unknown one is the default.
+    @Test func theUnitsOfTheCards() {
+        let climate = "MMM-FlingPortClimate", agent = AgentWidgetProvider.module
+        #expect(WidgetUnits.read("{}", climate) == "source" && WidgetUnits.read("{}", agent) == "C")
+        #expect(WidgetUnits.read(#"{"units":"K"}"#, agent) == "C" && WidgetUnits.read(#"{"units":"source"}"#, agent) == "C")
+        #expect(WidgetUnits.read("{oops", climate) == nil && WidgetUnits.write("F", "{oops") == "{oops")
+        let out = WidgetUnits.write("F", #"{"showMode":false,"units":"C"}"#)
+        #expect(WidgetUnits.read(out, climate) == "F" && WidgetJSON.object(out)?["showMode"] as? Bool == false)
+        #expect(WidgetUnits.choices("MMM-FlingPortNow").isEmpty)
     }
 
     /// `flingport.agent`: each action only in the state it is for, and only for FlingPort's own card.
@@ -191,7 +202,7 @@ private struct ToolsNoProcesses: ProcessRunning {
         fresh = []
         #expect(await call("agent.run", #"{"action":"clean"}"#) == .json(#"{"disk":2048,"ram":102400}"#))
         #expect(fresh == [true] && did.last == "clean", "read again, now")
-        #expect(WidgetJSON.object(await got())?["facts"] as? NSDictionary == ["ramFree": 1000, "wired": true])
+        #expect(WidgetJSON.object(await got())?["facts"] as? NSDictionary == ["ramFree": 500_100 * 1024, "diskFree": 900_002 * 1024, "wired": true], "the command's own numbers")
         look.state = .silent
         #expect(await call("agent.run", #"{"action":"refresh"}"#) == .json("true"))
         #expect(WidgetJSON.object(await got())?["facts"] == nil, "nobody there to say them")

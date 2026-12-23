@@ -283,7 +283,7 @@ enum FirstRunRU {
             "Стрелки, громкость, приложения, текст. Клавиатура Mac тоже работает.",
         "The second window": "Второе окно",
         "Casting, tabs and widgets. This button shows or hides the window.":
-            "Трансляция, вкладки и виджеты. Кнопка показывает и прячет окно.",
+            "Трансляция, вкладки и мини-приложения. Кнопка показывает и прячет окно.",
         "Settings": "Настройки",
         "Themes, the language, the size of the keys and what the panel shows.":
             "Темы, язык, размер кнопок и то, что видно на панели.",

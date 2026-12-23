@@ -476,12 +476,9 @@ struct WidgetSettings: View {
     @State private var readError: WidgetError?
 
     /// Port: the same page as the PC's Settings → Mini apps (fling_widgetui.WidgetsPage): what it is,
-    /// the widgets on the panel, the ways to add one, and the ones included with FlingPort.
+    /// the widgets on the panel, the ones included with FlingPort, and the ways to add another.
     var body: some View {
         Form {
-            Section {
-                note("MagicMirror² modules (zip or folder) in the side window. Not affiliated with the project.")
-            }
             if DeskRemotes.shared.built {         // port: the Mac's own widgets (DesktopWidget)
                 Section(tr("On the desktop")) { note(DeskWidgetOfferCard.how) }
             }
@@ -491,21 +488,6 @@ struct WidgetSettings: View {
                 }
                 ForEach(center.widgets) { w in row(w) }
                 if let e = center.error { problem(e) }
-            }
-            Section {
-                FlowRow {
-                    Button(tr("Add a zip…")) { choose(folder: false) }.buttonStyle(.borderedProminent)
-                    Button(tr("Add a folder…")) { choose(folder: true) }
-                    Button(tr("Find modules…")) { NSWorkspace.shared.open(Self.modulesURL) }
-                }
-                if let e = readError { problem(e) }
-                HStack(spacing: 4) {
-                    Image(systemName: "book").foregroundStyle(Color.accentColor)
-                    Button(tr("How to make your own widget")) { NSWorkspace.shared.open(Self.guideURL) }
-                        .buttonStyle(LookLinkStyle())
-                    Spacer()
-                }
-                note("Mini apps can't see your files, your home network or your TVs' logins, and connect only to the addresses you allow.")
             }
             let bundled = WidgetGlue.bundled
             // every bundled module not on the panel yet, the mini apps first (BundledWidget.offered)
@@ -523,6 +505,22 @@ struct WidgetSettings: View {
                         }
                     }
                 }
+            }
+            Section {                             // modules from elsewhere, for those who know them, last
+                note("MagicMirror² modules (zip or folder) in the side window. Not affiliated with the project.")
+                FlowRow {
+                    Button(tr("Add a zip…")) { choose(folder: false) }
+                    Button(tr("Add a folder…")) { choose(folder: true) }
+                    Button(tr("Find modules…")) { NSWorkspace.shared.open(Self.modulesURL) }
+                }
+                if let e = readError { problem(e) }
+                HStack(spacing: 4) {
+                    Image(systemName: "book").foregroundStyle(Color.accentColor)
+                    Button(tr("How to make your own widget")) { NSWorkspace.shared.open(Self.guideURL) }
+                        .buttonStyle(LookLinkStyle())
+                    Spacer()
+                }
+                note("Mini apps can't see your files, your home network or your TVs' logins, and connect only to the addresses you allow.")
             }
         }
         .formStyle(.grouped)
@@ -686,6 +684,7 @@ struct WidgetEditor: View {
     let done: () -> Void
     @State private var text = ""
     @State private var loading = true
+    @State private var open = false
     @State private var problem: WidgetError?
     @State private var fits: Bool
     @State private var height: Int
@@ -710,15 +709,24 @@ struct WidgetEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(WidgetColumn.title(widget.module)).font(.headline)
-            Text(tr("Settings of the module (its “config” in MagicMirror²), as JSON:"))
-            if loading {
-                ProgressView().controlSize(.small).frame(maxWidth: .infinity).frame(height: 220)
+            if !WidgetUnits.choices(widget.module).isEmpty {
+                Picker(tr("Degrees"), selection: Binding(get: { WidgetUnits.read(text, widget.module) ?? "" },
+                                                         set: { text = WidgetUnits.write($0, text) })) {
+                    ForEach(WidgetUnits.choices(widget.module), id: \.self) { u in
+                        Text(u == "source" ? tr("As on the thermostat") : "\u{200E}°" + u).tag(u)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .disabled(loading || WidgetUnits.read(text, widget.module) == nil)
+            }
+            // a card with a choice of its own keeps the JSON one press away, as on the PC
+            if WidgetUnits.choices(widget.module).isEmpty {
+                Text(tr("Settings of the module (its “config” in MagicMirror²), as JSON:"))
+                json
             } else {
-                TextEditor(text: $text)
-                    .font(.system(size: 12, design: .monospaced))
-                    .autocorrectionDisabled()
-                    .frame(height: 220)
-                    .border(Color.primary.opacity(0.15))
+                DisclosureGroup(isExpanded: $open) { json } label: {
+                    Text(tr("Settings of the module (its “config” in MagicMirror²), as JSON:")).foregroundStyle(.secondary)
+                }
             }
             if let problem {
                 HStack(alignment: .firstTextBaseline) {
@@ -748,6 +756,18 @@ struct WidgetEditor: View {
         .onAppear { load() }
     }
 
+    @ViewBuilder private var json: some View {
+        if loading {
+            ProgressView().controlSize(.small).frame(maxWidth: .infinity).frame(height: 220)
+        } else {
+            TextEditor(text: $text)
+                .font(.system(size: 12, design: .monospaced))
+                .autocorrectionDisabled()
+                .frame(height: 220)
+                .border(Color.primary.opacity(0.15))
+        }
+    }
+
     private func load() {
         loading = true
         problem = nil
@@ -766,6 +786,7 @@ struct WidgetEditor: View {
             try center.setConfig(widget.id, valid ? text : straight)
         } catch {
             problem = error as? WidgetError ?? WidgetError(WidgetText.badConfig)
+            open = true
             return
         }
         let newHeight = fits ? 0 : height

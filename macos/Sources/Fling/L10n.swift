@@ -278,7 +278,7 @@ private enum RU {
             "Движок трансляции не установлен. Установите его один раз — FlingPort его найдёт.",
         "Copy install command": "Скопировать команду установки",
         "No page open": "Нет открытой страницы",
-        "Drop the widget here": "Отпустите виджет здесь",
+        "Drop the widget here": "Отпустите мини-приложение здесь",
         "Drag to the panel or back to the side window": "Перетащите в панель или обратно во второе окно",
         "Back to the side window": "Вернуть во второе окно",
         "Move to the panel": "Перенести в панель",
