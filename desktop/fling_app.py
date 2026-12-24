@@ -2986,8 +2986,10 @@ class State(QObject):
             if KQ.came_up(self, ip):
                 done = KA.keep(lambda a, t: adb_cmd(ip, a, timeout=t), ip)
                 print(f"keepawake: {ip} {done or 'nothing to change'}", flush=True)
-            if self.conf.get("tv_cec_profile", True):
-                chosen = self.ip == ip and self.tva.cec_chosen()
+            # the CEC profile is settings of the person's TV box as well: put back only where the person said yes to
+            # being kept reachable (it is what turns the TV on with the box), or chose HDMI-CEC for this box's volume
+            chosen = self.ip == ip and self.tva.cec_chosen()
+            if self.conf.get("tv_cec_profile", True) and (chosen or KQ.allowed(self.conf, ip)):
                 done = CEC.apply(lambda a: adb_cmd(ip, a, timeout=10), chosen)
                 print(f"cec: {ip} {done or 'as it should be'}", flush=True)
             self.bridge.call.emit(lambda: save_conf(self.conf))

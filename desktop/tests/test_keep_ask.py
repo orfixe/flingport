@@ -78,6 +78,23 @@ class Consent(Base):
             self.up(); self.open()
         self.assertEqual((self.adb.writes, self.say()), ([], []))
 
+    def test_the_cec_profile_waits_for_the_same_yes(self):
+        """1.1.1: the box's HDMI-CEC settings were put back at every link, asked or not."""
+        put = []
+        with mock.patch.object(F.CEC, "apply", lambda adb, chosen=False: put.append(chosen) or []):
+            self.up()
+            self.assertEqual(put, [])                          # no answer yet: nothing of the TV's is touched
+            self.open().line.no.click()
+            self.assertEqual(self.say(), ["no"])
+            self.up()
+            self.assertEqual(put, [])
+            with mock.patch.object(self.s.tva, "cec_chosen", lambda: True):     # HDMI-CEC chosen for its volume: that is a yes to CEC
+                self.up()
+            self.assertEqual(put, [True])
+            self.s.conf[K.CONF] = {k: {**v, "say": "yes"} for k, v in self.s.conf[K.CONF].items()}
+            self.up()
+            self.assertEqual(put, [True, False])
+
     def test_yes_is_written_now_and_with_each_link(self):
         self.up(); w = self.open()
         w.line.yes.click()

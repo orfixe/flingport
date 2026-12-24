@@ -13,7 +13,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 ## [1.1.1] - 2026-12-24
 
 ### Changed
-- Windows, Linux, macOS: before FlingPort turns off a TV's network sleep, so that the TV can be turned on from the computer, it asks once for each TV. Until you answer nothing is changed on that TV. TVs it already kept reachable go on as before; “Wake the TV over the network” in Settings stays the switch over all of it.
+- Windows, Linux, macOS: before FlingPort turns off a TV's network sleep, so that the TV can be turned on from the computer, it asks once for each TV. Until you answer nothing is changed on that TV. TVs it already kept reachable go on as before; “Wake the TV over the network” in Settings stays the switch over all of it. The box's HDMI-CEC settings, which FlingPort used to put back at every connection, wait for the same yes (or for HDMI-CEC chosen for that box's volume).
 
 ### Fixed
 - Windows, Linux: the compact view is small again. In 1.1.0 the mini apps and the “Browser” card of the second window stood under it, so it could be as tall as the screen. They are in the full view and in Studio.
@@ -23,6 +23,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Windows, Linux: with a sleep timer or a break running, the open panel wakes the computer less: once a second, and only the digits are drawn again.
 - Windows, Linux: the “…” button of every card is named for screen readers and has its hint.
 - Windows: the page of a mini app is named FlingPort, not Widget, wherever the system shows that name.
+- Windows, Linux: the one-key cards of 1.0.0 (Back, Home, Play, Mute, Volume, Source, Info, Channels) are shown and offered again where the remote does not have their key: with its volume row or its pages taken off the panel, or with a layout of one page. Since 1.1.0 they were hidden everywhere, and those keys were then nowhere.
 - Windows, Linux: on a low or narrow screen the panel's last row (the TV's name, Connection, Theme, Settings) stays in view while the rest scrolls.
 - Windows, Linux: a volume level set from the browser extension, a mini app or the desktop's sound menu no longer makes the TV louder when you turn it down after somebody used the TV's own remote: FlingPort asks the TV where it is first, as the panel's slider does.
 - Windows, Linux: when ADB to a TV was set up before and is only not connected at the moment, the “Fling Agent” and “Dimming” cards say so, instead of telling you to set ADB up.
