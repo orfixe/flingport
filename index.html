@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FlingPort: your computer and phone as a TV remote</title>
+<meta name="description" content="FlingPort turns your computer and phone into a remote for your TV: pause, volume, typing on a real keyboard, casting from the browser. Free, no sign-up.">
+<meta property="og:title" content="FlingPort: your computer and phone as a TV remote">
+<meta property="og:description" content="FlingPort turns your computer and phone into a remote for your TV: pause, volume, typing on a real keyboard, casting from the browser. Free, no sign-up.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://orfixe.github.io/flingport/img/hero.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0c0f1e">
+<link rel="icon" type="image/png" href="img/logo.png">
+<link rel="alternate" hreflang="en" href="https://orfixe.github.io/flingport/">
+<link rel="alternate" hreflang="ru" href="https://orfixe.github.io/flingport/ru/">
+<style>
+:root{--bg:#0c0f1e;--panel:#161a2e;--line:#262b47;--text:#eef0fa;--dim:#a6abc8;--acc:#4f7cff;--acc2:#6a5cff;--ok:#3ddc84}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.55 "Segoe UI",system-ui,-apple-system,"Helvetica Neue",Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+img{max-width:100%}body{overflow-wrap:break-word}a{color:#8fb0ff;text-decoration:none}a:hover{text-decoration:underline}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+header{position:sticky;top:0;z-index:5;background:rgba(12,15,30,.82);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;gap:22px;height:62px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:19px;color:var(--text)}
+.brand img{width:30px;height:30px;border-radius:8px}
+nav{display:flex;gap:20px;margin-left:auto;align-items:center}
+nav a{color:var(--dim);font-size:15px}nav a:hover{color:var(--text);text-decoration:none}
+nav .lang{border:1px solid var(--line);border-radius:999px;padding:4px 12px;color:var(--text)}
+.hero{background:radial-gradient(1100px 520px at 70% -10%,#2b3a8f 0%,rgba(43,58,143,0) 70%),radial-gradient(800px 480px at 0% 10%,#3a2a78 0%,rgba(58,42,120,0) 70%)}
+.hero .wrap{display:grid;grid-template-columns:.9fr 1.25fr;gap:40px;align-items:center;padding-top:70px;padding-bottom:70px}
+h1{font-size:48px;line-height:1.1;margin:0 0 20px;letter-spacing:-.6px;text-wrap:balance}
+.lead{font-size:19px;margin:0 0 12px}.sub{color:var(--dim);margin:0 0 28px}
+.btns{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.btn{display:inline-flex;align-items:center;gap:10px;padding:13px 22px;border-radius:12px;font-weight:600;font-size:17px;color:#fff;background:linear-gradient(135deg,var(--acc),var(--acc2));box-shadow:0 8px 24px rgba(79,124,255,.32)}
+.btn:hover{text-decoration:none;filter:brightness(1.08)}
+.btn.ghost{background:transparent;box-shadow:none;border:1px solid var(--line);color:var(--text)}
+.btn img{width:18px;height:18px}
+.meta{margin-top:16px;color:var(--dim);font-size:14.5px}
+.hero img.shot{width:100%;height:auto;border-radius:22px;box-shadow:0 30px 70px rgba(0,0,0,.5)}
+.tvs{border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:#0f1325}
+.tvs .wrap{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center;padding-top:18px;padding-bottom:18px}
+.tvs b{color:var(--dim);font-weight:500;margin-right:6px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:5px 14px;font-size:15px;background:var(--panel)}
+section{padding:72px 0}h2{font-size:32px;margin:0 0 30px;letter-spacing:-.3px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px}
+.card h3{margin:12px 0 6px;font-size:18.5px}.card p{margin:0;color:var(--dim);font-size:15.5px}
+.ico{width:40px;height:40px;border-radius:11px;background:linear-gradient(135deg,rgba(79,124,255,.25),rgba(106,92,255,.25));display:grid;place-items:center}
+.ico svg{width:22px;height:22px;stroke:#b9c9ff;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.alt{background:#0f1325;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;counter-reset:s}
+.steps .card{counter-increment:s;position:relative;padding-top:26px}
+.steps .card:before{content:counter(s);display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,var(--acc),var(--acc2));font-weight:700}
+.note{margin:22px 0 0;color:var(--dim)}
+.dl{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+.dl .card{display:flex;flex-direction:column}
+.dl .os{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:700}.dl .os img{width:22px;height:22px}
+.dl .need{color:var(--dim);font-size:14.5px;margin:6px 0 14px}.dl .how{color:var(--dim);font-size:14.5px;margin:14px 0 0}
+.dl .btn{justify-content:center;padding:11px 14px;font-size:16px}
+.dl .file{font:12.5px/1.4 ui-monospace,Consolas,monospace;color:var(--dim);margin-top:8px;word-break:break-all;min-height:18px;text-align:center}
+.dl .mine{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+code{background:#0b0e1b;border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:13.5px}
+.shots{display:grid;grid-template-columns:1fr 1.35fr .8fr;gap:22px;align-items:end}
+.shots figure{margin:0;text-align:center}.shots img{max-width:100%;height:auto;max-height:560px;border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.shots figcaption{color:var(--dim);margin-top:12px;font-size:15px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:40px}
+.two p{color:var(--dim);margin:0 0 14px}
+ul.docs{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:10px 22px}
+footer{border-top:1px solid var(--line);padding:30px 0 44px;color:var(--dim);font-size:15px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:14px 28px;justify-content:space-between}
+.boosty{color:#ff8a5c;font-weight:600}
+@media (max-width:980px){.hero .wrap{grid-template-columns:1fr;padding-top:44px;padding-bottom:44px}h1{font-size:38px}.grid,.steps{grid-template-columns:1fr 1fr}.dl{grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr}.shots{grid-template-columns:1fr;justify-items:center}nav a.s{display:none}}
+@media (max-width:620px){.grid,.steps,.dl,ul.docs{grid-template-columns:1fr}h1{font-size:32px}h2{font-size:26px}section{padding:52px 0}body{font-size:16px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <a class="brand" href="./"><img src="img/logo.png" alt="">FlingPort</a>
+  <nav>
+    <a class="s" href="#features">Features</a><a class="s" href="#start">Start</a><a href="#download">Download</a><a class="s" href="#docs">Documents</a>
+    <a href="https://github.com/orfixe/flingport">GitHub</a><a class="lang" href="ru/" hreflang="ru">Русский</a>
+  </nav>
+</div></header>
+
+<div class="hero"><div class="wrap">
+  <div>
+    <h1>Your computer and phone are the TV remote</h1>
+    <p class="lead">Pause and change the volume without reaching for the remote, type on a real keyboard, send a video from the browser or a file from your disk to the TV.</p>
+    <p class="sub">Free, no sign-up, no data collected. It talks straight to the TV over your home network.</p>
+    <div class="btns"><a class="btn" id="main" href="#download">Download</a><a class="btn ghost" href="#download">All downloads</a></div>
+    <div class="meta"><span id="ver"></span>Windows · macOS · Linux · Android · free, MIT licence</div>
+  </div>
+  <img class="shot" src="img/hero.png" width="1657" height="1254" alt="FlingPort on Windows: the remote, the second window with casting, and the browser extension">
+</div></div>
+
+<div class="tvs"><div class="wrap"><b>Works with</b><span class="chip">Chromecast</span><span class="chip">Google TV</span><span class="chip">Android TV</span><span class="chip">Samsung</span><span class="chip">LG</span><span class="chip">Roku</span><span class="chip">Philips</span><span class="chip">Panasonic</span></div></div>
+
+<section id="features"><div class="wrap"><h2>What it does</h2><div class="grid"><div class="card"><div class="ico"><svg viewBox="0 0 24 24"><path d="M4 6h16v10H4z M9 20h6"/></svg></div><h3>Sends video to the TV</h3><p>A browser tab, a link, files, playlists. Sent with the extension, it continues from where you were.</p></div><div class="card"><div class="ico"><svg viewBox="0 0 24 24"><path d="M12 3v18 M5 10l7-7 7 7"/></svg></div><h3>Replaces the remote</h3><p>Power, arrows, volume, apps, typing, voice search.</p></div><div class="card"><div class="ico"><svg viewBox="0 0 24 24"><path d="M5 4l14 8-14 8z"/></svg></div><h3>Shows what is playing</h3><p>Title, artwork and time. Needs ADB or YouTube linked on the TV.</p></div><div class="card"><div class="ico"><svg viewBox="0 0 24 24"><path d="M3 5h18v12H3z M8 21h8"/></svg></div><h3>Shows the TV&#x27;s screen</h3><p>On your computer or phone, with mouse and keyboard (LIVE, needs ADB).</p></div><div class="card"><div class="ico"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18 9 9 0 000-18z M3 12h18"/></svg></div><h3>Works away from home</h3><p>Over Tailscale. Nothing to install on the TV while a home computer runs FlingPort.</p></div><div class="card"><div class="ico"><svg viewBox="0 0 24 24"><path d="M12 12m-4 0a4 4 0 108 0 4 4 0 10-8 0"/></svg></div><h3>Shows whether the TV answers</h3><p>A green or red dot on the tray or menu bar icon.</p></div></div></div></section>
+
+<section id="start" class="alt"><div class="wrap"><h2>Start in three steps</h2><div class="steps"><div class="card"><h3>Install FlingPort</h3><p>On a computer or phone that is on the same network as the TV. If Windows asks about the network, tick <b>Private networks</b> and press <b>Allow</b>.</p></div><div class="card"><h3>Open it and choose the TV</h3><p>On a computer it is the icon in the tray or the menu bar. If the panel offers <i>Connect</i>, press it and type the code from the TV screen. You do this once.</p></div><div class="card"><h3>Press an arrow</h3><p>The selection on the TV moves: it works.</p></div></div>
+<p class="note">Something didn't work? <a href="https://github.com/orfixe/flingport/blob/main/docs/usage.md">Connecting the TV and common problems</a>.</p></div></section>
+
+<section id="download"><div class="wrap"><h2>Download</h2><div class="dl"><div class="card" data-os="windows"><div class="os"><img src="img/windows.svg" alt="">Windows</div><div class="need">10 (1809+) or 11, 64-bit</div><a class="btn" href="https://github.com/orfixe/flingport/releases/latest">Download</a><div class="file"></div><p class="how">Run the file. Windows may warn about an unknown app: press <i>More info → Run anyway</i>. No admin rights needed.</p></div><div class="card" data-os="apple"><div class="os"><img src="img/apple.svg" alt="">macOS</div><div class="need">14 or newer, Intel and Apple Silicon</div><a class="btn" href="https://github.com/orfixe/flingport/releases/latest">Download</a><div class="file"></div><p class="how">Open “FlingPort Installer” from the archive. The first time: <i>System Settings → Privacy &amp; Security → Open Anyway</i>.</p></div><div class="card" data-os="linux"><div class="os"><img src="img/linux.svg" alt="">Linux</div><div class="need">x86-64, checked on KDE Plasma</div><a class="btn" href="https://github.com/orfixe/flingport/releases/latest">Download</a><div class="file"></div><p class="how"><code>bash Flingport-Setup-*-linux.run</code>, then start FlingPort from the app menu.</p></div><div class="card" data-os="android"><div class="os"><img src="img/android.svg" alt="">Android</div><div class="need">8.0 or newer</div><a class="btn" href="https://github.com/orfixe/flingport/releases/latest/download/Flingport.apk">Download</a><div class="file"></div><p class="how">Open the file on the phone and allow installing from that source.</p></div></div>
+<p class="note">All files are on the <a href="https://github.com/orfixe/flingport/releases/latest">latest release</a> page. <a href="https://github.com/orfixe/flingport/blob/main/SECURITY.md#is-my-copy-the-real-flingport">How to check a file</a>.</p></div></section>
+
+<section class="alt"><div class="wrap"><h2>On every screen</h2><div class="shots"><figure><img loading="lazy" src="img/panel-en.png" alt="FlingPort, Windows and Linux"><figcaption>Windows and Linux</figcaption></figure><figure><img loading="lazy" src="img/mac-panel-en.png" alt="FlingPort, macOS"><figcaption>macOS</figcaption></figure><figure><img loading="lazy" src="img/android-en.png" alt="FlingPort, Android"><figcaption>Android</figcaption></figure></div></div></section>
+
+<section id="docs"><div class="wrap"><div class="two">
+  <div><h2>Privacy</h2><p>No accounts, no ads, no analytics, and no server of ours. Keys and files go straight to the TV. TV keys stay on your device.</p><p><a href="https://github.com/orfixe/flingport/blob/main/PRIVACY.md">What goes where, what is kept, and how to delete it</a></p></div>
+  <div><h2>Documents</h2><ul class="docs"><li><a href="https://github.com/orfixe/flingport/blob/main/docs/usage.md">Connecting the TV, use, problems</a></li><li><a href="https://github.com/orfixe/flingport/blob/main/docs/features.md">Features and compatibility</a></li><li><a href="https://github.com/orfixe/flingport/blob/main/docs/install.md">Install and remove</a></li><li><a href="https://github.com/orfixe/flingport/blob/main/docs/tailscale.md">Away from home</a></li><li><a href="https://github.com/orfixe/flingport/blob/main/docs/extension.md">Browser extension</a></li><li><a href="https://github.com/orfixe/flingport/blob/main/widgets/README.md">Mini apps</a></li><li><a href="https://github.com/orfixe/flingport/blob/main/CHANGELOG.md">What&#x27;s new</a></li><li><a href="https://github.com/orfixe/flingport/blob/main/docs/from-source.md">Building from source</a></li></ul></div>
+</div></div></section>
+
+<footer><div class="wrap">
+  <div>A port of <a href="https://github.com/tatianathevisionary/fling">Fling</a>, made with its authors' permission. MIT licence.</div>
+  <div>FlingPort is free. If it helps you, support its development on <a class="boosty" href="https://boosty.to/orfixe">Boosty</a> · <a href="https://github.com/orfixe/flingport/issues">Report a problem</a></div>
+</div></footer>
+<script>
+(function(){
+  var L={"for": "Download for {os}", "ver": "Version {v}"}, ua=navigator.userAgent, os=/Android/i.test(ua)?'android':/Windows/i.test(ua)?'windows':/Mac OS X|Macintosh/i.test(ua)&&!/iPhone|iPad/i.test(ua)?'apple':/Linux|X11/i.test(ua)?'linux':'';
+  var names={windows:'Windows',apple:'macOS',linux:'Linux',android:'Android'}, main=document.getElementById('main');
+  if(os){var c=document.querySelector('.card[data-os="'+os+'"]'); if(c) c.classList.add('mine'); main.textContent=L.for.replace('{os}',names[os]); main.dataset.pick=os;}
+  var pick={windows:/^Flingport-Setup-[\d.]+\.exe$/,apple:/^Flingport-[\d.]+-mac\.zip$/,linux:/^Flingport-Setup-[\d.]+-linux\.run$/,android:/^Flingport\.apk$/};
+  fetch('https://api.github.com/repos/orfixe/flingport/releases/latest').then(function(r){return r.ok?r.json():null}).then(function(d){
+    if(!d||!d.assets) return;
+    var v=(d.tag_name||'').replace(/^v/,''); if(v) document.getElementById('ver').textContent=L.ver.replace('{v}',v)+' · ';
+    Object.keys(pick).forEach(function(k){
+      var a=d.assets.filter(function(x){return pick[k].test(x.name)})[0]; if(!a) return;
+      var card=document.querySelector('.card[data-os="'+k+'"]');
+      card.querySelector('a.btn').href=a.browser_download_url;
+      card.querySelector('.file').textContent=a.name+' · '+(a.size/1048576).toFixed(a.size<10485760?1:0)+' MB';
+      if(main.dataset.pick===k) main.href=a.browser_download_url;
+    });
+  }).catch(function(){});
+})();
+</script>
+</body>
+</html>
