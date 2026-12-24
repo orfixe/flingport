@@ -78,6 +78,15 @@ public extension BundledWidget {
         return module.hasPrefix(old) ? "MMM-FlingPort" + module.dropFirst(old.count) : module
     }
 
+    static let keysModule = "MMM-FlingPortKeys", sleepModule = "MMM-FlingPortSleep", nowModule = "MMM-FlingPortNow"
+
+    /// The first mini apps, as on the PC. "Now on TV" is the panel's own card, Climate and the Wi-Fi password need setting up first, and
+    /// Fling Agent's card is for a TV that has it: `agent`, `climate`: known to be there.
+    static func startSet(agent: Bool = false, climate: Bool = false) -> [String] {
+        [keysModule, sleepModule] + (climate ? ["MMM-FlingPortClimate"] : [])
+            + (agent ? [AgentWidgetProvider.module] : [])
+    }
+
     /// FlingPort's own mini apps (MMM-FlingPort…): the ones a new FlingPort brings newer versions of.
     static func isOwn(_ module: String) -> Bool { module.hasPrefix("MMM-FlingPort") }
 
@@ -116,9 +125,10 @@ public extension BundledWidget {
     /// Settings → Mini apps, "Included with FlingPort": every bundled module that isn't on the panel
     /// yet (a card added before 0.13.5 counts under its old name), the mini apps first, then the
     /// rest (MagicMirror² modules and those the catalog gives no kind), each in the order given.
-    static func offered(_ bundled: [String], installed: [String], catalog: [String: BundledWidget]) -> [String] {
+    /// Not those the panel has by itself now (`covered`, PanelCards).
+    static func offered(_ bundled: [String], installed: [String], catalog: [String: BundledWidget], covered: Set<String> = []) -> [String] {
         let have = Set(installed + installed.map(catalogName))
-        let left = bundled.filter { !have.contains($0) }
+        let left = bundled.filter { !have.contains($0) && !covered.contains($0) }
         return left.filter { catalog[$0]?.kind == .miniapp } + left.filter { catalog[$0]?.kind != .miniapp }
     }
 

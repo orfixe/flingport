@@ -78,42 +78,43 @@ public struct DeviceMemory {
     ///   answer); nil: `known` is that list.
     /// - `stillThere`: the device at an address says the Cast id it said before this search: the same
     ///   one, whatever it is called now (renamed in Google Home; a Samsung chosen under its Cast name).
+    /// - `was`, `now`: everything known of the TV that was at an address before this search and of the one there
+    ///   now; without them `mac` and `castID` are both.
     public static func merge(found: [DeviceInfo]?, known: [DeviceInfo], selected: DeviceInfo?,
                              alsoSeen: [DeviceInfo] = [], mac: (String) -> String? = { _ in nil },
                              castID: (String) -> String? = { _ in nil },
                              stillThere: (String) -> Bool = { _ in false },
-                             listedBefore: Set<String>? = nil, chooses: Bool = true)
+                             listedBefore: Set<String>? = nil, chooses: Bool = true,
+                             was: ((String) -> TVIdentity)? = nil, now: ((String) -> TVIdentity)? = nil)
         -> (devices: [DeviceInfo], selected: DeviceInfo?) {
         guard let found, !found.isEmpty else {
             var devices = known
             if let selected, !devices.contains(where: { $0.ip == selected.ip }) { devices.append(selected) }
             return (devices, selected ?? (chooses ? devices.first : nil))
         }
-        func card(_ ip: String) -> String? {
-            mac(ip).map { $0.lowercased().replacingOccurrences(of: "-", with: ":") }.flatMap { $0.isEmpty ? nil : $0 }
-        }
-        func cast(_ ip: String) -> String? { CastIDBrowse.normalized(castID(ip)) }
-        /// One TV? By what the TVs themselves say; nil when no id is known at both addresses.
-        func same(_ a: String, _ b: String) -> Bool? {
-            if let x = card(a), let y = card(b) { return x == y }
-            if let x = cast(a), let y = cast(b) { return x == y }
-            return nil
-        }
+        func before(_ ip: String) -> TVIdentity { was?(ip) ?? TVIdentity(macs: [mac(ip)], cast: castID(ip)) }
+        func here(_ ip: String) -> TVIdentity { now?(ip) ?? TVIdentity(macs: [mac(ip)], cast: castID(ip)) }
+        let old = Set(known.map(\.ip))
+        /// One TV? The one that was at `a` before the search and the one at `b` now; nil when no id is known at both.
+        func same(_ a: String, _ b: String) -> Bool? { before(a).same(here(b)) }
         /// Where a TV that isn't at its address is now, when that is unambiguous.
         func moved(_ tv: DeviceInfo) -> DeviceInfo? {
             let byID = found.filter { $0.ip != tv.ip && same(tv.ip, $0.ip) == true }
-            if byID.count == 1 { return byID[0] }
+            if let it = byID.first { return it }           // several: one TV on the cable and on Wi-Fi
             let byName = found.filter {
                 $0.ip != tv.ip && $0.name == tv.name && sameModel($0.model, tv.model)
                     && same(tv.ip, $0.ip) == nil                // known to be another TV: not it
             }
             return byName.count == 1 ? byName[0] : nil
         }
+        let seen = Set(found.map(\.ip))
         var devices: [DeviceInfo] = []
         var placed = Set<String>()
-        let old = Set(known.map(\.ip))
         for tv in known {
-            if let now = found.first(where: { $0.ip == tv.ip }) {
+            // another TV has its address now, and it was seen itself elsewhere: it keeps its place on the list
+            if same(tv.ip, tv.ip) == false, let now = moved(tv), !old.contains(now.ip), placed.insert(now.ip).inserted {
+                devices.append(now)
+            } else if let now = found.first(where: { $0.ip == tv.ip }) {
                 if placed.insert(tv.ip).inserted { devices.append(fresher(now, over: tv)) }
             } else if let now = moved(tv), !old.contains(now.ip) || same(tv.ip, now.ip) == true {
                 // listed at its new address already: the old entry goes
@@ -123,16 +124,32 @@ public struct DeviceMemory {
             }
         }
         for tv in found where placed.insert(tv.ip).inserted { devices.append(tv) }
+        devices = oneEach(devices, keep: selected?.ip) { seen.contains($0) ? here($0) : before($0) }
         guard let sel = selected else { return (devices, chooses ? devices.first : nil) }
         let there = found.first { $0.ip == sel.ip }
-        let sameName = (found + alsoSeen).contains { $0.ip == sel.ip && $0.name == sel.name }
-        if there != nil, sameName || stillThere(sel.ip) { return (devices, devices.first { $0.ip == sel.ip }) }
+        let another = there != nil && same(sel.ip, sel.ip) == false       // its address, another TV
+        let sameName = !another && (found + alsoSeen).contains { $0.ip == sel.ip && $0.name == sel.name }
+        if there != nil, !another, sameName || stillThere(sel.ip) { return (devices, devices.first { $0.ip == sel.ip }) }
         // by name alone, never to an address that was on the list as a TV of its own: two sets of one
         // model, the chosen one off, are two TVs (the same guard as for the list above)
-        if let now = moved(sel), !(listedBefore ?? old).contains(now.ip) || same(sel.ip, now.ip) == true { return (devices, now) }
+        if let now = moved(sel), !(listedBefore ?? old).contains(now.ip) || same(sel.ip, now.ip) == true {
+            return (devices, devices.first { $0.ip == now.ip } ?? devices.first { here($0.ip).same(here(now.ip)) == true } ?? now)
+        }
         if there != nil { return (devices, nil) }
         if !devices.contains(where: { $0.ip == sel.ip }) { devices.append(sel) }
         return (devices, sel)
+    }
+
+    /// One entry per TV: of those with one id the chosen one stays, else the first. A tailnet address is an entry of its own.
+    private static func oneEach(_ list: [DeviceInfo], keep: String?, id: (String) -> TVIdentity) -> [DeviceInfo] {
+        var out: [DeviceInfo] = []
+        for tv in list {
+            let mine = id(tv.ip)
+            if mine.isKnown, !tv.isTailnet, let i = out.firstIndex(where: { !$0.isTailnet && id($0.ip).same(mine) == true }) {
+                if tv.ip == keep { out[i] = tv }
+            } else { out.append(tv) }
+        }
+        return out
     }
 
     /// One model: catt's scan wrote the maker before it ("Google Inc. Chromecast"), mDNS doesn't.

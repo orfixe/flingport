@@ -17,7 +17,7 @@ final class Locked<T>: @unchecked Sendable {
 
 /// Starts the listener and suspends until it has its port. It must not block: an async test runs on one
 /// of the few threads all tests share (as many as cores), and a few blocked ones stop the whole run.
-private func waitForPort(_ listener: NWListener, on queue: DispatchQueue) async throws -> UInt16 {
+func waitForPort(_ listener: NWListener, on queue: DispatchQueue) async throws -> UInt16 {
     try await withCheckedThrowingContinuation { (c: CheckedContinuation<UInt16, Error>) in
         let waiting = Locked<CheckedContinuation<UInt16, Error>?>(c)
         let finish: @Sendable (Result<UInt16, Error>) -> Void = { result in
@@ -42,7 +42,7 @@ private func waitForPort(_ listener: NWListener, on queue: DispatchQueue) async 
     }
 }
 
-private func localParams(_ base: NWParameters, port: NWEndpoint.Port = TestPort.next()) -> NWParameters {
+func localParams(_ base: NWParameters, port: NWEndpoint.Port = TestPort.next()) -> NWParameters {
     base.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: port)
     base.allowLocalEndpointReuse = true
     return base

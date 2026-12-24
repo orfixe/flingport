@@ -51,7 +51,7 @@ enum Live {
     static func toggle(_ mode: LiveMode, _ state: AppState) {
         state.lastError = nil
         let s = bind(state)
-        if mode == .screen, s.running != .screen, state.selectedDevice != nil, LiveHelp.isDue(s.options) {
+        if mode == .screen, s.running != .screen, s.opening != .screen, state.selectedDevice != nil, LiveHelp.isDue(s.options) {
             LiveHelp.show { toggle(mode, state) }
             return
         }
@@ -133,6 +133,33 @@ enum Live {
 
 // MARK: - panel
 
+/// The panel's LIVE button: off, connecting (pressed again: called off), on. As wide in each.
+struct LivePill: View {
+    @ObservedObject var state: AppState
+    var mini = false
+    @ObservedObject private var screen: TVScreen = Live.screen
+
+    var body: some View {
+        let on = screen.running == .screen, opening = screen.opening == .screen
+        let name = tr(on ? "Close the screen" : "Screen in its own window")
+        Button { Live.toggle(.screen, state) } label: {
+            Text("LIVE").font(.system(size: mini ? 9.5 : 10.5, weight: .bold)).tracking(0.5)
+                .opacity(opening ? 0 : 1)
+                .overlay { if opening { BusyMark().scaleEffect(mini ? 0.7 : 0.85) } }
+                .padding(.horizontal, mini ? 6 : 8)
+                .padding(.vertical, mini ? 2 : 0).frame(height: mini ? nil : 21)      // as high as "Apps" beside it
+                .background(Capsule().fill(on && !opening ? Color.red : Color.secondary.opacity(0.18)))
+                .overlay { if opening { Capsule(style: .circular).strokeBorder(Color.accentColor, lineWidth: 1.5) } }
+                .foregroundStyle(on ? Color.white : Color.primary)
+        }
+        .roomy(3, HitTarget.room(mini ? 16 : 21))
+        .help(opening ? tr("Connecting…") + " · " + tr("Cancel") : name)
+        .accessibilityLabel(name)
+        .accessibilityValue(opening ? tr("Connecting…") : "")
+        .accessibilityHint(opening ? tr("Cancel") : "")
+    }
+}
+
 /// Two rows and an options menu above the panel's housekeeping.
 struct LiveRows: View {
     @ObservedObject var state: AppState
@@ -142,11 +169,12 @@ struct LiveRows: View {
         VStack(alignment: .leading, spacing: 0) {
             MenuRow(title: screen.running == .screen ? "Close the screen" : "Screen in its own window",
                     icon: "rectangle.inset.filled.on.rectangle",
-                    shortcut: screen.busy ? "…" : nil) {
+                    shortcut: screen.opening == .screen ? tr("Connecting…") : nil) {
                 Live.toggle(.screen, state)
             }
             MenuRow(title: screen.running == .mouseOnly ? "Close the mouse" : "Mouse only, no picture",
-                    icon: "cursorarrow.motionlines") {
+                    icon: "cursorarrow.motionlines",
+                    shortcut: screen.opening == .mouseOnly ? tr("Connecting…") : nil) {
                 Live.toggle(.mouseOnly, state)
             }
             HStack(spacing: 6) {
@@ -197,10 +225,10 @@ enum LiveMenu {
         let parent = NSMenuItem(title: tr("Screen (LIVE)"), action: nil, keyEquivalent: "")
         let sub = NSMenu()
         sub.autoenablesItems = false
-        sub.addItem(action("Screen in its own window", on: screen.running == .screen) {
+        sub.addItem(action("Screen in its own window", on: screen.running == .screen, opening: screen.opening == .screen) {
             Live.toggle(.screen, state)
         })
-        sub.addItem(action("Mouse only, no picture", on: screen.running == .mouseOnly) {
+        sub.addItem(action("Mouse only, no picture", on: screen.running == .mouseOnly, opening: screen.opening == .mouseOnly) {
             Live.toggle(.mouseOnly, state)
         })
         sub.addItem(.separator())
@@ -224,12 +252,12 @@ enum LiveMenu {
         return parent
     }
 
-    private static func action(_ title: String, on: Bool, handler: @escaping () -> Void) -> NSMenuItem {
-        let item = NSMenuItem(title: tr(title), action: #selector(Trampoline.fire), keyEquivalent: "")
+    private static func action(_ title: String, on: Bool, opening: Bool = false, handler: @escaping () -> Void) -> NSMenuItem {
+        let item = NSMenuItem(title: tr(title) + (opening ? " · " + tr("Connecting…") : ""), action: #selector(Trampoline.fire), keyEquivalent: "")
         let t = Trampoline(handler)
         item.target = t
         item.representedObject = t
-        item.state = on ? .on : .off
+        item.state = opening ? .mixed : on ? .on : .off
         return item
     }
 }

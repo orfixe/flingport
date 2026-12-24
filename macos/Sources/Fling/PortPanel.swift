@@ -69,20 +69,8 @@ struct PortPanelRows: View {
     }
 
     private func button(_ icon: String, _ help: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) { Image(systemName: icon).font(.system(size: 10.5)) }
-            .buttonStyle(.borderless).named(help)
-    }
-
-    private var extensionHint: some View {
-        HStack(alignment: .top, spacing: 6) {
-            Text(tr("Firefox, Edge, Brave…: add the FlingPort browser extension to cast their tabs, from where the video is."))
-                .font(.system(size: 10)).foregroundStyle(.tertiary)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 2)
-            Button(tr("How")) { PortServices.shared.openSettings() }.buttonStyle(LookLinkStyle()).font(.system(size: 10))
-            Button(tr("Hide")) { settings.extensionHint = false }.buttonStyle(LookLinkStyle()).font(.system(size: 10))
-        }
-        .padding(.horizontal, 14).padding(.vertical, 4)
+        Button(action: action) { Image(systemName: icon).font(.system(size: 10.5)).foregroundStyle(Color.accentColor).frame(width: 26, height: 18) }
+            .roomy(3, HitTarget.room(18)).named(help)
     }
 }
 
@@ -92,9 +80,10 @@ enum PortMenu {
     static func items(_ make: (String, String, NSEvent.ModifierFlags, Bool, @escaping () -> Void) -> NSMenuItem)
         -> [NSMenuItem] {
         let port = PortServices.shared, q = port.queue
+        let files = port.state?.takesFiles ?? true          // a Samsung, an LG, a Roku… can't show them: the panel has no such item then
         var out = [
-            make("Send files…", "", [], true) { port.pickFiles() },
-            make("Photo slideshow…", "", [], true) { port.pickFiles(slideshow: true) },
+            make("Send files…", "", [], files) { port.pickFiles() },
+            make("Photo slideshow…", "", [], files) { port.pickFiles(slideshow: true) },
         ]
         if q.count > 1 {
             out.append(make("Next in queue", "", [], true) { q.next() })

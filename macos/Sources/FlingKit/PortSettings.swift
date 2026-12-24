@@ -17,7 +17,7 @@ public final class PortSettings: ObservableObject {
         defaults.register(defaults: [
             Key.notifyTrack: true, Key.notifyTVLink: true, Key.keepTVNet: true, Key.showTabs: true, Key.bridge: true, Key.hotkey: true,
             Key.resume: true, Key.slideSeconds: 7, Key.repeatMode: RepeatMode.off.rawValue,
-            Key.shuffle: false, Key.extensionSeen: false, Key.extensionHint: true,
+            Key.shuffle: false, Key.extensionSeen: false,
         ])
     }
 
@@ -25,7 +25,7 @@ public final class PortSettings: ObservableObject {
         static let notifyTrack = "notify_track", notifyTVLink = "notify_tv", keepTVNet = "tv_keep_net", showTabs = "show_tabs", bridge = "bridge"
         static let hotkey = "global_hotkey", resume = "resume", slideSeconds = "slideshow_sec"
         static let repeatMode = "repeat", shuffle = "shuffle", extensionSeen = "ext_seen"
-        static let extensionHint = "ext_hint", mediaDir = "media_dir", positions = "resume_positions"
+        static let mediaDir = "media_dir", positions = "resume_positions"
     }
 
     public enum RepeatMode: String, CaseIterable, Sendable { case off, all, one }
@@ -57,8 +57,6 @@ public final class PortSettings: ObservableObject {
     }
     /// An extension has talked to the app at least once.
     public var extensionSeen: Bool { get { flag(Key.extensionSeen) } set { set(newValue, Key.extensionSeen) } }
-    /// The "install the browser extension" hint in the panel (Hide turns it off).
-    public var extensionHint: Bool { get { flag(Key.extensionHint) } set { set(newValue, Key.extensionHint) } }
     public var mediaDir: String? { get { defaults.string(forKey: Key.mediaDir) } set { set(newValue, Key.mediaDir) } }
 
     // MARK: - resume positions (things of 10+ minutes)

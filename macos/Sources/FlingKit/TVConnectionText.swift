@@ -83,4 +83,9 @@ public enum TVConnectionText {
     public static func isProgressNote(_ text: String) -> Bool {
         text.trimmingCharacters(in: .whitespaces).hasSuffix("…")
     }
+
+    /// Port: what an action started with the panel closed (the menu of the icon) has to say in a notification.
+    public static func aloud(_ error: String?, panelShown: Bool) -> String? {
+        error.flatMap { panelShown || isProgressNote($0) ? nil : $0 }
+    }
 }

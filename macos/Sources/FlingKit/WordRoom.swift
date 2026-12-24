@@ -20,10 +20,25 @@ public enum WordRoom {
         row(words, size: 9, least: 20, gap: 8, room: panel / 2 - (beside.map { width($0, size: 10.5) + 7 } ?? 0))
     }
 
-    /// The least width of small tabs with these words: AppKit's own edges are about 38 for four.
-    public static func tabs(_ words: [String]) -> CGFloat {
-        words.reduce(CGFloat(10 * words.count)) { $0 + width($1, size: 11, weight: .medium) }
+    /// The parts of a switch in `room`, each at least as wide as asked: of one width when all fit so, else a
+    /// long word takes more and the rest is shared; without room all get narrower alike.
+    public static func parts(_ asked: [CGFloat], room: CGFloat) -> [CGFloat] {
+        let n = CGFloat(asked.count), sum = asked.reduce(0, +)
+        guard n > 0, sum > 0 else { return asked }
+        if (asked.max() ?? 0) <= room / n { return asked.map { _ in room / n } }
+        return sum <= room ? asked.map { $0 + (room - sum) / n } : asked.map { $0 * room / sum }
     }
+
+    /// The remote's switch of pages in a panel this wide: how much its words are made smaller at the most
+    /// (1: not at all); `tabEdge` at each side of a word, 14 at each side of the switch.
+    public static func tabs(_ words: [String], panel: CGFloat) -> CGFloat {
+        let w = words.map { width($0, size: 11.5, weight: .semibold) }
+        return zip(parts(w.map { $0 + 2 * tabEdge }, room: panel - 28), w).map { min(1, ($0 - 2 * tabEdge) / max(1, $1)) }.min() ?? 1
+    }
+    public static let tabEdge: CGFloat = 6
+
+    /// Smaller than this a word would not be readable, and it is cut.
+    public static let leastTab: CGFloat = 0.8
 
     /// "Connection…" as a name under an icon: "Connection".
     public static func name(_ word: String) -> String {

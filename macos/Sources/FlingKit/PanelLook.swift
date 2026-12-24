@@ -238,6 +238,13 @@ public enum NowPlayingCard {
         return imageWidth / imageHeight >= 1.25 ? .fill : .fit
     }
 
+    /// How often the bar and its times are drawn anew: when the bar has moved half a point, at least once a second for the
+    /// times. 30 pictures a second, the same one but for a clip of seconds, were the open panel's main load while casting.
+    public static func step(duration: TimeInterval?, moving: Bool) -> TimeInterval {
+        guard moving, let d = duration, d.isFinite, d > 0 else { return 1 }
+        return min(1, max(1.0 / 30, d / 700))
+    }
+
     /// Where the bar is now (0…1): the last reported position, moved on by the time since the
     /// report while it plays, never past the end nor more than `maxAhead` seconds ahead (a
     /// stalled stream must not run away from what the TV said).

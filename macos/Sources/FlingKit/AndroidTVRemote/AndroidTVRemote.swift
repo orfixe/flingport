@@ -405,9 +405,12 @@ public actor AndroidTVRemote {
         try await remote.endVoice()
     }
 
+    /// The app `host` named last in this session.
+    func appOnScreen(_ host: String) async -> String? { await remote.appOnScreen(host) }
+
     /// Connection, power, and foreground-app events from the remote session.
-    public func events() async -> AsyncStream<ATVRemoteClient.Event> {
-        await remote.events()
+    public nonisolated func events() -> AsyncStream<ATVRemoteClient.Event> {
+        remote.events()
     }
 
     // MARK: - plumbing

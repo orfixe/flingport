@@ -3,6 +3,7 @@
 // Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 import AppKit
 import Combine
+import SwiftUI
 import FlingKit
 
 /// Port: the panel's own window under the menu-bar icon, instead of an NSPopover. A popover keeps
@@ -24,6 +25,8 @@ final class FlingPanel: NSObject, NSWindowDelegate {
     /// Shown and on screen: a panel macOS hid by itself doesn't count, so the next click opens it.
     var isShown: Bool { shown && window.isVisible }
     private var shown = false
+    /// The one that opened last.
+    private(set) static weak var current: FlingPanel?
     private var appSwitch: Any?
     private let window: PanelWindow
     private weak var anchor: NSView?
@@ -75,6 +78,7 @@ final class FlingPanel: NSObject, NSWindowDelegate {
         side.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .transient]
         side.hidesOnDeactivate = false
         side.contentView = Self.glass()
+        side.delegate = self                    // Settings taking the keys from it closes the panel too
         let want = SideWindowWant.shared
         sideWatch = want.$wanted.removeDuplicates().map { _ in () }
             .merge(with: want.$contentHeight.removeDuplicates().map { _ in () }).sink { [weak self] _ in
@@ -116,6 +120,7 @@ final class FlingPanel: NSObject, NSWindowDelegate {
         if let m = outsideClicks { NSEvent.removeMonitor(m); outsideClicks = nil }
         if let o = appSwitch { NotificationCenter.default.removeObserver(o); appSwitch = nil }
         anchor = view
+        Self.current = self
         place()
         window.alphaValue = animates ? 0 : 1
         side.alphaValue = window.alphaValue
@@ -216,6 +221,16 @@ final class FlingPanel: NSObject, NSWindowDelegate {
     /// Port: the Touch Bar's items while the panel has the keys (PanelTouchBar.swift).
     func setTouchBar(_ bar: NSTouchBar) { window.touchBar = bar }
 
+    /// ⌘`: the keys go to the second window, and back.
+    func switchWindows() -> Bool {
+        guard isShown, side.isVisible else { return false }
+        if side.isKeyWindow { side.toPanel(); return true }
+        side.walking = true
+        side.makeKey()
+        side.selectNextKeyView(nil)
+        return true
+    }
+
     /// The second window beside the panel while both are wanted, else away.
     private func placeSide() {
         let want = shown && SideWindowWant.shared.wanted && sideContent != nil
@@ -232,14 +247,23 @@ final class FlingPanel: NSObject, NSWindowDelegate {
             if !side.isVisible { side.alphaValue = window.alphaValue }   // shown later: as the panel is
             window.addChildWindow(side, ordered: .above)       // moves and hides with the panel
         }
-        side.orderFront(nil)
+        // each time it would come over the TV list
+        if !side.isVisible { side.orderFront(nil) }
+    }
+
+    /// A question of the panel's own (adding a mini app) over it; the panel stays open.
+    func ask<V: View>(_ view: (@escaping () -> Void) -> V) {
+        guard isShown else { return }
+        PanelDialog.open?.dismiss()
+        let d = PanelDialog()
+        d.show(AnyView(view { [weak d] in d?.dismiss() }.look()), over: window)
     }
 
     /// Another FlingPort window took the keys (Settings, a dialog): the panel goes, as a popover.
     func windowDidResignKey(_ notification: Notification) {
         guard isShown, holds == 0 else { return }
         DispatchQueue.main.async { [weak self] in
-            guard let self, self.isShown, self.holds == 0, !self.window.isKeyWindow,
+            guard let self, self.isShown, self.holds == 0, !self.window.isKeyWindow, !self.side.isKeyWindow,
                   !(NSApp.keyWindow is PanelChildWindow),
                   // the TV list is open: it decides itself (TVPickerWindow.windowDidResignKey)
                   !(self.window.childWindows ?? []).contains(where: { $0 is PanelChildWindow && $0.isVisible }) else { return }
@@ -255,21 +279,101 @@ final class FlingPanel: NSObject, NSWindowDelegate {
 /// Marker: windows that may take the keys without closing the panel (TVPickerWindow).
 protocol PanelChildWindow {}
 
+/// Port: a dialog over the panel (FlingPanel.ask). It goes with the panel, and gives the keys back.
+private final class PanelDialog: NSPanel, PanelChildWindow {
+    static var open: PanelDialog?
+    private var closed: NSObjectProtocol?
+
+    init() {
+        super.init(contentRect: NSRect(x: 0, y: 0, width: 420, height: 200), styleMask: [.borderless, .fullSizeContentView],
+                   backing: .buffered, defer: true)
+        isReleasedWhenClosed = false
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = true
+        hidesOnDeactivate = false
+        collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .transient]
+    }
+
+    override var canBecomeKey: Bool { true }
+
+    func show(_ view: AnyView, over panel: NSWindow) {
+        let glass = FlingPanel.glass(), host = NSHostingView(rootView: view)
+        level = panel.level
+        let size = host.fittingSize, area = (panel.screen ?? NSScreen.main)?.visibleFrame ?? panel.frame
+        contentView = glass
+        host.frame = NSRect(origin: .zero, size: size)
+        host.autoresizingMask = [.width, .height]
+        glass.addSubview(host)
+        let x = min(max(panel.frame.midX - size.width / 2, area.minX + 8), area.maxX - size.width - 8)
+        setFrame(NSRect(x: x, y: max(area.minY + 8, panel.frame.maxY - 60 - size.height), width: size.width, height: size.height), display: false)
+        Self.open = self
+        panel.addChildWindow(self, ordered: .above)
+        makeKeyAndOrderFront(nil)
+        closed = NotificationCenter.default.addObserver(forName: NSPopover.didCloseNotification, object: nil, queue: .main) { [weak self] n in
+            MainActor.assumeIsolated { if n.object is FlingPanel { self?.dismiss() } }
+        }
+    }
+
+    func dismiss() {
+        guard Self.open === self else { return }
+        Self.open = nil
+        if let closed { NotificationCenter.default.removeObserver(closed) }
+        let panel = parent
+        panel?.removeChildWindow(self)
+        orderOut(nil)
+        if panel?.isVisible == true { panel?.makeKey() }
+    }
+
+    override func cancelOperation(_ sender: Any?) { dismiss() }
+}
+
 /// Port: whether the panel wants its second window now (PanelView sets it: the button in its corner,
 /// and something to show there).
 @MainActor
 final class SideWindowWant: ObservableObject {
     static let shared = SideWindowWant()
     @Published var wanted = false
-    /// The second window's content as high as it would be (WidgetCards).
+    /// The second window's content as high as it would be (AppsColumn).
     @Published var contentHeight: CGFloat = 0
 }
 
-/// The second window: clicks only, the keys stay with the panel. It gets mouse-moved events
-/// though it is never key (hover in its cards; checked only offscreen so far).
+/// A menu over the panel takes no keys away, but must not see them moved under it.
+@MainActor
+enum PanelTracking {
+    static var menuIsOpen: Bool { RunLoop.main.currentMode == .eventTracking }
+}
+
+/// The second window. The keys stay with the panel, except while a text field of this window is typed in (a search, a
+/// number of minutes: those letters went to the TV as keys of the remote) or the person walks here with ⌘`; then they go back.
+/// It gets mouse-moved events without the keys (hover in its cards; checked only offscreen so far).
 private final class SideWindow: NSPanel {
-    override var canBecomeKey: Bool { false }
+    override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
+    /// Walked into from the keyboard: it keeps the keys until Esc or ⌘`.
+    var walking = false
+    override func becomeKey() {
+        super.becomeKey()
+        DispatchQueue.main.async { [weak self] in self?.giveBack() }        // a click on a mere button
+    }
+    override func makeFirstResponder(_ r: NSResponder?) -> Bool {
+        let done = super.makeFirstResponder(r)
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            // a field that takes the caret by itself ("Find an app") takes the keys too, else they would go to the TV
+            if self.firstResponder is NSText, !self.isKeyWindow, self.isVisible, self.parent?.isKeyWindow == true { self.makeKey() } else { self.giveBack() }
+        }
+        return done
+    }
+    private func giveBack() {
+        guard isKeyWindow, !walking, !(firstResponder is NSText), !PanelTracking.menuIsOpen else { return }
+        toPanel()
+    }
+    func toPanel() {
+        walking = false
+        parent?.makeKey()
+    }
+    override func cancelOperation(_ sender: Any?) { toPanel() }
     override init(contentRect: NSRect, styleMask style: NSWindow.StyleMask,
                   backing: NSWindow.BackingStoreType, defer flag: Bool) {
         super.init(contentRect: contentRect, styleMask: style, backing: backing, defer: flag)

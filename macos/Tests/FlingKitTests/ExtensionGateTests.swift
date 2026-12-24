@@ -461,13 +461,13 @@ private let other = "chrome-extension://ponmlkjihgfedcbaponmlkjihgfedcba"
     @Test func aBrowserWithoutAnyHeadersIsKnownByItsProcess() async throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("fling-browser-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: dir) }
-        /// nc inside "<name>.app", its own bundle in there too, as a browser's network process.
+        /// As nc, inside "<name>.app", its own bundle in there too, as a browser's network process.
         func put(_ name: String, schemes: [String]) throws -> URL {
             let app = dir.appendingPathComponent("\(name).app")
             let inner = app.appendingPathComponent("Contents/Frameworks/Net.app")
             let exe = inner.appendingPathComponent("Contents/MacOS/Net")
             try FileManager.default.createDirectory(at: exe.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try FileManager.default.copyItem(atPath: "/usr/bin/nc", toPath: exe.path)
+            try OwnProgram.build(at: exe.path)
             for (bundle, more) in [(app, ["CFBundleURLTypes": [["CFBundleURLSchemes": schemes]]] as [String: Any]),
                                    (inner, ["CFBundleExecutable": "Net", "CFBundlePackageType": "APPL"])] {
                 let info = more.merging(["CFBundleIdentifier": "app.fling.test"]) { a, _ in a }

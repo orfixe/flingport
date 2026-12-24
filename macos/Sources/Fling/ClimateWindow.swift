@@ -341,8 +341,8 @@ struct ClimateView: View {
                 } else {
                     SecureField(tr("Long-lived access token"), text: $model.token)
                 }
-                Button { seen.toggle() } label: { Image(systemName: seen ? "eye.slash" : "eye") }
-                    .buttonStyle(.borderless)
+                Button { seen.toggle() } label: { Image(systemName: seen ? "eye.slash" : "eye").foregroundStyle(Color.accentColor).frame(width: 18, height: 14) }
+                    .roomy(HitTarget.room(18, most: 4), HitTarget.room(14))
                     .disabled(model.token.isEmpty)            // the saved one can't be looked at
                     .help(tr(seen ? "Hide" : "Show"))
                     .accessibilityLabel(tr(seen ? "Hide" : "Show") + ": " + tr("Long-lived access token"))
@@ -422,7 +422,7 @@ struct ClimateView: View {
             HStack {
                 if model.canForget { Button(tr("Forget")) { model.forget() } }
                 Spacer()
-                if model.busy { ProgressView().controlSize(.small) }
+                if model.busy { BusyMark() }
                 Button(tr("Test")) { model.test() }.disabled(model.busy)
                 Button(tr("Save")) { model.save() }.keyboardShortcut(.defaultAction).disabled(!model.tested)
             }

@@ -50,6 +50,17 @@ public struct PanelWidgetPlaces: Codable, Equatable, Sendable {
     /// Back to the second window.
     public mutating func remove(_ id: String) { entries.removeAll { $0.id == id } }
 
+    /// The place of a card of several mini apps goes with the one the card goes by (CardGroup.cards).
+    public mutating func lead(_ all: [InstalledWidget]) {
+        var seen: Set<CardGroup> = []
+        for w in all where w.enabled {
+            guard let g = CardGroup.of(w.module), seen.insert(g).inserted else { continue }
+            let others = Set(CardGroup.members(w, in: all).map(\.id)).subtracting([w.id])
+            if !contains(w.id), let i = entries.firstIndex(where: { others.contains($0.id) }) { entries[i].id = w.id }
+            entries.removeAll { others.contains($0.id) }
+        }
+    }
+
     /// Widgets removed or turned off leave the panel too.
     public mutating func keepOnly(_ ids: Set<String>) { entries.removeAll { !ids.contains($0.id) } }
 

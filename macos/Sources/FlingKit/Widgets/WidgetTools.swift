@@ -12,19 +12,23 @@ public enum TVTool: String, CaseIterable, Sendable {
 public struct TVToolOffer: Equatable, Sendable {
     public var actions: [TVTool] = []
     public var online = false
-    public init(actions: [TVTool] = [], online: Bool = false) { self.actions = actions; self.online = online }
+    /// The TV it is for; the page isn't told.
+    public var tv: String?
+    public init(actions: [TVTool] = [], online: Bool = false, tv: String? = nil) { self.actions = actions; self.online = online; self.tv = tv }
 
     /// What there is for the chosen TV, as on the PC (fling_widgettv.tools). `adb`: the TV ADB is connected to.
     @MainActor
     public init(state: AppState, adb: String?) {
         guard let ip = state.selectedDevice?.ip else { return }
         let linked = adb == ip, own = state.isSamsungSelected || state.isNetTVSelected, paired = own || state.tvPaired
+        let can = state.tvProfile(adb: adb)
+        tv = ip
         for a in TVTool.allCases {
             switch a {
             case .screenshot, .optimize, .reboot: if linked { actions.append(a) }
-            case .input: if paired, state.hasKey(TVKey.input) { actions.append(a) }
-            case .settings: if linked || (paired && state.hasKey(TVKey.settings)) { actions.append(a) }
-            case .connect: if !linked, !own, state.hasRemotePort[ip] != false { actions.append(a) }     // not a Chromecast
+            case .input: if paired, can[.inputs] != .no { actions.append(a) }
+            case .settings: if linked || (paired && can[.settings] != .no) { actions.append(a) }
+            case .connect: if !linked, !own, can[.adb] != .no { actions.append(a) }     // not a Chromecast
             }
         }
         online = linked || (state.tvOnline[ip] ?? (state.tvIsOn == true))
@@ -62,7 +66,7 @@ public final class ToolsWidgetProvider: WidgetProvider {
         let was = offer
         offer = now
         if was.actions.isEmpty != now.actions.isEmpty { onEmpty?(now.actions.isEmpty) }
-        widgetEvent?(data)
+        if was.tv != now.tv || was.actions != now.actions || was.online != now.online { widgetEvent?(data) }
     }
 
     private var data: [String: Any] { ["actions": offer.actions.map(\.rawValue), "online": offer.online] }
@@ -78,9 +82,12 @@ public final class ToolsWidgetProvider: WidgetProvider {
             }
             guard offer.actions.contains(tool), offer.online || tool == .connect else { throw WidgetError(Self.notOffered) }
             guard !running else { throw WidgetError(WidgetBridge.Refusal.busy) }
+            let asked = offer.tv
             running = true
             defer { running = false }
-            guard await act(tool) else { throw WidgetError(WidgetBridge.Refusal.failed) }
+            let went = await act(tool)
+            guard read().tv == asked else { throw WidgetError(Self.notOffered) }        // another TV's card by now
+            guard went else { throw WidgetError(WidgetBridge.Refusal.failed) }
             return true
         default:
             throw WidgetError(WidgetBridge.Refusal.method)

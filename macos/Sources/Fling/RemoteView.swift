@@ -25,6 +25,8 @@ struct RemoteView: View {
     @AppStorage("typeLive") private var liveTyping = true
     @State private var typist: LiveTypist?           // port: what the TV field holds, changes in order (LiveTyping.swift)
     @State private var liveTask: Task<Void, Never>?
+    @State private var entering = false              // Enter in an app with its own keyboard is on its way
+    @State private var enterNote: String?
     @FocusState private var typeFocused: Bool
     /// Port: TV fields closed here with Esc: they don't open the type field by themselves again.
     @State private var dismissedFields: Set<Int> = []      // TVTextFieldState.opening
@@ -62,8 +64,18 @@ struct RemoteView: View {
         // Port: the TV's own text field drives this one (opens, follows, closes)
         .onChange(of: state.tvTextField) { old, new in tvFieldChanged(from: old, to: new) }
         .onChange(of: state.panelIsOpen) { _, open in
+            guard keyboardHere else { return }          // the pinned remote is a window of its own: its field stays
             if open, let field = state.tvTextField { openForTV(field) }
-            if !open { showKeyHelp = false }
+            if !open {
+                showKeyHelp = false
+                // Opened again, the TV's focus may be anywhere: what went there is not deleted or completed any more.
+                // A line of which nothing went is the person's: it stays.
+                liveTask?.cancel(); liveTask = nil
+                if showTypeField, !entering, !(typist?.isClean ?? true) {
+                    showTypeField = false
+                    resetTyping()
+                }
+            }
         }
         // Text typed for one TV must not be deleted from, or entered on, another.
         .onChange(of: state.tvPaired) { _, paired in
@@ -86,7 +98,7 @@ struct RemoteView: View {
     /// Port: under the remote's page, a switch beside the keys it switches: does the Mac's keyboard move
     /// the TV while the panel is open? Under it, with which keys; off, that choice is dimmed.
     private var keyboardRow: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 6) {
             KeyboardRow()
             keyChoice
             if showKeyHelp {
@@ -95,7 +107,7 @@ struct RemoteView: View {
                     .transition(.opacity)
             }
         }
-        .padding(.horizontal, 14).padding(.top, 2).padding(.bottom, 8)
+        .padding(.horizontal, 14).padding(.top, 2).padding(.bottom, 4)
     }
 
     /// The keys, "?", as one control: one rounded bar, its parts the same height with a hairline between them.
@@ -111,7 +123,7 @@ struct RemoteView: View {
                     .foregroundStyle(showKeyHelp ? Color.accentColor : .secondary)
                     .frame(width: 34 * k, height: 30 * k).contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .roomy(0, HitTarget.room(30 * k))
             .help(tr("How the keyboard controls the TV")).accessibilityLabel(tr("How the keyboard controls the TV"))
         }
         .frame(height: 30 * k)
@@ -150,7 +162,7 @@ struct RemoteView: View {
                 .background(on ? Color.accentColor.opacity(0.18) : Color.clear, in: Capsule())
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .roomy(0, HitTarget.room(24 * k))
         .accessibilityLabel(tr(scheme == .wasd ? "WASD" : "Arrow keys"))
         .accessibilityAddTraits(on ? .isSelected : [])
     }
@@ -181,7 +193,7 @@ struct RemoteView: View {
             .overlay(Capsule().stroke(Color.primary.opacity(0.1), lineWidth: 0.5))
             .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .roomy(4, HitTarget.room(16))
         .help(tr(!capture.enabled ? "Keyboard capture is off — click to control the TV from the Mac keyboard"
               : state.tvPaired ? "Keyboard captured — keys go to the TV. Esc releases it. Click to turn capture off"
                                : "Keyboard captured — ← → seek, Space pauses. Esc releases it. Click to turn capture off"))
@@ -287,19 +299,7 @@ struct RemoteView: View {
             .padding(.top, 2)
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, 6).padding(.bottom, 8)
-    }
-
-    private var volumeKeys: some View {
-        HStack(spacing: 5) {
-            KeyPill(symbol: "speaker.minus", label: "Vol −",
-                    state: state, code: ATVKeyCode.volumeDown)
-            KeyPill(symbol: "speaker.slash", label: "Mute",
-                    state: state, code: ATVKeyCode.volumeMute)
-            KeyPill(symbol: "speaker.plus", label: "Vol +",
-                    state: state, code: ATVKeyCode.volumeUp)
-        }
-        .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 4)
+        .padding(.top, 4).padding(.bottom, 4)
     }
 
     /// The wide key reveals the type field in its place; mic stays beside it.
@@ -336,7 +336,7 @@ struct RemoteView: View {
                     .frame(maxWidth: showTypeField ? 32 * k : .infinity, minHeight: 28 * k, maxHeight: 28 * k)
                     .modifier(PillFace(hovering: typeHover, active: showTypeField, radius: 8))
                 }
-                .buttonStyle(KeyPressStyle())
+                .roomy(0, HitTarget.room(28 * k), plain: false)
                 .onHover { typeHover = $0 }
                 .help(tr(showTypeField ? "Hide keyboard" : "Keyboard — type text (right-click for options)"))
                 .accessibilityLabel(tr(showTypeField ? "Hide keyboard" : "Type on the TV"))
@@ -363,11 +363,16 @@ struct RemoteView: View {
                             resetTyping()
                         }
                         // port: ↑ / ↓ move on the TV (its suggestions), the text stays here
-                        .onKeyPress(.upArrow) { arrow(ATVKeyCode.dpadUp) }
-                        .onKeyPress(.downArrow) { arrow(ATVKeyCode.dpadDown) }
+                        // (while a word is being composed they choose among its spellings)
+                        .onKeyPress(.upArrow) { Self.composing ? .ignored : arrow(ATVKeyCode.dpadUp) }
+                        .onKeyPress(.downArrow) { Self.composing ? .ignored : arrow(ATVKeyCode.dpadDown) }
                         .help(tr("Lands in whatever text field is focused on the TV"))
                         .transition(.opacity.combined(with: .move(edge: .leading)))
-                        .onChange(of: typed) { _, text in if liveTyping { scheduleLive(text) } }
+                        .onChange(of: typed) { _, text in
+                            if !text.isEmpty { enterNote = nil }
+                            if liveTyping { scheduleLive(text) }
+                        }
+                        .onChange(of: liveTyping) { _, live in liveSwitched(live) }
 
                     smallIcon(liveTyping ? "bolt.fill" : "bolt.slash",
                               tint: liveTyping ? Color.accentColor : Color.primary,
@@ -390,9 +395,19 @@ struct RemoteView: View {
                         .frame(width: 32 * k, height: 28 * k)
                         .modifier(PillFace(hovering: micHover, radius: 8))
                 }
-                .buttonStyle(KeyPressStyle())
+                .roomy(0, HitTarget.room(28 * k), plain: false)
                 .onHover { micHover = $0 }
                 .named(tr(state.tvVoiceActive ? "Stop voice search" : "Voice search"))
+                }
+            }
+            if showTypeField, typeFocused, let name = state.selectedDevice?.name {
+                Text(verbatim: tr("Typing on:") + " " + name + " · " + tr("Esc to leave")).font(.system(size: 10)).foregroundStyle(.secondary)
+                    .lineLimit(1).truncationMode(.middle)
+            }
+            if showTypeField, let line = enterNote ?? state.ownKeyboardHint {
+                HStack(spacing: 5) {
+                    if entering { BusyMark().scaleEffect(0.75) }
+                    Text(tr(line)).font(.system(size: 10)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
             if state.tvVoiceActive {
@@ -400,7 +415,7 @@ struct RemoteView: View {
                     .font(.system(size: 10)).foregroundStyle(.red)
             }
         }
-        .padding(.horizontal, 14).padding(.top, 4).padding(.bottom, 9)
+        .padding(.horizontal, 14).padding(.top, 4).padding(.bottom, 7)
     }
 
     /// Port: a password shows as the TV shows it (the person's choice: what the TV says may be shown).
@@ -466,10 +481,10 @@ struct RemoteView: View {
                            action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 11)).foregroundStyle(tint)
+                .frame(width: 26, height: 22)          // inside the button: outside it only the picture itself took clicks
+                .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 5))
         }
-        .buttonStyle(.plain)
-        .frame(width: 22, height: 22)
-        .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 5))
+        .roomy(3, HitTarget.room(22))
         .named(tr(help))
     }
 
@@ -483,8 +498,29 @@ struct RemoteView: View {
         liveTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 90_000_000)
             guard !Task.isCancelled else { return }
+            // half a word (Japanese, Chinese, an accent's own key): only what was chosen goes
+            while Self.composing {
+                try? await Task.sleep(nanoseconds: 90_000_000)
+                guard !Task.isCancelled else { return }
+            }
             liveTask = nil
             liveTypist().update(typed)
+        }
+    }
+
+    /// A word is being composed in the field: its letters aren't chosen yet.
+    private static var composing: Bool { (NSApp.keyWindow?.firstResponder as? NSTextView)?.hasMarkedText() ?? false }
+
+    /// "Send on Return" from here on: what the TV has already doesn't go a second time. Live from here on: what stands here goes.
+    private func liveSwitched(_ live: Bool) {
+        liveTask?.cancel(); liveTask = nil
+        if live {
+            typist?.forget()
+            if !typed.isEmpty { scheduleLive(typed) }
+        } else if let typist, !typist.isClean {
+            typist.update(typed)
+            typist.forget()
+            typed = ""
         }
     }
 
@@ -496,6 +532,7 @@ struct RemoteView: View {
     }
 
     private func submitTyped() {
+        if state.tvHasOwnKeyboard { enterOnOwnKeyboard(); return }
         if liveTyping {
             // text is already on the TV — Return is the TV's Enter (search / OK), field starts fresh
             liveTask?.cancel(); liveTask = nil
@@ -512,6 +549,30 @@ struct RemoteView: View {
         Task { await state.sendTVText(text) }
     }
 
+    /// An app with a keyboard of its own: the line stays here until it is known to have gone.
+    private func enterOnOwnKeyboard() {
+        guard !entering, !typed.isEmpty else { return }
+        liveTask?.cancel(); liveTask = nil
+        entering = true
+        let line = typed, ip = state.selectedDevice?.ip
+        @MainActor func go(_ onTV: String) async -> String {
+            let got = await state.enterOnOwnKeyboard(line, onTV: onTV, for: ip)
+            entering = false
+            guard state.selectedDevice?.ip == ip else { return "" }
+            switch got {
+            case .went(let known):
+                if typed == line { typed = "" }
+                enterNote = known ? nil : OwnKeyboard.check
+                return ""
+            case .stays(let there, let why):
+                enterNote = why
+                if why != nil, why == state.lastError { state.lastError = nil }     // said once, under the line
+                return there
+            }
+        }
+        if liveTyping { liveTypist().enter(line, then: go) } else { Task { _ = await go("") } }
+    }
+
     private func pasteClipboard() {
         guard let clip = NSPasteboard.general.string(forType: .string)?
                 .trimmingCharacters(in: .whitespacesAndNewlines), !clip.isEmpty else {
@@ -519,7 +580,10 @@ struct RemoteView: View {
             return
         }
         if showTypeField && liveTyping {
-            typed = clip                       // live path sends it
+            // where the caret is, in place of what is selected; the live path sends it
+            let line = clip.components(separatedBy: .newlines).joined(separator: " ")
+            if typeFocused, let editor = NSApp.keyWindow?.firstResponder as? NSTextView { editor.insertText(line, replacementRange: editor.selectedRange()) }
+            else { typed += line }
         } else {
             Task { await state.sendTVText(clip) }
         }
@@ -529,6 +593,7 @@ struct RemoteView: View {
         liveTask?.cancel(); liveTask = nil
         typist?.forget()                      // the TV keeps its text; this field starts fresh
         typed = ""
+        enterNote = nil
         typeFocused = false
     }
 }
@@ -577,7 +642,7 @@ struct KeyButton: View {
                 } label: {
                     face(side)
                 }
-                .buttonStyle(KeyPressStyle())      // port: the pressed look (PanelLookUI.swift)
+                .roomy(HitTarget.room(side), HitTarget.room(side), plain: false)      // port: the pressed look (PanelLookUI.swift)
             }
         }
         .onHover { hovering = $0 }
@@ -691,13 +756,17 @@ struct DPadRingView: View {
                              : Color.primary.opacity(hover == a.code ? 0.07 : 0))
                     .padding(3 * keyScale)
                     .allowsHitTesting(false)
-                Image(systemName: a.symbol)
-                    .font(.system(size: 14 * keyScale, weight: .bold))
-                    .foregroundStyle(on ? Color.accentColor : (hover == a.code ? Color.primary : Color.secondary))
-                    .scaleEffect(on ? 0.88 : 1)
+                ZStack {
+                    Color.clear                                  // VoiceOver's frame, not the thin chevron's
+                    Image(systemName: a.symbol)
+                        .font(.system(size: 14 * keyScale, weight: .bold))
+                        .foregroundStyle(on ? Color.accentColor : (hover == a.code ? Color.primary : Color.secondary))
+                        .scaleEffect(on ? 0.88 : 1)
+                }
+                    .frame(width: 34 * keyScale, height: 34 * keyScale)
+                    .accessibilityElement(children: .ignore)
                     .offset(x: r * cos(a.angle * .pi / 180), y: r * sin(a.angle * .pi / 180))
                     .allowsHitTesting(false)
-                    .accessibilityElement()
                     .accessibilityLabel(RemoteRU.keyName(a.name))
                     .accessibilityAddTraits(.isButton)
                     .accessibilityAction { Task { await state.pressTVKey(a.code) } }
@@ -715,8 +784,8 @@ struct DPadRingView: View {
             KeyButton(label: "OK", size: 40, accented: true, state: state, code: ATVKeyCode.dpadCenter)
         }
         .frame(width: diameter, height: diameter)
-        .animation(.easeOut(duration: 0.1), value: lit)
-        .animation(.easeOut(duration: 0.12), value: hover)
+        .moves(.easeOut(duration: 0.1), value: lit)
+        .moves(.easeOut(duration: 0.12), value: hover)
         .onReceive(NotificationCenter.default.publisher(for: RemoteKeyFlash.name)) { note in
             // the Mac keyboard's arrows light their quarter for a moment
             guard let code = note.userInfo?["code"] as? Int32, Self.arrows.contains(where: { $0.code == code }) else { return }
@@ -785,7 +854,7 @@ struct WideKey: View {
             // port: Settings → Panel layout → Keys / Shape (PanelLookUI.swift)
             .modifier(KeyFace(hovering: hovering, flash: flash, width: 92 * keyScale, height: h))
         }
-        .buttonStyle(KeyPressStyle())
+        .roomy(0, HitTarget.room(h), plain: false)
         .onHover { hovering = $0 }
         .onReceive(NotificationCenter.default.publisher(for: RemoteKeyFlash.name)) { note in
             guard note.userInfo?["code"] as? Int32 == code else { return }

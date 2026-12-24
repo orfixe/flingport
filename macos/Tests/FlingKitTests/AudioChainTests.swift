@@ -49,7 +49,7 @@ struct AudioChainTests {
         f.receiverActive = true
         f.receiverName = "Demo Bar"
         c = AudioChain.decide(f)
-        #expect(kinds(c) == [.receiver, .itself])
+        #expect(kinds(c) == [.receiver], "1.1.0: one sound, one control")
         #expect(c.main?.via == .device)
         #expect(c.main?.known == false)
         #expect(c.main?.name == "Demo Bar")
@@ -314,9 +314,9 @@ struct AudioChainTests {
         cec.selfIsTV = true
         state.gotCECVolume(host: "192.0.2.9", cec)
         c = state.audioChain
-        #expect(c.hops.map(\.kind) == [.receiver, .itself])
+        #expect(c.hops.map(\.kind) == [.receiver], "1.1.0: one sound, one control")
         #expect(c.main?.name == "Demo Bar")
-        #expect(c.others.first?.level == 9)
+        #expect(c.others.isEmpty)
 
         // another TV chosen: nothing of the last one's bus
         await state.select(device: DeviceInfo(ip: "192.0.2.8", name: "Other", model: "Chromecast"))

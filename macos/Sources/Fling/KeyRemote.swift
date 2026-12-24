@@ -39,7 +39,7 @@ final class KeyRemote {
         static let ret: UInt16 = 36, enter: UInt16 = 76, delete: UInt16 = 51, fwdDelete: UInt16 = 117
         static let space: UInt16 = 49, tab: UInt16 = 48, home: UInt16 = 115
         static let equal: UInt16 = 24, minus: UInt16 = 27, padPlus: UInt16 = 69, padMinus: UInt16 = 78
-        static let escape: UInt16 = 53, v: UInt16 = 9, c: UInt16 = 8, period: UInt16 = 47
+        static let escape: UInt16 = 53, v: UInt16 = 9, c: UInt16 = 8, period: UInt16 = 47, grave: UInt16 = 50
         // WASD scheme (+ E = OK, Q = Back); key positions, so any layout works
         static let w: UInt16 = 13, a: UInt16 = 0, s: UInt16 = 1, d: UInt16 = 2, q: UInt16 = 12, e: UInt16 = 14
         static let none: UInt16 = 0xFFFF
@@ -175,6 +175,10 @@ final class KeyRemote {
         if mods == [.command, .shift] && event.keyCode == K.c {
             if !event.isARepeat { Task { await state.castFrontmostTab() } }
             return true
+        }
+        // ⌘`: to the second window and back, in any layout
+        if mods == .command && event.keyCode == K.grave, let popover, popover.isShown, event.window?.level == .statusBar {
+            return event.isARepeat || popover.switchWindows()
         }
         // Only while casting, so ⌘. still means Cancel in a dialog otherwise.
         if mods == .command && event.keyCode == K.period && state.panel == .casting {

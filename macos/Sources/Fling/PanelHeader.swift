@@ -13,24 +13,17 @@ struct PanelHeader: View {
     @ObservedObject private var screen: TVScreen = Live.screen
     @ObservedObject private var column = WidgetColumn.shared
     @ObservedObject private var adb = ADBGlue.shared
+    @AppStorage(RemoteMode.defaultsKey) private var remotePage = ""
     @AppStorage(MiniPanel.defaultsKey) private var mini = false      // port: MiniPanelView.swift
 
     var body: some View {
         HStack(spacing: 6) {
-            Button { Live.toggle(.screen, state) } label: {
-                Text("LIVE").font(.system(size: 10.5, weight: .bold)).tracking(0.5)
-                    .padding(.horizontal, 8).frame(height: 21)          // as high as "Apps" beside it
-                    .background(Capsule().fill(screen.running == .screen ? Color.red : Color.secondary.opacity(0.18)))
-                    .foregroundStyle(screen.running == .screen ? Color.white : Color.primary)
-            }
-            .buttonStyle(.plain)
-            .help(tr(screen.running == .screen ? "Close the screen" : "Screen in its own window"))
-            .accessibilityLabel(tr(screen.running == .screen ? "Close the screen" : "Screen in its own window"))
+            LivePill(state: state)
             // port: beside LIVE, as both open a window of their own: tabs, what plays, widgets; shown or hidden (kept).
-            SideWindowPill(column: column, playing: state.panel == .casting || adb.nowPlaying.isLive)
+            SideWindowPill(column: column, playing: AppsColumn.now(state, AppsColumn.facts(state, page: remotePage)) != .none)
                 .tourSpot(.side)
-            icon(screen.running == .mouseOnly ? "cursorarrow.motionlines.click" : "cursorarrow.motionlines",
-                 screen.running == .mouseOnly ? "Close the mouse" : "Mouse only, no picture") {
+            icon(screen.opening == .mouseOnly ? "hourglass" : screen.running == .mouseOnly ? "cursorarrow.motionlines.click" : "cursorarrow.motionlines",
+                 screen.opening == .mouseOnly ? "Connecting…" : screen.running == .mouseOnly ? "Close the mouse" : "Mouse only, no picture") {
                 Live.toggle(.mouseOnly, state)
             }
             Spacer(minLength: 4)
@@ -58,7 +51,7 @@ struct PanelHeader: View {
     }
 
     private func icon(_ name: String, _ help: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) { Image(systemName: name).font(.system(size: 13)) }
+        Button(action: action) { Image(systemName: name).font(.system(size: 13)).contentShape(Rectangle().inset(by: -8)) }
             .buttonStyle(.borderless).help(tr(help))
             .accessibilityLabel(tr(help))            // VoiceOver read the symbol's own name ("gearshape")
     }
@@ -95,6 +88,8 @@ private struct ConnectView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            ConnectionCheckRow(state: state)
+            Separator()
             ADBSection(adb: ADBGlue.shared, state: state)
             Separator()
             LiveRows(state: state)
@@ -116,7 +111,7 @@ struct SideWindowPill: View {
     var body: some View {
         let open = !column.hidden
         let badge = !open && playing
-        Button { column.hidden.toggle() } label: {
+        Button { animate(.easeOut(duration: 0.15)) { column.hidden.toggle() } } label: {
             HStack(spacing: 5) {
                 Image(systemName: open ? "square.grid.2x2.fill" : "square.grid.2x2").font(.system(size: 12))
                 Text(verbatim: Self.name).font(.system(size: 11.5, weight: .medium)).lineLimit(1).fixedSize()
@@ -132,11 +127,11 @@ struct SideWindowPill: View {
                         .offset(x: 2, y: -2)
                 }
             }
-            .contentShape(Capsule())
+            .contentShape(Rectangle().inset(by: -5.5))      // 32 pt to press, as high as before to see
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .animation(.easeOut(duration: 0.15), value: open)
+        .moves(.easeOut(duration: 0.15), value: open)
         .help(tr(open ? "Hide the side window" : playing ? "Show what plays on the TV" : "Show the side window"))
         .accessibilityLabel(tr(open ? "Hide the side window" : playing ? "Show what plays on the TV" : "Show the side window"))
     }

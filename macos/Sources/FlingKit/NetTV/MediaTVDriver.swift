@@ -410,8 +410,8 @@ final class MediaTVDriver {
         case .dlna:
             guard let r = renderer(tv.ip), !r.rc.isEmpty,
                   let x = try? await soap(r.rc, DLNAProto.getVolume(r)), let v = DLNAProto.percent(x, r) else { return nil }
-            let m = (try? await soap(r.rc, DLNAProto.getMute(r))).map(DLNAProto.muted) ?? false
-            return TVVolume(level: v, max: 100, muted: m)
+            let m = (try? await soap(r.rc, DLNAProto.getMute(r))).map(DLNAProto.muted)
+            return TVVolume(level: v, max: 100, muted: m ?? false, muteSaid: m != nil)
         default:
             return nil
         }

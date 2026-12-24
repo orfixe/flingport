@@ -174,9 +174,9 @@ struct TVInfoView: View {
             Spacer(minLength: 0)
             Button(action: close) {
                 Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.secondary)
-                    .frame(width: 26, height: 26).background(Circle().fill(Color.primary.opacity(0.08))).contentShape(Circle())
+                    .frame(width: 26, height: 26).background(Circle().fill(Color.primary.opacity(0.08)))
             }
-            .buttonStyle(.plain).keyboardShortcut(.cancelAction)
+            .roomy(HitTarget.room(26), HitTarget.room(26)).keyboardShortcut(.cancelAction)
             .help(tr("Close")).accessibilityLabel(tr("Close"))
         }
     }

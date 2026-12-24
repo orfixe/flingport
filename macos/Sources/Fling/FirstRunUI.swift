@@ -22,17 +22,17 @@ final class FirstRunCenter: ObservableObject {
                                      declined: PairOfferStore.shared.declined, forgot: false,
                                      hasRemote: state.hasRemoteToPair)
         let n = FirstRun.next(after: s, chosen: state.selectedDevice != nil, needsPairing: offer.showsPair)
-        if let n { withAnimation(.easeInOut(duration: 0.2)) { step = n } } else { finish() }
+        if let n { animate(.easeInOut(duration: 0.2)) { step = n } } else { finish() }
     }
 
     /// "Done" and "Skip" alike: never again by itself.
     func finish() {
         FirstRun.finish()
-        withAnimation(.easeInOut(duration: 0.2)) { step = nil }
+        animate(.easeInOut(duration: 0.2)) { step = nil }
     }
 
     /// ⋯ → "Take the tour again".
-    func replay() { withAnimation(.easeInOut(duration: 0.2)) { step = .welcome } }
+    func replay() { animate(.easeInOut(duration: 0.2)) { step = .welcome } }
 }
 
 // MARK: - the steps before the tour

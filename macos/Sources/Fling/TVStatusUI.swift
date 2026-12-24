@@ -12,15 +12,14 @@ struct TVStatusLine: View {
 
     var body: some View {
         if let error = state.lastError, !pinEntryShowsIt(error) {
-            line(error, progress: TVConnectionText.isProgressNote(error), fix: state.errorFix)
+            StatusLine(state: state, text: error, progress: TVConnectionText.isProgressNote(error), fix: state.errorFix)
         } else if state.tvLink == .offline, let tv = state.selectedDevice {
             OfflineLine(state: state, tv: tv)   // port: what to do about it, not only that it is so
-        } else if state.tvLink == .connecting {
-            // re-checked every second: the button joins after 5 s
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                line(TVLinkState.connectingText, progress: true,
-                     fix: state.offersReconnect(now: context.date) ? .reconnect : nil)
-            }
+                .id(tv.ip)                      // the check of the TV before isn't this one's
+        } else if state.tvLink == .connecting, case .connecting(let since) = state.tvLinkPhase {
+            ConnectingLine(state: state, since: since)
+        } else if state.tvLink == .stalled {
+            StatusLine(state: state, text: TVConnectionText.timeout, progress: true, fix: .retry)
         }
     }
 
@@ -28,8 +27,32 @@ struct TVStatusLine: View {
     private func pinEntryShowsIt(_ error: String) -> Bool {
         error == TVConnectionText.wrongPIN && (state.tvPairing == .waitingForPIN || state.tvPairing == .verifying)
     }
+}
 
-    private func line(_ text: String, progress: Bool, fix: TVFix?) -> some View {
+/// "Connecting…"; after 5 s "Reconnect" joins it: one wait, not a look every second. The line is as high before.
+struct ConnectingLine: View {
+    let state: AppState
+    let since: Date
+    @State private var waited: Date?
+
+    private var offers: Bool { waited == since || TVLinkState.offersReconnect(phase: .connecting(since: since)) }
+
+    var body: some View {
+        StatusLine(state: state, text: TVLinkState.connectingText, progress: true, fix: offers ? .reconnect : nil)
+            .frame(minHeight: 24)
+            .task(id: since) {
+                let left = TVLinkState.reconnectOfferAfter - Date().timeIntervalSince(since)
+                if left > 0 { try? await Task.sleep(for: .seconds(left)) }
+                if !Task.isCancelled { waited = since }
+            }
+    }
+}
+
+struct StatusLine: View {
+    let state: AppState
+    let text: String, progress: Bool, fix: TVFix?
+
+    var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             // Port: errors red, "…in progress" notes grey (as on Windows / Linux)
             Text(tr(text))
@@ -73,10 +96,12 @@ private struct FixButton: View {
 
 /// Port: the chosen TV doesn't answer — why that usually is, and what can be done from here:
 /// wake it over the network, check again, or take another known TV.
-private struct OfflineLine: View {
+struct OfflineLine: View {
     @ObservedObject var state: AppState
     let tv: DeviceInfo
-    @State private var busy = false
+    enum Work { case wake, check }
+    /// Its mark stands in the button pressed: beside the buttons it cut their words.
+    @State var work: Work?
 
     var body: some View {
         let why = state.silence(of: tv.ip)
@@ -92,36 +117,53 @@ private struct OfflineLine: View {
                     .font(.system(size: 10.5)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            HStack(spacing: 6) {
-                if why == .notAllowed {
-                    Button(tr("Open")) { TVPicker.openLocalNetwork() }
-                } else if why?.canWake != false {
-                    Button(tr("Wake")) { run { await state.wakeTV() } }
-                        .help(tr("Wake-on-LAN and Cast wake: works when the TV sleeps on this network"))
-                }
-                Button(tr("Check again")) { run {} }
-                if state.devices.count > 1 {
-                    Menu(tr("Other TV")) {
-                        ForEach(state.devicesByKind.filter { $0.ip != tv.ip }) { d in
-                            Button(state.chooserLabel(d, translate: { tr($0) })) { Task { await state.select(device: d) } }
-                        }
-                    }
-                    .menuStyle(.borderlessButton).fixedSize()
-                }
-                if busy { ProgressView().controlSize(.mini) }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) { doing(why); others }
+                VStack(alignment: .leading, spacing: 6) { HStack(spacing: 6) { doing(why) }; others }
             }
-            .controlSize(.small).font(.system(size: 10.5, weight: .medium)).disabled(busy)
+            .controlSize(.small).font(.system(size: 10.5, weight: .medium))
         }
         .padding(.horizontal, 14).padding(.vertical, 5)
     }
 
-    private func run(_ action: @escaping () async -> Void) {
-        busy = true
+    @ViewBuilder private func doing(_ why: TVSilence?) -> some View {
+        if why == .notAllowed {
+            Button(tr("Open")) { TVPicker.openLocalNetwork() }
+        } else if why?.canWake != false {
+            button("Wake", .wake) { await state.wakeTV() }
+                .help(tr("Wake-on-LAN and Cast wake: works when the TV sleeps on this network"))
+        }
+        button("Check again", .check) {}
+    }
+
+    /// Not shut while this TV is asked: another may be taken at once.
+    @ViewBuilder private var others: some View {
+        if state.devices.count > 1 {
+            Menu(tr("Other TV")) {
+                ForEach(state.devicesByKind.filter { $0.ip != tv.ip }) { d in
+                    Button(state.chooserLabel(d, translate: { tr($0) })) { Task { await state.select(device: d) } }
+                }
+            }
+            .menuStyle(.borderlessButton).fixedSize()
+        }
+    }
+
+    private func button(_ title: String, _ its: Work, _ action: @escaping () async -> Void) -> some View {
+        Button { run(its, action) } label: {
+            Text(tr(title)).lineLimit(1).opacity(work == its ? 0 : 1)
+                .overlay { if work == its { BusyMark().scaleEffect(0.75) } }
+        }
+        .accessibilityLabel(tr(title)).accessibilityValue(work == its ? tr("Working…") : "")
+        .disabled(work != nil)
+    }
+
+    private func run(_ its: Work, _ action: @escaping () async -> Void) {
+        work = its
         Task {
             await action()
             try? await Task.sleep(for: .seconds(2))
             await state.checkOnline(force: true)
-            busy = false
+            work = nil
         }
     }
 }

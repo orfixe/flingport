@@ -2,6 +2,7 @@
 // Copyright (c) 2026 orfixe and the Fling port contributors
 // Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 import Foundation
+import FlingKit
 
 /// Port: Russian for Optimise TV (TVTweaksWindow.swift); the same wording as desktop
 /// fling_tvtweaks.py (its English is fling_app.py's table).
@@ -30,6 +31,13 @@ enum TVTweaksRU {
             "Системные части, на которые опираются некоторые ТВ. Только если понимаете, что делаете.",
         "disabled by FlingPort": "отключено FlingPort",
         "already off": "уже отключено",
+        "disabled on {n} TVs": "отключают на {n} ТВ",
+        "Select all": "Все",
+        "Disable again": "Отключить снова",
+        "The TV turned back on: {names}": "ТВ включил обратно: {names}",
+        TVTweaks.forInputs: "нужно для входов HDMI",
+        TVTweaks.turnedBack: "ТВ сразу включил обратно",
+        TVTweaks.noAnswer: "ТВ не ответил. Попробуйте ещё раз.",
         "changed by FlingPort": "изменено FlingPort",
         "already 0.5": "уже 0,5",
         "Faster animations (×0.5)": "Анимации быстрее (×0,5)",

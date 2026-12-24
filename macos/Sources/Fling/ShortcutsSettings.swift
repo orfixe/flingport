@@ -59,8 +59,8 @@ struct ShortcutsSettings: View {
                 .fixedSize(horizontal: false, vertical: true)
             if mediaKeys.enabled && !mediaKeys.trusted {
                 HStack {
-                    Text(tr("Needs Accessibility access to take the keys from the Mac."))
-                        .font(.system(size: 11)).foregroundStyle(.orange)
+                    Text(tr(ShortcutAccess.lost ? AccessMemory.advice : "Needs Accessibility access to take the keys from the Mac."))
+                        .font(.system(size: 11)).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
                     Spacer()
                     Button(tr("Allow…")) { ShortcutAccess.request() }
                 }

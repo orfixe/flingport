@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 orfixe and the Fling port contributors
 // Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
+import CryptoKit
 import Foundation
 
 /// What `flingport.state()` tells a widget. No address, no MAC, no package list, no logins.
 public struct WidgetState: Equatable, Sendable {
     public var tvName: String?
+    /// A sign of the chosen TV, another one after a restart: two TVs may share a name. No address in it.
+    public var tvID: String?
+    /// The same after a restart, for what the app itself keeps about a TV (QuickCard); never told to a page.
+    var tvMark: String?
     public var online = false
     public var app: String?
     public var title: String?
@@ -13,16 +18,34 @@ public struct WidgetState: Equatable, Sendable {
     /// 0…100, nil when the TV doesn't say.
     public var volume: Int?
     public var look = WidgetLook()
+    /// What the chosen TV takes (TVProfile.swift), nil without one.
+    public var can: WidgetCan?
+    /// The volume that is heard, as its own output counts it; nil: nobody tells the level. `muted` nil: not said.
+    /// `of`: the TV or receiver behind a box.
+    public struct Sound: Equatable, Sendable {
+        public var level: Int, max: Int, muted: Bool?, of: String?
+        public init(level: Int, max: Int, muted: Bool? = nil, of: String? = nil) { self.level = level; self.max = max; self.muted = muted; self.of = of }
+    }
+    public var sound: Sound?
+    /// The panel's own card says already that the TV is away.
+    public var told = false
 
     public init() {}
 
     var object: [String: Any] {
-        let tv: [String: Any] = ["name": Self.text(tvName), "online": online]
-        return ["tv": tv, "app": Self.text(app), "title": Self.text(title), "playing": playing,
+        var tv: [String: Any] = ["name": Self.text(tvName), "online": online]
+        tv["id"] = tvID
+        var o: [String: Any] = ["tv": tv, "app": Self.text(app), "title": Self.text(title), "playing": playing,
                 "volume": volume.map { $0 as Any } ?? NSNull(),
                 // "en" or "ru", as docs/widgets-guide.md promises to other people's modules; the page itself gets the real one
                 "lang": look.lang == "ru" ? "ru" : "en",
                 "theme": look.theme, "motion": look.motion]
+        o["can"] = can?.object
+        if told { o["told"] = true }
+        if let s = sound {
+            o["sound"] = ["level": s.level, "max": s.max, "muted": s.muted.map { $0 as Any } ?? NSNull(), "of": Self.text(s.of)] as [String: Any]
+        }
+        return o
     }
 
     private static func text(_ s: String?) -> Any {
@@ -103,6 +126,13 @@ public enum WidgetKeys {
         return k
     }()
 
+    /// Under every name `code` takes, but KEYCODE_…, which the cards leave out themselves.
+    static func spelled(_ keys: Set<String>) -> [String] {
+        let pad = ["UP", "DOWN", "LEFT", "RIGHT"], media = ["PLAY_PAUSE", "STOP", "NEXT", "PREVIOUS", "REWIND", "FAST_FORWARD"]
+        return (Array(keys) + pad.filter(keys.contains).map { "DPAD_" + $0 } + media.filter(keys.contains).map { "MEDIA_" + $0 }
+            + (keys.contains("OK") ? ["CENTER", "DPAD_CENTER"] : [])).sorted()
+    }
+
     /// Android's names work too: KEYCODE_HOME, DPAD_UP, MEDIA_NEXT.
     public static func code(_ name: String) -> Int32? {
         var n = name.uppercased()
@@ -149,6 +179,8 @@ public final class AppStateWidgetTV: WidgetTV {
     private let state: AppState
     private let look: () -> WidgetLook
     private let cast: (String) async -> Void
+    private var asked = 0
+    private var signs: [(ip: String, id: TVIdentity, sign: String)] = []
 
     static let notReached = WidgetError("The TV didn't get it.")
     static let notPaired = WidgetError("The TV isn't paired.")
@@ -161,36 +193,75 @@ public final class AppStateWidgetTV: WidgetTV {
         self.cast = cast
     }
 
+    /// The same TV at a new address keeps its sign; another TV at an old address gets its own.
+    private func sign(_ ip: String) -> String {
+        let now = state.knownIdentity(ip: ip)
+        if let i = signs.firstIndex(where: { $0.ip == ip && $0.id.same(now) != false }) {
+            signs[i].id = now
+            return signs[i].sign
+        }
+        let sign = signs.first { $0.id.same(now) == true }?.sign ?? UUID().uuidString
+        signs.removeAll { $0.ip == ip || $0.sign == sign }
+        signs.append((ip, now, sign))
+        return sign
+    }
+
+    /// The scale of what `mainVolume` speaks of.
+    private func sound(_ percent: Int) -> WidgetState.Sound {
+        var muted = state.mainMuted
+        // these two say "not muted" also when they weren't asked, or didn't answer
+        if muted == false, let k = state.selectedNetTV?.kind, k == .viera || k == .dlna { muted = nil }
+        guard !state.mainIsCast, let m = state.audioChain.main, m.max > 0 else { return .init(level: percent, max: 100, muted: muted) }
+        return .init(level: Int((Double(percent * m.max) / 100).rounded()), max: m.max, muted: muted, of: state.mainIsBehindBox ? m.name : nil)
+    }
+
     public func widgetState() -> WidgetState {
         var s = WidgetState()
         s.look = look()
-        guard let tv = state.selectedDevice else { return s }
+        guard let tv = state.selectedDevice else { s.told = true; return s }
         s.tvName = tv.name
+        s.tvID = sign(tv.ip)
+        let who = state.knownIdentity(ip: tv.ip)
+        s.tvMark = CryptoKit.SHA256.hash(data: Data((who.cast ?? who.macs.min() ?? who.serial ?? tv.ip).utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
         s.online = state.tvOnline[tv.ip] ?? (state.tvIsOn == true)
+        s.can = state.widgetCan
+        s.told = !s.online
+        // a TV that doesn't answer says nothing: what it said last isn't so any more
+        guard state.tvOnline[tv.ip] != false else { return s }
         s.app = state.tvCurrentApp.map { TVApp.displayName(forPackage: $0) }
         if state.status.hasMedia { s.title = state.status.title }
         s.playing = state.status.isPlaying
         state.readMainVolume()
         s.volume = state.mainVolume.percent
+        s.sound = s.volume.map(sound)
         return s
     }
 
     public func widgetKey(_ code: Int32) async throws {
         if !state.tvPaired, state.panel == .casting, code == ATVKeyCode.mediaPlayPause {
+            let ip = state.selectedDevice?.ip
+            state.lastError = nil
             await state.togglePlayPause()
+            guard state.lastError == nil, state.selectedDevice?.ip == ip else { throw Self.notReached }
             return
         }
         guard state.tvPaired || (AppState.volumeKeys.contains(code) && state.mainIsBehindBox) else { throw Self.notPaired }
-        guard await state.pressTVKey(code, confirmed: true) else { throw Self.notReached }
+        let ip = state.selectedDevice?.ip
+        guard await state.pressTVKey(code, confirmed: true), state.selectedDevice?.ip == ip else { throw Self.notReached }
     }
 
     public func widgetVolume(_ percent: Int) async throws {
-        guard state.selectedDevice != nil, state.takesVolumeLevel else { throw Self.noVolume }
-        await state.setMainVolume(percent)
+        guard let ip = state.selectedDevice?.ip, state.takesVolumeLevel, state.widgetCan?.volume == true else { throw Self.noVolume }
+        asked += 1
+        let mine = asked
+        if await state.setMainVolume(percent) { return }
+        // a newer level took its place: that one is told how it went. Another TV: not a word about this one's
+        if state.selectedDevice?.ip == ip, mine != asked { return }
+        throw state.selectedDevice?.ip == ip ? Self.noVolume : Self.notReached
     }
 
     public func widgetLaunch(_ url: URL) async throws {
-        guard state.selectedDevice != nil else { throw Self.notReached }
+        guard let ip = state.selectedDevice?.ip else { throw Self.notReached }
         let own = state.isSamsungSelected || state.isNetTVSelected
         state.lastError = nil
         if let app = WidgetLaunch.app(for: url), own || state.tvPaired {
@@ -200,6 +271,6 @@ public final class AppStateWidgetTV: WidgetTV {
         } else {
             await cast(url.absoluteString)
         }
-        if state.lastError != nil { throw Self.notReached }
+        if state.lastError != nil || state.selectedDevice?.ip != ip { throw Self.notReached }
     }
 }

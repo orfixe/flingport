@@ -82,7 +82,7 @@ enum ShotCards {
         func agentIs(_ name: String) {
             agent = ["state": ["on": "ok", "long": "ok", "clean": "ok", "away": "missing"][name] ?? "noadb", "code": 9, "busy": name == "clean" ? "clean" : "", "online": name != "none",
                      "problems": name == "long" ? [["code": "disk_low", "detail": "348 MB"], ["code": "hot", "detail": "91 °C"]] : [],
-                     "dim": (name == "on" || name == "clean" ? 0 : name == "long" ? 40 : nil as Int?).map { $0 as Any } ?? NSNull()] as [String: Any]
+                     "dim": (name == "on" || name == "clean" ? 0 : name == "long" ? 40 : nil as Int?).map { $0 as Any } ?? NSNull(), "dims": on.contains(name)] as [String: Any]
             if on.contains(name) {
                 agent["facts"] = ["ramFree": 734_003_200, "ramTotal": 2_147_483_648, "diskFree": name == "long" ? 364_904_448 : 3_435_973_836,
                                   "diskTotal": 8_589_934_592, "temp": name == "long" ? 91 : 47, "rssi": -58] as [String: Any]
@@ -93,6 +93,7 @@ enum ShotCards {
         let agents = Says { _ in agent }, tools = Says { _ in ["actions": TVTool.allCases.dropLast().map(\.rawValue), "online": true] as [String: Any] }
         WidgetBridge.ownToolsModule = { $0.module == ToolsWidgetProvider.module }
         WidgetBridge.ownAgentModule = { $0.module == AgentWidgetProvider.module }
+        WidgetBridge.ownDimModule = { $0.module == AgentWidgetProvider.dimModule }
         center.register(agents, for: "agent"); center.register(tools, for: "tools")
         center.register(climate, for: "climate"); center.register(sleep, for: "sleep"); center.register(wifi, for: "wifi")
 
@@ -169,6 +170,114 @@ enum ShotCards {
         }
         center.setVisible(false)
         window.orderOut(nil)
+    }
+
+    /// FLING_SHOT_LIVE=covered: the panel and its second window with cards that repeat the panel, before (all shown),
+    /// now, without the volume row, and with nothing left to show.
+    static func covered(_ state: AppState) {
+        let center = WidgetCenter.shared, layouts = PanelLayoutStore.shared
+        center.runtime = WidgetGlue.resources
+        center.tv = AppStateWidgetTV(state: state, look: { WidgetGlue.look() }, cast: { _ in })
+        func add(_ names: [String]) {
+            for w in center.widgets { center.remove(w.id) }
+            for n in names {
+                guard let dir = WidgetGlue.samples.first(where: { $0.lastPathComponent == "MMM-FlingPort" + n }), let p = try? WidgetPackage.read(folder: dir) else { continue }
+                center.install(p, hosts: [], start: WidgetGlue.bundled[p.module.name])
+            }
+        }
+        func shoot(_ name: String, _ layout: PanelLayout, cover: Bool = true) {
+            layouts.layout = layout
+            center.setCovered(cover ? PanelCards.covered(state.panelNow(layout: layout, ownNow: false)) : [])
+            center.setVisible(true)
+            let cards = !center.shown.isEmpty
+            let view = HStack(alignment: .top, spacing: 12) {
+                if cards { PanelView(state: state, probesPermissions: false, side: true).frame(height: 640) }
+                PanelView(state: state, probesPermissions: false).fixedSize()
+            }.padding(12)
+            let w = NSWindow(contentViewController: NSHostingController(rootView: view))
+            w.styleMask = [.titled]
+            w.title = name
+            w.orderFront(nil)
+            let end = Date(timeIntervalSinceNow: 15)
+            while Date() < end, center.shown.contains(where: { center.runner($0).phase != .running }) { ShotLive.settle(0.1) }
+            ShotLive.shoot(w, "covered-" + name)
+            print("covered-\(name): shown \(center.shown.map(\.module)), of \(center.widgets.count)")
+            w.close()
+        }
+        add(["Volume", "VolStep", "Mute", "Home", "Back", "Play", "Keys"])
+        shoot("before", .standard, cover: false)
+        shoot("now", .standard)
+        shoot("no-volume-row", PanelLayout.standard.toggling("volume"))
+        add(["Volume", "Home"])
+        shoot("all-hidden", .standard)
+        center.setVisible(false)
+    }
+
+    /// FLING_SHOT_LIVE=groups: the second window with the cards that belong together, on a made-up TV; nothing is sent anywhere.
+    static func groups(_ state: AppState) {
+        let center = WidgetCenter.shared, hub = CardHub.shared
+        center.runtime = WidgetGlue.resources
+        center.tv = AppStateWidgetTV(state: state, look: { WidgetGlue.look() }, cast: { _ in })
+        WidgetGlue.ownCards(state)
+        for w in center.widgets { center.remove(w.id) }
+        for n in ["Sleep", "Dim", "Break", "Agent", "Tools", "Keys", "Favorites", "Back", "Mute"] {
+            guard let dir = WidgetGlue.samples.first(where: { $0.lastPathComponent == "MMM-FlingPort" + n }), let p = try? WidgetPackage.read(folder: dir) else { continue }
+            center.install(p, hosts: [], start: WidgetGlue.bundled[p.module.name])
+        }
+        center.setCovered(PanelCards.covered(state.panelNow(layout: .standard, ownNow: true)))
+        let gb = 1 << 30
+        func agent(_ s: String, _ problems: [String] = []) -> [String: Any] {
+            ["state": s, "busy": "", "online": s != "noadb", "dims": s == "ok", "dim": 20, "problems": problems.map { ["code": $0, "detail": ""] },
+             "facts": s == "ok" ? ["ramFree": 1_200_000_000, "ramTotal": 3 * gb, "diskFree": problems.isEmpty ? 6 * gb : 400_000_000, "diskTotal": 12 * gb, "temp": 54, "rssi": -58] as [String: Any] : [:]]
+        }
+        let all = ["screenshot", "input", "settings", "optimize", "reboot"]
+        let extras = RemoteExtrasController.of(state)
+        func shoot(_ name: String, height: CGFloat = 1010, _ helper: [String: Any], _ tools: [String]) {
+            func say() { hub.helper = HelperNow(helper); hub.tools = Set(tools); hub.toolsOnline = true }
+            say()
+            center.setVisible(true)
+            let w = NSWindow(contentViewController: NSHostingController(rootView: PanelView(state: state, probesPermissions: false, side: true).frame(height: height).look()))
+            w.styleMask = [.titled]
+            w.title = name
+            w.orderFront(nil)
+            let end = Date(timeIntervalSinceNow: 15)
+            while Date() < end, center.pages.contains(where: { center.runner($0).phase != .running }) { ShotLive.settle(0.1) }
+            say()
+            ShotLive.settle(1.5)                       // the web pages paint in their new window
+            ShotLive.shoot(w, "groups-" + name)
+            print("groups-\(name): cards \(center.cards.map(\.module)), pages \(center.pages.map(\.module)), content \(Int(SideWindowWant.shared.contentHeight))")
+            w.close()
+        }
+        shoot("ok", agent("ok"), all)
+        shoot("problem", agent("ok", ["disk_low", "hot"]), all)
+        shoot("noadb", agent("noadb"), ["settings", "connect"])
+        shoot("missing", agent("missing"), all)
+        for w in center.widgets where !CardMenu.asks(w).isEmpty { print("asks \(w.module): \(CardMenu.asks(w))") }
+        var pause = BreakTimer()
+        pause.start(minutes: 10)
+        UserDefaults.standard.set(try? JSONEncoder().encode(pause), forKey: "cardBreak")
+        extras.setSleep(minutes: 42, quiet: true)
+        shoot("sleeping", agent("ok"), all)
+        UserDefaults.standard.removeObject(forKey: "cardBreak")
+        extras.setSleep(minutes: nil, quiet: true)
+        // the person's own quick keys, one and two: the size of any other tile, never a card wide
+        let only = center.widgets.filter(\.enabled).filter { !$0.module.hasSuffix("Keys") && !$0.module.hasSuffix("Tools") }
+        for w in only { center.setEnabled(w.id, false) }
+        if let keys = center.widgets.first(where: { $0.module.hasSuffix("Keys") }) {
+            let own = [#"{"name":"Netflix","icon":"film","steps":[{"launch":"https://www.netflix.com/"}]}"#, #"{"name":"HOME","icon":"home","steps":[{"key":"HOME"},{"wait":1}]}"#]
+            for n in [1, 2] {
+                try? center.setConfig(keys.id, #"{"keys":["# + own.prefix(n).joined(separator: ",") + "]}")
+                shoot("own-\(n)", height: 760, agent("ok"), n == 1 ? ["screenshot", "settings", "optimize", "reboot", "input"] : ["settings"])
+            }
+        }
+        for w in center.widgets { center.setEnabled(w.id, false) }
+        shoot("browser-only", agent("ok"), all)
+        WidgetColumn.shared.browserOff = true
+        shoot("all-off", agent("ok"), all)
+        for w in center.widgets { center.remove(w.id) }
+        shoot("empty", agent("ok"), all)
+        WidgetColumn.shared.browserOff = false
+        center.setVisible(false)
     }
 
     private static func wait<T>(_ ask: (@escaping (T) -> Void) -> Void) -> T? {

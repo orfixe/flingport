@@ -17,8 +17,9 @@ struct PanelView: View {
     var side = false
     @ObservedObject private var widgets = WidgetCenter.shared
     @ObservedObject private var column = WidgetColumn.shared
+    @ObservedObject private var appsActions = AppsActionStore.shared
+    @AppStorage(RemoteMode.defaultsKey) private var remotePage = ""
     @ObservedObject private var adb = ADBGlue.shared
-    @ObservedObject private var panelWidgets = PanelWidgetStore.shared
     @ObservedObject private var firstRun = FirstRunCenter.shared
     /// Port: the mini view (MiniPanelView.swift), from the header's button and back from its foot.
     @AppStorage(MiniPanel.defaultsKey) private var miniWanted = false
@@ -31,7 +32,7 @@ struct PanelView: View {
     var body: some View {
         if side {
             // as high as the panel (FlingPanel sets the window's frame); more cards scroll
-            GeometryReader { g in WidgetCards(height: g.size.height, playing: sideTop) }
+            GeometryReader { g in AppsColumn(state: state, height: g.size.height) }
                 .frame(width: PanelGeometry.sideWidth(keys: layoutStore.layout.keys))   // as the remote
                 .id(firstRun.language)   // the welcome changed the language in place: these words too
         } else {
@@ -39,6 +40,8 @@ struct PanelView: View {
                 // port: as wide as the keys (Settings → Panel layout → Key size), PanelGeometry
                 .frame(width: mini ? MiniPanel.width : width)
                 .onChange(of: widgetColumn, initial: true) { _, on in SideWindowWant.shared.wanted = on }
+                // one thing playing is one card: the mini app steps aside for FlingPort's own
+                .onChange(of: nowIsIdle, initial: true) { _, on in WidgetGlue.ownNow = on }
                 // Probing spawns osascript per browser — never on the main actor.
                 .task { await recheckPermissions() }
         }
@@ -46,12 +49,24 @@ struct PanelView: View {
 
     private var width: CGFloat { PanelGeometry.mainWidth(keys: layoutStore.layout.keys, side: widgetColumn) }
 
-    /// The column with widgets and what plays on the TV; "Hide the widget column" puts the latter
-    /// back on the remote's page.
-    private var widgetColumn: Bool {
-        !mini && missingGrants.isEmpty && !column.hidden
-            && ((hasColumnWidgets && layoutStore.layout.shows("widgets")) || adb.nowPlaying.isLive || castInColumn)
-            && { if case .setupNeeded = state.panel { return false }; return true }()
+    /// The second window ("Apps") is on screen: always while it isn't hidden, as it also has "Add" and what to do
+    /// when something is missing. Not during the welcome, which has the TV and the pairing as its own steps.
+    private var widgetColumn: Bool { sideExists && !mini && !column.hidden && (firstRun.step?.isTour ?? true) }
+
+    private var apps: AppsFacts { AppsColumn.facts(state, page: remotePage) }
+
+    private var nowIsIdle: Bool {
+        let now = AppsColumn.now(state, apps), casting = state.panel == .casting
+        var away = state.selectedDevice == nil
+        if case .away = AppsState.window(apps) { away = true }
+        return AppsNow.cardIsIdle(playing: casting || adb.nowPlaying.isLive || state.netTVPlaying != nil, away: away,
+                                  ownCardShown: now != .none && (widgetColumn || !sideExists))
+    }
+
+    /// The second window says that the TV doesn't answer, with the same buttons.
+    private var offlineIsBeside: Bool {
+        guard widgetColumn, state.lastError == nil, case .away = AppsState.window(apps) else { return false }
+        return true
     }
 
     /// Port (as the PC's "closed" side window): there is a second window — set up and allowed.
@@ -59,11 +74,6 @@ struct PanelView: View {
     /// the remote. Without it (first setup, grants missing) they are on the panel.
     private var sideExists: Bool {
         missingGrants.isEmpty && { if case .setupNeeded = state.panel { return false }; return true }()
-    }
-
-    /// Port: widgets left in the second window; while one is dragged the window stays, to take it back.
-    private var hasColumnWidgets: Bool {
-        !panelWidgets.inColumn(widgets.shown).isEmpty || (panelWidgets.dragging && !widgets.shown.isEmpty)
     }
 
     /// Port: the panel's widget places not on screen now (their block hidden, not for this TV,
@@ -80,16 +90,6 @@ struct PanelView: View {
         guard layoutStore.layout.shows("cast") else { return false }
         if case .casting = state.panel { return true }
         return portSettings.showTabs
-    }
-
-    /// The column's top: what plays on the TV, then browser tabs / casting.
-    private var sideTop: AnyView? {
-        let playing = adb.nowPlaying.isLive
-        guard playing || castInColumn else { return nil }
-        return AnyView(VStack(alignment: .leading, spacing: 0) {
-            if playing { ADBNowPlayingCard(np: adb.nowPlaying) }
-            if castInColumn { castSection.padding(.vertical, 4) }
-        })
     }
 
     private var main: some View {
@@ -113,10 +113,10 @@ struct PanelView: View {
                     ForEach(parts, id: \.self) { part($0, last: $0 == parts.last) }
                     PanelWidgetSlot(slot: "bottom", also: unseenSlots(parts: parts))
                     // port: what ADB sees playing; connecting is in "Connection…" (PanelHeader.swift)
-                    if !sideExists { ADBPlayingInPanel(adb: ADBGlue.shared) }   // else in the second window, shown or not
+                    if !sideExists { ADBPlayingInPanel(adb: ADBGlue.shared, shown: state.panelIsOpen) }   // else in the second window, shown or not
                     if state.isSamsungSelected { SamsungRows(state: state) }   // port: Smart View
                     if state.isNetTVSelected { NetTVRows(state: state) }       // port: LG / Roku / Philips / Panasonic
-                    TVStatusLine(state: state)    // port: the error with its fix in place (TVStatusUI.swift)
+                    if !offlineIsBeside { TVStatusLine(state: state) }    // port: the error with its fix in place (TVStatusUI.swift)
                     Separator()
                     DeviceFooter(state: state, width: width)    // always the last row
                 }
@@ -318,7 +318,8 @@ struct PanelView: View {
 /// Port: the "On the TV" card ADB reads, without the connection rows.
 private struct ADBPlayingInPanel: View {
     @ObservedObject var adb: ADBController
+    let shown: Bool
     var body: some View {
-        if adb.nowPlaying.isLive { ADBNowPlayingCard(np: adb.nowPlaying) }
+        if adb.nowPlaying.isLive { ADBNowPlayingCard(np: adb.nowPlaying, shown: shown) }
     }
 }

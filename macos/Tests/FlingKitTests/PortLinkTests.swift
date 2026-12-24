@@ -234,8 +234,52 @@ private func waitUntil(_ timeout: TimeInterval = 2, _ cond: () -> Bool) async ->
         #expect(LiveTyping.steps(sent: "кот", now: "кит", setsWholeField: false) == [.delete(2), .insert("ит")])
         #expect(LiveTyping.steps(sent: "a👍", now: "a", setsWholeField: false) == [.delete(1)])
         #expect(LiveTyping.steps(sent: "a", now: "a👍🏽", setsWholeField: false) == [.insert("👍🏽")])
-        // a skin-toned emoji is two code points: two Dels, as the TV counts them
-        #expect(LiveTyping.steps(sent: "a👍🏽", now: "a", setsWholeField: false) == [.delete(2)])
+        // Android's Backspace takes a skin-toned emoji whole: a second Del would take the letter before it
+        #expect(LiveTyping.steps(sent: "a👍🏽", now: "a", setsWholeField: false) == [.delete(1)])
+    }
+
+    /// One Backspace each (android.text.method.BaseKeyListener), as on the PC and Android. An imitation: not measured on a TV.
+    @Test func oneBackspaceTakesAWholeEmoji() {
+        for sign in ["👨‍👩‍👧", "👍🏽", "✋🏽", "👩🏽‍🚀", "🏳️‍🌈", "🇺🇦", "1️⃣", "#⃣", "🏴\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}", "❤️", "\r\n", "я", "🙂"] {
+            #expect(LiveTyping.steps(sent: "ab" + sign, now: "ab", setsWholeField: false) == [.delete(1)], "\(sign)")
+            #expect(LiveTyping.afterBack("ab" + sign) == "ab")
+        }
+        #expect(LiveTyping.afterBack("🇺🇦🇺") == "🇺🇦", "half a flag alone")
+        #expect(LiveTyping.afterBack("e\u{301}") == "e", "an accent goes alone")
+        #expect(LiveTyping.afterBack("") == "")
+        #expect(LiveTyping.steps(sent: "👨‍👩‍👧", now: "👨‍👩", setsWholeField: false) == [.delete(1), .insert("👨‍👩")])
+        #expect(LiveTyping.steps(sent: "a👍🏽", now: "a👍", setsWholeField: false) == [.delete(1), .insert("👍")])
+    }
+
+    /// The PC's cases (desktop/tests/test_typing_path.py) and its stand-in of a field: the signs that go at one press are listed, not worked out.
+    @MainActor @Test func everyStringLetterByLetterAndAwayAgain() async {
+        let family = "👨\u{200D}👩\u{200D}👧", whole = [family, "👍🏽", "🇫🇮", "1\u{FE0F}\u{20E3}", "❤\u{FE0F}"].map { Array($0.unicodeScalars) }
+        for s in ["Ёжик 42", "Привет, TV!", "abc где def", "\"a\" «б» - — & % %s", "é e\u{301} ñ й", "a\(family)b👍🏽🇫🇮1\u{FE0F}\u{20E3}❤\u{FE0F}",
+                  "שלום 12 עולם", "مرحبا"] {
+            var tv: [Unicode.Scalar] = Array("ab ".unicodeScalars), inserted = 0
+            let typist = LiveTypist(setsWholeField: { false }) { step, _ in
+                switch step {
+                case .delete(let n):
+                    for _ in 0..<n { tv.removeLast(min(tv.count, whole.first { w in tv.suffix(w.count).elementsEqual(w) }?.count ?? 1)) }
+                case .insert(let t): tv += Array(t.unicodeScalars); inserted += 1
+                case .setField(let t): tv = Array(t.unicodeScalars)
+                }
+                return true
+            }
+            _ = typist.adopt("ab ", force: true)
+            for i in 1...s.count { typist.update("ab " + s.prefix(i)); await typist.flush() }
+            #expect(tv == Array(("ab " + s).unicodeScalars), "\(s)")
+            inserted = 0
+            typist.update("ab ")
+            await typist.flush()
+            #expect(tv == Array("ab ".unicodeScalars), "\(s)")
+            #expect(inserted == 0, "never one Delete too many: \(s)")
+            // one part of a family changed
+            typist.update("ab " + family)
+            typist.update("ab 👨\u{200D}👩\u{200D}👦")
+            await typist.flush()
+            #expect(tv == Array("ab 👨\u{200D}👩\u{200D}👦".unicodeScalars))
+        }
     }
 
     @Test func flingportsKeyboardOverADBGetsTheWholeField() {

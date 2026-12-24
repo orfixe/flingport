@@ -45,34 +45,59 @@ extension AppState {
     /// The main volume's sound is off; nil: not said.
     public var mainMuted: Bool? {
         guard let m = audioChain.main else { return nil }
-        if m.via == .network { return m.host.flatMap { behindBox.levels[$0]?.muted } }
-        return tvVolume?.muted ?? (status.hasMedia ? status.muted : nil)
+        if m.via == .network { return m.host.flatMap { behindBox.levels[$0]?.toldMuted } }
+        return tvVolume?.toldMuted ?? (status.hasMedia ? status.muted : nil)
     }
 
     /// A level can be set at all (a Roku, a box that passes its keys on: only keys).
     public var takesVolumeLevel: Bool {
-        if isNetTVSelected || mainIsCast { return true }
+        if isNetTVSelected { return netTVCapabilities?.contains(.volumeLevel) ?? false }      // a Roku: keys
+        if mainIsCast { return true }
         if audioChain.waiting { return true }                       // `setMainVolume` waits for the answer
-        guard let m = audioChain.main, !m.fixed else { return false }
+        guard let m = audioChain.main, !m.fixed, m.known else { return false }
         if m.via == .network { return behindBox(m).map { $0.way != .roku && (!isSamsungSelected || behindBox.canSet($0)) } ?? false }
-        return m.via == .device && m.known
+        return m.via == .device
     }
 
     /// 0–100 for the main volume. Until it is known whose it is nothing is sent; the newest wins.
-    /// False: not set (another TV or a newer level meanwhile, or it takes only keys).
+    /// False: not set (another TV or a newer level meanwhile, it takes only keys, or its level isn't
+    /// known: a number set blind could be much louder). `asked`: the TV it was asked for, when that
+    /// was a moment ago.
     @discardableResult
-    public func setMainVolume(_ percent: Int) async -> Bool {
+    public func setMainVolume(_ percent: Int, for asked: String? = nil) async -> Bool {
         let p = min(100, max(0, percent))
         mainVolumeAsk += 1
         let ask = mainVolumeAsk, chosen = selectedDevice?.ip
-        guard chosen != nil else { return false }
+        guard chosen != nil, asked == nil || asked == chosen else { return false }
         await mainVolumeSettled()
         guard ask == mainVolumeAsk, selectedDevice?.ip == chosen else { return false }
-        if isNetTVSelected || mainIsCast { setVolume(p); return true }
-        guard takesVolumeLevel, let m = audioChain.main else { return false }
-        if m.known { setVolume(of: m, to: Int((Double(m.max) * Double(p) / 100).rounded())) }
-        else if let c = behindBox(m) { behindBox.set(c, p) }
+        if mainIsCast { setVolume(p); return true }
+        guard takesVolumeLevel else { return false }
+        if isNetTVSelected {
+            if tvVolume == nil {
+                await netTV?.askVolume(limit: volumeWait)
+                guard ask == mainVolumeAsk, selectedDevice?.ip == chosen, tvVolume != nil else { return false }
+            }
+            setVolume(p)
+            return true
+        }
+        guard let m = audioChain.main, m.known else { return false }
+        if m.via == .network, let c = behindBox(m), !behindBox.canSet(c) { return false }         // it takes only keys
+        setVolume(of: m, to: Int((Double(m.max) * Double(p) / 100).rounded()))
         return true
+    }
+
+    /// The main volume in percent, read again when it is old (`freshLevel(of:)`); nil: nobody said.
+    public func freshMainVolume() async -> Int? {
+        let chosen = selectedDevice?.ip
+        await mainVolumeSettled()
+        guard chosen != nil, selectedDevice?.ip == chosen else { return nil }
+        if mainIsCast {
+            if !castVolumeFresh { await refreshStatus() }
+            return castVolumeFresh && selectedDevice?.ip == chosen ? volume : nil
+        }
+        guard let m = audioChain.main, m.known, m.max > 0, let level = await freshLevel(of: m) else { return nil }
+        return Int((Double(level) * 100 / Double(m.max)).rounded())
     }
 
     /// Waits while the main volume is "…" (the waits themselves are limited).
@@ -85,13 +110,23 @@ extension AppState {
     }
 
     /// One click up or down: 2 points of a TV behind the box, like the Cast volume's; the key
-    /// itself when its level isn't known.
-    func stepBehindBox(_ code: Int32) async {
-        guard let m = audioChain.main, let c = behindBox(m) else { return }
+    /// itself when its level isn't known. Always from the level the TV has now: from an old one
+    /// "quieter" could be much louder. False: it didn't go.
+    @discardableResult
+    func stepBehindBox(_ code: Int32) async -> Bool {
+        guard let m = audioChain.main, let c = behindBox(m) else { return false }
+        let chosen = selectedDevice?.ip
+        if code != ATVKeyCode.volumeMute, behindBox.levels[c.host] != nil, !behindBox.isFresh(c) {
+            await behindBox.refresh(c, force: true)
+            guard selectedDevice?.ip == chosen else { return false }
+        }
         let one = behindBox.step(c)                      // 2, or one step of a TV with a short scale
         let step = code == ATVKeyCode.volumeUp ? one : code == ATVKeyCode.volumeDown ? -one : 0
-        if step != 0, let now = behindBox.levels[c.host]?.level, behindBox.canSet(c) { behindBox.set(c, now + step) }
-        else { await behindBox.key(c, code) }
+        if step != 0, let now = behindBox.levels[c.host]?.level, behindBox.isFresh(c), behindBox.canSet(c) {
+            behindBox.set(c, now + step)
+            return true
+        }
+        return await behindBox.key(c, code)
     }
 
     /// − / + of a shortcut, the bridge, the extension: `one` is +1 or −1.
@@ -102,9 +137,9 @@ extension AppState {
         if !isSamsungSelected { await mainVolumeSettled() }         // a Samsung's keys need no level
         guard selectedDevice?.ip == chosen else { return false }
         guard mainIsCast else { return await pressTVKey(one > 0 ? ATVKeyCode.volumeUp : ATVKeyCode.volumeDown) }
-        // from the level the TV has, never from the 50 this starts with
-        if !castVolumeKnown { await refreshStatus() }
-        guard castVolumeKnown, selectedDevice?.ip == chosen else { return false }
+        // from the level the TV has now, never from the 50 this starts with or an old one
+        if !castVolumeFresh { await refreshStatus() }
+        guard castVolumeFresh, selectedDevice?.ip == chosen else { return false }
         setVolume(volume + 2 * one)
         return true
     }

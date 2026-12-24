@@ -182,6 +182,13 @@ struct PairOfferTests {
 }
 
 struct NowPlayingCardTests {
+    @Test func theBarIsDrawnWhenItMoves() {
+        #expect(NowPlayingCard.step(duration: 7200, moving: true) == 1)
+        #expect(NowPlayingCard.step(duration: 10, moving: true) == 1.0 / 30)
+        #expect(abs(NowPlayingCard.step(duration: 210, moving: true) - 0.3) < 0.001)
+        #expect(NowPlayingCard.step(duration: 10, moving: false) == 1 && NowPlayingCard.step(duration: nil, moving: true) == 1)
+    }
+
     @Test func coverIs16by9AndFit() {
         #expect(NowPlayingCard.coverHeight(width: 316) == 178)
         #expect(NowPlayingCard.fit(imageWidth: 1280, imageHeight: 720) == .fill)

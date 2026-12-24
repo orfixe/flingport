@@ -47,7 +47,7 @@ public actor ATVRemoteClient {
     /// Port: the host `connection` goes to, from the start of its connect.
     private var connectionHost: String?
     private var readTask: Task<Void, Never>?
-    private var continuations: [UUID: AsyncStream<Event>.Continuation] = [:]
+    private let listeners = Listeners()
     private var activeFeatures: ATVRemoteMessage.Features
 
     // IME counters the TV pushes when a text field is focused; text entry is a
@@ -319,29 +319,39 @@ public actor ATVRemoteClient {
         try await connection.send(ATVRemoteMessage.voiceEnd(sessionId: session))
     }
 
+    /// The app `host` named last in this session.
+    func appOnScreen(_ host: String) -> String? { connectedHost == host ? currentApp : nil }
+
     /// Connection, power, and foreground-app changes. Each call returns an
     /// independent stream, and events are not replayed, so read `isOn` /
     /// `currentApp` for the current state.
-    public func events() -> AsyncStream<Event> {
-        let (stream, continuation) = AsyncStream.makeStream(of: Event.self)
-        let id = UUID()
-        continuations[id] = continuation
-        continuation.onTermination = { [weak self] _ in
-            Task { await self?.removeContinuation(id) }
-        }
-        return stream
-    }
+    ///
+    /// Listened to from the moment this returns: nothing waits its turn, so a connect right after it can't be faster.
+    public nonisolated func events() -> AsyncStream<Event> { listeners.add() }
 
     // MARK: - internals
 
-    private func removeContinuation(_ id: UUID) {
-        continuations[id] = nil
+    /// Who hears the events; behind a lock of its own, not the actor's queue.
+    private final class Listeners: @unchecked Sendable {
+        private let lock = NSLock()
+        private var all: [UUID: AsyncStream<Event>.Continuation] = [:]
+
+        func add() -> AsyncStream<Event> {
+            let (stream, continuation) = AsyncStream.makeStream(of: Event.self)
+            let id = UUID()
+            continuation.onTermination = { [weak self] _ in self?.remove(id) }
+            lock.lock(); all[id] = continuation; lock.unlock()
+            return stream
+        }
+        private func remove(_ id: UUID) { lock.lock(); all[id] = nil; lock.unlock() }
+        func tell(_ event: Event) {
+            lock.lock(); let now = Array(all.values); lock.unlock()
+            for c in now { c.yield(event) }
+        }
     }
 
     private func emit(_ event: Event) {
-        for continuation in continuations.values {
-            continuation.yield(event)
-        }
+        listeners.tell(event)
     }
 
     private func timeOutVoiceBegin() {

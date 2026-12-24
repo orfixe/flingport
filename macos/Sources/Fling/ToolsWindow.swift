@@ -63,7 +63,7 @@ struct ToolsRootView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Picker("", selection: $selection.tab) {
+            Picker(WordRoom.name(tr("Tools & Catalog…")), selection: $selection.tab) {
                 Text(tr("Tools")).tag(ToolsTab.tools)
                 Text(tr("Catalog")).tag(ToolsTab.catalog)
             }
@@ -426,9 +426,15 @@ final class CatalogModel: ObservableObject {
     }
 
     func open(_ app: CatalogApp) {
+        guard !(jobs[app.key]?.running ?? false) else { return }
         jobs[app.key] = Job(message: "Opening on the TV…")
         let ip = tv.ip, installer = self.installer
-        Task { await installer.open(app, ip: ip) }
+        Task {
+            let went = await installer.open(app, ip: ip)
+            // an install or a removal begun meanwhile has its own line
+            guard let now = self.jobs[app.key], !now.running, now.message == "Opening on the TV…" else { return }
+            self.jobs[app.key] = went ? nil : Job(message: "The TV didn't answer in time. Try again.", failed: true)
+        }
     }
 }
 

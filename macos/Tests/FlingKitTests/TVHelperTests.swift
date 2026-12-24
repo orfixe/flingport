@@ -165,6 +165,7 @@ struct TVHelperTests {
         let d = try #require(UserDefaults(suiteName: name))
         defer { try? FileManager.default.removeItem(at: dir); d.removePersistentDomain(forName: name) }
         d.set("yes", forKey: TVHelper.consentKey)
+        d.set(["192.0.2.20": true, "192.0.2.21": true], forKey: TVHelper.answersKey)      // the person said yes for these TVs
         let file = dir.appendingPathComponent("helper.bin").path
         try Data("x".utf8).write(to: URL(fileURLWithPath: file))
         let adb = ADBController(locate: { "/fake/adb" }, makeClient: {
@@ -371,7 +372,7 @@ struct TVHelperTests {
             func out(_ s: String, _ e: Int32 = 0) -> ProcessResult { ProcessResult(exitCode: e, stdout: s, stderr: "") }
             if args.contains("devices") { return out("List of devices attached\n192.0.2.20:5555\tdevice\n") }
             log.mutate { $0.append(all) }
-            if args.contains("uninstall") { code.mutate { $0 = 0 }; return out("Success") }
+            if args.contains("uninstall") || all.contains("pm uninstall") { code.mutate { $0 = 0 }; return out("Success") }
             if args.contains("install") {
                 var a = "Success"
                 answers.mutate { if !$0.isEmpty { a = $0.removeFirst() } }
@@ -392,25 +393,147 @@ struct TVHelperTests {
     }
 
     /// `body` gets a maker of helpers: another one is FlingPort started again.
-    private func with(_ tv: TV, _ body: (() -> TVHelper) async throws -> Void) async throws {
+    private func with(_ tv: TV, asked: Bool = true, names: Bool? = true, dex: Bool = false, _ body: (() -> TVHelper) async throws -> Void) async throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("tvagent-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let name = "tvagent-\(UUID().uuidString)", d = try #require(UserDefaults(suiteName: name))
         defer { try? FileManager.default.removeItem(at: dir); d.removePersistentDomain(forName: name) }
-        d.set("yes", forKey: TVHelper.consentKey)
+        if let names { d.set(names ? "yes" : "no", forKey: TVHelper.consentKey) }
+        if asked { d.set(["192.0.2.20": true, "192.0.2.21": true], forKey: TVHelper.answersKey) }      // the person said yes for these TVs
         let adb = ADBController(locate: { "/fake/adb" }, makeClient: {
             ADBClient(executable: $0, runner: tv, store: MemoryADBPortStore(), probe: { _, _ in true })
         })
         adb.use(ip: "192.0.2.20")
         await adb.connect()
         #expect(adb.isConnected)
+        let dexFile = dir.appendingPathComponent("tv-icons.dex").path
+        if dex { try Data("x".utf8).write(to: URL(fileURLWithPath: dexFile)) }
         var all: [TVHelper] = []
         try await body {
-            let h = TVHelper(adb: adb, defaults: d, icons: TVIconStore(folder: dir), resource: { _, t in t == "apk" ? "/fake/tv-agent.apk" : nil }, pauses: [.seconds(60)])
+            let h = TVHelper(adb: adb, defaults: d, icons: TVIconStore(folder: dir), resource: { _, t in t == "apk" ? "/fake/tv-agent.apk" : dex ? dexFile : nil }, pauses: [.seconds(60)])
             all.append(h)
             return h
         }
         all.forEach { $0.tvChanged(ip: nil) }
+    }
+
+    /// A TV the person wasn't asked about gets nothing by itself; it is offered once, and "Not needed" is kept for that TV.
+    @Test func offeredOnceForEachTV() async throws {
+        let tv = TV(has: 0)
+        try await with(tv, asked: false) { make in
+            let h = make(), ip = "192.0.2.20"
+            await h.connected(favorites: [])
+            #expect(tv.count(" install ") == 0 && h.offers(ip))
+            h.decline(ip)
+            #expect(!h.offers(ip) && !make().offers(ip), "also after a restart")
+            await h.connected(favorites: [])
+            #expect(tv.count(" install ") == 0)
+            await h.bringAgent(favorites: [])                    // "Install" in the settings
+            #expect(tv.count(" install ") == 1 && !h.offers(ip))
+        }
+    }
+
+    /// Two answers, all four pairs, on a TV without Fling Agent: each does its own thing only.
+    @Test(arguments: [(true, true), (true, false), (false, true), (false, false)]) func twoAnswers(names: Bool, agent: Bool) async throws {
+        let tv = TV(has: 0)
+        try await with(tv, asked: false, names: nil, dex: true) { make in
+            let h = make(), ip = "192.0.2.20"
+            await h.connected(favorites: ["com.example.video"])
+            #expect(h.consent == nil && h.offers(ip) && tv.count(" install ") == 0 && tv.count("app.fling.tv.Icons") == 0, "nothing before an answer")
+            if agent { await h.bringAgent(favorites: ["com.example.video"]) } else { h.decline(ip) }
+            #expect(h.consent == nil, "Install switches nothing else on")
+            h.setConsent(names, favorites: ["com.example.video"])
+            for _ in 0..<20 { try await Task.sleep(for: .milliseconds(20)) }
+            let again = make()                                   // FlingPort started again
+            await again.connected(favorites: ["com.example.video"])
+            #expect((tv.count(" install ") > 0) == agent && (tv.count("app.fling.tv.Icons") > 0) == names, "names \(names), agent \(agent)")
+            #expect(again.consent == (names ? .yes : .no) && !again.offers(ip))
+        }
+    }
+
+    /// From 1.0.0, where one answer was for both. Yes: the names stay on, Fling Agent stays and is updated, and isn't put on a TV without it unasked.
+    @Test(arguments: [true, false]) func fromOneAnswer(yes: Bool) async throws {
+        let old = TV(has: TVAgent.versionCode - 1)
+        try await with(old, asked: false, names: yes) { make in
+            let h = make()
+            await h.connected(favorites: [])
+            #expect(old.count(" install -r ") == (yes ? 1 : 0) && h.consent == (yes ? .yes : .no) && !h.offers("192.0.2.20"))
+            #expect(old.count("pm grant") == 0 || yes, "a no: only looked at")
+        }
+        let without = TV(has: 0)
+        try await with(without, asked: false, names: yes) { make in
+            let h = make()
+            await h.connected(favorites: [])
+            #expect(without.count(" install ") == 0 && h.offers("192.0.2.20"), "offered once, also after a no")
+            h.decline("192.0.2.20")
+            #expect(!make().offers("192.0.2.20"))
+        }
+    }
+
+    /// A yes to the names given in this version isn't the old one for both.
+    @Test func aNewYesIsForTheNamesOnly() async throws {
+        let tv = TV(has: TVAgent.versionCode - 1)
+        try await with(tv, asked: false, names: nil) { make in
+            make().setConsent(true)
+            await make().connected(favorites: [])
+            #expect(tv.count(" install ") == 0 && tv.count("pm grant") == 0)
+        }
+    }
+
+    @Test func oneThatIsThereIsNotOffered() async throws {
+        let tv = TV(has: TVAgent.versionCode)
+        try await with(tv, asked: false) { make in
+            let h = make()
+            await h.connected(favorites: [])
+            #expect(!h.offers("192.0.2.20") && tv.count(" install ") == 0)
+        }
+    }
+
+    @Test func removedIsRemovedAndStaysAway() async throws {
+        let tv = TV(has: TVAgent.versionCode)
+        try await with(tv) { make in
+            let h = make()
+            await h.connected(favorites: [])
+            #expect(await h.removeAgent() == nil)
+            #expect(tv.code.get() == 0 && tv.count("pm uninstall app.fling.tv") == 1 && tv.count("uninstall") == 1)
+            await h.connected(favorites: [])
+            await make().connected(favorites: [])
+            #expect(tv.count(" install ") == 0 && !h.offers("192.0.2.20"))
+        }
+    }
+
+    /// Removed on the TV itself, by its settings: that is a no as well, also after a restart.
+    @Test func removedOnTheTVStaysAway() async throws {
+        let tv = TV(has: TVAgent.versionCode)
+        try await with(tv) { make in
+            await make().connected(favorites: [])
+            tv.code.mutate { $0 = 0 }
+            let h = make()
+            await h.connected(favorites: [])
+            await make().connected(favorites: [])
+            #expect(tv.count(" install ") == 0 && !h.offers("192.0.2.20"))
+            await h.bringAgent(favorites: [])
+            #expect(tv.count(" install ") == 1, "asked for again")
+        }
+    }
+
+    /// The router gave the address to another TV: the yes of the one before isn't its own. The old one at a new address keeps its answer.
+    @Test func anAnswerBelongsToTheTVNotToItsAddress() async throws {
+        let ip = "192.0.2.20", a = TVIdentity(macs: ["aa:bb:cc:00:00:01"]), b = TVIdentity(macs: ["aa:bb:cc:00:00:02"])
+        let tv = TV(has: 0)
+        try await with(tv, asked: false) { make in
+            var at = [ip: a]
+            @MainActor func helper() -> TVHelper { let h = make(); h.identity = { at[$0] ?? TVIdentity() }; return h }
+            await helper().bringAgent(favorites: [])
+            #expect(tv.count(" install ") == 1)
+            tv.code.mutate { $0 = 0 }
+            at = [ip: b, "192.0.2.9": a]
+            let h = helper()
+            await h.connected(favorites: [])
+            #expect(tv.count(" install ") == 1 && h.offers(ip), "another TV is asked for itself")
+            h.decline(ip)
+            #expect(!helper().offers(ip))
+        }
     }
 
     @Test func anOlderAgentIsUpdatedInPlace() async throws {

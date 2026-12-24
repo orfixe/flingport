@@ -84,8 +84,8 @@ final class LiveRunTests: XCTestCase {
 
     func testStartsStopsAndAsksTwiceForOne() async throws {
         let b = try Bench(Self.stays); defer { b.close() }
-        b.screen.toggle(.screen, ip: Self.ip)
-        b.screen.toggle(.screen, ip: Self.ip)              // a double click
+        b.screen.open(.screen, ip: Self.ip)
+        b.screen.open(.screen, ip: Self.ip)                // asked twice; pressed twice is a cancel (LiveConnectTests)
         expect(await b.until { b.screen.running == .screen && b.starts.count == 1 })
         try await Task.sleep(nanoseconds: 300_000_000)
         expect(b.pids.count == 1)

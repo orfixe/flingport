@@ -312,7 +312,7 @@ private struct PassphraseSheet: View {
                 Text(tr(hint)).font(.system(size: 11)).foregroundStyle(.secondary)
             }
             HStack {
-                if m.busy { ProgressView().controlSize(.small) }
+                if m.busy { BusyMark() }
                 Spacer()
                 Button(tr("Cancel")) { m.error = nil; m.step = nil }
                     .keyboardShortcut(.cancelAction)

@@ -27,6 +27,8 @@ enum ShotPerf {
         if parts.contains("timers") { timers() }
         if parts.contains("icon") { icon() }
         if parts.contains("web") { web() }
+        if parts.contains("connecting") { connecting(state) }
+        if parts.contains("still") { still(state) }
         exit(0)
     }
 
@@ -52,6 +54,12 @@ enum ShotPerf {
     }
 
     private static func settle(_ s: TimeInterval) { autoreleasepool { ShotLive.settle(s) } }
+
+    /// `settle` that wakes nobody itself.
+    private static func rest(_ s: TimeInterval) {
+        let end = Date(timeIntervalSinceNow: s)
+        while Date() < end { RunLoop.main.run(mode: .default, before: end) }
+    }
 
     private static func hide(_ w: NSWindow) {
         w.alphaValue = 0
@@ -264,7 +272,8 @@ enum ShotPerf {
         return u.ri_interrupt_wkups + u.ri_pkg_idle_wkups
     }
 
-    /// The app's repeating timers with nothing to do, a minute, exact and with the leave to be late they have.
+    /// The app's repeating timers with nothing to do, a minute: one for each, as before 1.1.0, exact and with leave to be
+    /// late; then the one clock (Beat) with the same jobs.
     private static func timers() {
         for late in [0, 0.5] as [TimeInterval] {
             var fired = 0
@@ -274,10 +283,100 @@ enum ShotPerf {
                 return t
             }
             let w = wakes, c = cpu
-            settle(60)
+            rest(60)
             print(String(format: "perf timers, up to %.1f s late, a minute: fired %d, woken %d, %.1f ms CPU", late, fired, Int(wakes - w), (cpu - c) * 1000))
             all.forEach { $0.invalidate() }
         }
+        let beat = Beat()
+        var ran = 0
+        beat.add("online", every: { Pace.online(panelOpen: false) }) { ran += 1 }
+        beat.add("status", every: { Pace.status(panelOpen: false, casting: false, queue: false) }) { ran += 1 }
+        beat.add("adb", every: { Pace.adb(works: true, panelOpen: false, live: false) }) { ran += 1 }
+        let w = wakes, c = cpu
+        rest(60)
+        print(String(format: "perf timers, one clock, a minute: ran %d, woken %d, %.1f ms CPU", ran, Int(wakes - w), (cpu - c) * 1000))
+    }
+
+    private struct SleepyADB: ProcessRunning {
+        func run(_ executable: String, _ args: [String], timeout: TimeInterval) throws -> ProcessResult {
+            sleep(60)
+            return ProcessResult(exitCode: 1, stdout: "", stderr: "")
+        }
+    }
+
+    /// "Connecting…" and its neighbours at the panel's widths: how high each is, before and after its button or mark joins.
+    private static func connecting(_ state: AppState) {
+        let folder = CommandLine.arguments[CommandLine.arguments.firstIndex(of: "--shots")! + 1]
+        let how = "\(Lang.current) \(Motion.shared.on ? "moving" : "still")"
+        let adb = ADBController(locate: { "/bin/echo" }, makeClient: { ADBClient(executable: $0, runner: SleepyADB()) })
+        adb.use(ip: "192.0.2.20")
+        Task { await adb.connect() }
+        settle(0.3)
+        for w in PanelGeometry.widths.values.sorted() {
+            let all: [(String, AnyView)] = [
+                ("connecting", AnyView(ConnectingLine(state: state, since: Date(timeIntervalSinceNow: 60)))),
+                ("connecting, 5 s on", AnyView(ConnectingLine(state: state, since: Date(timeIntervalSinceNow: -6)))),
+                ("stalled", AnyView(StatusLine(state: state, text: TVConnectionText.timeout, progress: true, fix: .retry))),
+                ("offline", AnyView(OfflineLine(state: state, tv: state.devices[0]))),
+                ("offline, checking", AnyView(OfflineLine(state: state, tv: state.devices[0], work: .check))),
+                ("adb", AnyView(ADBSection(adb: adb, state: state))),
+            ]
+            for (name, v) in all {
+                let h = NSHostingController(rootView: v.look().frame(width: w).fixedSize(horizontal: false, vertical: true))
+                    .sizeThatFits(in: CGSize(width: w, height: 5000)).height
+                print("connecting \(how) \(Int(w)) \(name): \(h) high")
+            }
+            ShotHarness.save(VStack(alignment: .leading, spacing: 6) { ForEach(all.indices, id: \.self) { all[$0].1; Divider() } }.frame(width: w),
+                             "connecting-\(how.replacingOccurrences(of: " ", with: "-"))-\(Int(w))", folder)
+        }
+        // LIVE: off, connecting to a TV that doesn't answer, called off
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("perf-\(UUID().uuidString)")
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        for name in ["scrcpy", "adb"] {
+            let f = dir.appendingPathComponent(name)
+            try? "#!/bin/sh\nexec /bin/sleep 6\n".write(to: f, atomically: true, encoding: .utf8)
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: f.path)
+            setenv("FLING_\(name.uppercased())", f.path, 1)
+        }
+        for step in ["off", "connecting", "called-off"] {
+            if step != "off" { Live.screen.toggle(.screen, ip: "192.0.2.20") }
+            settle(0.2)
+            let pills = HStack(spacing: 12) { LivePill(state: state); LivePill(state: state, mini: true) }
+            print("connecting \(how): LIVE \(step): \(NSHostingController(rootView: pills).sizeThatFits(in: CGSize(width: 300, height: 100)))")
+            ShotHarness.save(VStack(alignment: .leading, spacing: 0) { PanelHeader(state: state); pills.padding(8) }.frame(width: 316),
+                             "live-\(step)-\(how.replacingOccurrences(of: " ", with: "-"))", folder)
+        }
+        // the button comes by itself at 5 s
+        let h = NSHostingController(rootView: ConnectingLine(state: state, since: Date(timeIntervalSinceNow: -3)).look().frame(width: 280))
+        let w = NSWindow(contentViewController: h)
+        func picture() -> Data? {
+            guard let rep = h.view.bitmapImageRepForCachingDisplay(in: h.view.bounds) else { return nil }
+            h.view.cacheDisplay(in: h.view.bounds, to: rep)
+            return rep.tiffRepresentation
+        }
+        hide(w); settle(0.5)
+        let first = picture()
+        settle(0.5)
+        let before = picture() != first
+        settle(2)
+        print("connecting \(how): the button joined by 4 s \(before), by 6 s \(picture() != first)")
+        w.orderOut(nil)
+    }
+
+    /// What is drawn again and again by a view that only waits: processor time of ten busy marks and a "Connecting…" in 10 s.
+    private static func still(_ state: AppState) {
+        func measure(_ name: String, _ view: some View) {
+            let w = NSWindow(contentViewController: NSHostingController(rootView: view.frame(width: 280)))
+            hide(w); rest(2)
+            let c = cpu, k = wakes
+            rest(10)
+            print(String(format: "perf waiting, %@, %@: %.1f ms CPU, woken %d in 10 s", Motion.shared.on ? "moving" : "still", name, (cpu - c) * 1000, Int(wakes - k)))
+            w.orderOut(nil)
+        }
+        measure("a word", Text(verbatim: "x"))
+        measure("ten marks", VStack { ForEach(0..<10, id: \.self) { _ in BusyMark() } })
+        measure("connecting", ConnectingLine(state: state, since: Date(timeIntervalSinceNow: -60)))
     }
 
     /// The app's icon as About shows it: at the start, another one chosen, the original again.
@@ -303,6 +402,11 @@ enum ShotPerf {
         let adb = ADBController(locate: { nil })
         cost("ADB tick, an hour", times: 1800) { adb.tick() }
         cost("Mac's own tunnel address, an hour", times: 120) { _ = TVReachability.tunnelIPv4() }
+        let apps = WorkspaceAppsReader()
+        cost("which browsers run, once", times: 100) { _ = Browser.allCases.filter { apps.isRunning(bundleID: $0.bundleIdentifier) } }
+        cost("the same, the whole list each time", times: 100) {
+            _ = Browser.allCases.filter { b in NSWorkspace.shared.runningApplications.contains { $0.bundleIdentifier == b.bundleIdentifier } }
+        }
         cost("menu-bar look, an hour", times: 1800) { _ = MenuBarLogo.look(state, link: .up) }
     }
 }

@@ -10,6 +10,7 @@ enum EditKeys {
                               ("a", #selector(NSText.selectAll(_:))), ("z", Selector(("undo:"))), ("w", #selector(NSWindow.performClose(_:)))] {
             keys.addItem(withTitle: "", action: action, keyEquivalent: key)
         }
+        keys.addItem(withTitle: "", action: Selector(("redo:")), keyEquivalent: "Z")          // ⇧⌘Z
         item.submenu = keys
         bar.addItem(item)
         NSApp.mainMenu = bar

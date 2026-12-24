@@ -11,7 +11,8 @@ public struct WorkspaceAppsReader: RunningAppsReading {
     public init() {}
 
     public func isRunning(bundleID: String) -> Bool {
-        NSWorkspace.shared.runningApplications.contains { $0.bundleIdentifier == bundleID }
+        // not the whole list read through each time: a third of what an open panel cost
+        !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty
     }
 
     public func frontmostBundleID() -> String? {

@@ -158,7 +158,7 @@ private struct ToolsNoProcesses: ProcessRunning {
         let p = AgentWidgetProvider(changes: changes.eraseToAnyPublisher(), place: { place }, read: { fresh.append($0); return look }, connect: { did.append("connect") },
                                     bring: { did.append("bring"); if brings { look = AgentLook(.ok, code: 9, dim: 0) } },
                                     clean: { did.append("clean"); return freed },
-                                    dim: { did.append("dim \($0)"); return $0 == 80 ? 0 : $0 })
+                                    dim: { did.append("dim \($0)"); return .success($0 == 80 ? 0 : $0) })
         p.onEmpty = { empty.append($0) }
         let b = bridge(card(AgentWidgetProvider.module, [.agent]), p)
         WidgetBridge.ownAgentModule = { _ in false }

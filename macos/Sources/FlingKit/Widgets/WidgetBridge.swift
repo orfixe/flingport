@@ -50,6 +50,8 @@ public final class WidgetBridge {
         static let method = "unknown method", args = "wrong arguments", permission = "permission not granted"
         static let busy = "too many calls", paused = "the panel is closed", size = "too big"
         static let failed = "that didn't work", notSetUp = "not set up"
+        /// The page was told of another TV than the one chosen now; the cards know this word (e.code).
+        public static let switched = "switched"
     }
 
     /// What each method needs; a method that isn't here doesn't exist.
@@ -72,9 +74,50 @@ public final class WidgetBridge {
     /// The same for FlingPort's own "TV tools" and "Fling Agent".
     public static var ownToolsModule: @MainActor (InstalledWidget) -> Bool = { _ in false }
     public static var ownAgentModule: @MainActor (InstalledWidget) -> Bool = { _ in false }
+    public static var ownDimModule: @MainActor (InstalledWidget) -> Bool = { _ in false }
     static func owns(_ w: InstalledWidget, _ p: WidgetPermission) -> Bool {
-        p == .tools ? ownToolsModule(w) : p == .agent ? ownAgentModule(w) : true
+        p == .tools ? ownToolsModule(w) : p == .agent ? ownAgentModule(w) : p == .dim ? ownDimModule(w) : true
     }
+    /// What lets a widget hear of a provider's news. Dimming is Fling Agent's work, on a card of its own.
+    static func readers(_ namespace: String) -> [WidgetPermission] {
+        namespace == "agent" ? [.agent, .dim] : WidgetPermission(rawValue: namespace).map { [$0] } ?? []
+    }
+    /// Has the permission, and is FlingPort's own where that is asked for.
+    static func hears(_ w: InstalledWidget, _ namespace: String) -> Bool {
+        readers(namespace).contains { w.permissions.contains($0) && owns(w, $0) }
+    }
+    /// "dim": the state, the five levels, and what is missing before they work: ADB, the helper there and running.
+    private func dimmingMay(_ method: String, _ a: Args) -> Bool {
+        has(.dim) && (method != "agent.run" || ["connect", "install", "start"].contains(a.string("action") ?? ""))
+    }
+
+    /// The TV the page was told of last; its presses are for that one.
+    private var told: String?
+    private func tell(_ value: Any) -> Any {
+        told = tv?.widgetState().tvID
+        guard let told, var d = value as? [String: Any] else { return value }
+        d["tvId"] = told
+        return d
+    }
+    private func sameTV() throws {
+        guard let told, let now = tv?.widgetState().tvID, now != told else { return }
+        throw WidgetError(Refusal.switched)
+    }
+    /// What the panel shows by itself (WidgetGlue sets it): "Quick keys" leaves out the keys that only repeat it.
+    public static var panel: () -> PanelNow? = { nil }
+    /// The state as this widget may see it: keys, levels and links only where it may use them.
+    func page(_ s: WidgetState) -> [String: Any] { seen(s).object }
+    func seen(_ s: WidgetState) -> WidgetState {
+        told = s.tvID
+        var s = s
+        if let c = s.can {
+            s.can = WidgetCan(keys: has(.keys) ? c.keys : [], volume: c.volume && has(.volume), launch: has(.launch) ? c.launch : .no)
+            if let now = Self.panel() { s.can = s.can.map { PanelCards.trimmed($0, for: widget, now) } }
+        }
+        return s
+    }
+
+    func stored(_ key: String) -> Any? { store.get(key).flatMap(WidgetJSON.parse) }
 
     static let maxMessage = 192 * 1024
 
@@ -119,9 +162,9 @@ public final class WidgetBridge {
         guard active || (method == "climate.set" && lastTaps.map { clock() < $0 } == true) else { return .error(Refusal.paused) }
         guard all.allow(at: clock()) else { return .error(Refusal.busy) }
         guard let need = Self.methods[method] else { return .error(Refusal.method) }
-        if case .permission(let p) = need, !has(p) { return .error(Refusal.permission) }
         guard args.utf8.count <= Self.maxMessage else { return .error(Refusal.size) }
         let a = Args(args)
+        if case .permission(let p) = need, !has(p), !(p == .agent && dimmingMay(method, a)) { return .error(Refusal.permission) }
         do {
             let value = try await run(method, a)
             guard let text = WidgetJSON.text(value) else { return .error(Refusal.failed) }
@@ -145,19 +188,22 @@ public final class WidgetBridge {
             if let host = a.string("host").flatMap(WidgetHostName.checked), !widget.hosts.contains(host) { onBlocked?(host) }
             return NSNull()
         case "state":
-            return (tv?.widgetState() ?? WidgetState()).object
+            return page(tv?.widgetState() ?? WidgetState())
         case "key":
             guard let name = a.string("key"), let code = WidgetKeys.code(name) else { throw WidgetError(Refusal.args) }
+            try sameTV()
             try limit(&keys)
             try await reach().widgetKey(code)
             return true
         case "volume":
             guard let v = a.number("level") else { throw WidgetError(Refusal.args) }
+            try sameTV()
             try limit(&volumes)
             try await reach().widgetVolume(Int(min(100, max(0, v)).rounded()))
             return true
         case "launch":
             guard let text = a.string("url"), let url = WidgetLaunch.checked(text) else { throw WidgetError(Refusal.args) }
+            try sameTV()
             try limit(&launches)
             try await reach().widgetLaunch(url)
             return true
@@ -189,12 +235,21 @@ public final class WidgetBridge {
             try limit(&sets)
             return try await p.widgetCall(parts[1], a.named)
         }
-        if let own = WidgetPermission(rawValue: parts[0]), own == .tools || own == .agent {
-            guard Self.owns(widget, own) else { throw WidgetError(Refusal.permission) }
+        let ofTV = parts[0] == "tools" || parts[0] == "agent"
+        if ofTV {
+            guard Self.hears(widget, parts[0]) else { throw WidgetError(Refusal.permission) }
+            if parts[1] != "get" { try sameTV() }
             if parts[1] == "run" { try limit(&launches) }
         }
+        if method == "sleep.set", a.number("minutes") != 0 { try sameTV() }        // a timer can be cancelled whatever is chosen
         if parts[1] != "get" { try limit(&sets) }
-        return allowed(WidgetScrub.value(try await p.widgetCall(parts[1], a.named)))
+        let value = allowed(WidgetScrub.value(try await p.widgetCall(parts[1], a.named)))
+        return ofTV && parts[1] == "get" ? tell(value) : value
+    }
+
+    /// A provider's news for this page.
+    func news(_ namespace: String, _ value: Any) -> Any {
+        ["tools", "agent"].contains(namespace) ? tell(value) : allowed(value)
     }
 
     /// {"configured", "sources"} as this widget may see it: nothing to change without climate.set.

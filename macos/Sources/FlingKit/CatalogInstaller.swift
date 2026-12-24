@@ -205,9 +205,11 @@ public struct CatalogInstaller: Sendable {
     }
 
     /// Opens the app on the TV through its launcher (Android TV / Google TV).
-    public func open(_ app: CatalogApp, ip: String) async {
-        guard Self.validPackage(app.pkg) else { return }
-        _ = await adb.run(ip: ip, args: ["shell", "monkey -p \(app.pkg) -c android.intent.category.LEANBACK_LAUNCHER 1 || monkey -p \(app.pkg) -c android.intent.category.LAUNCHER 1"], timeout: 20)
+    /// Port: true once the TV took the command; the card said "Opening on the TV…" for good.
+    public func open(_ app: CatalogApp, ip: String) async -> Bool {
+        guard Self.validPackage(app.pkg) else { return false }
+        let r = await adb.run(ip: ip, args: ["shell", "monkey -p \(app.pkg) -c android.intent.category.LEANBACK_LAUNCHER 1 || monkey -p \(app.pkg) -c android.intent.category.LAUNCHER 1"], timeout: 20)
+        return r.exitCode == 0
     }
 }
 

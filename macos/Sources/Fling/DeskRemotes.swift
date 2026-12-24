@@ -205,11 +205,19 @@ final class DeskRemotes: ObservableObject {
         guard takesKeys || casts || (volume && (state.mainIsBehindBox || state.mainIsCast)) else {
             throw BridgeActions.Failure(DeskRemote.Failure.notPaired.rawValue, "the TV isn't paired")
         }
-        if action == "play_pause", turn != nil { await state.refreshStatus(); turn = nil }      // pressed again: from what is so now
+        if action == "play_pause", turn != nil {                    // pressed again: from what is so now
+            await state.refreshStatus()
+            turn = nil
+        }
+        guard state.selectedDevice?.ip == tv.ip else { throw BridgeActions.Failure(DeskRemote.Failure.notSent.rawValue, "another TV was chosen") }
         let before = now(state)
         var went = true
-        if volume { await state.stepMainVolume(action == "vol_up" ? 1 : -1) }
-        else if casts { await state.togglePlayPause() }
+        if volume { went = await state.stepMainVolume(action == "vol_up" ? 1 : -1) }
+        else if casts {
+            state.lastError = nil
+            await state.togglePlayPause()
+            went = state.lastError == nil
+        }
         else if let code = PortServices.keys[action] { went = await state.pressTVKey(code, confirmed: true) }
         guard went else {
             let why: DeskRemote.Failure = !state.hasNetwork ? .noNetwork

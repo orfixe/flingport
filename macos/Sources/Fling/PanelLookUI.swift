@@ -271,7 +271,7 @@ struct GlidingProgress: View {
     @ObservedObject private var motion = Motion.shared
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: motion.on ? 1.0 / 30 : 1, paused: !status.isPlaying || !shown)) { ctx in
+        TimelineView(.animation(minimumInterval: NowPlayingCard.step(duration: status.duration, moving: motion.on), paused: !status.isPlaying || !shown)) { ctx in
             let at = NowPlayingCard.position(elapsed: status.elapsed, duration: status.duration,
                                              playing: status.isPlaying, reportedAt: reportedAt, now: ctx.date)
             let frac = NowPlayingCard.progress(elapsed: status.elapsed, duration: status.duration,

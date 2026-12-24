@@ -158,7 +158,8 @@ public struct AudioChain: Equatable, Sendable {
             let me = Hop(kind: .itself, name: f.selfName, via: .device,
                          level: f.selfFixed ? -1 : f.selfLevel, max: f.selfMax)
             guard receiverOn else { return AudioChain(hops: [me]) }
-            return AudioChain(hops: [receiver(f, viaDevice: true)] + (me.known ? [me] : []))
+            // one sound, one control: the set's own level isn't heard, and its keys go to the receiver
+            return AudioChain(hops: [receiver(f, viaDevice: true)])
         }
         let box = Hop(kind: .box, name: f.selfName, via: .device, level: f.selfLevel, max: f.selfMax)
         let tv: Hop? = f.tvHost != nil
@@ -343,27 +344,5 @@ public enum VolumeRise {
         guard target > sent, max > 0 else { return target }
         let step = Swift.max(1, Int((Double(max) * Double(percent) / 100).rounded()))
         return Swift.min(target, sent + step)
-    }
-}
-
-/// Port (desktop Panel._even_volume): a box below its top makes everything quieter than its
-/// slider says. "Even out" puts the box to its top and the main device down by as much, so the
-/// room sounds the same and one slider rules from then on. The main device goes down first and
-/// the box up after (`boxDelay`), so the room is never louder on the way.
-public enum VolumeEvenOut {
-    public static let boxDelay: Duration = .milliseconds(1500)
-
-    public struct Plan: Equatable, Sendable {
-        public let main: Int
-        public let box: Int
-    }
-
-    /// Nil when there is nothing to even out: the box at its top or not known, or a main device
-    /// without a level it can be set to. `mainNow`: the level the main device is going to, when
-    /// a change is still on its way.
-    public static func plan(main: AudioChain.Hop, box: AudioChain.Hop, mainNow: Int? = nil) -> Plan? {
-        guard box.kind == .box, box.low, box.via != .none, main.known, !main.fixed, main.via != .none else { return nil }
-        let now = mainNow ?? main.level
-        return Plan(main: Swift.max(0, Int((Double(now) * Double(box.level) / Double(box.max)).rounded())), box: box.max)
     }
 }

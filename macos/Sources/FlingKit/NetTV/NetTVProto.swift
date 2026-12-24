@@ -755,6 +755,12 @@ public enum NetTVProto {
         return (name.isEmpty ? "Panasonic Viera" : name, model)
     }
 
+    /// The UDN of a UPnP description, without its "uuid:".
+    static func udn(_ x: String) -> String {
+        let id = xml(x, "UDN")
+        return id.hasPrefix("uuid:") ? String(id.dropFirst(5)) : id
+    }
+
     // MARK: - Vizio (SmartCast HTTPS/HTTP)
 
     public static let vizioDevice = "flingport", vizioName = "FlingPort"
@@ -1097,6 +1103,8 @@ public struct NetTV: Codable, Equatable, Hashable, Sendable {
     /// What `info` says replaces what was known; what it doesn't say stays.
     func merged(with info: NetTV) -> NetTV {
         var n = info
+        // another TV at the address of this one: nothing of it is the new one's
+        if kind != n.kind || (!uuid.isEmpty && !n.uuid.isEmpty && uuid != n.uuid) || (!mac.isEmpty && !n.mac.isEmpty && mac != n.mac && mac2 != n.mac && mac != n.mac2) { return n }
         if n.name.isEmpty { n.name = name }
         if n.model.isEmpty { n.model = model }
         if n.mac.isEmpty { n.mac = mac }

@@ -78,35 +78,3 @@ struct VolumeTests {
         #expect(state.tvVolume == v)
     }
 }
-
-/// "Even out" raises only the box it was pressed for (PC 4e443ee).
-@MainActor
-struct EvenOutTests {
-    private func makeState() -> AppState {
-        let runner = SilentRunner()
-        let s = AppState(catt: CattClient(executable: "/usr/bin/catt", runner: runner),
-                         browsers: BrowserReader(runner: runner))
-        s.devices = [DeviceInfo(ip: "192.0.2.20", name: "Box A", model: ""), DeviceInfo(ip: "192.0.2.21", name: "Box B", model: "")]
-        s.selectedDevice = s.devices[0]
-        s.tvVolume = TVVolume(level: 9, max: 15, muted: false)
-        return s
-    }
-    let tv = AudioChain.Hop(kind: .tv, name: "Samsung", host: "192.0.2.30", via: .network, level: 18, max: 100)
-    let box = AudioChain.Hop(kind: .box, name: "Box A", via: .device, level: 9, max: 15)
-
-    @Test func theBoxGoesToItsTop() async {
-        let s = makeState()
-        await s.evenOut(main: tv, box: box, VolumeEvenOut.Plan(main: 11, box: 15), delay: .milliseconds(20))
-        #expect(s.tvVolumeTarget == 15)
-    }
-
-    @Test func anotherBoxChosenMeanwhileIsLeftAlone() async {
-        let s = makeState()
-        let t = Task { await s.evenOut(main: tv, box: box, VolumeEvenOut.Plan(main: 11, box: 15), delay: .milliseconds(150)) }
-        try? await Task.sleep(for: .milliseconds(30))
-        s.selectedDevice = s.devices[1]
-        s.tvVolume = TVVolume(level: 4, max: 15, muted: false)
-        await t.value
-        #expect(s.tvVolumeTarget == nil)
-    }
-}

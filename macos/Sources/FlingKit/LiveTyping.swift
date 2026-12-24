@@ -5,7 +5,7 @@ import Foundation
 
 /// Port (as on Android 0.10.8 `liveType`): "Type on TV" goes to the TV letter by letter as
 /// it is typed. A TV adds what it is sent to its field, so only the change goes: Del for each
-/// removed character, then the new ones (sending the whole field each time made "c", "ca",
+/// removed sign, then the new ones (sending the whole field each time made "c", "ca",
 /// "cat" into "ccacat"). FlingPort's keyboard on the TV over ADB is the exception: it sets
 /// the field to exactly the text it gets.
 public enum LiveTyping {
@@ -18,22 +18,76 @@ public enum LiveTyping {
         case setField(String)
     }
 
+    /// Where Android's Backspace at `end` leaves the cursor (BaseKeyListener; the PC's fling_typing.back): a whole emoji of
+    /// several code points goes at one press (a family, a skin tone, a flag, a keycap), a combining accent goes alone.
+    static func back(_ t: [Unicode.Scalar], _ end: Int) -> Int {
+        var i = end - 1, c = t[i]
+        if c == "\n", i > 0, t[i - 1] == "\r" { return i - 1 }
+        if isFlag(c) {
+            var n = 1
+            while i - n >= 0, isFlag(t[i - n]) { n += 1 }
+            return n % 2 == 0 ? i - 1 : i
+        }
+        if c.value == 0x20E3 {
+            let j = i > 0 && isVariation(t[i - 1]) ? i - 1 : i
+            return j > 0 && "0123456789#*".unicodeScalars.contains(t[j - 1]) ? j - 1 : i
+        }
+        if c.value == 0xE007F {
+            while i > 0, (0xE0020...0xE007E).contains(t[i - 1].value) { i -= 1 }
+            return i > 0 && isEmoji(t[i - 1]) ? i - 1 : end - 1
+        }
+        if isVariation(c) {
+            guard i > 0 else { return i }
+            i -= 1                                             // the sign it belongs to goes with it
+            c = t[i]
+        }
+        guard isEmoji(c) else { return i }
+        func tone(_ i: Int) -> Int {                           // a skin tone goes with its hand
+            guard (0x1F3FB...0x1F3FF).contains(t[i].value) else { return i }
+            let j = i > 0 && isVariation(t[i - 1]) ? i - 1 : i
+            return j > 0 && isEmoji(t[j - 1]) ? j - 1 : i
+        }
+        i = tone(i)
+        while i >= 2, t[i - 1].value == 0x200D {
+            var j = i - 2
+            if isVariation(t[j]), j > 0 { j -= 1 }
+            guard isEmoji(t[j]) else { break }
+            i = tone(j)
+        }
+        return i
+    }
+    /// `s` after one Backspace at its end.
+    static func afterBack(_ s: String) -> String {
+        let t = Array(s.unicodeScalars)
+        return t.isEmpty ? s : text(t[..<back(t, t.count)])
+    }
+    private static func text(_ t: ArraySlice<Unicode.Scalar>) -> String {
+        var s = String.UnicodeScalarView()
+        s.append(contentsOf: t)
+        return String(s)
+    }
+    private static func isVariation(_ c: Unicode.Scalar) -> Bool { (0xFE00...0xFE0F).contains(c.value) }
+    private static func isFlag(_ c: Unicode.Scalar) -> Bool { (0x1F1E6...0x1F1FF).contains(c.value) }
+    private static func isEmoji(_ c: Unicode.Scalar) -> Bool {
+        switch c.value {
+        case 0x1F000...0x1FAFF, 0x2190...0x21FF, 0x2300...0x23FF, 0x25AA...0x27BF, 0x2900...0x297F, 0x2B00...0x2BFF,
+             0xA9, 0xAE, 0x203C, 0x2049, 0x2122, 0x2139, 0x3030, 0x303D, 0x3297, 0x3299: return true
+        default: return false
+        }
+    }
+
     /// The steps that take the TV's field from `sent` to `now`.
     public static func steps(sent: String, now: String, setsWholeField: Bool) -> [Step] {
         guard sent != now else { return [] }
         if setsWholeField { return [.setField(now)] }
-        // common start by whole characters, so an emoji or an accented letter is never split
-        var a = sent.startIndex, b = now.startIndex
-        while a < sent.endIndex, b < now.endIndex, sent[a] == now[b] {
-            a = sent.index(after: a)
-            b = now.index(after: b)
-        }
-        // one Del per code point, as the TV deletes them (Android's codePointCount)
-        let removed = sent[a...].unicodeScalars.count
-        let added = String(now[b...])
+        let have = Array(sent.unicodeScalars), want = Array(now.unicodeScalars)
+        let common = zip(have, want).prefix { $0 == $1 }.count
+        var end = have.count, presses = 0
+        while end > common { end = back(have, end); presses += 1 }
         var out: [Step] = []
-        if removed > 0 { out.append(.delete(removed)) }
-        if !added.isEmpty { out.append(.insert(added)) }
+        if presses > 0 { out.append(.delete(presses)) }
+        // from where the last press left the cursor: it may have taken more than the change ("👨‍👩‍👧" → "👨‍👩")
+        if want.count > end { out.append(.insert(text(want[end...]))) }
         return out
     }
 }
@@ -124,7 +178,7 @@ public final class LiveTypist {
                     guard await self.perform(s, text) else { return }
                     switch s {
                     case .delete:
-                        if !self.sent.unicodeScalars.isEmpty { self.sent.unicodeScalars.removeLast() }
+                        self.sent = LiveTyping.afterBack(self.sent)
                     case .insert(let added): self.sent += added
                     case .setField(let field): self.sent = field
                     }
@@ -143,6 +197,16 @@ public final class LiveTypist {
         }
     }
 
+    /// Return in an app with its own keyboard: what is pending goes, then `then` with what the TV has; it says what
+    /// the TV has afterwards ("" when the line is done with).
+    public func enter(_ text: String, then: @escaping @MainActor (String) async -> String) {
+        update(text)
+        enqueue { [weak self] in
+            guard let self else { return }
+            self.sent = await then(self.sent)
+        }
+    }
+
     /// The field was emptied here without touching the TV (hidden, another TV).
     public func forget() {
         enqueue { [weak self] in self?.sent = "" }
@@ -158,6 +222,9 @@ public final class LiveTypist {
         sent = text
         return true
     }
+
+    /// Nothing of this field is on the TV or on its way there.
+    public var isClean: Bool { pending == 0 && sent.isEmpty }
 
     /// Waits until everything queued has gone (tests).
     public func flush() async { await chain?.value }

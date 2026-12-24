@@ -32,6 +32,19 @@ public enum TVTweaks {
         public let name: String
         public let ru: String
         public let en: String
+        /// On how many TVs of CleanYourTV's lists it is switched off (0: not counted, or an older list).
+        public let tvs: Int
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            pkg = try c.decode(String.self, forKey: .pkg)
+            vendor = try c.decode(String.self, forKey: .vendor)
+            risk = try c.decode(Risk.self, forKey: .risk)
+            name = try c.decode(String.self, forKey: .name)
+            ru = try c.decode(String.self, forKey: .ru)
+            en = try c.decode(String.self, forKey: .en)
+            tvs = try c.decodeIfPresent(Int.self, forKey: .tvs) ?? 0
+        }
 
         public func matches(_ p: String) -> Bool {
             if pkg.hasSuffix(".*") {
@@ -90,6 +103,9 @@ public enum TVTweaks {
         return parts.joined(separator: "; ")
     }()
     static let home = "cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME"
+    /// Who opens the HDMI inputs and channels, and who opens Settings: without them the TV shows no input, or no way back.
+    static let opens = "cmd package query-activities --brief -a android.intent.action.VIEW -t vnd.android.cursor.item/channel; "
+        + "cmd package query-activities --brief -a android.settings.SETTINGS"
 
     public static func parseKV(_ text: String) -> [String: String] {
         var out: [String: String] = [:]
@@ -231,6 +247,7 @@ public enum TVTweaks {
         d.disabled = parsePackages(off.stdout)
         d.saidDisabled = off.exitCode == 0
         d.protected = parseHome(run(["shell", home], 15).stdout)
+        d.protected.formUnion(parseHome(run(["shell", opens], 15).stdout))
         let ime = String((kv["ime"] ?? "").split(separator: "/").first ?? "")
         if isPackage(ime) { d.protected.insert(ime) }
         d.vendors = matchVendors(d.props, installed: d.installed, catalog: catalog)
@@ -260,6 +277,39 @@ public enum TVTweaks {
         String((s.split(separator: "\n").last.map(String.init) ?? "").prefix(200))
     }
 
+    /// What FlingPort itself says about an app that stayed on (the window translates).
+    public static let forInputs = "needed for the HDMI inputs"
+    public static let turnedBack = "the TV turned it right back on"
+    public static let noAnswer = "The TV didn't answer. Try again."
+
+    /// `dumpsys package`: the app itself asks for TV_INPUT_HARDWARE, so HDMI and the tuner may go black without it.
+    /// Only its own "requested permissions": apps with a shared id show the others' further down.
+    public static func drivesInputs(_ dump: String) -> Bool {
+        var own: Int?
+        for line in dump.replacingOccurrences(of: "\r", with: "").split(separator: "\n", omittingEmptySubsequences: false) {
+            let indent = line.prefix { $0 == " " }.count, text = line.dropFirst(indent)
+            guard let head = own else {
+                if text == "requested permissions:" { own = indent }
+                continue
+            }
+            if text.isEmpty || indent <= head { return false }
+            if text.hasPrefix("android.permission.TV_INPUT_HARDWARE") { return true }
+        }
+        return false
+    }
+
+    /// Switched off by FlingPort, on again now: a firmware update does that.
+    public static func cameBack(_ det: Detection, mine: Set<String>) -> [Offer] {
+        guard det.error.isEmpty, det.saidDisabled else { return [] }
+        return det.offers.filter { !$0.disabled && mine.contains($0.pkg) }
+    }
+
+    /// Said "disabled", yet on in the TV's own list a moment later: a failure. Without that list nobody knows.
+    public static func held(_ res: [Result], _ fresh: Detection) -> [Result] {
+        guard fresh.error.isEmpty, fresh.saidDisabled else { return res }
+        return res.map { $0.ok && !fresh.disabled.contains($0.pkg) ? Result(pkg: $0.pkg, ok: false, msg: turnedBack) : $0 }
+    }
+
     /// Switches one offered package off; refuses anything not offered for this TV.
     public static func disable(_ run: Run, _ det: Detection, _ p: String, catalog: Catalog) -> Result {
         guard let args = disableArgs(p) else { return Result(pkg: String(p.prefix(80)), ok: false, msg: "bad package name") }
@@ -267,6 +317,10 @@ public enum TVTweaks {
             return Result(pkg: p, ok: false, msg: "not offered for this TV")
         }
         if o.disabled { return Result(pkg: p, ok: true, msg: "already off") }
+        // no word about this very app (the link broke, a timeout, a refusal): it may be the one HDMI needs
+        let dump = out(run(["shell", "dumpsys", "package", p], 20))
+        guard dump.contains("Package [\(p)]") else { return Result(pkg: p, ok: false, msg: noAnswer) }
+        if drivesInputs(dump) { return Result(pkg: p, ok: false, msg: forInputs) }
         let r = run(args, 20)
         let text = out(r).trimmingCharacters(in: .whitespacesAndNewlines)
         let ok = r.exitCode == 0 && text.contains("disabled-user") && !text.contains("Error") && !text.contains("Exception")
@@ -380,6 +434,15 @@ public final class TVTweaksBook {
         for p in pkgs { r.pkgs[p] = nil }
         records[key] = r
         prune(key)
+    }
+
+    /// After switching off: the results as the TV's own list has them. What is on needs no way back and leaves the book;
+    /// so does what FlingPort sent no command for, unless it was there before (`had`).
+    public func settle(_ key: String, _ res: [TVTweaks.Result], _ fresh: TVTweaks.Detection, had: Set<String>) -> [TVTweaks.Result] {
+        let held = TVTweaks.held(res, fresh)
+        let unsent = res.filter { !$0.ok && [TVTweaks.noAnswer, TVTweaks.forInputs].contains($0.msg) && !had.contains($0.pkg) }
+        drop(key, TVTweaks.stayedOn(held, fresh) + unsent.map(\.pkg))
+        return held
     }
 
     /// Keeps the values from before the first change (never overwrites them with 0.5).

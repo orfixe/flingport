@@ -62,6 +62,8 @@ public enum TVLinkState: Equatable, Sendable {
     case unknown
     case up
     case connecting
+    /// The TV answers, its remote doesn't (`TVLinkPhase.stalled`): still tried, with "Retry".
+    case stalled
     case offline
 
     /// How long "Connecting…" shows before the "Reconnect" button joins it.
@@ -77,6 +79,8 @@ public enum TVLinkState: Equatable, Sendable {
                 return .up
             case .connecting:
                 return online == false ? .offline : .connecting
+            case .stalled:
+                return online == false ? .offline : .stalled
             case .idle:
                 break
             }
@@ -98,7 +102,7 @@ public enum TVLinkState: Equatable, Sendable {
     public var title: String? {
         switch self {
         case .connecting: return TVLinkState.connectingText
-        case .offline: return TVLinkState.offlineText
+        case .stalled, .offline: return TVLinkState.offlineText
         case .up, .unknown: return nil
         }
     }
@@ -108,6 +112,7 @@ public enum TVLinkState: Equatable, Sendable {
         switch self {
         case .up: return "Online"
         case .connecting: return TVLinkState.connectingText
+        case .stalled: return TVConnectionText.timeout
         case .offline: return "Offline — FlingPort can't reach this TV"
         case .unknown: return "Checking…"
         }

@@ -20,8 +20,8 @@ struct ContextMenuBuilder {
 
         menu.addItem(action(casting ? "Cast this tab instead" : "Cast this tab",
                             key: "C", modifiers: [.command, .shift],
-                            enabled: castable) { Task { await state.castCurrentTab() } })
-        menu.addItem(action("Cast clipboard URL") { Task { await PortServices.shared.castClipboard() } })
+                            enabled: castable) { MenuAnswer.run(state) { await state.castCurrentTab() } })
+        menu.addItem(action("Cast clipboard URL") { MenuAnswer.run(state) { await PortServices.shared.castClipboard() } })
         menu.addItem(.separator())
         // port: files, slideshow, queue, notifications, Settings
         PortMenu.items { action($0, key: $1, modifiers: $2, enabled: $3, handler: $4) }.forEach(menu.addItem)
@@ -29,13 +29,13 @@ struct ContextMenuBuilder {
 
         if state.installedBrowsers.count > 1 {
             menu.addItem(submenu("Source", items: state.installedBrowsers.map { browser in
-                verbatim(browser.displayName) { Task { await state.select(browser: browser) } }
+                verbatim(browser.displayName) { MenuAnswer.run(state) { await state.select(browser: browser) } }
             }))
         }
         if !state.devices.isEmpty {
             menu.addItem(submenu("Device", items: state.devicesByKind.map { device in
                 let item = verbatim(state.chooserLabel(device, translate: { tr($0) })) {
-                    Task { await state.select(device: device) }
+                    MenuAnswer.run(state) { await state.select(device: device) }
                 }
                 item.state = device == state.selectedDevice ? .on : .off
                 return item
@@ -46,12 +46,12 @@ struct ContextMenuBuilder {
         menu.addItem(.separator())
 
         menu.addItem(action(state.status.isPlaying ? "Pause" : "Play",
-                            enabled: casting) { Task { await state.togglePlayPause() } })
+                            enabled: casting) { MenuAnswer.run(state) { await state.togglePlayPause() } })
         menu.addItem(action(translated: trf("Back {n}s", ["n": "\(AppState.seekStep)"]), enabled: casting) {
-            Task { await state.seek(by: -AppState.seekStep) }
+            MenuAnswer.run(state) { await state.seek(by: -AppState.seekStep) }
         })
         menu.addItem(action(translated: trf("Forward {n}s", ["n": "\(AppState.seekStep)"]), enabled: casting) {
-            Task { await state.seek(by: AppState.seekStep) }
+            MenuAnswer.run(state) { await state.seek(by: AppState.seekStep) }
         })
 
         // NSMenu cannot host a slider, so offer presets instead.
@@ -61,7 +61,7 @@ struct ContextMenuBuilder {
         menu.addItem(submenu(volume.map { "Volume — \($0)%" } ?? "Volume",
                              items: stride(from: 0, through: 100, by: 10).map { level in
             let item = action("\(level)%", enabled: state.takesVolumeLevel && state.mainVolume != .waiting) {
-                Task { await state.setMainVolume(level) }
+                MenuAnswer.run(state) { await state.setMainVolume(level) }
             }
             item.state = volume.map { abs($0 - level) < 5 } == true ? .on : .off
             return item
@@ -72,7 +72,7 @@ struct ContextMenuBuilder {
         RemoteStatusMenu.items(state: state).forEach { menu.addItem($0) }
         menu.addItem(.separator())
         menu.addItem(action("Stop casting", key: ".", modifiers: [.command],
-                            enabled: casting) { Task { await state.stopCasting() } })
+                            enabled: casting) { MenuAnswer.run(state) { await state.stopCasting() } })
         menu.addItem(.separator())
         menu.addItem(LiveMenu.item(state: state))   // port: TV screen (scrcpy), LiveUI.swift
         menu.addItem(.separator())
@@ -138,4 +138,16 @@ final class Trampoline: NSObject {
     private let handler: () -> Void
     init(_ handler: @escaping () -> Void) { self.handler = handler }
     @objc func fire() { handler() }
+}
+
+/// Port: what a menu item couldn't do is said in a notification: the error line is in the panel, and it is closed.
+@MainActor
+enum MenuAnswer {
+    static func run(_ state: AppState, _ action: @escaping @MainActor () async -> Void) {
+        state.lastError = nil              // the same trouble twice is said twice
+        Task {
+            await action()
+            if let text = TVConnectionText.aloud(state.lastError, panelShown: PortServices.shared.isPanelShown()) { Notifier.shared.post(tr(text)) }
+        }
+    }
 }

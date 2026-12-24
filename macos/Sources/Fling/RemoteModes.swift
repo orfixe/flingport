@@ -26,12 +26,7 @@ struct RemoteModes<Arrows: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             if only == nil {
-                // long words in a narrow panel take the edges: wider than the panel, they cut its left side
-                let least = WordRoom.tabs(pages.map { tr($0.title) })
-                ViewThatFits(in: .horizontal) {
-                    ForEach([30, 6], id: \.self) { tabs.frame(idealWidth: least, maxWidth: .infinity).padding(.horizontal, $0) }
-                }
-                .padding(.top, 2)
+                tabs.padding(.horizontal, 14)
             }
 
             ZStack {
@@ -45,14 +40,8 @@ struct RemoteModes<Arrows: View>: View {
     }
 
     private var tabs: some View {
-        Picker("", selection: Binding(get: { mode }, set: { modeRaw = $0.rawValue })) {
-            ForEach(pages, id: \.self) { m in Text(tr(m.title)).tag(m) }
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .controlSize(.small)
-        .help(tr("Remote: arrows, touchpad, number keys or media keys"))
-        .accessibilityLabel(tr("The remote"))
+        ModeTabs(pages: pages, mode: Binding(get: { mode }, set: { modeRaw = $0.rawValue }))
+            .help(tr("Remote: arrows, touchpad, number keys or media keys"))
     }
 
     @ViewBuilder
@@ -68,6 +57,70 @@ struct RemoteModes<Arrows: View>: View {
             .opacity(on ? 1 : 0)
             .allowsHitTesting(on)
             .accessibilityHidden(!on)
+            .disabled(!on)                       // Tab went to the keys of the pages that don't show
+    }
+}
+
+/// The switch of the pages: one capsule as "Apps" and the keys' switch below, the chosen page on a light
+/// accent that slides to the next one (at once with motion off).
+private struct ModeTabs: View {
+    let pages: [RemoteMode]
+    @Binding var mode: RemoteMode
+    @State private var hover: RemoteMode?
+    @Namespace private var place
+
+    var body: some View {
+        TabParts {
+            ForEach(pages, id: \.self) { m in
+                let on = m == mode
+                Button {
+                    animate(.easeOut(duration: 0.18)) { mode = m }
+                } label: {
+                    Text(tr(m.title))
+                        .font(.system(size: 11.5, weight: on ? .semibold : .medium))
+                        .lineLimit(1).minimumScaleFactor(WordRoom.leastTab)
+                        .foregroundStyle(on ? Color.accentColor : hover == m ? Color.primary : Color.secondary)
+                        .padding(.horizontal, WordRoom.tabEdge)
+                        .frame(maxWidth: .infinity).frame(height: 32)
+                        .background {
+                            if on {
+                                Capsule().fill(Color.accentColor.opacity(0.18)).padding(3)
+                                    .matchedGeometryEffect(id: "chosen", in: place)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .onHover { inside in if inside { hover = m } else if hover == m { hover = nil } }
+            }
+        }
+        .background(Color.primary.opacity(0.06), in: Capsule())
+        // VoiceOver: one of several, as the system's own switch
+        .accessibilityRepresentation {
+            Picker(tr("The remote"), selection: $mode) {
+                ForEach(pages, id: \.self) { m in Text(tr(m.title)).tag(m) }
+            }
+            .pickerStyle(.segmented)
+        }
+    }
+}
+
+/// One row of the switch's parts, as wide as it is let (WordRoom.parts).
+private struct TabParts: Layout {
+    private func asked(_ subviews: Subviews) -> [CGSize] { subviews.map { $0.sizeThatFits(.unspecified) } }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let a = asked(subviews), sum = a.map(\.width).reduce(0, +)
+        let w = proposal.width ?? sum
+        return CGSize(width: w.isFinite ? w : sum, height: a.map(\.height).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX
+        for (v, w) in zip(subviews, WordRoom.parts(asked(subviews).map(\.width), room: bounds.width)) {
+            v.place(at: CGPoint(x: x, y: bounds.minY), proposal: ProposedViewSize(width: w, height: bounds.height))
+            x += w
+        }
     }
 }
 
@@ -123,6 +176,14 @@ private struct Touchpad: View {
             TouchpadSurface(active: active, onKey: press, onFinger: { finger = $0 })
         }
         .help(tr("Touchpad: drag for arrows, click for OK, right-click for Back, middle-click for Home"))
+        // VoiceOver can't drag: a press is OK, the rest is in its actions
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(tr("Touchpad")).accessibilityAddTraits(.isButton)
+        .accessibilityAction { press(ATVKeyCode.dpadCenter) }
+        .accessibilityAction(named: RemoteRU.keyName("Up")) { press(ATVKeyCode.dpadUp) }
+        .accessibilityAction(named: RemoteRU.keyName("Down")) { press(ATVKeyCode.dpadDown) }
+        .accessibilityAction(named: RemoteRU.keyName("Left")) { press(ATVKeyCode.dpadLeft) }
+        .accessibilityAction(named: RemoteRU.keyName("Right")) { press(ATVKeyCode.dpadRight) }
     }
 
     /// A short glow on the edge that was "pressed".
@@ -293,7 +354,7 @@ private struct MediaPage: View {
             }
             .environment(\.layoutDirection, .leftToRight)            // back is on the left in Arabic too
             HStack(spacing: 6) {
-                KeyButton(symbol: "stop.fill", size: 28, state: state, code: TVKey.stop)
+                KeyButton(symbol: "stop.fill", size: 30, state: state, code: TVKey.stop)
                     .named(tr("Stop"))
                 TextKey(title: "Subtitles", state: state, code: TVKey.captions)
                 TextKey(title: "Audio track", state: state, code: TVKey.audioTrack)
@@ -352,10 +413,10 @@ struct TextKey: View {
                 .lineLimit(WordSize.lines(tr(title))).multilineTextAlignment(.center).minimumScaleFactor(0.75)       // "Einstellungen", "Programový průvodce"
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, 5)
-                .frame(height: 26)
+                .frame(height: 30)                            // four of them are as high as the digits beside them
                 .modifier(PillFace(hovering: hovering))      // the keys' look (PanelLookUI.swift)
         }
-        .buttonStyle(KeyPressStyle())
+        .roomy(0, HitTarget.room(30), plain: false)
         .onHover { hovering = $0 }
         .help(tr(help ?? title))
     }
@@ -379,7 +440,7 @@ private struct ColorKey: View {
                 .frame(width: 30, height: 14)
                 .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .roomy(HitTarget.room(30), HitTarget.room(14))
         .onHover { hovering = $0 }
         .help(tr(help))
         .accessibilityLabel(tr(help))

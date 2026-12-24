@@ -61,13 +61,14 @@ struct RemoteMoreMenu: View {
             .padding(.horizontal, named ? 9 * keyScale : 0)
             .frame(minWidth: 26 * keyScale).frame(height: 26 * keyScale)
             .background(Capsule().fill(Color.primary.opacity(0.07)))
-            .contentShape(Capsule())
+            .roomInside(0, HitTarget.room(26 * keyScale))
             .accessibilityElement(children: .ignore)     // VoiceOver read the dots and the word as two menus
         }
         // a plain button's look: the borderless menu draws neither the word nor the shape
         .menuStyle(.button).buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
+        .roomOutside(0, HitTarget.room(26 * keyScale))
         .help(tr("More: scenes, sleep timer, dimming"))
         .accessibilityLabel(tr("More: scenes, sleep timer, dimming"))
     }
@@ -84,11 +85,21 @@ struct RemoteMoreMenu: View {
 /// "☾ Sleep timer: the TV turns off in 25 min   [Cancel]" under the remote header.
 struct SleepTimerRow: View {
     @ObservedObject var extras: RemoteExtrasController
+    @ObservedObject private var cards = WidgetCenter.shared
+    @ObservedObject private var column = WidgetColumn.shared
+    @ObservedObject private var places = PanelWidgetStore.shared
+    /// The "Sleep timer" card is open beside it and says the same, with "Cancel" too.
+    private var said: Bool {
+        cards.cards.contains { w in
+            CardGroup.of(w.module) == .night && cards.members(w).contains { cards.native.contains(BundledWidget.catalogName($0.module)) } && !column.isCollapsed(w.id)
+                && (places.places.contains(w.id) || (!column.hidden && !PinnedRemote.isOpen && PanelLayoutStore.shared.layout.shows("widgets")))
+        }
+    }
 
     init(state: AppState) { extras = RemoteExtrasController.of(state) }
 
     var body: some View {
-        if let deadline = extras.sleepDeadline {
+        if let deadline = extras.sleepDeadline, !said {
             TimelineView(.periodic(from: .now, by: 15)) { ctx in
                 HStack(spacing: 6) {
                     Image(systemName: "moon.fill").font(.system(size: 10)).accessibilityHidden(true)
@@ -97,13 +108,13 @@ struct SleepTimerRow: View {
                         .font(.system(size: 10.5, weight: .semibold))
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 4)
-                    Button(tr("Cancel")) { extras.setSleep(minutes: nil) }
-                        .help(tr("Cancel the timer"))
-                        .buttonStyle(.plain)
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .fixedSize()
-                        .padding(.horizontal, 7).padding(.vertical, 2)
-                        .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 5))
+                    Button { extras.setSleep(minutes: nil) } label: {
+                        Text(tr("Cancel")).font(.system(size: 10.5, weight: .semibold)).fixedSize()
+                            .padding(.horizontal, 7).padding(.vertical, 2)
+                            .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 5))
+                    }
+                    .roomy(4, HitTarget.room(17))              // the plate around the word took no clicks
+                    .help(tr("Cancel the timer")).accessibilityLabel(tr("Cancel the timer"))
                 }
                 .foregroundStyle(Color.accentColor)
                 .padding(.horizontal, 8).padding(.vertical, 4)
@@ -185,7 +196,7 @@ enum SceneGlue {
         a.castLink = { url in await PortServices.shared.castLink(url, start: MediaFiles.urlStart(url)) }
         a.screenshot = { _ = await ADBGlue.takeScreenshot() }      // saved, not opened
         a.openLive = { [weak state] in
-            guard let state, Live.bind(state).running != .screen else { return }
+            guard let state, Live.bind(state).running != .screen, Live.screen.opening != .screen else { return }
             Live.toggle(.screen, state)
         }
         RemoteExtrasController.of(state).sceneActions = a

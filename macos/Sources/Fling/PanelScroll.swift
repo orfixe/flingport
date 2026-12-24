@@ -15,7 +15,11 @@ final class PanelRoom: ObservableObject {
     /// Before the panel opens: the screen it opens on. The margin is for the popover's arrow and edge.
     func fit(_ screen: NSScreen?) {
         guard let screen = screen ?? NSScreen.main else { return }
-        let room = max(320, screen.visibleFrame.height - 32)
+        fit(height: screen.visibleFrame.height - 32)
+    }
+
+    func fit(height: CGFloat) {
+        let room = max(320, height)
         if room != most { most = room }
     }
 

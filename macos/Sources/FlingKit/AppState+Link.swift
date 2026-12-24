@@ -52,6 +52,9 @@ extension AppState {
         if isSamsungSelected { samsung?.connect() }
         else if isNetTVSelected { netTV?.connect() }
         else if usesATVSession, let atv, let ip = selectedDevice?.ip {
+            // an attempt that hangs is let go: the new one would only have joined it
+            if atvLink.phase != .up { await atv.disconnect() }
+            guard selectedDevice?.ip == ip else { return }
             atvLink.reconnectNow(host: ip, connect: atvConnect(atv, ip))
         }
         await checkOnline(force: true)
@@ -186,6 +189,8 @@ extension AppState {
             try await atv.connect(host: ip)
             // dropped at once: that was heard already, and "up" now would stand for good
             guard await atv.isUp(ip) else { throw ATVError.connectionClosed }
+            // another TV was chosen as this one came up: it isn't that one's link
+            guard !Task.isCancelled, self?.selectedDevice?.ip == ip else { throw ATVError.superseded }
             self?.atvLinkUp()
         }
     }
@@ -196,7 +201,7 @@ extension AppState {
     /// (the remote, ADB `input text`, a Fire TV) text is added and Del removes.
     public var liveTypingSetsWholeField: Bool { netTVTypingSetsWholeField }
 
-    var isFireTVSelected: Bool { selectedNetTV?.kind == .firetv }
+    public var isFireTVSelected: Bool { selectedNetTV?.kind == .firetv }
 
     /// Port: a live-typing link bound to the TV chosen now: what was typed for it is never
     /// deleted from, or entered on, another one (upstream PR #16).
@@ -213,9 +218,26 @@ extension AppState {
     /// False when the step certainly didn't reach the TV.
     @discardableResult
     public func liveType(_ step: LiveTyping.Step, field: String) async -> Bool {
+        let ip = selectedDevice?.ip
+        if usesATVSession {
+            _ = await ownKeyboardSettled()
+            guard selectedDevice?.ip == ip else { return false }          // another TV was chosen meanwhile: not a letter for it
+            if tvHasOwnKeyboard {
+                // the first character that wouldn't arrive holds the line; it stays in FlingPort's field
+                guard OwnKeyboard.types(field) else {
+                    if ownKeyboardHint == nil { lastError = OwnKeyboard.noLetters }
+                    return false
+                }
+                // letters from before the focus moved aren't ours to delete any more
+                if case .delete(let n) = step {
+                    for _ in 0..<n where ownKeyboard.count > 0 { guard selectedDevice?.ip == ip, await liveKey(LiveTyping.delKey) else { return false } }
+                    return true
+                }
+            }
+        }
         switch step {
         case .delete(let n):
-            for _ in 0..<n { guard await liveKey(LiveTyping.delKey) else { return false } }
+            for _ in 0..<n { guard selectedDevice?.ip == ip, await liveKey(LiveTyping.delKey) else { return false } }
             return true
         case .insert(let text):
             // Port: a Fire TV over its own ADB link, awaited so Dels and letters go in order

@@ -354,9 +354,9 @@ private struct AccentDot: View {
                 }
                 Circle().strokeBorder(chosen ? Color.primary : Color.clear, lineWidth: 2).frame(width: 25, height: 25)
             }
-            .frame(width: 25, height: 25).contentShape(Circle())
+            .frame(width: 25, height: 25)
         }
-        .buttonStyle(.plain)
+        .roomy(HitTarget.room(25), HitTarget.room(25))
         .help(tr(accent.title)).accessibilityLabel(tr(accent.title))
         .accessibilityAddTraits(chosen ? .isSelected : [])
     }
@@ -374,9 +374,8 @@ private struct IconDot: View {
                 .padding(3)
                 .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .strokeBorder(chosen ? Color.accentColor : Color.clear, lineWidth: 2))
-                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .roomy(HitTarget.room(28), HitTarget.room(28))
         .help(tr(icon.title)).accessibilityLabel(tr(icon.title))
         .accessibilityAddTraits(chosen ? .isSelected : [])
     }

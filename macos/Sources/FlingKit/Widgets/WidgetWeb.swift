@@ -132,8 +132,14 @@ public final class WidgetWebView: WKWebView {
         }
         return false
     }
-    /// No "Reload", "Download Image", "Open Link in New Window".
-    public override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) { menu.removeAllItems() }
+    /// The card's own menu, in place of "Reload", "Download Image", "Open Link in New Window".
+    var cardMenu: (() -> NSMenu?)?
+    public override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
+        menu.removeAllItems()
+        guard let mine = cardMenu?() else { return }
+        menu.autoenablesItems = false
+        for i in mine.items { mine.removeItem(i); menu.addItem(i) }
+    }
 }
 
 /// Builds the closed-in web view.
@@ -149,7 +155,8 @@ enum WidgetWeb {
       const handler = window.webkit.messageHandlers.\(messageName);
       const post = handler.postMessage.bind(handler);
       const call = (method, args) =>
-        post([String(method), typeof args === "string" ? args : JSON.stringify(args === undefined ? null : args)]);
+        post([String(method), typeof args === "string" ? args : JSON.stringify(args === undefined ? null : args)])
+          .catch(e => { const code = String(e && e.message || e); throw Object.assign(new Error(code), { code }); });     // as on the PC
       Object.defineProperty(window, "__flingportCall", { value: call });
       // the runtime reports what the CSP stopped; a picture or script the rule list stopped first is told here
       window.addEventListener("error", e => {
@@ -184,7 +191,7 @@ enum WidgetWeb {
     }
 
     static func configuration(key: String, hosts: [String], files: WidgetFiles, rules: WKContentRuleList,
-                              proxyPort: UInt16, messages: WKScriptMessageHandlerWithReply?) throws -> WKWebViewConfiguration {
+                              proxyPort: UInt16, messages: WKScriptMessageHandlerWithReply?, ownCard: Bool = false) throws -> WKWebViewConfiguration {
         let c = WKWebViewConfiguration()
         // its own cookies, cache and localStorage, in memory only: flingport.store is what lasts
         let data = WKWebsiteDataStore.nonPersistent()
@@ -205,6 +212,9 @@ enum WidgetWeb {
             c.userContentController.addUserScript(WKUserScript(source: Self.controlsRoomScript, injectionTime: .atDocumentEnd,
                                                                forMainFrameOnly: true, in: .page))
         }
+        if ownCard {
+            c.userContentController.addUserScript(WKUserScript(source: Self.ownCardScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: .page))
+        }
         c.mediaTypesRequiringUserActionForPlayback = .all
         c.allowsAirPlayForMediaPlayback = false
         c.preferences.javaScriptCanOpenWindowsAutomatically = false
@@ -223,6 +233,15 @@ enum WidgetWeb {
         p.setValue(false, forKey: key)
         guard p.value(forKey: key) as? Bool == false else { throw noSandbox }
     }
+
+    /// FlingPort's own pages lie on the panel's card like the cards the app draws: no background of theirs, the same keys.
+    /// Not for others': a page may need the background it was made for (runtime `needsDark`).
+    static let ownCardScript = """
+    (() => { const s = document.createElement("style");
+      s.textContent = "body{background:transparent!important}" +
+        ".fpkeys{--fpk-key:color-mix(in srgb,var(--color-text) 13%,transparent)!important;--fpk-over:color-mix(in srgb,var(--color-text) 22%,transparent)!important}";
+      document.head.append(s) })()
+    """
 
     static func view(_ c: WKWebViewConfiguration) -> WidgetWebView {
         let v = WidgetWebView(frame: NSRect(x: 0, y: 0, width: 312, height: 100), configuration: c)
@@ -333,6 +352,7 @@ public final class WidgetRunner: ObservableObject {
     @Published public private(set) var blocked: [String] = []
 
     public let bridge: WidgetBridge
+    var menu: (() -> NSMenu?)?
     let key: String
     private let files: () throws -> WidgetFiles
     private var proxy: WidgetProxy?
@@ -446,7 +466,8 @@ public final class WidgetRunner: ObservableObject {
             let port = try await proxy.start()
             guard !Task.isCancelled else { proxy.stop(); return }
             let c = try WidgetWeb.configuration(key: key, hosts: hosts, files: files, rules: rules,
-                                                proxyPort: port, messages: messages)
+                                                proxyPort: port, messages: messages,
+                                                ownCard: BundledWidget.catalogName(widget.module).hasPrefix("MMM-FlingPort"))
             c.preferences.inactiveSchedulingPolicy = .suspend
             guard let url = WidgetNetwork.url(key, path: "index.html") else { throw WidgetError(Stop.broken) }
             let v = WidgetWeb.view(c)
@@ -455,6 +476,7 @@ public final class WidgetRunner: ObservableObject {
             self.proxy = proxy
             if !visible { proxy.pause() }
             v.scrolls = widget.height > 0
+            v.cardMenu = { [weak self] in self?.menu?() }
             webView = v
             v.load(URLRequest(url: url))
             if visible { watch() }

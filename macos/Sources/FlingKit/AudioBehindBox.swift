@@ -222,6 +222,9 @@ public final class BehindBoxVolume {
     private var probed: Set<String> = []
     /// What the TV said last / where the key steps have taken it (not the slider's wish).
     private var real: [String: Int] = [:]
+    /// What each TV itself said last and when (`levels` may be the slider's wish on its way).
+    private var said: [String: (volume: TVVolume, at: Date)] = [:]
+    static let freshFor: TimeInterval = 1          // as on the PC
     private let samsungKeys: SamsungVolumeKeys
     private let stepGap: Duration
 
@@ -252,6 +255,28 @@ public final class BehindBoxVolume {
     public func unread(_ c: BehindBox.Candidate) -> Bool {
         c.way != .roku && levels[c.host] == nil && !silent.contains(c.host)
     }
+
+    /// Its level is the TV's word of the last seconds, or one on its way: a step may start from it.
+    /// An LG with its socket open tells every change itself.
+    func isFresh(_ c: BehindBox.Candidate) -> Bool {
+        if wanted[c.host] != nil || busy.contains(c.host) { return true }
+        if c.way == .webos, let lg, lg.host == c.host, lg.state == .ready { return said[c.host].map { $0.at != .distantPast } ?? false }
+        return said[c.host].map { abs(Date().timeIntervalSince($0.at)) < Self.freshFor } ?? false
+    }
+
+    /// For tests: nothing read before counts for a step.
+    func levelsAreOld() {
+        for (host, s) in said { said[host] = (s.volume, .distantPast) }
+        readAt = [:]
+    }
+
+    private func told(_ host: String, _ v: TVVolume) { said[host] = (v, Date()) }
+
+    /// Something is still on its way to a TV.
+    var isSending: Bool { !busy.isEmpty }
+
+    /// Another TV was chosen: a rise by keys still going on stops where it is.
+    func stopSending() { wanted = [:] }
 
     private func noLevel(_ host: String) {
         guard levels[host] == nil, silent.insert(host).inserted else { return }
@@ -299,12 +324,14 @@ public final class BehindBoxVolume {
         switch c.way {
         case .samsung, .viera, .upnp:
             guard let r = await rc(c) else { break }
+            // the mute first: nothing between the level read and the same level set below
+            let said = (try? await soap(r.rc, DLNAProto.getMute(r))).map(DLNAProto.muted), m = said ?? false
             if let x = try? await soap(r.rc, DLNAProto.getVolume(r)), let v = DLNAProto.percent(x, r) {
-                let m = (try? await soap(r.rc, DLNAProto.getMute(r))).map(DLNAProto.muted) ?? false
-                got = TVVolume(level: v, max: 100, muted: m)
+                got = TVVolume(level: v, max: 100, muted: m, muteSaid: said != nil)
                 real[c.host] = v
                 // a Samsung: may it be set? Asked once with the level it has, so nothing moves
-                if c.way == .samsung, probed.insert(c.host).inserted {
+                // (not while muted: a level can bring the sound back)
+                if c.way == .samsung, !m, probed.insert(c.host).inserted {
                     do { try await soap(r.rc, DLNAProto.setVolume(r, v)) } catch is NetTVNet.Refused { refused(c) } catch {}
                 }
             }
@@ -329,6 +356,7 @@ public final class BehindBoxVolume {
             return
         }
         misses[c.host] = 0
+        if let got { told(c.host, got) }
         silent.remove(c.host)
         if levels[c.host] != got { levels[c.host] = got; onChange?() }
     }
@@ -355,13 +383,15 @@ public final class BehindBoxVolume {
 
     /// The newest level asked, one request at a time; then what the TV really has.
     private func drain(_ c: BehindBox.Candidate) async {
-        var sent: Int?
+        var sent: Int?, failed = false
         while let w = wanted[c.host], w != sent {
             sent = w
-            do { try await put(c, w) } catch { break }
+            do { try await put(c, w) } catch { failed = true; break }
         }
         wanted[c.host] = nil
         busy.remove(c.host)
+        // not taken: what the TV said before, not the wish
+        if failed, let old = said[c.host]?.volume, levels[c.host] != old { levels[c.host] = old; onChange?() }
         await refresh(c, force: true)
     }
 
@@ -379,7 +409,7 @@ public final class BehindBoxVolume {
                 }
             }
             guard byKeys(c) else { throw URLError(.userCancelledAuthentication) }
-            try await step(c, toward: v)
+            try await walkByKeys(c)
         case .philips:
             let range = philipsRange[c.host] ?? (0, 60)
             _ = try await send(Request(method: "POST", url: philips(c) + "audio/volume",
@@ -395,16 +425,15 @@ public final class BehindBoxVolume {
     }
 
     /// A Samsung's level by its own keys, one step a key, toward the newest level asked.
-    private func step(_ c: BehindBox.Candidate, toward first: Int) async throws {
+    private func walkByKeys(_ c: BehindBox.Candidate) async throws {
         var now: Int
-        if let r = real[c.host] { now = r } else {
+        if let r = real[c.host], let s = said[c.host], abs(Date().timeIntervalSince(s.at)) < Self.freshFor { now = r } else {
             guard let r = await rc(c), let x = try? await soap(r.rc, DLNAProto.getVolume(r)),
                   let v = DLNAProto.percent(x, r) else { throw URLError(.cannotConnectToHost) }
             now = v
         }
         for _ in 0..<100 {
-            let target = wanted[c.host] ?? first
-            guard target != now else { break }
+            guard let target = wanted[c.host], target != now else { break }     // nil: another TV was chosen
             let up = target > now
             guard await press(up ? "KEY_VOLUP" : "KEY_VOLDOWN", host: c.host, tokenKey: c.keyID) else {
                 throw URLError(.cannotConnectToHost)
@@ -415,45 +444,50 @@ public final class BehindBoxVolume {
         }
     }
 
-    /// − / 🔇 / + (ATVKeyCode.volumeDown / volumeMute / volumeUp).
-    public func key(_ c: BehindBox.Candidate, _ code: Int32) async {
+    /// − / 🔇 / + (ATVKeyCode.volumeDown / volumeMute / volumeUp). False: it certainly didn't reach the TV.
+    @discardableResult
+    public func key(_ c: BehindBox.Candidate, _ code: Int32) async -> Bool {
         let up = code == ATVKeyCode.volumeUp, mute = code == ATVKeyCode.volumeMute
         if byKeys(c) {
             let k = mute ? "KEY_MUTE" : up ? "KEY_VOLUP" : "KEY_VOLDOWN"
-            if await press(k, host: c.host, tokenKey: c.keyID), !mute, let r = real[c.host] {
+            let went = await press(k, host: c.host, tokenKey: c.keyID)
+            if went, !mute, let r = real[c.host] {
                 real[c.host] = max(0, min(100, r + (up ? 1 : -1)))
             }
             await refresh(c, force: true)
-            return
+            return went
         }
-        guard canSet(c) || mute else { return }
+        guard canSet(c) || mute else { return false }
         switch c.way {
         case .roku:
-            guard let k = NetTVProto.rokuKey(code) else { return }
-            _ = try? await send(Request(method: "POST", url: "http://\(c.host):8060" + NetTVProto.rokuKeyPath(k),
-                                        body: "", type: nil, headers: [:]))
+            guard let k = NetTVProto.rokuKey(code) else { return false }
+            return (try? await send(Request(method: "POST", url: "http://\(c.host):8060" + NetTVProto.rokuKeyPath(k),
+                                            body: "", type: nil, headers: [:]))) != nil
         case .philips:
-            guard let k = NetTVProto.philipsKey(code) else { return }
-            _ = try? await send(Request(method: "POST", url: philips(c) + "input/key", body: NetTVProto.philipsKeyBody(k),
-                                        type: "application/json", headers: [:]))
+            guard let k = NetTVProto.philipsKey(code) else { return false }
+            let went = (try? await send(Request(method: "POST", url: philips(c) + "input/key", body: NetTVProto.philipsKeyBody(k),
+                                                type: "application/json", headers: [:]))) != nil
             await refresh(c, force: true)
+            return went
         case .webos:
-            guard let b = NetTVProto.webosButton(for: code) else { return }
+            guard let b = NetTVProto.webosButton(for: code) else { return false }
             session(c).button(b)
+            return true
         case .samsung, .viera, .upnp:
-            guard let r = await rc(c) else { return }
+            guard let r = await rc(c) else { return false }
             if mute {
                 let m = (try? await soap(r.rc, DLNAProto.getMute(r))).map(DLNAProto.muted) ?? levels[c.host]?.muted ?? false
-                _ = try? await soap(r.rc, DLNAProto.setMute(r, !m))
+                let went = (try? await soap(r.rc, DLNAProto.setMute(r, !m))) != nil
                 await refresh(c, force: true)
-                return
+                return went
             }
-            var now = levels[c.host]?.level
-            if now == nil, let x = try? await soap(r.rc, DLNAProto.getVolume(r)) { now = DLNAProto.percent(x, r) }
-            guard let now else { return }
+            // from what the TV has now, never from an old number; quick presses add up
+            if !isFresh(c) { await refresh(c, force: true) }
+            guard isFresh(c), let now = wanted[c.host] ?? levels[c.host]?.level else { return false }
             // a short scale of its own: one of its steps, never a press that rounds to nothing
-            if r.volumeTop != 100 { set(c, now + (up ? 1 : -1) * step(c)); return }
+            if r.volumeTop != 100 { set(c, now + (up ? 1 : -1) * step(c)); return true }
             set(c, VolumeStep.next(level: now, max: 100, up: up))
+            return true
         }
     }
 
@@ -505,12 +539,14 @@ public final class BehindBoxVolume {
         lg?.close()
         let keys = self.keys
         let host = c.host
+        if let old = said[host] { said[host] = (old.volume, .distantPast) }       // from before this link: its own remote may have been used
         let s = WebOSSession(mayAsk: false, keys: { id in keys(id, host) }, accepted: { id, _, pin, sent in
             if sent { NetTVHub.savedWebOSKeyTaken(id, host: host, pin: pin) }
         })
         s.onVolume = { [weak self] v, m in
             guard let self else { return }
             let t = TVVolume(level: v, max: 100, muted: m)
+            self.told(host, t)
             self.silent.remove(host)
             if self.levels[host] != t { self.levels[host] = t; self.onChange?() }
         }

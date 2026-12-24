@@ -10,9 +10,20 @@ import Foundation
 @MainActor
 public final class TVHelper: ObservableObject {
     public enum Consent: String, Sendable { case yes, no }
-    static let consentKey = "tvHelper"
+    static let consentKey = "tvHelper", answersKey = "tvHelperTVs", whoKey = "tvHelperWho", hadKey = "tvHelperHad", oneAnswerKey = "tvHelperWasOneAnswer"
 
     @Published public private(set) var consent: Consent?
+    /// Up to 1.0.0 one yes was for the names and for Fling Agent on every TV: where it is, it goes on being used and updated.
+    private let wasOneYes: Bool
+    /// `consent` is about reading the TV's apps, their names and icons, over ADB; this, about Fling Agent on each TV (by address): asked once, and only where it isn't yet.
+    @Published private(set) var answers: [String: Bool] = [:]
+    /// Which TV answered at that address: a router gives an address to another TV, and a TV another address.
+    private var who: [String: TVIdentity] = [:]
+    /// Fling Agent was seen there (by the same key as the answer). Gone since: somebody removed it, and it isn't put there unasked.
+    private var had: Set<String> = []
+    /// What is known of the TV at an address (AppState.knownIdentity).
+    public var identity: ((String) -> TVIdentity)?
+    @Published private var absent: Set<String> = []
     /// Bumped when names or icons arrive, so the tiles redraw.
     @Published public private(set) var revision = 0
     /// The apps the TV's launcher lists (packages, in its order), read once per TV per run.
@@ -67,12 +78,91 @@ public final class TVHelper: ObservableObject {
         self.icons = icons
         self.resource = resource
         self.consent = defaults.string(forKey: Self.consentKey).flatMap(Consent.init(rawValue:))
+        answers = defaults.dictionary(forKey: Self.answersKey) as? [String: Bool] ?? [:]
+        who = (defaults.dictionary(forKey: Self.whoKey) as? [String: [String: [String]]] ?? [:])
+            .mapValues { TVIdentity(macs: $0["macs"] ?? [], cast: $0["cast"]?.first, serial: $0["serial"]?.first) }
+        had = Set(defaults.stringArray(forKey: Self.hadKey) ?? [])
+        // looked at once: a yes to the names given later isn't one to Fling Agent
+        if defaults.object(forKey: Self.oneAnswerKey) == nil {
+            defaults.set(defaults.string(forKey: Self.consentKey) == Consent.yes.rawValue, forKey: Self.oneAnswerKey)
+        }
+        wasOneYes = defaults.bool(forKey: Self.oneAnswerKey)
     }
 
-    public func setConsent(_ yes: Bool, favorites: [String] = [], asked: Bool = false) {
+    /// The names and icons; Fling Agent is another answer.
+    public func setConsent(_ yes: Bool, favorites: [String] = []) {
         consent = yes ? .yes : .no
         defaults.set(consent?.rawValue, forKey: Self.consentKey)
-        if yes { Task { await connected(favorites: favorites, asked: asked) } }
+        if yes { Task { await connected(favorites: favorites) } }
+    }
+
+    private func answer(_ ip: String, _ yes: Bool) {
+        if yes, absent.remove(ip) != nil { ensured.remove(ip) }
+        if let old = key(ip), old != ip { forget(old) } else if key(ip) == nil { forget(ip) }
+        noteWho(ip)
+        guard answers[ip] != yes else { return }
+        answers[ip] = yes
+        defaults.set(answers, forKey: Self.answersKey)
+    }
+
+    /// The address this TV's answer is kept under: its own, unless another TV has it now, else the one it had before.
+    private func key(_ ip: String) -> String? {
+        let now = identity?(ip) ?? TVIdentity()
+        if answers[ip] != nil, who[ip]?.same(now) != false { return ip }
+        return answers.keys.first { $0 != ip && who[$0]?.same(now) == true }
+    }
+    private func said(_ ip: String) -> Bool? { key(ip).flatMap { answers[$0] } }
+
+    private func forget(_ key: String) {
+        answers[key] = nil; who[key] = nil
+        if had.remove(key) != nil { defaults.set(had.sorted(), forKey: Self.hadKey) }
+    }
+    private func noteWho(_ ip: String) {
+        guard let now = identity?(ip), now.isKnown, who[ip] != now else { return }
+        who[ip] = now
+        defaults.set(who.mapValues { w -> [String: [String]] in
+            ["macs": w.macs.sorted(), "cast": [w.cast].compactMap { $0 }, "serial": [w.serial].compactMap { $0 }]
+        }, forKey: Self.whoKey)
+    }
+    private func noteHad(_ ip: String) {
+        let k = key(ip) ?? ip
+        if k == ip { noteWho(ip) }
+        if had.insert(k).inserted { defaults.set(had.sorted(), forKey: Self.hadKey) }
+    }
+
+    /// Fling Agent may be used and updated on this TV.
+    private func usesAgent(_ ip: String) -> Bool { said(ip) ?? wasOneYes }
+
+    /// The panel may offer Fling Agent for this TV: never answered, and it isn't there.
+    public func offers(_ ip: String?) -> Bool {
+        guard let ip else { return false }
+        return said(ip) == nil && absent.contains(ip)
+    }
+    /// "Not needed": for this TV, for good. Its settings still have "Install".
+    public func decline(_ ip: String) { answer(ip, false) }
+
+    /// Takes Fling Agent off the TV, the dimming first (its layer would stay until the program ends). nil: gone; else why not.
+    public func removeAgent() async -> String? {
+        guard let cc = adb.connectedClient else { return TVHelperText.noADB }
+        let c = cc.client, ip = cc.ip, link = linkFor(ip, c)
+        answer(ip, false)            // at once: should the TV refuse, and the person remove it there, it doesn't come back
+        let why = await offPool(.userInitiated) { () -> String? in
+            if link.alive || link.open(), link.answering() { _ = try? link.dim(0) }
+            link.close()
+            guard let r = try? c.shell(ip, "pm uninstall \(TVAgent.package)", timeout: 40), !r.timedOut else { return TVHelperText.noRemoval }
+            if r.stdout.contains("Success") { return nil }
+            // gone already, or the TV said no: what counts is whether it is there
+            guard let look = try? c.shell(ip, "dumpsys package \(TVAgent.package) | grep -m1 versionCode=", timeout: 12), !look.timedOut,
+                  look.exitCode == 0 || (look.exitCode == 1 && look.stderr.isEmpty) else { return TVHelperText.noRemoval }
+            return TVAgent.installedCode(look.stdout) == 0 ? nil : TVHelperText.noRemoval
+        }
+        if why == nil {
+            absent.insert(ip)
+            silentAt[ip] = nil
+            if adb.ip == ip { dimLevel = 0 }
+            revision += 1
+        }
+        return why
     }
 
     /// The TV's own name for this app, read before; nil if not known.
@@ -85,7 +175,7 @@ public final class TVHelper: ObservableObject {
     /// `asked`: the person wants the agent now.
     public func connected(favorites: [String], asked: Bool = false) async {
         wanted = favorites
-        guard consent == .yes, let cc = adb.connectedClient else { return }
+        guard let cc = adb.connectedClient else { return }
         retry?.cancel()
         retry = nil
         tries = 0
@@ -161,20 +251,22 @@ public final class TVHelper: ObservableObject {
     /// nobody answered, isn't asked again for a day, also after a restart and by a FlingPort with the same agent.
     /// Nothing is installed while somebody watches: tried again later.
     private func setUpAgent(asked: Bool = false) async {
-        guard consent == .yes, let cc = adb.connectedClient else { return }
+        guard let cc = adb.connectedClient else { return }
         if asked, settingUp.contains(cc.ip) { askedMeanwhile.insert(cc.ip) }
         guard ensured.insert(cc.ip).inserted else { return }
         let c = cc.client, ip = cc.ip
         let apk = resource(TVAgent.apkName, "apk")
         let link = linkFor(ip, c)
         let refused = !asked && refusedLately(ip), free = asked || !(refused || watching?() == true)
+        let mayAdd = asked || (said(ip) == true && !(key(ip).map(had.contains) ?? false)), uses = asked || usesAgent(ip)
         settingUp.insert(ip)
         let (outcome, dim) = await offPool(.utility) { () -> (TVAgent.Outcome, Int?) in
-            let r = TVAgent.ensure(ip: ip, adb: c, apk: apk) {
+            let r = TVAgent.ensure(ip: ip, adb: c, apk: apk, mayAdd: mayAdd, mayUse: uses) {
                 guard free, !asked else { return free }
                 let state = c.nowPlaying(ip: ip)?.state
                 return state != .playing && state != .buffering
             }
+            guard uses else { return (r, nil) }
             link.close()                           // a new agent: open the link afresh
             var dim: Int?
             if (link.alive || link.open()), link.hello?.has("dim") == true { dim = try? link.dim() }
@@ -186,7 +278,14 @@ public final class TVHelper: ObservableObject {
         silentAt[ip] = nil                         // a fresh agent: try its link at once
         revision += 1
         switch outcome {
-        case .ok: noteRefusal(ip, false)
+        case .ok: noteRefusal(ip, false); absent.remove(ip); noteHad(ip)
+        case .absent where pressed && adb.connectedClient?.ip == ip, .present where pressed && adb.connectedClient?.ip == ip:
+            ensured.remove(ip)
+            await setUpAgent(asked: true)
+        case .absent:
+            absent.insert(ip)
+            if said(ip) == true { answer(ip, false) }          // removed on the TV itself: that is an answer too; Settings has "Install"
+        case .present: break
         case .later where pressed && adb.connectedClient?.ip == ip:
             ensured.remove(ip)
             await setUpAgent(asked: true)
@@ -263,7 +362,7 @@ public final class TVHelper: ObservableObject {
                 if case .problems(let p) = TVReport.agent(h) { out.problems = p }
                 out.facts = AgentLook.facts(h.values)
             }
-            if link.hello?.has("dim") == true { out.dim = try? link.dim() }
+            if link.hello?.has("dim") == true { out.dims = true; out.dim = try? link.dim() }
             return out
         }
         if let d = look?.dim, adb.ip == ip { dimLevel = d }
@@ -280,19 +379,17 @@ public final class TVHelper: ObservableObject {
         }
     }
 
-    /// The card's "Install", "Update" and "Start": pressing it is the person's yes to the helper.
+    /// The card's "Install", "Update" and "Start": pressing it is the person's yes to Fling Agent on this TV, and to nothing else.
     public func bringAgent(favorites: [String]) async {
         if let ip = adb.connectedClient?.ip, !settingUp.contains(ip) { ensured.remove(ip) }    // not two installs at once
-        consent = .yes
-        defaults.set(consent?.rawValue, forKey: Self.consentKey)
+        if let ip = adb.connectedClient?.ip { answer(ip, true) }
         await setUpAgent(asked: true)
         Task { await connected(favorites: favorites) }        // the names and icons, which don't keep the card waiting
     }
 
     /// "Install / Update Fling Agent": the person asks, so a TV already set up in this run is set up again.
     public func installAgent(favorites: [String]) {
-        if let ip = adb.connectedClient?.ip, !settingUp.contains(ip) { ensured.remove(ip) }    // not two installs at once
-        setConsent(true, favorites: favorites, asked: true)
+        Task { await bringAgent(favorites: favorites) }
     }
 
     /// The panel's TV changed.
@@ -315,9 +412,9 @@ public final class TVHelper: ObservableObject {
 
     /// Opens an app through the agent.
     public func launch(_ package: String, name: String) async -> Launch {
-        guard consent == .yes, TVIcons.isPackage(package), let cc = adb.connectedClient else { return .noAgent }
+        guard TVIcons.isPackage(package), let cc = adb.connectedClient, usesAgent(cc.ip) else { return .noAgent }
         let c = cc.client, ip = cc.ip
-        if let at = silentAt[ip], Date().timeIntervalSince(at) < Self.silentRetry { return .noAgent }
+        if let at = silentAt[ip], Date().timeIntervalSince(at) < Self.silentRetry, adb.upSince[ip].map({ $0 < at }) ?? true { return .noAgent }
         let link = linkFor(ip, c)
         let why = await offPool(.userInitiated) { () -> String? in
             if !link.alive && !link.open() { return "silent" }
@@ -333,24 +430,56 @@ public final class TVHelper: ObservableObject {
         }
     }
 
-    /// Dims the picture: 0 = off, up to 80 %.
-    public func setDim(_ level: Int) async {
-        guard let cc = adb.connectedClient else { onMessage?(TVHelperText.dimNeedsAgent); return }
-        let c = cc.client, ip = cc.ip
-        let link = linkFor(ip, c)
-        let r = await offPool(.userInitiated) { () -> Result<Int, TVAgentLink.Failure> in
-            if !link.alive && !link.open() { return .failure(.closed) }
-            guard link.hello?.has("dim") == true else { return .failure(.closed) }
-            do { return .success(try link.dim(level)) }
-            catch let f as TVAgentLink.Failure { return .failure(f) }
-            catch { return .failure(.closed) }
-        }
-        switch r {
-        case .success(let now): dimLevel = now
-        case .failure(.agent("overlay")): onMessage?(TVHelperText.noOverlay)
-        case .failure: onMessage?(TVHelperText.dimNeedsAgent)
+    /// Dims the picture: 0 = off, up to 80 %. The level now in force, nil when it didn't work (said in the panel).
+    @discardableResult
+    public func setDim(_ level: Int) async -> Int? {
+        let ip = adb.ip
+        switch await putDim(level) {
+        case .success(let now): return now
+        case .failure(let why):
+            if adb.ip == ip { onMessage?(why == .overlay ? TVHelperText.noOverlay : why == .noway ? TVHelperText.noADB : TVHelperText.dimNeedsAgent) }
+            return nil
         }
     }
+
+    /// The same without a word, for the cards. ADB that went is connected again once, by the same press; a right to
+    /// draw that the TV took back is given again once. The level is asked again after the layer had time to appear.
+    public func putDim(_ level: Int) async -> Result<Int, AgentWidgetProvider.DimFailure> {
+        guard let ip = adb.ip else { return .failure(.noway) }
+        var again = false, granted = false
+        if adb.connectedClient == nil {
+            again = true
+            guard await adb.linkAgain() else { return .failure(.noway) }
+        }
+        while true {
+            guard let cc = adb.connectedClient, cc.ip == ip else { return .failure(.noway) }
+            let c = cc.client, link = linkFor(ip, c), pause = Self.dimSettles
+            let r = await offPool(.userInitiated) { () -> Result<Int, TVAgentLink.Failure> in
+                if !link.alive && !link.open() { return .failure(.closed) }
+                guard link.hello?.has("dim") == true else { return .failure(.agent("old")) }
+                do {
+                    let said = try link.dim(level)
+                    guard level > 0, said == level else { return .success(said) }
+                    Thread.sleep(forTimeInterval: pause)
+                    return .success((try? link.dim()) ?? said)
+                } catch let f as TVAgentLink.Failure { return .failure(f) } catch { return .failure(.closed) }
+            }
+            switch r {
+            case .success(let now):
+                if adb.ip == ip { dimLevel = now }                 // another TV is chosen by now: not its level
+                return .success(now)
+            case .failure(.closed) where !again:                   // a level sent twice is the same level
+                again = true
+                guard adb.ip == ip, await adb.linkAgain() else { return .failure(.noway) }
+            case .failure(.agent("overlay")):
+                guard !granted, adb.ip == ip else { return .failure(.overlay) }
+                granted = true
+                _ = await offPool(.userInitiated) { try? c.shell(ip, "appops set \(TVAgent.package) SYSTEM_ALERT_WINDOW allow", timeout: 12) }
+            case .failure: return .failure(.failed)
+            }
+        }
+    }
+    static let dimSettles: TimeInterval = 0.4
 
     private func linkFor(_ ip: String, _ c: ADBClient) -> TVAgentLink {
         if let l = links[ip] { return l }
@@ -363,7 +492,9 @@ public final class TVHelper: ObservableObject {
 /// The helper's lines, in one place for L10n (wording of desktop fling_remote.py / fling_tvagent.py).
 public enum TVHelperText {
     public static let dimNeedsAgent = "Dimming works through Fling Agent on the TV — ADB is needed."
+    public static let noADB = "ADB isn't connected. Turn on network debugging on the TV and connect ADB first."
     public static let noOverlay = "The TV didn't let Fling Agent draw over other apps."
+    public static let noRemoval = "The TV didn't remove Fling Agent. Remove it in the TV's settings, under Apps."
     public static func notInstalled(_ name: String) -> String { name + " isn't installed on the TV." }
     public static func agentFailed(_ why: String) -> String { "Fling Agent didn't install: " + why }
 }

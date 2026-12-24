@@ -10,8 +10,8 @@
     <key>CFBundlePackageType</key><string>APPL</string>
     <!-- in Finder and in the list of desktop widgets; drawn by macos/tools/make_icon.swift -->
     <key>CFBundleIconFile</key><string>Flingport</string>
-    <key>CFBundleShortVersionString</key><string>1.0.0</string>
-    <key>CFBundleVersion</key><string>67</string>
+    <key>CFBundleShortVersionString</key><string>1.1.0</string>
+    <key>CFBundleVersion</key><string>68</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSUIElement</key><true/>
     <key>CFBundleDevelopmentRegion</key><string>en</string>

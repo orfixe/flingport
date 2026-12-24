@@ -18,6 +18,8 @@ public struct InstalledWidget: Equatable, Identifiable, Sendable {
     /// 0 fits the content, else 40…400.
     public fileprivate(set) var height: Int
     public fileprivate(set) var enabled: Bool
+    /// It came by itself (WidgetCenter.splitDim), not picked by the person.
+    public fileprivate(set) var auto = false
 
     public static let heights = 40...400
 
@@ -56,19 +58,52 @@ public final class WidgetLibrary {
     public func files(_ module: String) -> URL { folder(module).appendingPathComponent("files") }
     public func storeFile(_ module: String) -> URL { folder(module).appendingPathComponent("store.json") }
 
+    /// The list couldn't be read, now or once before: it is no first start, and what there was lies beside it.
+    public private(set) var damaged = false
+    /// Records of a newer FlingPort: kept, and written back.
+    private var unread: [[String: Any]] = []
+    /// The file is there and gives nothing: it is moved aside before anything is written in its place.
+    private var locked = false
+    /// The list was emptied by hand: a record older versions skip. An empty one without it is from a version before 1.1.0 (released100).
+    private static let emptied: [String: Any] = ["v": 0, "emptied": true]
+    private var byHand = false
+
+    private func aside(copy: Bool = false) throws {
+        let to = root.appendingPathComponent("index-damaged-\(UUID().uuidString).json")
+        if copy { try FileManager.default.copyItem(at: index, to: to) } else { try FileManager.default.moveItem(at: index, to: to) }
+    }
+
     // MARK: - index.json: [{"v":1,"module":…,"config":{…},"height":0,"hosts":[],"permissions":[],"enabled":true}]
 
+    /// When 1.0.0 was made (the PC's RELEASED_100). It gave a first set and left no mark on a list emptied by hand, so an
+    /// empty one saved since is taken for the person's choice; an older one had no first set to give.
+    static let released100 = Date(timeIntervalSince1970: 1_798_065_312)
+
     private func load() {
-        guard let data = try? Data(contentsOf: index) else { return }
-        guard let records = (try? SafeJSON.object(with: data)) as? [[String: Any]] else {
-            // kept for a look, not overwritten by the next change
-            try? FileManager.default.moveItem(at: index, to: root.appendingPathComponent("index-damaged-\(UUID().uuidString).json"))
+        damaged = ((try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []).contains { $0.hasPrefix("index-damaged-") }
+        guard let data = try? Data(contentsOf: index) else {
+            locked = (try? FileManager.default.attributesOfItem(atPath: index.path)) != nil
+            damaged = damaged || locked
             return
         }
-        for r in records {
-            guard let w = Self.widget(r), !widgets.contains(where: { $0.id == w.id }) else { continue }
-            widgets.append(w)
+        guard let all = (try? SafeJSON.object(with: data)) as? [Any] else {
+            // kept for a look, not overwritten by the next change
+            damaged = true
+            do { try aside() } catch { locked = true }
+            return
         }
+        let records = all.compactMap { $0 as? [String: Any] }
+        if records.count != all.count {                          // one bad piece doesn't take the others with it
+            damaged = true
+            do { try aside(copy: true) } catch { locked = true }
+        }
+        for r in records {
+            if let w = Self.widget(r) {
+                if !widgets.contains(where: { $0.id == w.id }) { widgets.append(w) }
+            } else if r["emptied"] as? Bool == true { byHand = true } else { unread.append(r) }
+        }
+        if all.isEmpty, let saved = (try? FileManager.default.attributesOfItem(atPath: index.path))?[.modificationDate] as? Date,
+           saved >= Self.released100 { byHand = true }
     }
 
     static func widget(_ r: [String: Any]) -> InstalledWidget? {
@@ -80,22 +115,28 @@ public final class WidgetLibrary {
                                needsServer: r["server"] as? Bool ?? false,
                                hosts: InstalledWidget.cleanHosts(r["hosts"] as? [String] ?? []), config: config,
                                height: InstalledWidget.cleanHeight(r["height"] as? Int ?? 0),
-                               enabled: r["enabled"] as? Bool ?? false)
+                               enabled: r["enabled"] as? Bool ?? false, auto: r["auto"] as? Bool ?? false)
     }
 
     static func record(_ w: InstalledWidget) -> [String: Any] {
         ["v": 1, "module": w.module, "version": w.version, "server": w.needsServer,
          "config": WidgetJSON.object(w.config) ?? [:], "height": w.height, "hosts": w.hosts,
-         "permissions": w.permissions.map(\.rawValue).sorted(), "enabled": w.enabled]
+         "permissions": w.permissions.map(\.rawValue).sorted(), "enabled": w.enabled].merging(w.auto ? ["auto": true] : [:]) { a, _ in a }
     }
 
     /// The config can hold a service's key: only this user may read the file.
     private func save(_ next: [InstalledWidget]) throws {
         do {
             try makeFolder(root)
-            let data = try JSONSerialization.data(withJSONObject: next.map(Self.record), options: [.prettyPrinted, .sortedKeys])
+            if locked { try aside(); locked = false }
+            let mine = Set(next.map { WidgetModule.key($0.module) })
+            let kept = unread.filter { r in (r["module"] as? String).map { !mine.contains(WidgetModule.key($0)) } ?? true }
+            let records = next.map(Self.record) + kept + (next.isEmpty ? [Self.emptied] : [])
+            let data = try JSONSerialization.data(withJSONObject: records, options: [.prettyPrinted, .sortedKeys])
             try data.write(to: index, options: .atomic)
             try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: index.path)
+            unread = kept
+            byHand = next.isEmpty
         } catch { throw WidgetError(WidgetText.cantSave, error.localizedDescription) }
         widgets = next
     }
@@ -120,9 +161,19 @@ public final class WidgetLibrary {
                                 needsServer: p.module.needsServer, hosts: InstalledWidget.cleanHosts(kept?.hosts ?? hosts),
                                 config: old?.config ?? start?.config ?? "{}",
                                 height: InstalledWidget.cleanHeight(old?.height ?? start?.height ?? 0),
-                                enabled: kept?.enabled ?? true)
+                                enabled: kept?.enabled ?? true, auto: kept?.auto ?? false)
         var next = widgets
         if let i = next.firstIndex(where: { $0.id == name }) { next[i] = w } else { next.append(w) }
+        try save(next)
+    }
+
+    /// A module that comes by itself, right after another one.
+    func add(_ p: WidgetPackage, after id: String, enabled: Bool) throws {
+        try put(p)
+        var next = widgets
+        let w = InstalledWidget(module: p.module.name, version: p.module.version, permissions: Set(p.module.permissions),
+                                needsServer: p.module.needsServer, hosts: [], config: "{}", height: 0, enabled: enabled, auto: true)
+        next.insert(w, at: next.firstIndex { $0.id == id }.map { $0 + 1 } ?? next.count)
         try save(next)
     }
 
@@ -146,24 +197,38 @@ public final class WidgetLibrary {
         } catch { throw WidgetError(WidgetText.cantSave, error.localizedDescription) }
     }
 
-    /// Nobody has had a list of mini apps here yet. An empty one is a list: a card taken off stays off.
-    var isNew: Bool {
-        let fm = FileManager.default
-        guard widgets.isEmpty, (try? fm.attributesOfItem(atPath: index.path)) == nil else { return false }
-        return !((try? fm.contentsOfDirectory(atPath: root.path)) ?? []).contains { $0.hasPrefix("index-damaged-") }
-    }
+    /// No list of mini apps yet, or an empty one from a version before 1.0.0, which had no first set to give. One
+    /// emptied by hand stays empty, and one that couldn't be read is no first start.
+    var isNew: Bool { widgets.isEmpty && unread.isEmpty && !byHand && !damaged }
 
     /// The first cards, all or none, as on the PC (fling_widgets.start_set): the list is written once every
     /// module is there, so a start that was cut short does it again.
     func startSet(_ items: [(package: WidgetPackage, start: BundledWidget?)]) throws -> Bool {
         guard isNew, !items.isEmpty else { return false }
         for i in items { try put(i.package) }
-        try save(items.map { p, start in
-            InstalledWidget(module: p.module.name, version: p.module.version, permissions: Set(p.module.permissions),
-                            needsServer: p.module.needsServer, hosts: [], config: start?.config ?? "{}",
-                            height: InstalledWidget.cleanHeight(start?.height ?? 0), enabled: true)
-        })
+        try save(items.map(Self.first))
         return true
+    }
+
+    /// The person asks for the first set again, as on the PC (fling_widgets.restore_start): what is missing of it is
+    /// added, what is off is on, in front of what there is; the settings of a card that is still here stay.
+    func restoreSet(_ items: [(package: WidgetPackage, start: BundledWidget?)]) throws -> Bool {
+        guard !items.isEmpty else { return false }
+        let set = items.map { i -> InstalledWidget in
+            guard var had = widgets.first(where: { $0.id == WidgetModule.key(i.package.module.name) || $0.module == i.package.module.name }) else { return Self.first(i.package, i.start) }
+            had.enabled = true
+            return had
+        }
+        for i in items where !widgets.contains(where: { $0.module == i.package.module.name }) { try put(i.package) }
+        let ids = Set(set.map(\.id))
+        try save(set + widgets.filter { !ids.contains($0.id) })
+        return true
+    }
+
+    private static func first(_ p: WidgetPackage, _ start: BundledWidget?) -> InstalledWidget {
+        InstalledWidget(module: p.module.name, version: p.module.version, permissions: Set(p.module.permissions),
+                        needsServer: p.module.needsServer, hosts: [], config: start?.config ?? "{}",
+                        height: InstalledWidget.cleanHeight(start?.height ?? 0), enabled: true)
     }
 
     private func change(_ id: String, _ edit: (inout InstalledWidget) -> Void) throws {
@@ -196,6 +261,12 @@ public final class WidgetLibrary {
         let w = next.remove(at: i)
         next.insert(w, at: max(0, min(next.count, i + step)))
         try save(next)
+    }
+
+    /// The same mini apps in another order; anything else is refused.
+    public func setOrder(_ ids: [String]) throws {
+        guard ids.sorted() == widgets.map(\.id).sorted(), ids != widgets.map(\.id) else { return }
+        try save(ids.compactMap { id in widgets.first { $0.id == id } })
     }
 
     /// The module, its files and what it stored.

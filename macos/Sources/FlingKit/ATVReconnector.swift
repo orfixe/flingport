@@ -9,6 +9,8 @@ public enum TVLinkPhase: Equatable, Sendable {
     case idle
     /// The session dropped and FlingPort is connecting again since this moment.
     case connecting(since: Date)
+    /// So for `ATVReconnector.stallsAfter`: still trying, but the panel no longer says "Connecting…".
+    case stalled
     case up
 }
 
@@ -38,8 +40,16 @@ public struct ReconnectBackoff: Equatable, Sendable {
 @MainActor
 public final class ATVReconnector {
     public private(set) var phase: TVLinkPhase = .idle {
-        didSet { if phase != oldValue { onPhase?(phase) } }
+        didSet {
+            guard phase != oldValue else { return }
+            watchStall()
+            onPhase?(phase)
+        }
     }
+    /// "Connecting…" at most this long.
+    public static let stallsAfter: TimeInterval = 30
+    private var stall: Task<Void, Never>?
+    private let limit: @Sendable () async throws -> Void
     /// Told every change of `phase` (AppState publishes it).
     public var onPhase: ((TVLinkPhase) -> Void)?
     public private(set) var host: String?
@@ -55,8 +65,10 @@ public final class ATVReconnector {
     public typealias Connect = @MainActor () async throws -> Void
 
     public init(sleep: @escaping @Sendable (TimeInterval) async throws -> Void = { try await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000)) },
+                limit: @escaping @Sendable () async throws -> Void = { try await Task.sleep(for: .seconds(ATVReconnector.stallsAfter)) },
                 now: @escaping () -> Date = Date.init) {
         self.sleep = sleep
+        self.limit = limit
         self.now = now
     }
 
@@ -81,7 +93,10 @@ public final class ATVReconnector {
             for _ in 1..<max(brief, 1) { _ = backoff.take() }
         }
         self.host = host
-        if case .connecting = phase {} else { phase = .connecting(since: now()) }
+        switch phase {
+        case .connecting, .stalled: break
+        case .idle, .up: phase = .connecting(since: now())
+        }
         guard task == nil else { return }
         start(host: host, immediately: false, connect: connect)
     }
@@ -113,6 +128,18 @@ public final class ATVReconnector {
             return true
         default:
             return false
+        }
+    }
+
+    private func watchStall() {
+        stall?.cancel()
+        stall = nil
+        guard case .connecting = phase else { return }
+        let limit = self.limit
+        stall = Task { [weak self] in
+            do { try await limit() } catch { return }
+            guard !Task.isCancelled, let self, case .connecting = self.phase else { return }
+            self.phase = .stalled
         }
     }
 

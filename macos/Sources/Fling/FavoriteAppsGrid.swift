@@ -19,20 +19,22 @@ struct FavoriteAppsGrid: View {
     /// Rename holds the app's id, not its index: the list can change while the field is open.
     private enum Edit: Equatable { case rename(String), package }
     @State private var editing: Edit?
+    @State var choosing = false
     @State private var text = ""
     @FocusState private var fieldFocused: Bool
 
-    init(state: AppState) {
+    init(state: AppState, choosing: Bool = false) {
         self.state = state
+        _choosing = State(initialValue: choosing)
         self.extras = RemoteExtrasController.of(state)
     }
 
     var body: some View {
         let apps = extras.favorites
         VStack(spacing: 6) {
-            // port: no tiles yet — one clear button instead of a lone "+"
+            // port: no tiles yet — what to do instead of a lone "+"
             if apps.isEmpty {
-                addMenu(apps, empty: true)
+                if !choosing { AppsStateCard(state: state, what: .noApps, other: perform) }
             } else {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: layoutStore.layout.tilesPerRow), spacing: 4) {
                 ForEach(Array(apps.enumerated()), id: \.element.id) { i, app in
@@ -50,14 +52,23 @@ struct FavoriteAppsGrid: View {
                         }
                     }
                     .help(name + "\n" + tr("Click to open on the TV, right-click to edit"))
+                    .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Color.accentColor, lineWidth: 1.5)
+                        .opacity(extras.already?.id == app.id ? 1 : 0))
                     .contextMenu { chipMenu(i, apps) }
                 }
-                addMenu(apps)
+                addButton
             }
+            }
+            if let had = extras.already {
+                Text(trf("Already on the panel: {name}", ["name": shownName(had)])).font(.system(size: 11)).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if choosing {
+                AppsChooser(state: state, extras: extras, close: { animate(.easeOut(duration: 0.18)) { choosing = false } }) { perform($0) }
             }
             if let editing { editRow(editing) }
-            if adb.isConnected, helper.consent == nil {
-                HelperConsentRow(helper: helper) { extras.favorites.map(\.package) }
+            if adb.isConnected, let ip = adb.ip, ip == state.selectedDevice?.ip, helper.offers(ip) {
+                HelperConsentRow(helper: helper, ip: ip) { extras.favorites.map(\.package) }
             } else if extras.offersFill(listed: helper.tvApps) {
                 HStack(spacing: 6) {
                     Image(systemName: "square.grid.2x2").font(.system(size: 10)).foregroundStyle(.secondary)
@@ -70,7 +81,7 @@ struct FavoriteAppsGrid: View {
             }
         }
         .padding(.horizontal, 12).padding(.bottom, 8)
-        .onChange(of: extras.tvID) { _, _ in editing = nil }
+        .onChange(of: extras.tvID) { _, _ in editing = nil; choosing = false; extras.already = nil }
         // port: tiles only for apps the TV has, once it said which (FavoriteApps.shown)
         .onChange(of: helper.tvApps, initial: true) { _, apps in
             extras.installedApps = apps.isEmpty ? nil : Set(apps)
@@ -96,77 +107,24 @@ struct FavoriteAppsGrid: View {
         }
     }
 
-    private func addMenu(_ apps: [FavoriteApp], empty: Bool = false) -> some View {
-        let have = Set(apps.map(\.id))
-        let full = apps.count >= FavoriteApps.maxCount
-        let current = state.tvCurrentApp.flatMap { pkg -> FavoriteApp? in
-            guard !have.contains(pkg), !FavoriteApps.launchers.contains(pkg) else { return nil }
-            return TVApp.catalog.first { $0.package == pkg }.map(FavoriteApp.init) ?? FavoriteApp(package: pkg)
+    /// "+": the chooser opens under the tiles.
+    private var addButton: some View {
+        Button { editing = nil; extras.already = nil; animate(.easeOut(duration: 0.18)) { choosing.toggle() } } label: {
+            Image(systemName: choosing ? "minus" : "plus").font(.system(size: 14, weight: .medium)).foregroundStyle(Color.accentColor)
+                .frame(maxWidth: .infinity, minHeight: 32, maxHeight: .infinity)
+                .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         }
-        // port: a Samsung, LG or Roku lists its own apps: the rest of the list is offered here
-        let ownList = state.tvOwnApps
-        let own = ownList ?? []
-        let names = Set(apps.map { $0.name.lowercased() })
-        let ownNew = own.filter { !have.contains($0.id) && !names.contains($0.name.lowercased()) }
-        let catalog = own.isEmpty ? TVApp.catalog.map(FavoriteApp.init).filter { !have.contains($0.id) } : []
-        return Menu {
-            if full {
-                Text(tr("No more room — remove an app first."))
-                Divider()
-            }
-            if let current {
-                Button(tr("Open now: ") + current.name) { extras.addFavorite(current) }
-                    .disabled(full)
-                Divider()
-            }
-            if !helper.tvApps.isEmpty {
-                Button(tr("Fill with the TV's apps")) { fill() }
-                let fromTV = helper.tvApps.filter { !have.contains($0) && !FavoriteApps.launchers.contains($0) }
-                Menu(tr("Add an app")) {
-                    if fromTV.isEmpty { Text(tr("Every app on the TV has a tile already")) }
-                    ForEach(fromTV, id: \.self) { pkg in
-                        Button(helper.label(pkg) ?? TVApp.displayName(forPackage: pkg)) {
-                            var app = FavoriteApp(package: pkg)
-                            if let l = helper.label(pkg) { app.name = l }
-                            extras.addFavorite(app)
-                        }
-                        .disabled(full)
-                    }
-                }
-                Divider()
-            }
-            if !own.isEmpty, ownNew.isEmpty { Text(tr("Every app on the TV has a tile already")) }
-            ForEach(ownNew + catalog) { app in
-                Button(app.name) { extras.addFavorite(app) }.disabled(full)
-            }
-            if ownList?.isEmpty == true { Text(tr("The TV hasn't sent its apps yet")) }
-            Button(tr("Enter a package…")) { startEdit(.package, text: "") }
-                .disabled(full)
-            Divider()
-            // port: the usual set, saved as the person's own tiles (shown even before the TV lists its apps)
-            Button(tr("Add the default set (YouTube, Netflix…)")) {
-                extras.setFavorites(apps + FavoriteApps.defaults.filter { !have.contains($0.id) })
-            }
-            .disabled(full)
-        } label: {
-            if empty {
-                Label(tr("Add apps to the panel"), systemImage: "plus")
-                    .font(.system(size: 11.5, weight: .medium)).foregroundStyle(Color.accentColor)
-                    .frame(maxWidth: .infinity).contentShape(Rectangle())
-            } else {
-                // the name is on the picture: a label on a borderless menu itself is not read
-                Image(systemName: "plus").font(.system(size: 14, weight: .medium)).foregroundStyle(Color.accentColor)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
-                    .accessibilityLabel(tr("Add an app"))
-            }
+        .buttonStyle(.plain).named(tr(choosing ? "Close" : "Add an app"))
+    }
+
+    private func perform(_ fix: AppsFix) {
+        switch fix {
+        case .addApp: animate(.easeOut(duration: 0.18)) { choosing = true }
+        case .usualApps: extras.setFavorites(extras.favorites + FavoriteApps.defaults)
+        case .package: startEdit(.package, text: "")
+        default: break
         }
-        .menuStyle(.button).buttonStyle(.plain)      // the whole tile opens it, the plus in its middle
-        .menuIndicator(.hidden)
-        .frame(maxWidth: .infinity, maxHeight: empty ? nil : .infinity)
-        .padding(.vertical, empty ? 7 : 3)
-        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-        .help(tr("Add an app"))
     }
 
     /// The TV's own name for an app added by its package and never renamed.

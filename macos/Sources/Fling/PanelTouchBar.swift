@@ -29,6 +29,7 @@ final class PanelTouchBar: NSObject, NSTouchBarDelegate {
     private var tvName: String?
     private var watch: AnyCancellable?
     private weak var volume: NSSliderTouchBarItem?
+    private let volumeDrag = VolumeDrag()
     private weak var time: NSSliderTouchBarItem?
     private weak var name: NSTextField?
     /// The TV's keys on the bar now: off while the TV doesn't answer.
@@ -138,7 +139,7 @@ final class PanelTouchBar: NSObject, NSTouchBarDelegate {
         case .volUp: return key(id, "speaker.plus", label) { await s.pressTVKey(ATVKeyCode.volumeUp) }
         case .power: return key(id, "power", label) { await s.pressTVKey(ATVKeyCode.power) }
         case .volume:
-            let out = slider(id, label, max: 100) { v in Task { await s.setMainVolume(Int(v)) } }
+            let out = slider(id, label, max: 100) { [volumeDrag] v in Self.turn(volumeDrag, s, to: Int(v)) }
             out.minimumValueAccessory = NSSliderAccessory(image: NSImage(systemSymbolName: "speaker", accessibilityDescription: nil) ?? NSImage())
             out.maximumValueAccessory = NSSliderAccessory(image: NSImage(systemSymbolName: "speaker.wave.3", accessibilityDescription: nil) ?? NSImage())
             show(s.mainVolume, in: out)
@@ -164,7 +165,7 @@ final class PanelTouchBar: NSObject, NSTouchBarDelegate {
             pop.showsCloseButton = true
             let inner = NSTouchBar()
             let vol = Self.identifier(.volume)
-            let out = slider(vol, label, max: 100) { v in Task { await s.setMainVolume(Int(v)) } }
+            let out = slider(vol, label, max: 100) { [volumeDrag] v in Self.turn(volumeDrag, s, to: Int(v)) }
             show(s.mainVolume, in: out)
             volume = out
             inner.defaultItemIdentifiers = [vol]
@@ -211,6 +212,14 @@ final class PanelTouchBar: NSObject, NSTouchBarDelegate {
         item.view = b
         item.customizationLabel = custom
         return item
+    }
+
+    /// Every report of the slider is a small move of its own, from the level shown.
+    private static func turn(_ drag: VolumeDrag, _ s: AppState, to v: Int) {
+        guard let shown = s.mainVolume.percent else { return }
+        let tv = s.selectedDevice?.ip
+        drag.go(to: v, of: tv, shown: shown, max: 100, read: { await s.freshMainVolume() }) { n in Task { await s.setMainVolume(n, for: tv) } }
+        drag.end {}
     }
 
     private func slider(_ id: NSTouchBarItem.Identifier, _ says: String, max: Double,

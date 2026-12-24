@@ -28,6 +28,33 @@ enum WidgetGlue {
         return (found ?? []).filter { $0.hasDirectoryPath }.sorted { $0.lastPathComponent < $1.lastPathComponent }
     }
 
+    /// The mini apps a new list begins with (BundledWidget.startSet).
+    static func firstSet() throws -> [(package: WidgetPackage, start: BundledWidget?)] {
+        try BundledWidget.startSet().map { name in
+            guard let dir = resources?.appendingPathComponent("modules/" + name) else { throw WidgetError(WidgetRunner.Stop.noRuntime) }
+            return (try WidgetPackage.read(folder: dir), bundled[name])
+        }
+    }
+
+    /// "Restore the set" of a window left empty: the first mini apps and the browser's card.
+    static func restoreSet() {
+        if !WidgetCenter.shared.startSet(asked: true, { try firstSet() }) { PortServices.shared.openSettings(page: .widgets) }
+        WidgetColumn.shared.browserOff = false
+    }
+
+    /// "Included with FlingPort": what can be added, one entry a card.
+    static func offered() -> [String] {
+        let center = WidgetCenter.shared
+        return CardGroup.offered(BundledWidget.offered(samples.map(\.lastPathComponent), installed: center.widgets.map(\.id), catalog: bundled, covered: center.covered),
+                                 installed: center.widgets.map(\.module))
+    }
+
+    /// The other mini apps of the card `name` is for, when the app draws it.
+    static func also(_ name: String) -> [WidgetPackage] {
+        guard let g = CardGroup.of(name), g.native.contains(name) else { return [] }
+        return samples.filter { $0.lastPathComponent != name && g.native.contains($0.lastPathComponent) }.compactMap { try? WidgetPackage.read(folder: $0) }
+    }
+
     /// Titles, first settings and hosts of the modules in `samples`.
     static var bundled: [String: BundledWidget] {
         let lang = Lang.current
@@ -71,8 +98,26 @@ enum WidgetGlue {
         }
     }
 
+    /// The panel's own "Now on TV" card says when it is there: the mini app of that name isn't shown beside it.
+    static var ownNow = false { didSet { if ownNow != oldValue { refit() } } }
+    private static var refit: () -> Void = {}
+    private(set) static var extras: RemoteExtrasController?
+    private(set) static weak var state: AppState?
+
+    /// The cards drawn by the app, and every card's menu (also for the preview harness).
+    static func ownCards(_ s: AppState) {
+        state = s
+        extras = RemoteExtrasController.of(s)
+        let center = WidgetCenter.shared
+        center.native = CardGroup.drawn
+        center.cardMenu = { w in
+            CardMenu.nsMenu(CardMenu.items(center.cards.first { center.members($0).contains { $0.id == w.id } } ?? w))
+        }
+    }
+
     static func install(state: AppState) {
         let center = WidgetCenter.shared
+        ownCards(state)
         center.runtime = resources
         center.tv = AppStateWidgetTV(state: state, look: { look() },
                                      cast: { await PortServices.shared.castLink($0, start: MediaFiles.urlStart($0)) })
@@ -86,19 +131,20 @@ enum WidgetGlue {
             guard w.module == wifiModule, let mine = resources?.appendingPathComponent("modules/" + wifiModule) else { return false }
             return sameFiles(center.installedFiles(w.module), mine)
         }
-        center.register(SleepWidgetProvider(RemoteExtrasController.of(state)), for: "sleep")
+        let extras = RemoteExtrasController.of(state), adb = ADBGlue.shared
+        state.adbTo = { adb.connectedClient?.ip }
+        center.register(SleepWidgetProvider(extras), for: "sleep")
         installTools(center, state)
         refreshOwnWiFi(center)
         upgradeOwn(center)
-        // as on the PC (fling_widgets.START_SET), only for somebody who has never had a list
-        center.startSet {
-            try startSet.map { name in
-                guard let dir = resources?.appendingPathComponent("modules/" + name) else { throw WidgetError(WidgetRunner.Stop.noRuntime) }
-                return (try WidgetPackage.read(folder: dir), bundled[name])
-            }
-        }
+        // as on the PC (fling_widgets.START_SET), once: for somebody who has had no first set
+        center.startSet { try firstSet() }
         center.$widgets.dropFirst().receive(on: RunLoop.main)        // dropFirst: only a change made while running
-            .sink { ws in PanelWidgetStore.shared.keepOnly(Set(ws.map(\.id))) }.store(in: &sinks)
+            .sink { ws in
+                PanelWidgetStore.shared.keepOnly(Set(ws.map(\.id) + [BrowserCardID.id]))
+                PanelWidgetStore.shared.lead(ws)
+            }.store(in: &sinks)
+        PanelWidgetStore.shared.lead(center.widgets)
         observe(NotificationCenter.default, Climate.didChange) { climate.changed() }
         // the panel opens and closes: pages start, pause and are freed
         for name in [NSPopover.didShowNotification, NSPopover.didCloseNotification] {
@@ -108,6 +154,24 @@ enum WidgetGlue {
         // the TV, the title, the volume
         state.objectWillChange.debounce(for: .milliseconds(200), scheduler: RunLoop.main)
             .sink { _ in WidgetCenter.shared.stateChanged() }.store(in: &sinks)
+        // the cards with nothing to do on this TV, and those that repeat the panel: the TV, its links, ADB, the timer,
+        // the panel's layout or the cards themselves changed
+        func now() -> PanelNow { state.panelNow(layout: PanelLayoutStore.shared.layout, ownNow: ownNow, apps: Set(extras.favorites.map(\.package))) }
+        WidgetBridge.panel = now
+        func fit() {
+            let panel = now()
+            center.setCovered(PanelCards.covered(panel))
+            for w in center.widgets where ![ToolsWidgetProvider.module, AgentWidgetProvider.module, AgentWidgetProvider.dimModule].contains(w.module) {
+                center.setIdle(w.id, !state.fits(w, sleeping: extras.sleepDeadline != nil || extras.sleepFired) || PanelCards.repeats(w, panel, can: state.widgetCan))
+            }
+        }
+        fit()                                                        // before the first page is made
+        refit = fit
+        Publishers.MergeMany(state.objectWillChange.map { _ in }.eraseToAnyPublisher(), adb.objectWillChange.map { _ in }.eraseToAnyPublisher(),
+                             extras.objectWillChange.map { _ in }.eraseToAnyPublisher(), center.$widgets.map { _ in }.eraseToAnyPublisher(),
+                             PanelLayoutStore.shared.objectWillChange.map { _ in }.eraseToAnyPublisher())
+            .debounce(for: .milliseconds(200), scheduler: RunLoop.main)
+            .sink { _ in fit(); center.stateChanged() }.store(in: &sinks)
         // Settings → Animations and the system's Reduce motion (Motion watches both)
         Motion.shared.objectWillChange.receive(on: RunLoop.main)
             .sink { _ in WidgetCenter.shared.stateChanged() }.store(in: &sinks)
@@ -121,9 +185,6 @@ enum WidgetGlue {
         }
     }
 
-    static let startSet = ["MMM-FlingPortNow", "MMM-FlingPortKeys", "MMM-FlingPortSleep", ToolsWidgetProvider.module,
-                           AgentWidgetProvider.module]
-
     /// The "TV tools" card: what the ADB block, "TV details…" and the remote already do.
     private static func installTools(_ center: WidgetCenter, _ state: AppState) {
         let adb = ADBGlue.shared
@@ -133,6 +194,7 @@ enum WidgetGlue {
         }
         WidgetBridge.ownToolsModule = { own($0, ToolsWidgetProvider.module) }
         WidgetBridge.ownAgentModule = { own($0, AgentWidgetProvider.module) }
+        WidgetBridge.ownDimModule = { own($0, AgentWidgetProvider.dimModule) }
         let changes = Publishers.Merge(state.objectWillChange.map { _ in }, adb.objectWillChange.map { _ in })
             .debounce(for: .milliseconds(200), scheduler: RunLoop.main).eraseToAnyPublisher()
         let tools = ToolsWidgetProvider(changes: changes, offer: { TVToolOffer(state: state, adb: adb.connectedClient?.ip) }) { tool in
@@ -144,14 +206,14 @@ enum WidgetGlue {
             case .input:
                 return await state.pressTVKey(TVKey.input, confirmed: true)
             case .settings:
-                guard adb.isConnected else { return await state.pressTVKey(TVKey.settings, confirmed: true) }
+                guard let to = adb.connectedClient?.ip, to == state.selectedDevice?.ip else { return await state.pressTVKey(TVKey.settings, confirmed: true) }
                 await adb.openTVSettings()
                 return !adb.messageIsError
             case .optimize:
                 TVTweaksWindow.show(state: state)           // asks there, before anything is changed
                 return true
             case .reboot:                                   // the card has asked
-                guard let ip = adb.connectedClient?.ip else { return false }
+                guard let ip = adb.connectedClient?.ip, ip == state.selectedDevice?.ip else { return false }
                 await adb.reboot(tv: ip)
                 return !adb.messageIsError
             case .connect:
@@ -162,14 +224,26 @@ enum WidgetGlue {
         center.register(tools, for: "tools")
         tools.onEmpty = { center.setIdle(ToolsWidgetProvider.module, $0) }
         let helper = HelperGlue.shared
+        helper.identity = { [weak state] in state?.knownIdentity(ip: $0) ?? TVIdentity() }
         let agent = AgentWidgetProvider(
-            changes: changes, place: { .init(state: state, adb: adb.connectedClient?.ip) }, read: { await helper.agentLook(fresh: $0) },
+            changes: changes, place: { .init(state: state, adb: adb.connectedClient?.ip, again: adb.mayLinkAgain, asking: adb.link == .waitingAllow) },
+            read: { await helper.agentLook(fresh: $0) },
             connect: { ConnectWindowController.shared.show(state: state) },
             bring: { await helper.bringAgent(favorites: RemoteExtrasController.of(state).favorites.map(\.package)) },
             clean: { await helper.cleanTV() },
-            dim: { await helper.setDim($0); return helper.dimLevel })
+            dim: { await helper.putDim($0) })
         center.register(agent, for: "agent")
-        agent.onEmpty = { center.setIdle(AgentWidgetProvider.module, $0) }
+        // dimming shows once Fling Agent is there; the "TV" card offers to install it
+        var noAgent = false
+        func dimIdle() {
+            guard let w = center.widgets.first(where: { $0.module == AgentWidgetProvider.dimModule }) else { return }
+            center.setIdle(w.id, noAgent || !agent.isThere)
+        }
+        agent.waited = { center.widgets.contains { $0.module == AgentWidgetProvider.dimModule && $0.enabled } }
+        agent.onEmpty = { noAgent = $0; center.setIdle(AgentWidgetProvider.module, $0); dimIdle() }
+        agent.onThere = { _ in dimIdle() }
+        center.$widgets.map { $0.map(\.id) }.removeDuplicates().receive(on: RunLoop.main)
+            .sink { _ in dimIdle(); if agent.waited() { Task { await agent.refresh() } } }.store(in: &sinks)
     }
 
     /// A new Flingport brings new files of its Wi-Fi module, and the copy installed by the one
@@ -188,6 +262,9 @@ enum WidgetGlue {
     /// As on the PC: a mini app of FlingPort's own added before is brought to the version this FlingPort
     /// comes with, at start (WidgetCenter.upgrade). Never one the person changed the name of or took elsewhere.
     private static func upgradeOwn(_ center: WidgetCenter) {
+        if let dim = resources?.appendingPathComponent("modules/" + AgentWidgetProvider.dimModule), let p = try? WidgetPackage.read(folder: dim) {
+            center.splitDim(p)
+        }
         for w in center.widgets where w.module != wifiModule {
             let name = BundledWidget.catalogName(w.module)       // a card from 0.13.4 keeps its name, its files are today's
             guard BundledWidget.isOwn(name), let mine = resources?.appendingPathComponent("modules/" + name),
@@ -232,64 +309,6 @@ enum WidgetGlue {
 
 // MARK: - the panel
 
-private struct CardsHeight: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
-}
-
-/// The enabled widgets, in the order of Settings → Mini apps. Nothing at all without one.
-struct WidgetCards: View {
-    @ObservedObject private var center = WidgetCenter.shared
-    @ObservedObject private var column = WidgetColumn.shared
-    /// Port: a column beside the remote, as high as the remote's column (PanelView, FlingPanel.swift);
-    /// more widgets than fit scroll inside the column, the panel stays on the screen. Each card is
-    /// as high as its content, never stretched to the column.
-    let height: CGFloat
-    /// What plays on the TV, on top: here the remote's page keeps its place when it comes and goes.
-    var playing: AnyView? = nil
-    @State private var total: CGFloat = 100
-    @ObservedObject private var places = PanelWidgetStore.shared
-    @State private var backTargeted = false
-
-    /// Port: a widget dragged from the panel comes back here.
-    private var backTarget: some View {
-        RoundedRectangle(cornerRadius: 10)
-            .strokeBorder(Color.accentColor.opacity(backTargeted ? 0.9 : 0.45), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
-            .frame(height: 44)
-            .overlay(Text(tr("Back to the side window")).font(.system(size: 10.5)).foregroundStyle(Color.accentColor))
-            .dropDestination(for: String.self) { items, _ in
-                guard let id = items.lazy.compactMap(PanelWidgetPlaces.dragged).first else { return false }
-                places.remove(id)
-                return true
-            } isTargeted: { backTargeted = $0 }
-    }
-
-    var body: some View {
-        ScrollView(.vertical, showsIndicators: total > height) {
-            VStack(spacing: 8) {
-                if let playing {
-                    playing.background(Color.primary.opacity(0.05))
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
-                }
-                ForEach(PanelWidgetStore.shared.inColumn(center.shown)) { w in
-                    WidgetCard(widget: w, runner: center.runner(w), collapsed: column.isCollapsed(w.id))
-                }
-                if places.dragging { backTarget }
-            }
-            .padding(.horizontal, 10).padding(.vertical, 10)
-            .background(GeometryReader { g in Color.clear.preference(key: CardsHeight.self, value: g.size.height) })
-        }
-        .frame(height: height)
-        .onPreferenceChange(CardsHeight.self) { h in
-            DispatchQueue.main.async {
-                total = max(40, h)
-                SideWindowWant.shared.contentHeight = total    // port: the second window fits it
-                WidgetWebView.listScrolls = h > height
-            }
-        }
-    }
-}
-
 /// Puts the runner's web view on the card; the view itself lives in the runner.
 /// Port: the page keeps its own height (`height`) whatever the card's: folded, the card shows
 /// none of it, but the page is never squeezed to nothing, so its lines and buttons don't wrap
@@ -299,25 +318,42 @@ private struct WidgetSurface: NSViewRepresentable {
     let height: CGFloat
 
     func makeNSView(context: Context) -> NSView {
-        let box = FlippedBox()
+        let box = Box()
         box.wantsLayer = true
         box.layer?.masksToBounds = true
         return box
     }
 
-    func updateNSView(_ box: NSView, context: Context) {
-        if web.superview !== box {
-            box.subviews.forEach { $0.removeFromSuperview() }
-            box.addSubview(web)
-        }
-        web.autoresizingMask = [.width]          // as wide as the card, as high as the page
-        let frame = NSRect(x: 0, y: 0, width: box.bounds.width, height: height)
-        if web.frame != frame { web.frame = frame }
-    }
+    func updateNSView(_ box: NSView, context: Context) { (box as? Box)?.show(web, height) }
 
     /// Top-down, so a card shorter than the page cuts it at the bottom, never the top.
-    private final class FlippedBox: NSView {
+    private final class Box: NSView {
+        private weak var web: WidgetWebView?
+        private var high: CGFloat = 0
         override var isFlipped: Bool { true }
+
+        func show(_ web: WidgetWebView, _ height: CGFloat) {
+            (self.web, high) = (web, height)
+            take()
+        }
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            take()
+        }
+
+        /// There is one page and there may be two windows with its card (the panel, the second window): a closed one
+        /// that is still updated must not take the page from the one on screen, which would stay empty.
+        private func take() {
+            guard let web, let window else { return }
+            if web.superview !== self {
+                if let other = web.window, other !== window, other.isVisible, !window.isVisible { return }
+                subviews.forEach { $0.removeFromSuperview() }
+                addSubview(web)
+            }
+            web.autoresizingMask = [.width]          // as wide as the card, as high as the page
+            let frame = NSRect(x: 0, y: 0, width: bounds.width, height: high)
+            if web.frame != frame { web.frame = frame }
+        }
         override func layout() {
             super.layout()
             for v in subviews where v.frame.width != bounds.width { v.frame.size.width = bounds.width }
@@ -331,10 +367,13 @@ final class WidgetColumn: ObservableObject {
     static let shared = WidgetColumn()
     private let d = UserDefaults.standard
     @Published var hidden: Bool { didSet { d.set(hidden, forKey: "widgets_column_hidden") } }
+    /// The browser's card is put away.
+    @Published var browserOff: Bool { didSet { d.set(browserOff, forKey: "browser_card_off") } }
     @Published private var collapsed: Set<String> { didSet { d.set(collapsed.sorted(), forKey: "widgets_collapsed") } }
 
     private init() {
         hidden = d.bool(forKey: "widgets_column_hidden")
+        browserOff = d.bool(forKey: "browser_card_off")
         collapsed = Set(d.stringArray(forKey: "widgets_collapsed") ?? [])
     }
 
@@ -343,71 +382,56 @@ final class WidgetColumn: ObservableObject {
 
     /// The name on a folded card: the catalog's, as in Settings → Mini apps; else made from the module's.
     static func title(_ module: String) -> String {
+        let name = BundledWidget.catalogName(module)
+        if CardGroup.allNative.contains(name) { return tr(CardGroup.of(name) == .night ? "Sleep and screen" : "TV") }
+        return ownTitle(module)
+    }
+    /// The mini app's own name, inside a card too.
+    static func ownTitle(_ module: String) -> String {
         BundledWidget.find(module, in: WidgetGlue.bundled)?.title ?? BundledWidget.plainTitle(module)
     }
 }
 
+/// One card of the panel: a mini app, or those that belong together (CardGroup).
 struct WidgetCard: View {
+    /// The mini app the card goes by (WidgetCenter.cards).
     let widget: InstalledWidget
-    @ObservedObject var runner: WidgetRunner
     var collapsed = false
-    /// Port: shown in the panel (dragged there), not in the second window.
-    var inPanel = false
-    @State private var hovering = false
-    /// Addresses to approve, without those a bundled module does well without.
-    private var asks: [String] { runner.blocked.filter { !(BundledWidget.find(widget.module, in: WidgetGlue.bundled)?.notNeeded ?? []).contains($0) } }
+    @ObservedObject private var center = WidgetCenter.shared
 
     var body: some View {
-        VStack(spacing: 0) {
-            // port: a folded card is its name only; the web view keeps running (no reload)
-            if collapsed {
-                Button { WidgetColumn.shared.toggle(widget.id) } label: {
-                    HStack(spacing: 6) {
-                        WidgetGrip(id: widget.id)
-                        Image(systemName: "chevron.forward").font(.system(size: 9, weight: .semibold))
-                        Text(WidgetColumn.title(widget.module)).font(.system(size: 11.5, weight: .medium)).lineLimit(1)
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.horizontal, 10).padding(.vertical, 7)
-                    .contentShape(Rectangle())
+        let members = center.members(widget), group = CardGroup.of(widget.module)
+        let pages = members.filter { !center.native.contains(BundledWidget.catalogName($0.module)) }
+        let drawn = members.count > pages.count
+        CardFrame(id: widget.id, title: WidgetColumn.title(drawn ? group?.native.first ?? members.first?.module ?? widget.module : widget.module), collapsed: collapsed,
+                  named: drawn, alert: members.contains { !CardMenu.asks($0).isEmpty }, items: { CardMenu.items(widget) }) {
+            VStack(alignment: .leading, spacing: 0) {
+                if drawn {
+                    if group == .night, let extras = WidgetGlue.extras { NightCard(extras: extras) } else if group == .tv { TVCard() }
+                    else if group == .quick { QuickCardView(members: members.map(center.quick)) }
                 }
-                .buttonStyle(.plain)
-                .help(tr("Unfold")).accessibilityLabel(tr("Unfold") + ": " + WidgetColumn.title(widget.module))
+                ForEach(Array(pages.enumerated()), id: \.element.id) { i, w in
+                    if drawn || i > 0 { Divider().padding(.horizontal, 11) }
+                    if drawn {
+                        Text(WidgetColumn.title(w.module)).font(.system(size: 11)).foregroundStyle(.secondary).padding(.horizontal, 11).padding(.top, 8)
+                    }
+                    WidgetPage(widget: w, runner: center.runner(w))
+                }
             }
-            content
-                .frame(height: collapsed ? 0 : nil).clipped()
-                .opacity(collapsed ? 0 : 1)
         }
-            .frame(maxWidth: .infinity)
-            .background(Color.primary.opacity(0.05))
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-            .overlay(alignment: .topTrailing) {
-                // Always there, dim: the widget's web page takes the hover, so it can't call them up. They
-                // lie in the page's top edge, which the page keeps empty for them (WidgetWeb.controlsRoom):
-                // before, they covered the end of a first line that ran the whole width.
-                if !collapsed {
-                    HStack(spacing: 2) {
-                        WidgetGrip(id: widget.id)
-                        Button { WidgetColumn.shared.toggle(widget.id) } label: {
-                            Image(systemName: "chevron.up.circle.fill").foregroundStyle(Color.secondary)
-                        }
-                        .buttonStyle(.plain).help(tr("Fold")).accessibilityLabel(tr("Fold"))
-                        menu
-                    }
-                    .opacity(hovering || !asks.isEmpty ? 1 : 0.45)
-                    .padding(.horizontal, 5).padding(.top, 2)
-                }
-            }
-            .onHover { hovering = $0 }
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel(WidgetColumn.title(widget.module))
     }
+}
 
-    @ViewBuilder private var content: some View {
+/// A mini app's web page, or why there is none.
+private struct WidgetPage: View {
+    let widget: InstalledWidget
+    @ObservedObject var runner: WidgetRunner
+
+    var body: some View {
         if case .stopped(let why) = runner.phase {
             VStack(alignment: .leading, spacing: 6) {
                 Text(WidgetColumn.title(widget.module)).font(.system(size: 11.5, weight: .semibold)).lineLimit(1)
-                    .padding(.trailing, 56)                     // the card's controls
+                    .padding(.trailing, 60)                     // the card's controls
                 Text(tr(why)).font(.system(size: 11)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack {
@@ -421,41 +445,10 @@ struct WidgetCard: View {
         } else if let web = runner.webView {
             WidgetSurface(web: web, height: CGFloat(runner.height)).frame(height: CGFloat(runner.height))
         } else {
-            ProgressView().controlSize(.small)
+            BusyMark()
                 .frame(maxWidth: .infinity)
                 .frame(height: CGFloat(runner.height))
         }
-    }
-
-    private var menu: some View {
-        Menu {
-            ForEach(asks, id: \.self) { host in
-                Button(String(format: tr("Wants to connect to %@: Allow"), host)) {
-                    WidgetCenter.shared.allow(host, for: widget.id)
-                }
-            }
-            if !asks.isEmpty { Divider() }
-            Button(tr("Reload")) { runner.reload() }
-            Button(tr("Fold")) { WidgetColumn.shared.toggle(widget.id) }
-            Button(tr("Turn off")) { WidgetCenter.shared.setEnabled(widget.id, false) }
-            Divider()
-            // port: or dragged by its grip
-            if inPanel {
-                Button(tr("Back to the side window")) { PanelWidgetStore.shared.remove(widget.id) }
-            } else {
-                Button(tr("Move to the panel")) { PanelWidgetStore.shared.place(widget.id, in: "bottom") }
-            }
-            Button(tr("Hide the side window")) { WidgetColumn.shared.hidden = true }
-            Button(tr("Widget settings…")) { PortServices.shared.openSettings() }
-        } label: {
-            Image(systemName: asks.isEmpty ? "ellipsis.circle.fill" : "exclamationmark.circle.fill")
-                .foregroundStyle(asks.isEmpty ? Color.secondary : Color.orange)
-        }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .help(tr(asks.isEmpty ? "Widget menu" : "The widget wants to connect to the internet"))
-        .accessibilityLabel(tr(asks.isEmpty ? "Widget menu" : "The widget wants to connect to the internet"))
     }
 }
 
@@ -466,10 +459,13 @@ private struct PendingWidget: Identifiable {
     let id = UUID()
     let package: WidgetPackage
     let start: BundledWidget?
+    /// The others of its card, added with it.
+    var also: [WidgetPackage] = []
 }
 
 struct WidgetSettings: View {
     @ObservedObject private var center = WidgetCenter.shared
+    @ObservedObject private var column = WidgetColumn.shared
     @State private var pending: PendingWidget?
     @State private var editing: InstalledWidget?
     @State private var removing: InstalledWidget?
@@ -483,23 +479,23 @@ struct WidgetSettings: View {
                 Section(tr("On the desktop")) { note(DeskWidgetOfferCard.how) }
             }
             Section(tr("On the panel")) {
-                if center.widgets.isEmpty {
+                if listed.isEmpty {
                     Text(tr("No mini apps yet.")).foregroundStyle(.secondary)
                 }
-                ForEach(center.widgets) { w in row(w) }
+                ForEach(listed) { w in row(w) }
+                Toggle(tr("Browser tab"), isOn: Binding(get: { !column.browserOff }, set: { column.browserOff = !$0 })).fontWeight(.medium).controlSize(.small)
                 if let e = center.error { problem(e) }
             }
             let bundled = WidgetGlue.bundled
             // every bundled module not on the panel yet, the mini apps first (BundledWidget.offered)
             let samples = WidgetGlue.samples
-            let offered = BundledWidget.offered(samples.map(\.lastPathComponent), installed: center.widgets.map(\.id),
-                                                catalog: bundled)
+            let offered = WidgetGlue.offered()
                 .compactMap { name in samples.first { $0.lastPathComponent == name } }
             if !offered.isEmpty {
                 Section(tr("Included with FlingPort")) {
                     ForEach(offered, id: \.self) { url in
                         HStack {
-                            Text(verbatim: bundled[url.lastPathComponent]?.title ?? url.lastPathComponent)
+                            Text(verbatim: WidgetColumn.title(url.lastPathComponent))
                             Spacer()
                             Button(tr("Add")) { read(url, start: bundled[url.lastPathComponent]) }
                         }
@@ -524,12 +520,12 @@ struct WidgetSettings: View {
             }
         }
         .formStyle(.grouped)
-        .sheet(item: $pending) { p in WidgetApproval(package: p.package, start: p.start) { pending = nil } }
+        .sheet(item: $pending) { p in WidgetApproval(package: p.package, start: p.start, also: p.also) { pending = nil } }
         .sheet(item: $editing) { w in WidgetEditor(widget: w) { editing = nil } }
         .confirmationDialog(String(format: tr("Remove the mini app “%@” and its data?"), removing.map(title) ?? ""),
                             isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
             Button(tr("Delete"), role: .destructive) {
-                if let w = removing { center.remove(w.id) }
+                if let w = removing { together(w).forEach { center.remove($0.id) } }
                 removing = nil
             }
             Button(tr("Cancel"), role: .cancel) { removing = nil }
@@ -542,13 +538,31 @@ struct WidgetSettings: View {
         URL(string: "https://github.com/orfixe/flingport/blob/main/docs/widgets-guide" + (Lang.isRussian ? ".ru" : "") + ".md")!
     }
 
+    /// Without the one-key cards: they are gone from the Mac (PanelCards.oneKey).
+    /// A card drawn by the app is one line, whichever of its mini apps are there.
+    private var listed: [InstalledWidget] {
+        center.widgets.filter { w in !PanelCards.isOneKey(w.module) && together(w).first?.id == w.id }
+    }
+    private func together(_ w: InstalledWidget) -> [InstalledWidget] {
+        guard CardGroup.allNative.contains(BundledWidget.catalogName(w.module)), let g = CardGroup.of(w.module) else { return [w] }
+        return center.widgets.filter { g.native.contains(BundledWidget.catalogName($0.module)) }
+    }
+
+    /// One place up or down in the list as it is seen here.
+    private func move(_ w: InstalledWidget, by step: Int) {
+        guard let i = listed.firstIndex(where: { $0.id == w.id }), listed.indices.contains(i + step), let from = center.widgets.firstIndex(where: { $0.id == w.id }),
+              let to = center.widgets.firstIndex(where: { $0.id == listed[i + step].id }) else { return }
+        if CardGroup.of(w.module) != nil, CardGroup.of(w.module) != CardGroup.of(listed[i + step].module) { center.swapCards(w.id, listed[i + step].id) } else { center.move(w.id, by: to - from) }
+    }
+
     /// The name people know it by (the bundled ones have theirs), as on the PC (title_of).
     private func title(_ w: InstalledWidget) -> String {
-        BundledWidget.find(w.module, in: WidgetGlue.bundled)?.title ?? (w.version.isEmpty ? w.module : w.module + " " + w.version)
+        if CardGroup.allNative.contains(BundledWidget.catalogName(w.module)) { return WidgetColumn.title(w.module) }
+        return BundledWidget.find(w.module, in: WidgetGlue.bundled)?.title ?? (w.version.isEmpty ? w.module : w.module + " " + w.version)
     }
 
     private func row(_ w: InstalledWidget) -> some View {
-        let first = center.widgets.first?.id == w.id, last = center.widgets.last?.id == w.id
+        let first = listed.first?.id == w.id, last = listed.last?.id == w.id
         return HStack(spacing: 6) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(verbatim: title(w)).fontWeight(.medium).fixedSize(horizontal: false, vertical: true)
@@ -556,13 +570,13 @@ struct WidgetSettings: View {
             }
             Spacer()
             // as the PC: the arrows only where they can move it, their place kept
-            Button { center.move(w.id, by: -1) } label: { Image(systemName: "chevron.up") }
+            Button { move(w, by: -1) } label: { Image(systemName: "chevron.up") }
                 .buttonStyle(.borderless).help(tr("Up")).accessibilityLabel(tr("Up") + ": " + title(w)).opacity(first ? 0 : 1).disabled(first)
-            Button { center.move(w.id, by: 1) } label: { Image(systemName: "chevron.down") }
+            Button { move(w, by: 1) } label: { Image(systemName: "chevron.down") }
                 .buttonStyle(.borderless).help(tr("Down")).accessibilityLabel(tr("Down") + ": " + title(w)).opacity(last ? 0 : 1).disabled(last)
-            Button(tr("Set up…")) { editing = w }
+            if !CardGroup.allNative.contains(BundledWidget.catalogName(w.module)) { Button(tr("Set up…")) { editing = w } }      // nothing to set
             Button(tr("Delete")) { removing = w }
-            Toggle("", isOn: Binding(get: { w.enabled }, set: { center.setEnabled(w.id, $0) }))
+            Toggle("", isOn: Binding(get: { together(w).contains(where: \.enabled) }, set: { on in together(w).forEach { center.setEnabled($0.id, on) } }))
                 .toggleStyle(.switch).labelsHidden()
                 .accessibilityLabel(title(w))
         }
@@ -597,7 +611,7 @@ struct WidgetSettings: View {
     private func read(_ url: URL, start: BundledWidget? = nil) {
         center.error = nil
         do {
-            pending = PendingWidget(package: try WidgetPackage.read(url), start: start)
+            pending = PendingWidget(package: try WidgetPackage.read(url), start: start, also: start == nil ? [] : WidgetGlue.also(url.lastPathComponent))
             readError = nil
         } catch {
             readError = error as? WidgetError ?? WidgetError(WidgetText.badZip)
@@ -623,6 +637,7 @@ private struct HostTicks: View {
 struct WidgetApproval: View {
     let package: WidgetPackage
     let start: BundledWidget?
+    let also: [WidgetPackage]
     let done: () -> Void
     @State private var allowed: Set<String>
 
@@ -630,7 +645,8 @@ struct WidgetApproval: View {
     private let old: InstalledWidget?
     private let hosts: [String]
 
-    init(package: WidgetPackage, start: BundledWidget?, done: @escaping () -> Void) {
+    init(package: WidgetPackage, start: BundledWidget?, also: [WidgetPackage] = [], done: @escaping () -> Void) {
+        self.also = also
         self.package = package
         self.start = start
         self.done = done
@@ -649,11 +665,12 @@ struct WidgetApproval: View {
                 Text(tr("This module has a server part (node_helper.js) for a MagicMirror. FlingPort never runs it, so the module may not work."))
                     .foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
             }
-            if module.permissions.isEmpty {
+            let may = WidgetPermission.allCases.filter { p in ([module] + also.map(\.module)).contains { $0.permissions.contains(p) } }
+            if may.isEmpty {
                 Text(tr("It can't control the TV or see what is playing."))
             } else {
                 Text(tr("It will be able to:"))
-                ForEach(module.permissions, id: \.self) { p in
+                ForEach(may, id: \.self) { p in
                     Text("• " + tr(p.title)).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -668,6 +685,7 @@ struct WidgetApproval: View {
                 Button(tr("Cancel"), role: .cancel, action: done).keyboardShortcut(.cancelAction)
                 Button(tr(old == nil ? (module.needsServer ? "Add anyway" : "Add") : "Replace")) {
                     WidgetCenter.shared.install(package, hosts: hosts.filter(allowed.contains), start: start)
+                    for p in also { WidgetCenter.shared.install(p, hosts: [], start: WidgetGlue.bundled[p.module.name]) }
                     done()
                 }
                 .keyboardShortcut(.defaultAction)
@@ -758,7 +776,7 @@ struct WidgetEditor: View {
 
     @ViewBuilder private var json: some View {
         if loading {
-            ProgressView().controlSize(.small).frame(maxWidth: .infinity).frame(height: 220)
+            BusyMark().frame(maxWidth: .infinity).frame(height: 220)
         } else {
             TextEditor(text: $text)
                 .font(.system(size: 12, design: .monospaced))
@@ -822,6 +840,13 @@ final class PanelWidgetStore: ObservableObject {
         if places != before { places.save() }
     }
 
+    /// A card's place is kept under the mini app it goes by; one kept under another of its mini apps (before 1.1.0 each had its own card) moves there.
+    func lead(_ all: [InstalledWidget]) {
+        let before = places
+        places.lead(all)
+        if places != before { places.save() }
+    }
+
     /// A drag started: the slots open until the mouse button is let go (dropped anywhere).
     func began() {
         dragging = true
@@ -850,11 +875,13 @@ struct PanelWidgetSlot: View {
 
     var body: some View {
         let ids = ([slot] + also).flatMap { store.places.ids(in: $0) }
-        let widgets = ids.compactMap { id in center.shown.first { $0.id == id } }
-        if !widgets.isEmpty || store.dragging {
+        let cards = center.cards
+        let here = ids.filter { id in id == BrowserCardID.id ? WidgetGlue.state.map(BrowserCard.shown) ?? false : cards.contains { $0.id == id } }
+        if !here.isEmpty || store.dragging {
             VStack(spacing: 6) {
-                ForEach(widgets) { w in
-                    WidgetCard(widget: w, runner: center.runner(w), collapsed: column.isCollapsed(w.id), inPanel: true)
+                ForEach(here, id: \.self) { id in
+                    if let w = cards.first(where: { $0.id == id }) { WidgetCard(widget: w, collapsed: column.isCollapsed(id)) }
+                    else if let state = WidgetGlue.state { BrowserCard(state: state) }
                 }
                 if store.dragging {
                     target
@@ -875,18 +902,18 @@ struct PanelWidgetSlot: View {
                 store.place(id, in: slot)
                 return true
             } isTargeted: { targeted = $0 }
-            .animation(.easeOut(duration: 0.12), value: targeted)
+            .moves(.easeOut(duration: 0.12), value: targeted)
     }
 }
 
 /// The grip a widget is dragged by (its page takes the mouse everywhere else).
-private struct WidgetGrip: View {
+struct WidgetGrip: View {
     let id: String
     var body: some View {
         Image(systemName: "line.3.horizontal")
             .font(.system(size: 10, weight: .semibold))
             .foregroundStyle(Color.secondary)
-            .frame(width: 22, height: 18)
+            .frame(width: 32, height: 24)          // no higher: the page is under it
             .contentShape(Rectangle())
             .onDrag {
                 PanelWidgetStore.shared.began()

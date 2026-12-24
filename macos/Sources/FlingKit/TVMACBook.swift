@@ -27,6 +27,16 @@ public final class TVMACBook: @unchecked Sendable {
         }
     }
 
+    /// Another TV answers at `old`: the card leaves that address, for the TV's new one when that is known.
+    func move(from old: String, to new: String?) {
+        lock.withLock {
+            var all = (defaults.dictionary(forKey: key) as? [String: String]) ?? [:]
+            guard let mac = all.removeValue(forKey: old) else { return }
+            if let new, all[new] == nil { all[new] = mac }
+            defaults.set(all, forKey: key)
+        }
+    }
+
     /// Reads `arp -n <ip>` (filled by the reachability check that just reached the TV).
     public func learn(ip: String) {
         // once per address per run: on macOS 27 the app gets "no entry" every time

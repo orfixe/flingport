@@ -362,11 +362,13 @@ public enum MediaFiles {
             return (1..<m.numberOfRanges).map { m.range(at: $0).location == NSNotFound ? nil : ns.substring(with: m.range(at: $0)) }
         }
         if let g = groups(#"^(?:([0-9]+)h)?(?:([0-9]+)m)?(?:([0-9]+(?:\.[0-9]+)?)s)?$"#), g.contains(where: { $0 != nil }) {
-            return Double(g[0].flatMap { Int($0) } ?? 0) * 3600 + Double(g[1].flatMap { Int($0) } ?? 0) * 60
-                + (g[2].flatMap { Double($0) } ?? 0)
+            let h: Int = g[0].flatMap { Int($0) } ?? 0, m: Int = g[1].flatMap { Int($0) } ?? 0
+            let s: Double = g[2].flatMap { Double($0) } ?? 0
+            return Double(h) * 3600 + Double(m) * 60 + s
         }
         if let g = groups(#"^(?:([0-9]+):)?([0-9]{1,2}):([0-9]{1,2}(?:\.[0-9]+)?)$"#) {
-            return Double(g[0].flatMap { Int($0) } ?? 0) * 3600 + Double(Int(g[1]!)!) * 60 + Double(g[2]!)!
+            let h: Int = g[0].flatMap { Int($0) } ?? 0, m = Int(g[1]!)!, s = Double(g[2]!)!
+            return Double(h) * 3600 + Double(m) * 60 + s
         }
         return nil
     }

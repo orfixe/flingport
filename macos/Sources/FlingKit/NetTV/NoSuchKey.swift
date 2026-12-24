@@ -44,13 +44,14 @@ public extension RemoteMode {
 }
 
 public extension AppState {
-    /// Does the chosen TV have this key? An Android TV says nothing about its keys: all of them are shown.
+    /// Does the chosen TV have this key? An Android TV says nothing about its keys: all of them are shown, but a box
+    /// has no inputs (TVProfile.swift).
     /// The panel leaves out the keys a TV doesn't have (as its volume block leaves out a slider).
     func hasKey(_ code: Int32) -> Bool {
         if code == ATVKeyCode.power || code == TVKey.wakeUp { return true }
         if isSamsungSelected { return SamsungProtocol.androidKeys[code] != nil }
         if let tv = selectedNetTV { return tv.kind.has(key: code) }
-        return true
+        return code != TVKey.input || selectedIsBox != true
     }
 
     func hasAny(_ codes: [Int32]) -> Bool { codes.contains(where: hasKey) }

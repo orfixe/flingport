@@ -71,6 +71,9 @@ enum ShotLive {
         #if DEBUG
         if only == "hands" { ShotBoard.hands() }
         if only == "cards" { ShotCards.run(into: folder, suffix: suffix) }
+        if only == "covered" { ShotCards.covered(state) }
+        if only == "groups" { ShotCards.groups(state) }
+        if only == "fields" { ShotFields.run(state) }
         if wanted("board") { ShotBoard.run() }
         if only == "editor" {                      // the settings of the cards with a temperature
             for m in ["MMM-FlingPortClimate", AgentWidgetProvider.module] {

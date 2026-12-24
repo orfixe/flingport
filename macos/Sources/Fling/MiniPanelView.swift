@@ -14,7 +14,6 @@ struct MiniPanelView: View {
     let expand: () -> Void
     @ObservedObject private var adb = ADBGlue.shared
     @ObservedObject private var queue = PortServices.shared.queue
-    @ObservedObject private var screen: TVScreen = Live.screen
     @ObservedObject private var portSettings = PortSettings.shared
     @State private var anchor = AnchorView.Box()
     /// The tab card closed with its ✕: hidden until the browser shows another page.
@@ -22,6 +21,7 @@ struct MiniPanelView: View {
     @State private var reportedAt = Date()
     @State private var dragLevel: Int?
     @State private var levelTask: Task<Void, Never>?
+    @StateObject private var drag = VolumeDrag()
 
     private var casting: Bool { state.panel == .casting }
     /// Something plays: a cast, or what ADB sees on the TV.
@@ -121,7 +121,7 @@ struct MiniPanelView: View {
                         Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(.secondary)
                             .frame(width: 18, height: 18).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .roomy(HitTarget.room(18), HitTarget.room(18))
                     .help(tr("Hide this page")).accessibilityLabel(tr("Hide this page"))
                 }
             }
@@ -252,19 +252,17 @@ struct MiniPanelView: View {
                            onChange: { v in
                                dragLevel = v
                                levelTask?.cancel()
-                               levelTask = Task {                     // the hand's newest place, not each one on the way
-                                   try? await Task.sleep(for: .milliseconds(120))
-                                   guard !Task.isCancelled else { return }
-                                   await state.setMainVolume(v)
+                               let tv = state.selectedDevice?.ip
+                               drag.go(to: v, of: tv, shown: shown, max: 100, read: { [state] in await state.freshMainVolume() }) { [state] n in
+                                   Task { await state.setMainVolume(n, for: tv) }      // the newest wins
                                }
                            },
                            onEnd: {
-                               let last = dragLevel
-                               levelTask?.cancel()
-                               levelTask = Task {
-                                   if let last { await state.setMainVolume(last) }
-                                   try? await Task.sleep(for: .milliseconds(600))
-                                   if !Task.isCancelled { dragLevel = nil }
+                               drag.end {
+                                   levelTask = Task {
+                                       try? await Task.sleep(for: .milliseconds(600))
+                                       if !Task.isCancelled { dragLevel = nil }
+                                   }
                                }
                            })
                     .disabled(!state.takesVolumeLevel)
@@ -293,6 +291,8 @@ struct MiniPanelView: View {
             line(tr(state.devices.isEmpty ? state.noTVLine : "No TV is chosen"), red: false, button: nil)
         } else if what == .notPaired {
             line(tr("The remote isn't paired yet"), red: false, button: "Pair")
+        } else if state.tvLink == .stalled {
+            line(tr(TVConnectionText.timeout), red: false, button: nil)
         } else if state.tvLink == .offline, let tv = state.selectedDevice {
             line(tr("“{name}” isn't answering").replacingOccurrences(of: "{name}", with: tv.name), red: true, button: nil,
                  help: state.silence(of: tv.ip).map { tr($0.text) })
@@ -317,6 +317,7 @@ struct MiniPanelView: View {
         switch state.tvLink {
         case .up: return .green
         case .offline: return .red
+        case .stalled: return .orange
         case .connecting, .unknown: return .secondary
         }
     }
@@ -334,24 +335,21 @@ struct MiniPanelView: View {
                 }
                 .padding(.vertical, 2).contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .roomy(0, 7)
             .background(AnchorView(box: anchor))
             .help(state.selectedDevice?.name ?? tr("Devices"))
+            // the dot in words too, as in the whole panel
+            .accessibilityLabel([state.selectedDevice?.name ?? tr(state.noTVLine), state.selectedDevice == nil ? "" : tr(state.tvLink.dotHelp)]
+                .filter { !$0.isEmpty }.joined(separator: ", "))
+            .accessibilityHint(tr("Devices"))
             Spacer(minLength: 4)
-            Button { Live.toggle(.screen, state) } label: {
-                Text("LIVE").font(.system(size: 9.5, weight: .bold)).tracking(0.5)
-                    .padding(.horizontal, 6).padding(.vertical, 2)
-                    .background(Capsule().fill(screen.running == .screen ? Color.red : Color.secondary.opacity(0.18)))
-                    .foregroundStyle(screen.running == .screen ? Color.white : Color.primary)
-            }
-            .buttonStyle(.plain)
-            .named(tr(screen.running == .screen ? "Close the screen" : "Screen in its own window"))
+            LivePill(state: state, mini: true)
             menu
             Button(action: expand) {
                 Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 11, weight: .semibold))
-                    .frame(width: 20, height: 20).contentShape(Rectangle())
+                    .foregroundStyle(Color.accentColor).frame(width: 20, height: 20)
             }
-            .buttonStyle(.borderless)
+            .roomy(HitTarget.room(20), HitTarget.room(20))
             .help(tr("The whole panel")).accessibilityLabel(tr("The whole panel"))
         }
     }
@@ -378,9 +376,10 @@ struct MiniPanelView: View {
             Divider()
             Button(tr("Quit FlingPort")) { NSApp.terminate(nil) }
         } label: {
-            Text(tr("Menu")).font(.system(size: 11))
+            Text(tr("Menu")).font(.system(size: 11)).foregroundStyle(Color.accentColor).roomInside(3, HitTarget.room(14))
         }
-        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+        .roomOutside(3, HitTarget.room(14))
     }
 }
 
@@ -409,7 +408,7 @@ private struct MiniKey: View {
                 .frame(maxWidth: wide ? .infinity : nil)
                 .modifier(MiniFace(wide: wide, size: size, accented: accented, danger: danger, hovering: hovering))
         }
-        .buttonStyle(KeyPressStyle())
+        .roomy(wide ? 0 : HitTarget.room(size), HitTarget.room(size), plain: false)
         .onHover { hovering = $0 }
         .help(help).accessibilityLabel(help)
     }
@@ -451,7 +450,7 @@ private struct MiniWordKey: View {
             .frame(maxWidth: .infinity, minHeight: 28, maxHeight: .infinity)
             .modifier(PillFace(hovering: hovering, radius: 8))
         }
-        .buttonStyle(KeyPressStyle())
+        .roomy(0, HitTarget.room(28), plain: false)
         .onHover { hovering = $0 }
         .help(title)
     }

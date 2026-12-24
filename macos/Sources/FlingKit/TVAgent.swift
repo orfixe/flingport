@@ -18,7 +18,7 @@ public enum TVAgent {
     public static let package = "app.fling.tv"
     public static let apkName = "tv-agent"
     /// android/tvagent/AndroidManifest.xml versionCode; an older agent on the TV is updated.
-    public static let versionCode = 9
+    public static let versionCode = 10
     public static let service = package + "/.AgentService"
     static let socketName = "fling-agent"
     /// The dimming levels the panel offers (the agent caps at 80).
@@ -129,14 +129,19 @@ public enum TVAgent {
         case ok
         /// It has to be installed, but somebody is watching.
         case later
+        /// It isn't there, and the person wasn't asked about this TV.
+        case absent
+        /// It is there, but the person didn't let this FlingPort use it: nothing was touched.
+        case present
         /// The TV didn't say what it has: nothing was touched.
         case unknown
         /// Why not. `decided`: the TV or the person at it said no (or left its question unanswered).
         case failed(String, decided: Bool)
     }
 
-    /// Installs or updates the agent, grants what it needs, starts it. `mayInstall` is asked only when an install is due.
-    static func ensure(ip: String, adb: ADBClient, apk: String?, mayInstall: () -> Bool = { true }) -> Outcome {
+    /// Installs or updates the agent, grants what it needs, starts it. `mayInstall` is asked only when an install is due;
+    /// `mayAdd`: also on a TV that doesn't have it. Without `mayUse` it only looks.
+    static func ensure(ip: String, adb: ADBClient, apk: String?, mayAdd: Bool = true, mayUse: Bool = true, mayInstall: () -> Bool = { true }) -> Outcome {
         func sh(_ cmd: String, _ t: TimeInterval = 12) -> String {
             guard let r = try? adb.shell(ip, cmd, timeout: t) else { return "" }
             return r.stdout + r.stderr
@@ -149,6 +154,8 @@ public enum TVAgent {
             let sdk = Int(sh("getprop ro.build.version.sdk", 8).trimmingCharacters(in: .whitespacesAndNewlines))
             for c in grantCommands(sdk: sdk) { _ = sh(c) }
         }
+        if there == 0, !mayAdd { return .absent }
+        if !mayUse { return .present }
         if there < versionCode {
             guard let apk else { return .failed("tv-agent.apk is missing from this FlingPort", decided: false) }
             guard mayInstall() else {

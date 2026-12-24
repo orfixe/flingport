@@ -56,6 +56,10 @@ enum ShotAX {
             let said = String(repeating: " ", count: depth) + line.joined(separator: " | ").replacingOccurrences(of: "\n", with: " ")
             print("AX \(name): \(said)")
             if controls.contains(role), label.isEmpty { nameless += 1; print("NONAME \(name): \(said)") }
+            // the target's own size: what a click takes when it is inside the control's frame
+            if controls.contains(role), role != "AXImage", let r = (e.value(forKey: "accessibilityFrame") as? NSValue)?.rectValue, min(r.width, r.height) < 31.5 {
+                print("SMALL \(name): \(Int(r.width.rounded()))x\(Int(r.height.rounded())) \(said.trimmingCharacters(in: .whitespaces))")
+            }
         }
         guard e.responds(to: NSSelectorFromString("accessibilityChildren")), let kids = e.value(forKey: "accessibilityChildren") as? [Any] else { return }
         for kid in kids { walk(kid, name, depth + 1, &seen, &count) }

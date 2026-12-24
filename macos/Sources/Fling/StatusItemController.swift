@@ -13,14 +13,12 @@ final class StatusItemController: NSObject {
     private let state: AppState
     private var touchBar: PanelTouchBar?
     private var cancellables = Set<AnyCancellable>()
-    private var pollTimer: Timer?
     private var scrollRemote: ScrollRemote?
     private var keyRemote: KeyRemote?
     /// Port: the chosen TV's link for the icon and the notifications (TVLinkWatch).
     private var linkWatch = TVLinkWatch()
     private var seenChecks = 0
     private var shownLook: MenuBarLogo.Look?
-    private var ticks = 0
     /// Port: the "signal" animation of the logo (as the PC tray): on while the TV is looked
     /// for and while casting, two runs on every change; ends only after a whole run.
     private var animTimer: Timer?
@@ -68,6 +66,10 @@ final class StatusItemController: NSObject {
             .store(in: &cancellables)
 
         startPolling()
+        for name in [NSPopover.didShowNotification, NSPopover.didCloseNotification] {
+            NotificationCenter.default.publisher(for: name).receive(on: RunLoop.main)
+                .sink { _ in Beat.shared.look() }.store(in: &cancellables)
+        }
         watchMac()
         scrollRemote = ScrollRemote(state: state) { [weak popover] event in
             guard let popover, popover.isShown, !WidgetWebView.takesScroll(event),          // port: widgets
@@ -122,33 +124,28 @@ final class StatusItemController: NSObject {
     }
 
     /// Polls only while the popover is open or something plays on the TV; an idle
-    /// menu bar must not hit the device every two seconds.
+    /// menu bar must not hit the device every two seconds. Port: how often is `Pace`'s, on the app's one clock (Beat).
     private func startPolling() {
-        pollTimer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] _ in
-            Task { @MainActor in
-                guard let self else { return }
-                self.ticks &+= 1
-                // Port: with the panel closed the TV is still checked every 26 s (as on the PC),
-                // for the icon and the notifications
-                if !self.popover.isShown, self.ticks % 13 == 0 { await self.state.checkOnline() }
-                guard self.popover.isShown || self.state.panel == .casting else { return }
-                // Port: no clock in the menu bar, so with the panel closed every 10 s is enough; a
-                // queue needs the end of its video at once
-                guard self.popover.isShown || PortServices.shared.queue.isActive || self.ticks % 5 == 0 else { return }
-                // Closed-popover ticks are for the widgets and notifications; a full
-                // refresh would spawn browser reads nothing displays.
-                if self.popover.isShown {
-                    self.state.autoFind()
-                    await self.state.refresh()
-                } else {
-                    await self.state.refreshStatus()
-                }
+        let state = self.state
+        Beat.shared.add("online", every: { [weak self] in
+            self.flatMap { Pace.online(panelOpen: $0.popover.isShown) }
+        }) { Task { await state.checkOnline() } }
+        Beat.shared.add("status", every: { [weak self] in
+            self.flatMap {
+                Pace.status(panelOpen: $0.popover.isShown, casting: state.panel == .casting, queue: PortServices.shared.queue.isActive)
             }
+        }) { [weak self] in
+            // Closed-popover ticks are for the widgets and notifications; a full
+            // refresh would spawn browser reads nothing displays.
+            let open = self?.popover.isShown == true
+            if open { state.autoFind() }
+            Task { if open { await state.refresh(poll: !PortServices.shared.queue.isActive) } else { await state.refreshStatus() } }
         }
     }
 
     /// Port: one step of TVLinkWatch per finished check; the icon and its tooltip follow.
     private func updateLink() {
+        Beat.shared.look()
         if state.onlineChecks != seenChecks {
             seenChecks = state.onlineChecks
             let tv = state.selectedDevice
@@ -167,9 +164,10 @@ final class StatusItemController: NSObject {
             animate()
         }
         let name = state.selectedDevice?.name
-        statusItem.button?.toolTip = name.map {
+        let tip = name.map {
             trf("FlingPort — {name}", ["name": linkWatch.link == .down ? trf("{name} · not reachable", ["name": $0]) : $0])
         } ?? "FlingPort"
+        if statusItem.button?.toolTip != tip { statusItem.button?.toolTip = tip }
     }
 
     /// Not with Settings → Animations off / "Reduce motion", nor on battery.
@@ -206,6 +204,7 @@ final class StatusItemController: NSObject {
         animTimer = Timer.scheduledTimer(withTimeInterval: 0.24, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.nextFrame() }
         }
+        animTimer?.tolerance = 0.05
     }
 
     private func nextFrame() {

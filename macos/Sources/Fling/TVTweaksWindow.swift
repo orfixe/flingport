@@ -70,6 +70,14 @@ final class TVTweaksModel: ObservableObject {
     }
 
     func mine() -> Set<String> { det.map { Set(book.packages($0.key)) } ?? [] }
+    /// What the TV turned back on by itself.
+    var back: [TVTweaks.Offer] { det.map { TVTweaks.cameBack($0, mine: mine()) } ?? [] }
+
+    /// The whole safe group with one press, and off again with the next.
+    func tickAll(_ offers: [TVTweaks.Offer]) {
+        let all = Set(offers.filter { !$0.disabled }.map(\.pkg))
+        if all.isSubset(of: ticked) { ticked.subtract(all) } else { ticked.formUnion(all) }
+    }
 
     func check() {
         guard !busy, let catalog else {
@@ -116,33 +124,34 @@ final class TVTweaksModel: ObservableObject {
         return book.packages(det.key).count + (book.anim(det.key).isEmpty ? 0 : 1)
     }
 
-    /// The confirmation's text: what goes off, at most 25 lines.
-    func confirmLines() -> String {
+    /// The confirmation's text: what goes off, at most 25 lines. `only`: just these, whatever is ticked.
+    func confirmLines(only: [String]? = nil) -> String {
         guard let det else { return "" }
-        var lines = ticked.sorted().map { "• " + (det.offer($0)?.tweak.name ?? $0) + " — " + $0 }
-        if animTicked { lines.append("• " + tr("Faster animations (×0.5)")) }
+        var lines = (only ?? ticked.sorted()).map { "• " + (det.offer($0)?.tweak.name ?? $0) + " — " + $0 }
+        if only == nil, animTicked { lines.append("• " + tr("Faster animations (×0.5)")) }
         var shown = Array(lines.prefix(25))
         if lines.count > 25 { shown.append(trf("…and {n} more", ["n": "\(lines.count - 25)"])) }
         return shown.joined(separator: "\n")
     }
 
-    func disableSelected() {
+    func disable(only: [String]? = nil) {
         guard !busy, sameTV(), let det, let catalog, let rr = runner() else { return }
         let run = rr.0, ip = rr.1
-        let pkgs = ticked.sorted()
-        let anim = animTicked && !det.animFast
+        let pkgs = only ?? ticked.sorted()
+        let anim = only == nil && animTicked && !det.animFast
         guard !pkgs.isEmpty || anim else { say("Nothing selected."); return }
+        let had = mine()
         book.add(det, pkgs)                        // noted first: a crash halfway is still undoable
         if anim { book.saveAnim(det) }
         for p in pkgs { rowState[p] = (tr("waiting…"), true) }
         busy = true
         result = ""
         Task {
-            var res: [TVTweaks.Result] = []
+            var said: [TVTweaks.Result] = []
             for (i, p) in pkgs.enumerated() {
                 say(trf("Disabling {i} of {n}: {pkg}…", ["i": "\(i + 1)", "n": "\(pkgs.count)", "pkg": p]))
                 let r = await offPool { TVTweaks.disable(run, det, p, catalog: catalog) }
-                res.append(r)
+                said.append(r)
                 rowState[p] = (tr(r.ok ? "✓ disabled" : "✗ failed"), r.ok)
             }
             let (animRes, fresh) = await offPool { () -> ([TVTweaks.Result], TVTweaks.Detection) in
@@ -150,12 +159,12 @@ final class TVTweaksModel: ObservableObject {
             }
             busy = false
             let off = fresh.error.isEmpty ? fresh.disabled : []
+            let res = book.settle(det.key, said, fresh, had: had)
             let failed = res.filter { !$0.ok && !off.contains($0.pkg) }
-            book.drop(det.key, TVTweaks.stayedOn(res, fresh))
             if anim && TVTweaks.animUntouched(saved: book.anim(det.key), fresh) { book.clearAnim(det.key) }
             var text = trf("Disabled: {ok} of {n}.", ["ok": "\(res.count - failed.count)", "n": "\(res.count)"])
             if anim { text += " " + tr(animRes.allSatisfy(\.ok) ? "Animations: 0.5." : "Animations: failed.") }
-            if !failed.isEmpty { text += "\n" + tr("Failed:") + "\n" + failed.map { "✗ \($0.pkg) — \($0.msg.isEmpty ? "?" : $0.msg)" }.joined(separator: "\n") }
+            if !failed.isEmpty { text += "\n" + tr("Failed:") + "\n" + failed.map { "✗ \($0.pkg) — \($0.msg.isEmpty ? "?" : tr($0.msg))" }.joined(separator: "\n") }
             text += "\n" + tr("If something misbehaves, press “Restore all”.")
             result = text
             resultIsError = !failed.isEmpty
@@ -204,6 +213,8 @@ final class TVTweaksModel: ObservableObject {
 struct TVTweaksView: View {
     @ObservedObject var model: TVTweaksModel
     @State private var confirmDisable = false
+    /// The question is about just these ("Disable again"), not about what is ticked.
+    @State private var only: [String]?
     @State private var confirmRestore = false
 
     var body: some View {
@@ -225,6 +236,7 @@ struct TVTweaksView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     if let det = model.det {
+                        if !model.back.isEmpty { backRow(model.back) }
                         ForEach(TVTweaks.Risk.allCases, id: \.self) { risk in
                             let offers = det.offers.filter { $0.tweak.risk == risk }
                             if !offers.isEmpty { group(risk, offers) }
@@ -242,19 +254,19 @@ struct TVTweaksView: View {
                 Spacer()
                 Button(tr("Restore all")) { confirmRestore = true }
                     .disabled(model.busy || model.changedCount == 0)
-                Button(tr("Disable selected")) { confirmDisable = true }
+                Button(tr("Disable selected")) { only = nil; confirmDisable = true }
                     .disabled(model.busy || model.selectedCount == 0)
                     .keyboardShortcut(.defaultAction)
             }
             .padding(12)
         }
         .frame(minWidth: 520, minHeight: 480)
-        .alert(trf("Disable on “{tv}”: {n}?", ["tv": model.det?.title ?? "", "n": "\(model.selectedCount)"]),
+        .alert(trf("Disable on “{tv}”: {n}?", ["tv": model.det?.title ?? "", "n": "\(only?.count ?? model.selectedCount)"]),
                isPresented: $confirmDisable) {
-            Button(tr("Yes, disable"), role: .destructive) { model.disableSelected() }
+            Button(tr("Yes, disable"), role: .destructive) { model.disable(only: only) }
             Button(tr("Cancel"), role: .cancel) {}
         } message: {
-            Text(tr(TweakWords.warning) + "\n" + tr(TweakWords.disclaimer) + "\n\n" + model.confirmLines())
+            Text(tr(TweakWords.warning) + "\n" + tr(TweakWords.disclaimer) + "\n\n" + model.confirmLines(only: only))
         }
         .alert(trf("Turn back on everything FlingPort changed on “{tv}” ({n})?",
                    ["tv": model.det?.title ?? "", "n": "\(model.changedCount)"]),
@@ -291,10 +303,26 @@ struct TVTweaksView: View {
                 Text(tr(TweakWords.fireOS)).font(.system(size: 11.5)).foregroundStyle(.orange)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Text(tr("After a firmware update the TV may turn apps back on — disable them again."))
-                .font(.system(size: 11.5)).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            if model.back.isEmpty {
+                Text(tr("After a firmware update the TV may turn apps back on — disable them again."))
+                    .font(.system(size: 11.5)).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
+    }
+
+    /// After a firmware update: what is on again, and one button to switch it off again.
+    private func backRow(_ back: [TVTweaks.Offer]) -> some View {
+        HStack(spacing: 10) {
+            Text(trf("The TV turned back on: {names}", ["names": back.map(\.tweak.name).joined(separator: ", ")]))
+                .font(.system(size: 12, weight: .semibold))
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            Button(tr("Disable again")) { only = back.map(\.pkg); confirmDisable = true }
+                .fixedSize().disabled(model.busy)
+        }
+        .padding(10)
+        .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
     }
 
     private func riskColor(_ r: TVTweaks.Risk) -> Color {
@@ -313,6 +341,11 @@ struct TVTweaksView: View {
                 Text(tr(TweakWords.riskWord(risk)) + " · \(offers.count)")
                     .font(.system(size: 14, weight: .bold)).foregroundStyle(riskColor(risk))
                 Spacer()
+                if risk == .safe, offers.contains(where: { !$0.disabled }) {
+                    Button(tr("Select all")) { model.tickAll(offers) }
+                        .controlSize(.small).disabled(model.busy)
+                        .accessibilityLabel(tr("Safe") + ": " + tr("Select all"))
+                }
                 if risk == .expert {
                     Button(tr(model.showExpert ? "Hide" : "Show")) { model.showExpert.toggle() }
                         .controlSize(.small)
@@ -346,7 +379,8 @@ struct TVTweaksView: View {
                     Spacer()
                     if let tag { Text(tag.0).font(.system(size: 11, weight: .semibold)).foregroundStyle(tag.1) }
                 }
-                Text(o.pkg).font(.system(size: 10.5, design: .monospaced)).foregroundStyle(.secondary).textSelection(.enabled)
+                Text(o.pkg + (o.tweak.tvs > 0 ? " · " + trf("disabled on {n} TVs", ["n": "\(o.tweak.tvs)"]) : ""))
+                    .font(.system(size: 10.5, design: .monospaced)).foregroundStyle(.secondary).textSelection(.enabled)
                 Text(Lang.isRussian ? o.tweak.ru : o.tweak.en).font(.system(size: 11.5))
                     .fixedSize(horizontal: false, vertical: true)
             }

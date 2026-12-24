@@ -169,10 +169,10 @@ struct DeskRemoteTests {
         defer { try? FileManager.default.removeItem(at: app) }
         let appex = app.appendingPathComponent("Contents/PlugIns/FlingportWidget.appex")
         let exe = appex.appendingPathComponent("Contents/MacOS/FlingportWidget")
-        func put(_ program: String) throws {
+        func put(_ kind: Int) throws {
             try? FileManager.default.removeItem(at: appex)
             try FileManager.default.createDirectory(at: exe.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try FileManager.default.copyItem(atPath: program, toPath: exe.path)
+            try OwnProgram.build(at: exe.path, kind: kind)
             let info = ["CFBundleIdentifier": "app.fling.test", "CFBundleExecutable": "FlingportWidget", "CFBundlePackageType": "XPC!"]
             try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
                 .write(to: appex.appendingPathComponent("Contents/Info.plist"))
@@ -180,7 +180,7 @@ struct DeskRemoteTests {
             sign.waitUntilExit()
             try #require(sign.terminationStatus == 0)
         }
-        try put("/usr/bin/nc")
+        try put(1)
         let caller = try #require(WidgetCaller(app: app))
         let seen = Locked<[Bool]>([])
         let door = BrowserBridge(port: 47691, widget: { from, to in
@@ -192,12 +192,12 @@ struct DeskRemoteTests {
             let before = seen.get().count
             let p = Process(), input = Pipe(), said = Pipe()
             p.executableURL = exe
-            p.arguments = ["-v", "127.0.0.1", "\(door.port)"]
+            p.arguments = ["127.0.0.1", "\(door.port)"]
             p.standardInput = input; p.standardOutput = Pipe(); p.standardError = said
             try p.run()
-            // "Connection … succeeded!": macOS ends a program whose file is replaced while it is still starting
+            // "connected": macOS ends a program whose file is replaced while it is still starting
             _ = said.fileHandleForReading.availableData
-            if before == 1 { try put("/usr/bin/true") }
+            if before == 1 { try put(2) }
             // should it have ended all the same: a failure here, no SIGPIPE for all the tests
             _ = fcntl(input.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
             try? input.fileHandleForWriting.write(contentsOf: Data("GET \(DeskRemote.path) HTTP/1.1\r\nHost: 127.0.0.1:\(door.port)\r\nX-Fling: 1\r\n\r\n".utf8))

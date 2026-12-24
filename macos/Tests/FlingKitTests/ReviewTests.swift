@@ -138,6 +138,7 @@ import Testing
         let name = "review-\(UUID().uuidString)", d = try #require(UserDefaults(suiteName: name))
         defer { try? FileManager.default.removeItem(at: dir); d.removePersistentDomain(forName: name) }
         d.set("yes", forKey: TVHelper.consentKey)
+        d.set(["192.0.2.20": true, "192.0.2.21": true], forKey: TVHelper.answersKey)      // the person said yes for these TVs
         let adb = await controller(tv)
         let h = TVHelper(adb: adb, defaults: d, icons: TVIconStore(folder: dir), resource: { _, t in t == "apk" ? "/fake/tv-agent.apk" : nil }, pauses: [.seconds(60)])
         h.agentPause = .milliseconds(300)

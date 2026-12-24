@@ -2,6 +2,7 @@
 // Copyright (c) 2026 orfixe and the Fling port contributors
 // Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 import AppKit
+import Combine
 import SwiftUI
 import FlingKit
 
@@ -62,6 +63,9 @@ struct SettingsView: View {
 
     @State private var page: Page?
 
+    /// The open window goes to this page.
+    @MainActor static let turnTo = PassthroughSubject<Page, Never>()
+
     init(page: Page = .general) { _page = State(initialValue: page) }
 
     /// One section's page (also drawn by itself for the pictures: ShotHarness).
@@ -95,6 +99,7 @@ struct SettingsView: View {
             .frame(minWidth: 420, maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(minWidth: 640, minHeight: 360, maxHeight: .infinity)
+        .onReceive(Self.turnTo) { page = $0 }
     }
 }
 
@@ -123,13 +128,11 @@ private struct GeneralSettings: View {
                 Toggle(tr("Open at Login"), isOn: $login)
                     .onChange(of: login) { _, v in if v != LoginItem.isEnabled { LoginItem.toggle() } }
                 Toggle(tr("Casting browser tabs"), isOn: $s.showTabs)
-                Note("The tab, “Cast this tab” and the browser extension hint in the panel.")
-                Toggle(tr("Browser extension hint"), isOn: $s.extensionHint).disabled(!s.showTabs)
             }
             Section {   // port: TVHelper.swift
-                Toggle(tr("TV helper"), isOn: Binding(get: { helper.consent == .yes },
-                                                      set: { helper.setConsent($0) }))
-                Note("App names and icons. Installs Fling Agent on the TV over ADB.")
+                if let state = PortServices.shared.state { AgentSettings(state: state) }
+                Toggle(tr("Names and icons of the TV's apps"), isOn: Binding(get: { helper.consent == .yes }, set: { helper.setConsent($0) }))
+                Note("Read over ADB")
                 Toggle(tr("Wake the TV over the network"), isOn: $s.keepTVNet)   // port: TVKeepAwake
                 Note("The box stays online asleep; slightly more power")
                 if let state = PortServices.shared.state { CECVolumeSetting(state: state, adb: ADBGlue.shared) }
@@ -174,6 +177,7 @@ private struct CastingSettings: View {
                 }
                 Note("Works with the panel closed. Other browsers need the extension; ⌘⇧C needs Accessibility access.")
                 if !shortcutAllowed {
+                    if ShortcutAccess.lost { Text(tr(AccessMemory.advice)).font(.system(size: 11)).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true) }
                     Button(tr(ShortcutAccess.title)) { ShortcutAccess.request() }
                 }
             }
@@ -201,7 +205,9 @@ private struct CastingSettings: View {
                     Button(tr("Show extension folder")) { ExtensionFiles.reveal() }
                         .disabled(ExtensionFiles.folder == nil)
                     Button(tr("Open Chrome extensions")) { ExtensionFiles.openPage("Google Chrome", "chrome://extensions") }
+                        .disabled(!ExtensionFiles.installed("com.google.Chrome"))
                     Button(tr("Open Edge extensions")) { ExtensionFiles.openPage("Microsoft Edge", "edge://extensions") }
+                        .disabled(!ExtensionFiles.installed("com.microsoft.edgemac"))
                 }
                 if s.extensionSeen { Note("✓ An extension has connected to FlingPort.") }
             }
@@ -260,6 +266,9 @@ enum ExtensionFiles {
         do { try fm.copyItem(at: src, to: dest) } catch { NSWorkspace.shared.activateFileViewerSelecting([src]); return }
         NSWorkspace.shared.activateFileViewerSelecting([dest.appendingPathComponent("chrome")])
     }
+
+    /// Without the browser its button did nothing and said nothing.
+    static func installed(_ id: String) -> Bool { NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) != nil }
 
     static func openPage(_ app: String, _ url: String) {
         let p = Process()

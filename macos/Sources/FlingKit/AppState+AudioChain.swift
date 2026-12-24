@@ -36,6 +36,8 @@ extension AppState {
         // the level the remote reported but the panel doesn't show: held at the top (FixedVolume)
         let held = reportedTVVolume != nil && tvVolume == nil
         var f = AudioChain.facts(name: device.name, reported: reportedTVVolume, cec: cecVolume, levelHeld: held)
+        // its level is set through the remote: read over ADB alone it is a slider that moves nothing
+        if reportedTVVolume == nil { f.output?.level = -1 }
         let net = behindBoxFound
         if let tv = net.tv {
             f.tvHost = tv.host
@@ -89,22 +91,45 @@ extension AppState {
         return networkHops.first { $0.host == host }
     }
 
-    /// A slider of the chain moved, on the hop's own scale.
-    /// "Even out" (PC _even_volume, 4e443ee): the main device down at once, the box to its top
-    /// `delay` later — only if the box it was pressed for is still the chosen one: a box chosen
-    /// in between would jump to full volume.
-    public func evenOut(main: AudioChain.Hop, box: AudioChain.Hop, _ plan: VolumeEvenOut.Plan,
-                        delay: Duration = VolumeEvenOut.boxDelay) async {
-        let pressedFor = selectedDevice?.ip
-        setVolume(of: main, to: plan.main)
-        try? await Task.sleep(for: delay)
-        guard let pressedFor, selectedDevice?.ip == pressedFor else { return }
-        setVolume(of: box, to: plan.box)
+    /// Where a slider's level goes: the chosen TV, the way to it, the output and its scale. Another
+    /// one meanwhile: what the hand asked was not about it.
+    public struct VolumeRoute: Hashable, Sendable {
+        let ip: String?, via: AudioChain.Via, host: String?, max: Int, output: String?
     }
 
-    public func setVolume(of hop: AudioChain.Hop, to level: Int) {
+    public func volumeRoute(_ hop: AudioChain.Hop) -> VolumeRoute {
+        VolumeRoute(ip: selectedDevice?.ip, via: hop.via, host: hop.host, max: hop.max,
+                    output: hop.via == .device ? cecVolume?.output?.device : nil)
+    }
+
+    /// The level a slider starts from, read again when it is older than `BehindBoxVolume.freshFor`, on the hop's own scale.
+    /// Nil: the device didn't say, or another one was chosen meanwhile; then nothing may be sent.
+    public func freshLevel(of hop: AudioChain.Hop) async -> Int? {
+        let asked = volumeRoute(hop)
         switch hop.via {
-        case .device: setTVVolume(level)
+        case .none: return nil
+        case .device:
+            // an Android TV tells its level itself while the remote is connected
+            if isNetTVSelected { guard await netTV?.freshLevel(limit: volumeWait) == true else { return nil } }
+            guard volumeRoute(hop) == asked, tvVolume?.max == hop.max else { return nil }
+            return tvVolume?.level
+        case .network:
+            guard let c = behindBox(hop) else { return nil }
+            if !behindBox.isFresh(c) { await behindBox.refresh(c, force: true) }
+            let end = ContinuousClock.now + volumeWait
+            while !behindBox.isFresh(c), c.way == .webos, volumeRoute(hop) == asked, ContinuousClock.now < end, !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(50))              // an LG says it when its socket is up
+            }
+            guard volumeRoute(hop) == asked, behindBox.isFresh(c) else { return nil }
+            return behindBox.levels[c.host]?.level
+        }
+    }
+
+    /// A slider of the chain moved, on the hop's own scale. `route`: where the hand took hold of it.
+    public func setVolume(of hop: AudioChain.Hop, to level: Int, route: VolumeRoute? = nil) {
+        if let route, route != volumeRoute(hop) { return }
+        switch hop.via {
+        case .device: if tvVolume?.max == hop.max { setTVVolume(level) }        // 60 of 100 isn't 60 of 15
         case .network: if let c = behindBox(hop) { behindBox.set(c, level) }
         case .none: break
         }

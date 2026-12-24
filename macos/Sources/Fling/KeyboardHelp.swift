@@ -48,9 +48,8 @@ struct KeyboardHelp: View {
                     Text(tr("Close this help")).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
                         .frame(maxWidth: .infinity).frame(height: 28)
                         .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .roomy(0, HitTarget.room(28))
             }
         }
         .padding(10)

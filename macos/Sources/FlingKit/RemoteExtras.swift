@@ -101,7 +101,8 @@ public struct FavoriteApp: Codable, Hashable, Identifiable, Sendable {
     public var link: String
     public var package: String
 
-    public var id: String { package.isEmpty ? link : package }
+    /// The same for every way to write the same app (FavoriteIdentity.swift).
+    public var id: String { FavoriteApps.identity(link: link, package: package) }
 
     public init(name: String, link: String, package: String) {
         self.name = name; self.link = link; self.package = package
@@ -152,7 +153,7 @@ public enum FavoriteApps {
         let whole = installed.flatMap { $0.count >= wholeList ? $0 : nil }
         if let saved {
             guard let whole else { return kept(saved) }
-            return kept(saved.filter { $0.package.isEmpty || whole.contains($0.package) })
+            return kept(saved.filter { a in a.package.isEmpty || whole.contains(a.package) || whole.contains { usual($0) == a.package } })
         }
         if let fromTV { return fromTV }
         if let installed {
@@ -165,20 +166,28 @@ public enum FavoriteApps {
     /// The tiles made anew from the apps the TV lists, in its order. Tiles the person added themselves (not the
     /// usual set) are never the ones that don't fit; a name they gave stays; links without a package stay first.
     public static func filled(_ tiles: [FavoriteApp], listed: [String], label: (String) -> String?) -> [FavoriteApp] {
-        let usual = Set(defaults.map(\.id))
+        let usual = Set(defaults.map(\.id)), tiles = unique(tiles)
         let links = tiles.filter { $0.package.isEmpty }
         var seen = Set<String>()
         let all = listed.filter { !launchers.contains($0) && isPackageName($0) && seen.insert($0).inserted }
         let own = Set(tiles.filter { !$0.package.isEmpty && !usual.contains($0.id) }.map(\.package))
-        let room = max(0, maxCount - links.count)
-        let picked = Set((all.filter(own.contains) + all.filter { !own.contains($0) }).prefix(room))
-        return links.prefix(maxCount) + all.filter(picked.contains).map { pkg in
-            if let had = tiles.first(where: { $0.package == pkg }) { return had }
-            if let known = defaults.first(where: { $0.package == pkg }) { return known }
+        // two links into one app are both kept
+        func made(_ pkg: String) -> [FavoriteApp] {
+            let had = tiles.filter { $0.package == pkg }
+            if !had.isEmpty { return had }
+            if let known = defaults.first(where: { $0.package == pkg }) { return [known] }
             var app = FavoriteApp(package: pkg)
             if let l = label(pkg) { app.name = l }
-            return app
+            return [app]
         }
+        var room = max(0, maxCount - links.count), picked = Set<String>()
+        for pkg in all.filter(own.contains) + all.filter({ !own.contains($0) }) {
+            let n = made(pkg).count
+            guard n <= room else { continue }
+            room -= n
+            picked.insert(pkg)
+        }
+        return links.prefix(maxCount) + all.filter(picked.contains).flatMap(made)
     }
 
     /// Worth offering by itself: the tiles are still mostly the usual set, and the TV has other apps.
@@ -287,8 +296,7 @@ public enum FavoriteApps {
 
     /// The stored set, nil while the person hasn't changed anything.
     public static func saved(tv: String, from store: UserDefaults = .standard) -> [FavoriteApp]? {
-        guard let data = store.data(forKey: key(tv)) else { return nil }
-        return try? JSONDecoder().decode([FavoriteApp].self, from: data)
+        store.data(forKey: key(tv)).flatMap(read)?.apps
     }
 
     public static func launchLink(forPackage package: String) -> String {
@@ -305,23 +313,27 @@ public enum FavoriteApps {
     /// The TV's set, kept under its name (survives a new IP from the router); the catalog
     /// until the user changes something.
     public static func load(tv: String, from store: UserDefaults = .standard) -> [FavoriteApp] {
-        guard let data = store.data(forKey: key(tv)),
-              let apps = try? JSONDecoder().decode([FavoriteApp].self, from: data) else { return defaults }
-        return apps
+        saved(tv: tv, from: store) ?? defaults
     }
 
     /// nil restores the default set.
     public static func save(_ apps: [FavoriteApp]?, tv: String, to store: UserDefaults = .standard) {
+        keepCopy(tv: tv, in: store)
         guard let apps else { store.removeObject(forKey: key(tv)); return }
-        let clean = apps.prefix(maxCount).map {
+        let clean = unique(apps).prefix(maxCount).map {        // repeats first, then the limit
             FavoriteApp(name: String($0.name.prefix(40)), link: $0.link, package: $0.package)
         }
         if let data = try? JSONEncoder().encode(Array(clean)) { store.set(data, forKey: key(tv)) }
     }
 
+    /// The tile this app has already.
+    public static func same(_ app: FavoriteApp, in apps: [FavoriteApp]) -> FavoriteApp? {
+        apps.first { unique([$0, app]).count == 1 }
+    }
+
     /// Adds `app` unless it is there already or the grid is full; nil when nothing changed.
     public static func adding(_ app: FavoriteApp, to apps: [FavoriteApp]) -> [FavoriteApp]? {
-        guard apps.count < maxCount, !apps.contains(where: { $0.id == app.id }) else { return nil }
+        guard apps.count < maxCount, same(app, in: apps) == nil else { return nil }
         return apps + [app]
     }
 

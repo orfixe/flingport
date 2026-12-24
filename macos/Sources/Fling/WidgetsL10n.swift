@@ -9,6 +9,8 @@ enum WidgetsRU {
         "Mini apps": "Мини-приложения",
         "No mini apps yet.": "Мини-приложений пока нет.",
         "Add": "Добавить",
+        "Sleep and screen": "Сон и экран",
+        "Hide this card": "Убрать карточку",
         "Add anyway": "Всё равно добавить",
         "Replace": "Заменить",
         "Remove": "Удалить",
@@ -37,7 +39,8 @@ enum WidgetsRU {
         "On the desktop": "На рабочем столе",
         "Got it": "Понятно",
         "Degrees": "Градусы", "As on the thermostat": "Как у термостата",
-        "Install and start Fling Agent on the TV, see what it reports, clear memory and cache, and dim the picture": "Ставить и запускать Fling Agent на ТВ, видеть его сообщения, очищать память и кэш и затемнять картинку",
+        "Install and start Fling Agent on the TV, see what it reports, clear memory and cache": "Ставить и запускать Fling Agent на ТВ, видеть его сообщения, очищать память и кэш",
+        "Dim the TV's picture and install Fling Agent for that": "Затемнять картинку ТВ и ставить для этого Fling Agent",
         "New: a TV remote on your desktop": "Новое: пульт ТВ на рабочем столе",
         "Right-click the desktop → Edit Widgets… → FlingPort. Three sizes: power, volume, arrows.":
             "Правый щелчок по рабочему столу → «Изменить виджеты…» → FlingPort. Три размера: питание, громкость, стрелки.",

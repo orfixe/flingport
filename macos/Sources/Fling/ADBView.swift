@@ -13,7 +13,6 @@ import FlingKit
 enum ADBGlue {
     static let shared = ADBController()
     private static var cancellables = Set<AnyCancellable>()
-    private static var timer: Timer?
 
     static func install(state: AppState) {
         let adb = shared
@@ -22,6 +21,8 @@ enum ADBGlue {
         // typing without the paired remote: over ADB, any alphabet (FlingPort's keyboard on the TV)
         state.adbTypeText = { text in await adb.typeText(text) }
         state.adbEditKey = { code in await adb.editKey(code) }
+        state.adbRun = { tv, command in await adb.run(command, tv: tv) }
+        state.adbIsOn = { [weak state] in adb.isConnected && adb.ip == state?.selectedDevice?.ip }
         // port: SLEEP / WAKEUP over ADB (Google TV ignores them over the remote protocol)
         state.adbKey = { code in await adb.oneWayPowerKey(code) }
         // a tile that didn't open: the TV says exactly whether the app is there (`pm path`)
@@ -43,15 +44,14 @@ enum ADBGlue {
             .sink { _ in adb.panelOpen = true }.store(in: &cancellables)
         nc.publisher(for: NSPopover.didCloseNotification)
             .sink { _ in adb.panelOpen = false }.store(in: &cancellables)
-        timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in
-            Task { @MainActor in shared.tick() }
-        }
+        Beat.shared.add("adb", every: { adb.pace }) { adb.tick() }
+        adb.objectWillChange.receive(on: RunLoop.main).sink { Beat.shared.look() }.store(in: &cancellables)
         HelperGlue.install(state: state)     // port: Fling Agent, the TV's app names and icons
         PinnedRemote.restore(state: state)   // port: the pinned remote was open at quit
     }
 
     static func shutdown() {
-        timer?.invalidate()
+        Beat.shared.remove("adb")
         shared.shutdown()
     }
 
@@ -121,7 +121,7 @@ struct ADBSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if adb.nowPlaying.isLive { ADBNowPlayingCard(np: adb.nowPlaying) }
+            if adb.nowPlaying.isLive { ADBNowPlayingCard(np: adb.nowPlaying) }       // the window "Connect TV", open with the panel closed
             HStack(spacing: 7) {
                 SectionLabel(text: "ADB")
                 Circle().fill(dotColor).frame(width: 6, height: 6)
@@ -314,6 +314,8 @@ private final class URLBox: @unchecked Sendable {
 /// What the TV really plays (its media session over ADB).
 struct ADBNowPlayingCard: View {
     let np: ADBNowPlaying
+    /// A closed panel keeps its views: nobody sees the clock there.
+    var shown = true
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
@@ -326,7 +328,7 @@ struct ADBNowPlayingCard: View {
                 if let artist = np.artist {
                     Text(tr(artist)).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
                 }
-                TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                TimelineView(.animation(minimumInterval: 1, paused: np.state != .playing || !shown)) { ctx in
                     HStack(spacing: 4) {
                         Text(tr(stateLabel))
                         if let p = np.position(now: ctx.date) {

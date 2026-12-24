@@ -41,6 +41,11 @@ public final class ADBController: ObservableObject {
 
     public var isConnected: Bool { if case .connected = link { return true }; return false }
 
+    #if DEBUG
+    /// Development only (ShotApps.swift): what a TV could have said.
+    public func shot(_ np: ADBNowPlaying, _ link: Link = .unknown) { nowPlaying = np; self.link = link }
+    #endif
+
     /// Set by the app: is the panel open? (Polls faster then.)
     public var panelOpen = false { didSet { if panelOpen && !oldValue { pollSoon() } } }
     /// Set by the app: is a Cast session on? (Polls every 10 s then, panel closed.)
@@ -62,6 +67,11 @@ public final class ADBController: ObservableObject {
     /// Port (as on the PC): polls missed in a row; ADB that worked survives two on weak Wi-Fi.
     private var missed: [String: Int] = [:]
     static let missesToDrop = 3
+    /// When ADB to a TV last came (back) up: what failed before that says nothing any more.
+    public private(set) var upSince: [String: Date] = [:]
+    /// TVs the person disconnected, or whose "Allow debugging?" was refused or left: no press connects those by itself.
+    private var parted: Set<String> = []
+    private var relink: (ip: String?, task: Task<Bool, Never>)?
     /// What the box last said about its HDMI-CEC volume, and who wants to know (AppState).
     public var onCECVolume: ((String, CECVolume?) -> Void)?
     private var cecReadAt: [String: Date] = [:]
@@ -199,9 +209,48 @@ public final class ADBController: ObservableObject {
     private func connected(port: Int) {
         stopWatch()
         link = .connected(port: port)
-        if let ip { backoff[ip] = nil }
+        if let ip { backoff[ip] = nil; isUp(ip) }
         if let ip, let c = adb() { cameUp(ip, c) }
         pollSoon()
+    }
+
+    private func isUp(_ ip: String) {
+        parted.remove(ip)
+        upSince[ip] = Date()
+    }
+
+    /// May a press connect ADB by itself? Never where the TV would ask "Allow debugging?" or the person disconnected it.
+    public var mayLinkAgain: Bool {
+        if case .waitingAllow = link { return false }
+        guard let ip, let c = adb() else { return false }
+        return c.savedPort(ip) != nil && !parted.contains(ip)
+    }
+
+    /// A press found ADB gone: the usual quiet reconnect, now and once, without waiting out a pause after missed polls (the
+    /// port may have changed). Only for a TV that worked and trusts this Mac. False: it isn't there.
+    public func linkAgain() async -> Bool {
+        while let running = relink {
+            let went = await running.task.value
+            if running.ip == ip { return went }
+            if relink?.ip == running.ip { await Task.yield() }       // it was for the TV chosen before: this one's own comes next
+        }
+        guard mayLinkAgain, let ip, let c = adb() else { return false }
+        let t = Task { () -> Bool in
+            let st = await offPool(.userInitiated) { c.reconnect(ip: ip) }
+            guard self.ip == ip, !self.parted.contains(ip) else { return false }        // another TV, or disconnected by hand meanwhile
+            if st == "unauthorized" {
+                self.parted.insert(ip)
+                self.backoff[ip] = Date().addingTimeInterval(300)
+                self.link = .waitingAllow
+            }
+            guard st == "device" else { return false }
+            self.missed[ip] = 0
+            self.connected(port: c.savedPort(ip) ?? 5555)
+            return true
+        }
+        relink = (ip, t)
+        defer { relink = nil }
+        return await t.value
     }
 
     /// port (as the PC's ADB-up): the TV's MAC for Wake-on-LAN once; the box kept on the
@@ -251,6 +300,7 @@ public final class ADBController: ObservableObject {
     public func disconnect() async {
         guard let ip, let c = adb() else { return }
         stopWatch()
+        parted.insert(ip)
         await offPool { c.disconnect(ip: ip) }
         backoff[ip] = Date().addingTimeInterval(30)
         link = .unknown
@@ -292,7 +342,7 @@ public final class ADBController: ObservableObject {
             }
             // Gave up waiting; the panel still offers the button.
             guard let self, !Task.isCancelled, self.ip == ip else { return }
-            if mode == .allow { self.backoff[ip] = Date().addingTimeInterval(300) }
+            if mode == .allow { self.parted.insert(ip); self.backoff[ip] = Date().addingTimeInterval(300) }
             self.watchTask = nil
         }
     }
@@ -307,10 +357,16 @@ public final class ADBController: ObservableObject {
     /// Every 2 s tick from the app; decides itself whether it's time:
     /// panel open → every 3 s; closed and something plays → 10 s; idle → once a minute.
     public func tick(now: Date = Date()) {
-        let live = nowPlaying.isLive || somethingCasting()
-        let every: TimeInterval = panelOpen ? 3 : (live ? 10 : 60)
-        guard abs(now.timeIntervalSince(lastPoll)) >= every else { return }
+        guard let every = pace, abs(now.timeIntervalSince(lastPoll)) >= every * (1 - Beat.slack) else { return }
         pollSoon()
+    }
+
+    /// How often `tick` is wanted; nil: this TV isn't asked.
+    public var pace: TimeInterval? {
+        guard let ip else { return nil }
+        // adb not found yet: it may be installed any time
+        let works = isConnected || client.map { $0.savedPort(ip) != nil } ?? true
+        return Pace.adb(works: works, panelOpen: panelOpen, live: nowPlaying.isLive || somethingCasting())
     }
 
     private func pollSoon() {
@@ -336,6 +392,7 @@ public final class ADBController: ObservableObject {
             guard self.ip == ip else { return }
             let (np, st) = result
             if var np {
+                if !self.isConnected || self.missed[ip, default: 0] > 0 { self.isUp(ip) }
                 self.missed[ip] = 0
                 if !self.isConnected {
                     self.link = .connected(port: c.savedPort(ip) ?? 5555)
@@ -372,6 +429,7 @@ public final class ADBController: ObservableObject {
                 self.nowPlaying = .idle
                 self.onCECVolume?(ip, nil)               // nobody to ask: don't wait for it
                 self.backoff[ip] = Date().addingTimeInterval(st == "unauthorized" ? 300 : 30)
+                if st == "unauthorized" { self.parted.insert(ip) }
                 if wasConnected || st == "unauthorized" {
                     self.link = st == "unauthorized" ? .waitingAllow : .unknown
                 }
@@ -478,6 +536,13 @@ public final class ADBController: ObservableObject {
         return await offPool(.userInitiated) {
             (try? c.shell(ip, "input keyevent \(code)").exitCode) == 0
         }
+    }
+
+    /// A command on the TV at `tv`; nil when ADB isn't connected to that one. Not logged: it may hold what was typed.
+    public func run(_ command: String, tv: String) async -> (out: String, ok: Bool)? {
+        guard isConnected, let ip, ip == tv, let c = adb() else { return nil }
+        guard let r = await offPool(.userInitiated, { try? c.shell(ip, command, timeout: 15) }) else { return nil }
+        return (r.stdout, r.succeeded)
     }
 
     /// Port: a one-way power key (SLEEP 223 / WAKEUP 224) over ADB, which obeys them; false when

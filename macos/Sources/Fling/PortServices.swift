@@ -2,6 +2,7 @@
 // Copyright (c) 2026 orfixe and the Fling port contributors
 // Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 import AppKit
+import SwiftUI
 import Combine
 import FlingKit
 
@@ -18,7 +19,6 @@ final class PortServices: ObservableObject {
     private var bridge: BrowserBridge?
     private var hotkey: GlobalHotkey?
     private var cancellables = Set<AnyCancellable>()
-    private var pollTimer: Timer?
     private var detector = TrackChangeDetector()
     /// A cast started outside the panel: poll the TV a while so the menu bar and
     /// notifications learn about it.
@@ -86,9 +86,14 @@ final class PortServices: ObservableObject {
         if settings.bridge { startBridge() }
         DeskRemotes.shared.start(state)
         if settings.hotkey { setHotkey(true) }
-        pollTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
-            Task { @MainActor in await self?.tick() }
-        }
+        // The panel's own poll runs only while it is open or something casts; this one covers
+        // casts started from the extension / hotkey with the panel closed, and the queue.
+        Beat.shared.add("outside", every: { [weak self] in
+            guard let self, let state = self.state else { return nil }
+            return Pace.outside(panelOpen: self.isPanelShown(), casting: state.panel == .casting,
+                                awaited: Date() < self.watchUntil || self.queue.isActive)
+        }) { Task { await state.refreshStatus() } }
+        queue.objectWillChange.receive(on: RunLoop.main).sink { Beat.shared.look() }.store(in: &cancellables)
     }
 
     // MARK: - status, notifications
@@ -105,16 +110,9 @@ final class PortServices: ObservableObject {
                                               appIcon: HelperGlue.shared.iconURL(package), tab: state.tab))
     }
 
-    /// The panel's own poll runs only while it is open or something casts; this one covers
-    /// casts started from the extension / hotkey with the panel closed, and the queue.
-    private func tick() async {
-        guard let state, state.panel != .casting, !isPanelShown() else { return }
-        guard Date() < watchUntil || queue.isActive else { return }
-        await state.refreshStatus()
-    }
-
     private func watch(seconds: TimeInterval) {
         watchUntil = max(watchUntil, Date().addingTimeInterval(seconds))
+        Beat.shared.look()
     }
 
     // MARK: - casting from outside the panel
@@ -269,6 +267,7 @@ final class PortServices: ObservableObject {
         }
         let action = body["action"] as? String ?? ""
         func number(_ k: String) -> Double? { (body[k] as? NSNumber)?.doubleValue }
+        try BridgeActions.check(body, chosen: state.selectedDevice?.ip)
         // port (protocol 2): what can't run now says why (409), as on the PC
         if BridgeActions.action(action) != nil || action == "key" {
             if !BridgeActions.withoutTV.contains(action), state.selectedDevice == nil {
@@ -401,12 +400,14 @@ final class PortServices: ObservableObject {
     private var volumeWorker: Task<Void, Never>?
 
     func volumeStep(_ delta: Int) {
-        volumeClicks.add(delta)
+        volumeClicks.add(delta, for: state?.selectedDevice?.ip)
         guard volumeWorker == nil else { return }
         volumeWorker = Task { [weak self] in
-            while let self, let state = self.state, let one = self.volumeClicks.take() {
+            while let self, let state = self.state {
+                let tv = state.selectedDevice?.ip
+                guard let one = self.volumeClicks.take(for: tv) else { break }
                 // the TV is away: the clicks still waiting must not all come once it is back
-                if await !state.stepMainVolume(one) { self.volumeClicks.drop() }
+                if await !state.stepMainVolume(one) { self.volumeClicks.drop(for: tv) }
                 if !state.mainIsCast { try? await Task.sleep(for: .milliseconds(90)) }
             }
             self?.volumeWorker = nil
@@ -470,8 +471,10 @@ final class PortServices: ObservableObject {
 
     private var settingsWindow: NSWindow?
 
-    func openSettings() {
-        if settingsWindow == nil { settingsWindow = SettingsWindow.make() }
+    /// `page`: at that page, in the open window too.
+    func openSettings(page: SettingsView.Page? = nil) {
+        if let page, settingsWindow != nil { SettingsView.turnTo.send(page) }      // the window keeps its size and what is typed there
+        if settingsWindow == nil { settingsWindow = SettingsWindow.make(page: page ?? .general) }
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)
     }

@@ -53,6 +53,7 @@ public final class SleepWidgetProvider: WidgetProvider {
         case "set":
             guard let m = Self.minutes(args) else { throw WidgetError(WidgetBridge.Refusal.args) }
             // the card says itself what happened: no line of FlingPort's own about it
+            guard m == 0 || extras.state.selectedDevice == nil || !extras.neverTurnsOff else { throw WidgetError(ToolsWidgetProvider.notOffered) }
             guard extras.setSleep(minutes: m == 0 ? nil : m, quiet: true) else { throw WidgetError(Self.noTV) }
             return data
         default:

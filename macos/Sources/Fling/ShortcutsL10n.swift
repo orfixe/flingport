@@ -25,6 +25,8 @@ enum ShortcutsRU {
             "Go to the chosen TV. With no TV, or with ⌘ ⌥ ⌃ ⇧ held, they work on the Mac.":
                 "Уходят на выбранный ТВ. Без ТВ или с ⌘ ⌥ ⌃ ⇧ — работают на Маке.",
             "Needs Accessibility access to take the keys from the Mac.": "Чтобы забирать клавиши у Мака, нужен «Универсальный доступ».",
+            "FlingPort was updated, and macOS forgot the permission. In Privacy & Security → Accessibility (macOS 27: Device Control and Data Access) select FlingPort, press −, then allow it here again.":
+                "FlingPort обновился, и macOS забыла разрешение. В «Конфиденциальность и безопасность» → «Универсальный доступ» (macOS 27: «Управление устройством и доступ к данным») выберите FlingPort, нажмите «−» и снова разрешите здесь.",
             "Allow…": "Разрешить…",
             "macOS did not let FlingPort take the keys. Switch the setting off and on again.":
                 "macOS не дала FlingPort забрать клавиши. Выключите и снова включите настройку.",

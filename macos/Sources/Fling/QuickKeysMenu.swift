@@ -17,14 +17,11 @@ enum QuickKeysMenu {
         let playing = casting ? state.status.isPlaying : true
         let row = QuickKeysRow(playing: playing) { [weak item] key in
             item?.menu?.cancelTracking()
-            Task { @MainActor in
-                switch key {
-                case power: _ = await state.pressTVKey(power)
-                case playPause:
-                    // what FlingPort sent, else whatever plays on the TV
-                    if casting { await state.togglePlayPause() } else { _ = await state.pressTVKey(playPause) }
-                default: _ = await state.pressTVKey(key)
-                }
+            MenuAnswer.run(state) {
+                // what FlingPort sent, else whatever plays on the TV
+                if key == playPause, casting { await state.togglePlayPause() }
+                else if state.tvPaired || key == power { _ = await state.pressTVKey(key) }
+                else { await state.pressTVKeyUnpaired(key) }
             }
         }
         let host = NSHostingView(rootView: row.look())

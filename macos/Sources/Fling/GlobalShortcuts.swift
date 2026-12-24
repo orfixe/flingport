@@ -19,6 +19,7 @@ final class GlobalShortcuts {
 
     init(state: AppState) {
         self.state = state
+        _ = ShortcutAccess.lost                          // port: remembered for the next update
         install()
         // Coming back from System Settings is an app switch: check the grant then.
         activationObserver = NSWorkspace.shared.notificationCenter.addObserver(
@@ -46,6 +47,7 @@ final class GlobalShortcuts {
         let now = AXIsProcessTrusted()
         guard now != trusted else { return }
         trusted = now
+        _ = ShortcutAccess.lost
         if now { install() }
     }
 
@@ -59,6 +61,8 @@ final class GlobalShortcuts {
 enum ShortcutAccess {
     static let title = "Allow ⌘⇧C in other apps…"
     static var granted: Bool { AXIsProcessTrusted() }
+    /// Port: given before an update, and gone with it.
+    static var lost: Bool { AccessMemory.lost(trusted: granted, version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") }
 
     /// Shows macOS's own prompt, which leads to Privacy & Security › Accessibility.
     static func request() {

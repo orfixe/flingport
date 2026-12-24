@@ -179,9 +179,12 @@ private let russianExactTables: [[String: String]] = [
     ClimateRU.exact,
     LayoutRU.exact,
     MotionRU.exact,
+    AppsL10n.ru,
     PickerRU.exact,
     MiniRU.exact,
     KeysRU.exact,
+    TypingRU.exact,        // port: TypingL10n.swift
+    ConnectionCheckRU.exact,        // port: ConnectionCheckUI.swift
     WidgetsRU.exact,
     RUCasting.exact,
     GuardL10n.ru,

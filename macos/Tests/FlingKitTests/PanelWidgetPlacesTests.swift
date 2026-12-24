@@ -9,6 +9,23 @@ struct PanelWidgetPlacesTests {
                                             "after:volume", "after:keyboard", "bottom"])
     }
 
+    /// Before 1.1.0 "Fling Agent" and "TV tools" were two cards: the place of either is the common card's now.
+    @Test func aCommonCardKeepsThePlaceOfItsParts() {
+        func w(_ n: String, on: Bool = true) -> InstalledWidget {
+            InstalledWidget(module: "MMM-FlingPort" + n, version: "1.0.0", permissions: [], needsServer: false, hosts: [], config: "{}", height: 0, enabled: on)
+        }
+        var p = PanelWidgetPlaces()
+        p.place("MMM-FlingPortAgent", in: "after:tv")
+        p.lead([w("Tools"), w("Agent"), w("Sleep")])
+        #expect(p.entries == [.init(id: "MMM-FlingPortTools", slot: "after:tv")])
+        p.remove("MMM-FlingPortTools")
+        p.lead([w("Tools"), w("Agent")])
+        #expect(p.entries.isEmpty, "taken back to the side window, it stays there")
+        p.place("MMM-FlingPortTools", in: "top")
+        p.lead([w("Tools", on: false), w("Agent")])
+        #expect(p.entries == [.init(id: "MMM-FlingPortAgent", slot: "top")], "the card goes by its first mini app that is on")
+    }
+
     @Test func placedWhereDroppedAndInOrder() {
         var p = PanelWidgetPlaces()
         p.place("weather", in: "after:volume")

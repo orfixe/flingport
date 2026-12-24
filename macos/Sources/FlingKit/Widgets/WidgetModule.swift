@@ -39,6 +39,8 @@ public enum WidgetPermission: String, CaseIterable, Codable, Sendable {
     case tools
     /// Fling Agent on the TV; only for its own card (WidgetAgent.swift).
     case agent
+    /// Dim the picture; only for its own card (WidgetAgent.swift).
+    case dim
 
     public var title: String {
         switch self {
@@ -50,7 +52,8 @@ public enum WidgetPermission: String, CaseIterable, Codable, Sendable {
         case .climateSet: return "Change the thermostat"
         case .sleep: return "Turn the TV off on a timer"
         case .tools: return "TV tools"
-        case .agent: return "Install and start Fling Agent on the TV, see what it reports, clear memory and cache, and dim the picture"
+        case .agent: return "Install and start Fling Agent on the TV, see what it reports, clear memory and cache"
+        case .dim: return "Dim the TV's picture and install Fling Agent for that"
         case .wifi: return "See the Wi-Fi networks saved on this Mac and, after you enter your password, their passwords"
         }
     }

@@ -72,7 +72,22 @@ public enum BridgeActions {
 
     /// What the bridge says it can do ("features" in the status reply).
     public static let features = ["actions", "volume_step", "keys_as_actions", "scene", "dim", "sleep_timer",
-                                  "tv_power", "toggle_panel", "cast_tab"]
+                                  "tv_power", "toggle_panel", "cast_tab", "for_tv"]
+
+    /// Actions that are for no TV, or say themselves for which: "tv" is not looked at (docs/bridge.md).
+    static let forAnyTV: Set<String> = ["open_panel", "toggle_panel", "cast_tab", "scene", "scene_stop",
+        "select_device", "rescan", "refresh", "open_setup", "recent_clear", "notify_track"]
+
+    /// "tv": the address of the TV the other program showed when its button was pressed. Another one may
+    /// have been chosen since: then nothing is done, rather than to the wrong TV. No "tv" (an older
+    /// extension): the chosen one.
+    public static func check(_ body: [String: Any], chosen: String?) throws {
+        let action = body["action"] as? String ?? ""
+        guard let tv = body["tv"], !(tv is NSNull), tv as? String != "",
+              !forAnyTV.contains(action), !action.hasPrefix("group_") else { return }
+        guard let chosen else { throw Failure("no_device", "no TV is chosen") }
+        guard tv as? String == chosen else { throw Failure("other_tv", "another TV is chosen in FlingPort now") }
+    }
 
     /// A request that can't run: {"ok": false, "error", "code"} with the HTTP status `http`.
     /// unknown_action, bad_param: 400; no_device (no TV chosen), unavailable (the TV takes no
@@ -83,7 +98,7 @@ public enum BridgeActions {
         public init(_ code: String, _ description: String) { self.code = code; self.description = description }
         public var http: Int {
             switch code {
-            case "no_device", "unavailable", "not_paired", "no_network", "away", "not_sent": return 409
+            case "no_device", "other_tv", "unavailable", "not_paired", "no_network", "away", "not_sent": return 409
             case "too_fast": return 429
             default: return 400
             }
@@ -145,6 +160,8 @@ public enum BridgeActions {
 /// queued, and a click the other way takes one off first.
 public struct VolumeClicks: Equatable, Sendable {
     public private(set) var pending = 0
+    /// The TV the waiting clicks are for: another one never gets them.
+    private var tv: String?
     public static let cap = 30
     /// More than this many requests within a second is too_fast.
     public static let perSecond = 60
@@ -159,15 +176,17 @@ public struct VolumeClicks: Equatable, Sendable {
         return true
     }
 
-    public mutating func add(_ delta: Int) {
+    public mutating func add(_ delta: Int, for tv: String? = nil) {
+        if tv != self.tv { pending = 0; self.tv = tv }
         pending = max(-Self.cap, min(Self.cap, pending + delta))
     }
 
-    /// Forgets the clicks that wait.
-    public mutating func drop() { pending = 0 }
+    /// Forgets the clicks that wait for this TV.
+    public mutating func drop(for tv: String? = nil) { if tv == self.tv { pending = 0 } }
 
     /// The next click to send: +1, −1, or nil when none is left.
-    public mutating func take() -> Int? {
+    public mutating func take(for tv: String? = nil) -> Int? {
+        if tv != self.tv { pending = 0 }
         guard pending != 0 else { return nil }
         let one = pending > 0 ? 1 : -1
         pending -= one

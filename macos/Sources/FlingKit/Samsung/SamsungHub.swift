@@ -348,6 +348,8 @@ public final class SamsungHub {
         let info = await probe(tv.ip)
         offAsking = false
         guard let info, info.isOn, remote.tv?.ip == tv.ip else { return false }      // another TV meanwhile
+        // the router gave its address to another Samsung: not that one
+        if !tv.mac.isEmpty, !info.mac.isEmpty, info.mac.lowercased() != tv.mac.lowercased() { return false }
         remember([info])                                   // whether it says its power, for `turnedOffByUs`
         if turnedOffByUs(tv.ip) { return true }            // off already: its "on" is only an answer
         if remote.state == .ready {

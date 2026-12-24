@@ -37,6 +37,8 @@ public final class RemoteExtrasController: ObservableObject {
     /// The TV the sleep timer is for. Followed when the router gives it a new
     /// address; choosing another TV cancels the timer.
     private var sleepTV: DeviceInfo?
+    /// What that TV says it is: at a new address it is followed only by this.
+    private var sleepID = TVIdentity()
     private var firedTV: DeviceInfo?
     private var sleepTask: Task<Void, Never>?
     /// The timer's clock: it runs on while the Mac sleeps and isn't moved by setting the time (the tests' to change).
@@ -58,6 +60,7 @@ public final class RemoteExtrasController: ObservableObject {
         self.state = state
         self.store = store
         self.scenes = SceneStore.load(from: store)
+        FavoriteApps.migrate(store)
         // a timer set for one TV must not turn off another one
         deviceSink = state.$selectedDevice.removeDuplicates().sink { [weak self] device in
             guard let self else { return }
@@ -65,7 +68,7 @@ public final class RemoteExtrasController: ObservableObject {
                 if self.state.isSameTV(device, as: off) { self.firedTV = device ?? off } else { self.clearFired() }
             }
             guard self.sleepDeadline != nil, let timerTV = self.sleepTV else { return }
-            if self.state.isSameTV(device, as: timerTV) {
+            if self.follows(device, timerTV) {
                 self.sleepTV = device
                 return
             }
@@ -73,6 +76,16 @@ public final class RemoteExtrasController: ObservableObject {
             self.state.lastError = "Sleep timer cancelled: another TV was selected."
         }
     }
+
+    /// The timer's TV, wherever the router put it: by its own ids when it has any, never on a guess; without them as `isSameTV`.
+    private func follows(_ device: DeviceInfo?, _ tv: DeviceInfo) -> Bool {
+        guard let device, sleepID.isKnown else { return state.isSameTV(device, as: tv) }
+        let same = sleepID.same(state.identity(ip: device.ip))
+        return device.ip == tv.ip ? same != false : same == true
+    }
+
+    /// There is no "off" for the chosen TV (Kodi, a DLNA player, a Chromecast): no timer either.
+    public var neverTurnsOff: Bool { state.selectedDevice != nil && state.tvProfile(adb: state.adbTo())[.off] == .no }
 
     // MARK: - TV identity
 
@@ -126,7 +139,7 @@ public final class RemoteExtrasController: ObservableObject {
 
     private func sendOff() async -> Off {
         // LG / Roku / Philips / Panasonic: an "off" that never turns the TV back on
-        if state.isNetTVSelected, let hub = state.netTV { hub.powerOff(); return .sent }
+        if state.isNetTVSelected, let hub = state.netTV { return await hub.turnOff() ? .sent : .failed }
         // Samsung: its power key toggles — never turn on one that already sleeps
         if state.isSamsungSelected, let hub = state.samsung { return await hub.powerOff() ? .sent : .notSent }
         let tv = state.selectedDevice
@@ -179,7 +192,9 @@ public final class RemoteExtrasController: ObservableObject {
     /// nil restores the default set. Tiles hidden because the TV hasn't the app are kept.
     public func setFavorites(_ apps: [FavoriteApp]?) {
         var next = apps
+        already = nil
         if let apps, let saved = FavoriteApps.saved(tv: tvID, from: store) {
+            let apps = FavoriteApps.unique(apps)
             let shownIDs = Set(favorites.map(\.id)), nextIDs = Set(apps.map(\.id))
             let hidden = saved.filter { !shownIDs.contains($0.id) && !nextIDs.contains($0.id) }
             // the hidden ones are kept whole: what doesn't fit beside them is what was just added
@@ -206,8 +221,21 @@ public final class RemoteExtrasController: ObservableObject {
         favoritesRevision += 1
     }
 
+    /// The tile that was there when the same app was added again: the grid shows which.
+    @Published public var already: FavoriteApp?
+
     @discardableResult
     public func addFavorite(_ app: FavoriteApp) -> Bool {
+        already = nil
+        if let had = FavoriteApps.same(app, in: favorites) { already = had; return false }
+        // its tile is only hidden (the TV hadn't the app): it comes back with its name and place
+        if let had = FavoriteApps.same(app, in: FavoriteApps.saved(tv: tvID, from: store) ?? []) {
+            if !had.package.isEmpty { FavoriteApps.setMissing(had.package, false, tv: tvID, in: store) }
+            favoritesRevision += 1
+            if favorites.contains(where: { $0.id == had.id }) { return true }
+            state.lastError = TVHelperText.notInstalled(had.name)
+            return false
+        }
         let apps = favorites
         // hidden tiles (the TV hasn't the app now) count too: they are kept
         if max(apps.count, FavoriteApps.saved(tv: tvID, from: store)?.count ?? 0) >= FavoriteApps.maxCount {
@@ -216,7 +244,7 @@ public final class RemoteExtrasController: ObservableObject {
         }
         // added by hand: the person says it is there now
         if !app.package.isEmpty { FavoriteApps.setMissing(app.package, false, tv: tvID, in: store) }
-        guard let next = FavoriteApps.adding(app, to: apps) else { favoritesRevision += 1; return false }
+        guard let next = FavoriteApps.adding(app, to: apps) else { return false }
         setFavorites(next)
         return true
     }
@@ -279,6 +307,12 @@ public final class RemoteExtrasController: ObservableObject {
             if !quiet { state.lastError = TVConnectionText.noDevice }
             return false
         }
+        if neverTurnsOff {
+            sleepDeadline = nil
+            sleepTV = nil
+            if !quiet { state.lastError = MediaTVText.noPower }
+            return false
+        }
         run(for: TimeInterval(minutes) * 60, tv: tv)
         return true
     }
@@ -289,6 +323,7 @@ public final class RemoteExtrasController: ObservableObject {
         let end = uptime() + seconds
         sleepDeadline = Date().addingTimeInterval(seconds)
         sleepTV = tv
+        sleepID = state.identity(ip: tv.ip)
         sleepTask = Task { [weak self] in
             while !Task.isCancelled {
                 guard let left = self.map({ end - $0.uptime() }), let check = self?.sleepCheck else { return }
@@ -310,6 +345,11 @@ public final class RemoteExtrasController: ObservableObject {
             if late > 2 {                              // just awake: no network yet, and the old link is dead
                 await self.state.settledAfterWaking()
                 guard !Task.isCancelled else { return }
+            }
+            guard self.follows(self.state.selectedDevice, self.sleepTV ?? tv) else {       // another TV has its address now
+                self.setSleep(minutes: nil)
+                self.state.lastError = "Sleep timer cancelled: another TV was selected."
+                return
             }
             self.sleepDeadline = nil
             self.sleepTV = nil
@@ -407,7 +447,12 @@ public final class RemoteExtrasController: ObservableObject {
         // (upstream PR #16). Without any TV the steps that need none still run.
         var tv = state.selectedDevice
         if let want = scene.tv, tv?.name != want {
-            guard let d = state.devices.first(where: { $0.name == want }) else {
+            let named = state.devices.filter { $0.name == want }
+            guard named.count < 2 else {                            // which of the two nobody can say
+                state.lastError = "Scene “\(scene.name)” didn't run: there are several TVs named “\(want)”."
+                return
+            }
+            guard let d = named.first else {
                 // Running it on another TV could turn off the wrong one.
                 state.lastError = "Scene “\(scene.name)” didn't run: TV “\(want)” wasn't found."
                 return
@@ -486,7 +531,7 @@ public final class RemoteExtrasController: ObservableObject {
                     continue
                 }
                 await pause(0.3)
-                await wait(15) { state.tvVolumeTarget == nil }
+                await wait(15) { state.tvVolumeTarget == nil && !state.behindBox.isSending }
                 await pause(0.5)
             }
         }

@@ -97,13 +97,11 @@ extension GuardSuite {
         return URL(fileURLWithPath: ExecutablePolicy.realPath(d.path)!)
     }
 
-    /// A copy of /bin/sleep that runs from a temporary folder: an Apple binary copied out of
-    /// the system is killed by macOS at start, so it is re-signed ad-hoc (= "unsigned" for
-    /// the guard's rules, like a miner dropped into /tmp).
+    /// A program that sleeps, run from a temporary folder: signed ad-hoc (= "unsigned" for the
+    /// guard's rules, like a miner dropped into /tmp).
     private func unsignedSleep(in d: URL) throws -> String {
         let copy = d.appendingPathComponent("sleep").path
-        try FileManager.default.copyItem(atPath: "/bin/sleep", toPath: copy)
-        try codesign(["--force", "-s", "-", copy])
+        try OwnProgram.build(at: copy)
         return copy
     }
 

@@ -138,7 +138,8 @@ struct MenuRow: View {
             .font(.system(size: 12.5))
             .padding(.horizontal, 8)
             .padding(.vertical, 3.5)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: HitTarget.least, alignment: .leading)
+            .contentShape(Rectangle())
             .background(hovering && enabled ? Color.accentColor.opacity(0.2) : Color.clear,
                         in: RoundedRectangle(cornerRadius: 5))
         }
@@ -153,6 +154,8 @@ struct MenuRow: View {
 /// Occupies the same slot in every panel state.
 struct VolumeRow: View {
     @ObservedObject var state: AppState
+    @State private var dragValue: Int?
+    @StateObject private var drag = VolumeDrag()
 
     @ViewBuilder var body: some View {
         // port: the TV behind the box or the device's own level when known, not the Cast volume over it
@@ -162,18 +165,25 @@ struct VolumeRow: View {
     }
 
     private var slider: some View {
-        HStack(spacing: 9) {
-            Image(systemName: state.volume == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill")
+        let shown = dragValue ?? state.volume
+        return HStack(spacing: 9) {
+            Image(systemName: shown == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill")
                 .font(.system(size: 10.5))
                 .foregroundStyle(.secondary)
                 .frame(width: 13)
 
-            SlimSlider(value: Binding(
-                get: { Double(state.volume) },
-                set: { state.setVolume(Int($0.rounded())) }
-            ))
+            // as the TV's own: a click is a step, never a jump to the pointer
+            StepSlider(value: shown, max: 100, name: tr("Volume"), label: { "\($0)%" },
+                       onChange: { v in
+                           dragValue = v
+                           let tv = state.selectedDevice?.ip
+                           drag.go(to: v, of: tv, shown: shown, max: 100, read: { [state] in await state.freshMainVolume() }) { [state] n in
+                               if state.selectedDevice?.ip == tv, state.mainIsCast { state.setVolume(n) }
+                           }
+                       },
+                       onEnd: { drag.end { dragValue = nil } })
 
-            Text(verbatim: "\(state.volume)%")
+            Text(verbatim: "\(shown)%")
                 .font(.system(size: 10.5).monospacedDigit())
                 .foregroundStyle(.tertiary)
                 .frame(width: 32, alignment: .trailing)
@@ -266,6 +276,7 @@ struct DeviceFooter: View {
         switch state.tvLink {
         case .up: return .green
         case .offline: return .red
+        case .stalled: return .orange
         case .connecting, .unknown: return .secondary
         }
     }
@@ -276,7 +287,7 @@ struct DeviceFooter: View {
 
     private func icon(_ name: String, _ help: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) { face(name, help) }
-            .buttonStyle(.plain).fixedSize()
+            .roomy(1, 2).fixedSize()
             .help(tr(help)).accessibilityLabel(tr(help))
     }
 
@@ -309,10 +320,12 @@ struct DeviceFooter: View {
             .pickerStyle(.inline)
         } label: {
             face("circle.lefthalf.filled", "Theme")
+                .roomInside(1, 2)
                 .accessibilityElement(children: .ignore)     // VoiceOver read the picture and the word as two menus
         }
         // a plain button's look: the borderless menu draws no word under the picture
         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+        .roomOutside(1, 2)
         .help(tr("Theme")).accessibilityLabel(tr("Theme"))
     }
 
@@ -320,13 +333,16 @@ struct DeviceFooter: View {
         VStack(alignment: .leading, spacing: 4) {
             // Port: the TV in use is offline and another known TV answers — one click.
             if let alt = state.suggestedDevice, let cur = state.selectedDevice {
-                Button(tr("“{a}” is offline — switch to “{b}”")
-                        .replacingOccurrences(of: "{a}", with: cur.name)
-                        .replacingOccurrences(of: "{b}", with: alt.name)) {
+                Button {
                     Task { await state.select(device: alt) }
+                } label: {
+                    Text(tr("“{a}” is offline — switch to “{b}”")
+                        .replacingOccurrences(of: "{a}", with: cur.name)
+                        .replacingOccurrences(of: "{b}", with: alt.name))
+                        .font(.system(size: 11)).multilineTextAlignment(.leading)
+                        .frame(minHeight: HitTarget.least).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .font(.system(size: 11))
                 .foregroundStyle(Color.accentColor)
             }
             HStack(spacing: 7) {
@@ -345,7 +361,7 @@ struct DeviceFooter: View {
                     .padding(.vertical, 2)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .roomy(0, 7)
                 .background(AnchorView(box: anchor))
                 .help([state.selectedDevice?.name ?? "", dotHelp].filter { !$0.isEmpty }.joined(separator: "\n"))
                 .accessibilityLabel([state.selectedDevice?.name ?? tr(state.noTVLine), dotHelp].filter { !$0.isEmpty }.joined(separator: ", "))

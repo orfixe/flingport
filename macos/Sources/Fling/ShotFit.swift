@@ -164,6 +164,15 @@ enum ShotFit {
             tweaks.showExpert = true
             tweaks.ticked = Set(found.offers.filter { !$0.disabled }.map(\.pkg))
             look(TVTweaksView(model: tweaks).frame(width: 520, height: 9000), "tweaks-list")
+            // after a firmware update: two of FlingPort's own are on again
+            found.saidDisabled = true
+            tweaks.det = found
+            tweaks.showExpert = false
+            tweaks.ticked = []
+            let on = found.offers.filter { !$0.disabled }.prefix(2).map(\.pkg)
+            tweaks.book.add(found, on)
+            look(TVTweaksView(model: tweaks).frame(width: 520, height: 900), "tweaks-back")
+            tweaks.book.drop(found.key, on)
         }
 
         climateWindow()
@@ -264,7 +273,7 @@ enum ShotFit {
         }
         look(SettingsView.content(.widgets).formStyle(.grouped).frame(width: 420, height: 1500), "settings-widgets-full")
         if let first = center.widgets.first { look(WidgetEditor(widget: first) {}, "widget-editor") }
-        let cards = VStack(spacing: 8) { ForEach(center.shown) { WidgetCard(widget: $0, runner: center.runner($0), collapsed: false) } }.frame(width: width)
+        let cards = VStack(spacing: 8) { ForEach(center.shown) { WidgetCard(widget: $0, collapsed: false) } }.frame(width: width)
         let host = NSHostingView(rootView: cards.look())
         let window = NSWindow(contentRect: NSRect(x: -10000, y: -10000, width: width, height: 6000), styleMask: [.borderless], backing: .buffered, defer: false)
         window.appearance = NSApp.appearance
@@ -342,6 +351,7 @@ enum ShotFit {
     private static func look(_ view: some View, _ name: String) {
         guard wanted(name) else { return }
         if ShotAX.on { ShotAX.read(view, name); return }
+        if ShotPress.presses || ShotPress.tabs { ShotPress.run(view, name, folder); return }
         ShotHarness.save(view, "fit-\(name)-\(suffix)", folder)
         let all = lines(view)
         print("read \(name): \(all.reduce(0) { $0 + $1.count }) letters")

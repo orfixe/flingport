@@ -127,7 +127,7 @@ public enum KodiProto {
 
     /// The player ids in a Player.GetActivePlayers result, video first.
     public static func activePlayers(_ result: Any?) -> [Int] {
-        let list = (result as? [Any] ?? []).map(NetTVProto.obj)
+        let list: [[String: Any]] = (result as? [Any] ?? []).map { NetTVProto.obj($0) }
         let withID = list.filter { $0["playerid"] is NSNumber }
         let sorted = withID.filter { NetTVProto.str($0, "type") == "video" } + withID.filter { NetTVProto.str($0, "type") != "video" }
         return sorted.map { NetTVProto.num($0, "playerid", 0) }

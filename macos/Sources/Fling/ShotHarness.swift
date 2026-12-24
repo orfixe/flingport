@@ -47,7 +47,7 @@ enum ShotHarness {
             $0.selectedDevice = $0.devices.first
             $0.apply(tab: nil, status: CastStatus(title: nil, elapsed: nil, duration: nil, volume: 40, muted: false))
             $0.applyTVRemote(paired: true, isOn: true, currentApp: nil)
-            // the box at 9 of 15 in front of a Samsung at 18: one slider, and "Even out" beside the box
+            // the box at 9 of 15 in front of a Samsung at 18: one slider, and the box's own under it
             var f = AudioChain.Facts()
             f.selfName = "Mi TV Stick 4K"; f.selfLevel = 9; f.selfMax = 15
             f.tv = true; f.tvName = "Samsung Q80"; f.tvMaker = "Samsung"; f.tvHost = "192.0.2.30"; f.tvLevel = 18
@@ -80,18 +80,38 @@ enum ShotHarness {
         }
         // FLING_SHOT_PANEL=<name>: only the panel, as <name>.png (the README's hero.gif, one per theme)
         if let only = ProcessInfo.processInfo.environment["FLING_SHOT_PANEL"], !only.isEmpty {
-            save(PanelView(state: state, probesPermissions: false).fixedSize(), only, folder)
+            // FLING_SHOT_ROOM=<points>: as the menu bar shows it on a screen with only this height for it
+            if let room = ProcessInfo.processInfo.environment["FLING_SHOT_ROOM"].flatMap(Double.init) {
+                PanelRoom.shared.fit(height: room)
+                save(PanelScroll { PanelView(state: state, probesPermissions: false) }.fixedSize(), only, folder)
+            } else {
+                save(PanelView(state: state, probesPermissions: false).fixedSize(), only, folder)
+            }
             exit(0)
         }
         #if DEBUG
         // FLING_SHOT_PERF=start,windows,…: memory and processor time of opening things (ShotPerf.swift)
         if ProcessInfo.processInfo.environment["FLING_SHOT_PERF"] != nil { ShotPerf.run(state: state) }
+        // FLING_SHOT_APPS=1: the panel with its second window in every state (ShotApps.swift)
+        if ProcessInfo.processInfo.environment["FLING_SHOT_APPS"] != nil { ShotApps.run(into: folder, suffix: suffix, state: state) }
+        // FLING_SHOT_BRIDGE=allow|deny|none: the bridge of the browser extension, for a test browser (ShotPress.swift)
+        if let answer = ProcessInfo.processInfo.environment["FLING_SHOT_BRIDGE"] { ShotBridge.run(state, answer) }
         // FLING_SHOT_FIT=1: everything at its narrowest, and which texts are cut (ShotFit.swift)
         if ProcessInfo.processInfo.environment["FLING_SHOT_FIT"] != nil {
             state.devices = [DeviceInfo(ip: "192.0.2.20", name: ShotFit.names[0], model: "Mi TV Stick 4K"),
                              DeviceInfo(ip: "192.0.2.30", name: "Samsung Q80", model: "QE55Q80"),
                              DeviceInfo(ip: "192.0.2.40", name: "LG C3", model: "LG")]
             state.selectedDevice = state.devices.first
+            ShotPress.state = state
+            // FLING_SHOT_TVLOG=<file>: an imitation of a Roku on this Mac (127.0.0.1:8060) is the chosen TV, and that is what it wrote down
+            if ProcessInfo.processInfo.environment["FLING_SHOT_TVLOG"] != nil {
+                UserDefaults.standard.set(Data(#"[{"kind":"roku","ip":"127.0.0.1","name":"Bench Roku","model":"55S425"}]"#.utf8), forKey: "netTVs")
+                state.enableNetTV()
+                state.devices.insert(DeviceInfo(ip: "127.0.0.1", name: "Bench Roku", model: "Roku"), at: 0)
+                var done = false
+                Task { await state.select(device: state.devices[0]); print("imitation: \(state.selectedDevice?.name ?? "not chosen")"); done = true }
+                for _ in 0..<100 where !done { ShotLive.settle(0.1) }
+            }
             ShotFit.run(into: folder, suffix: suffix, state: state)
         }
         #endif
@@ -215,17 +235,22 @@ enum ShotHarness {
 
     /// The view laid out in an off-screen window.
     @MainActor
-    static func hosted<T>(_ view: some View, _ then: (NSView) -> T) -> T {
+    static func hosted<T>(_ view: some View, passes: Int = 5, _ then: (NSView) -> T) -> T {
         let host = NSHostingView(rootView: view)
         let size = host.fittingSize
-        let window = NSWindow(contentRect: NSRect(x: -10000, y: -10000, width: size.width, height: size.height),
-                              styleMask: [.borderless], backing: .buffered, defer: false)
+        let area = NSRect(x: -10000, y: -10000, width: size.width, height: size.height)
+        #if DEBUG
+        let window = ShotPress.presses ? ShotPress.KeyWindow(contentRect: area, styleMask: [.borderless], backing: .buffered, defer: false)
+            : NSWindow(contentRect: area, styleMask: [.borderless], backing: .buffered, defer: false)
+        #else
+        let window = NSWindow(contentRect: area, styleMask: [.borderless], backing: .buffered, defer: false)
+        #endif
         window.appearance = NSApp.appearance
         window.contentView = host
         host.frame = NSRect(origin: .zero, size: size)
         window.orderFrontRegardless()
         // let SwiftUI lay out and finish its first pass
-        for _ in 0..<5 { RunLoop.main.run(until: Date().addingTimeInterval(0.15)); host.layoutSubtreeIfNeeded() }
+        for _ in 0..<passes { RunLoop.main.run(until: Date().addingTimeInterval(0.15)); host.layoutSubtreeIfNeeded() }
         defer { window.orderOut(nil) }
         return then(host)
     }

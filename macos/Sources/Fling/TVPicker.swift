@@ -22,15 +22,16 @@ final class TVPickerWindow: NSPanel, NSWindowDelegate, PanelChildWindow {
     private var sizeWatch: NSKeyValueObservation?
     private var watchers: [NSObjectProtocol] = []
 
-    static func toggle(state: AppState, from anchor: NSView?) {
+    static func toggle(state: AppState, from anchor: NSView?, adding: Bool = false) {
         if let open { open.dismiss(); return }
         // only that very click: a pause in time swallowed the next one too when the mouse was let go elsewhere
         let press = closedByPress
         closedByPress = nil
         if let press, NSApp.currentEvent?.eventNumber == press { return }
-        guard let anchor, let parent = anchor.window else { ATVLog.shared.log("panel", "TV list: no button to open over"); return }
+        // from the second window too: the panel is the one that takes the keys back
+        guard let anchor, let parent = anchor.window?.parent ?? anchor.window else { ATVLog.shared.log("panel", "TV list: no button to open over"); return }
         ATVLog.shared.log("panel", "TV list: opened")
-        let w = TVPickerWindow(state: state, anchor: anchor)
+        let w = TVPickerWindow(state: state, anchor: anchor, adding: adding)
         open = w
         w.place()
         parent.addChildWindow(w, ordered: .above)
@@ -38,7 +39,7 @@ final class TVPickerWindow: NSPanel, NSWindowDelegate, PanelChildWindow {
         state.startFinding()
     }
 
-    private init(state: AppState, anchor: NSView) {
+    private init(state: AppState, anchor: NSView, adding: Bool) {
         self.state = state
         self.anchor = anchor
         super.init(contentRect: NSRect(x: 0, y: 0, width: Self.width, height: 160),
@@ -53,7 +54,7 @@ final class TVPickerWindow: NSPanel, NSWindowDelegate, PanelChildWindow {
         delegate = self
         let glass = FlingPanel.glass()
         contentView = glass
-        let host = NSHostingController(rootView: TVPicker(state: state) { [weak self] in self?.dismiss() }.look())
+        let host = NSHostingController(rootView: TVPicker(state: state, adding: adding) { [weak self] in self?.dismiss() }.look())
         host.sizingOptions = [.preferredContentSize]
         host.view.frame = glass.bounds
         host.view.autoresizingMask = [.width, .height]

@@ -37,6 +37,12 @@ public final class AppState: ObservableObject {
     public var adbTypeText: ((String) async -> Bool)?
     /// Set by the app (ADBGlue): Del / Enter over ADB, for typing while the remote isn't paired.
     public var adbEditKey: ((Int32) async -> Bool)?
+    /// Set by the app (ADBGlue): a shell command on the TV at this address; nil when ADB isn't connected to it.
+    public var adbRun: ((String, String) async -> (out: String, ok: Bool)?)?
+    public var adbIsOn: () -> Bool = { false }
+    /// The app on screen has a keyboard of its own (OwnKeyboard.swift).
+    public let ownKeyboard = OwnKeyboard.Now()
+    var ownKeyboardWait: Duration = .seconds(1)
     /// nil until a remote session has reported power state.
     @Published public internal(set) var tvIsOn: Bool?
     /// Port: the text field open on the TV (Android TV remote), nil when none is or the TV
@@ -88,11 +94,20 @@ public final class AppState: ObservableObject {
     @Published public internal(set) var castVolumeWaiting = false
     var castWaitTask: Task<Void, Never>?
     var castVolumes: [String: Int] = [:]
+    var castVolumeAt: (ip: String, at: Date)?
     var volumeWait: Duration = .seconds(6)
     /// Counts the levels asked of the main volume (AppState+MainVolume): the newest one goes.
     var mainVolumeAsk = 0
     /// Port: the addresses the search under way put on the list (AppState+Finder).
     var addedByFind: Set<String> = []
+    /// Who was at each listed address when last looked at (TVIdentity.swift).
+    var identities: [String: TVIdentity] = [:]
+    /// The address ADB is connected to now, set by the app.
+    public var adbTo: () -> String? = { nil }
+    /// Is this Mac on a network (the tests' to change).
+    lazy var checkNetwork: () -> Bool = { [unowned self] in self.hasNetwork }
+    /// Links can go to a Cast device at all.
+    var hasCast: Bool { catt != nil }
     /// Port: a VPN on this Mac has taken the traffic to this home address (TVReachability.tunnelled).
     var vpnTakes: (String) -> Bool = { TVReachability.tunnelled($0) }
 
@@ -207,6 +222,10 @@ public final class AppState: ObservableObject {
     /// restarts LiveWindow; without this the Mac kept streaming the previous IP).
     public var onLeaveTV: (@MainActor () -> Void)?
     private var refreshing = false
+    /// Uptime of the last `catt status` of `refresh`.
+    private var castAskedAt = -Double.infinity
+    /// …and of the last command to it: what came of it is looked for at every poll.
+    private var castToldAt = -Double.infinity
     /// Bumped by explicit user choices (device/browser switch); an in-flight
     /// refresh that started before the bump discards its results.
     var interactionGeneration = 0
@@ -277,6 +296,16 @@ public final class AppState: ObservableObject {
         tvCurrentApp = currentApp
     }
 
+    #if DEBUG
+    /// Development only (ShotApps.swift): the chosen TV's answer and its pairing.
+    public func shot(online: Bool?, pairing: TVPairing = .idle, silence: TVSilence? = nil, search: TVFindPhase = .idle) {
+        tvOnline = selectedDevice.flatMap { d in online.map { [d.ip: $0] } } ?? [:]
+        silentWhy = selectedDevice.flatMap { d in silence.map { [d.ip: $0] } } ?? [:]
+        tvPairing = pairing
+        tvSearch = search
+    }
+    #endif
+
     /// Pure transition, separated from I/O so it can be tested directly.
     public func apply(tab: TabRef?, status: CastStatus) {
         // Port: only what changed is published: every assignment redraws the panel
@@ -313,7 +342,8 @@ public final class AppState: ObservableObject {
     /// Every call here is blocking subprocess I/O, so it runs off the main
     /// actor. The search for TVs runs on its own (AppState+Finder): the panel
     /// must never wait on discovery to show the current tab.
-    public func refresh() async {
+    /// `poll`: only the clock asks (Beat): the TV is asked what it plays less often then (`Pace.cast`).
+    public func refresh(poll: Bool = false) async {
         if let ip = selectedDevice?.ip, !isSamsungSelected, !isNetTVSelected, remotePort[ip, default: .init()].wantsKnock(), remoteKnocks.insert(ip).inserted {
             Task { [weak self] in
                 // behind a VPN's tunnel every port is open: there the remote itself has to answer
@@ -339,7 +369,12 @@ public final class AppState: ObservableObject {
         // name re-resolves every call and intermittently misses.
         // Port: not a tailnet TV whose Cast port is closed — catt would wait out its timeout.
         // Port: a Samsung TV has no Cast status to read (catt would only time out).
-        let knownDevice = isSamsungSelected || isNetTVSelected ? nil : self.castTarget
+        let target = isSamsungSelected || isNetTVSelected ? nil : self.castTarget
+        let up = ProcessInfo.processInfo.systemUptime
+        let waits = poll && !castVolumeWaiting && !castInFlight && up - castToldAt > Pace.afterCommand
+            && up - castAskedAt < Pace.cast(playing: panel == .casting) * (1 - Beat.slack)
+        let knownDevice = waits ? nil : target
+        if knownDevice != nil { castAskedAt = up }
 
         let fast = await offPool(.userInitiated) { () -> RefreshResult in
             let running = Browser.allCases.filter { browsers.isRunning($0) }
@@ -369,7 +404,7 @@ public final class AppState: ObservableObject {
         if let browser = fast.tab?.browser, activeBrowser != browser { activeBrowser = browser }
         if tabMedia != fast.media { tabMedia = fast.media }
         if probeHint != fast.probeHint { probeHint = fast.probeHint }
-        apply(tab: fast.tab, status: fast.status)
+        apply(tab: fast.tab, status: waits && target != nil ? status : fast.status)
         if knownDevice != nil { castAnswered(fast.status) }
         Task { await self.checkOnline() }
     }
@@ -430,7 +465,7 @@ public final class AppState: ObservableObject {
         let switching = selectedDevice?.ip != device.ip
         // Cleared before the switch: a watcher may post a notice about it (the sleep timer).
         lastError = nil
-        if switching { leaveTV() }
+        if switching { leaveTV(); rememberIdentities() }
         selectedDevice = device
         choiceRemoved = false
         if atvLink.host != device.ip { atvLink.stop() }      // port: reconnecting by itself (AppState+Link)
@@ -445,7 +480,7 @@ public final class AppState: ObservableObject {
         }
         refreshTVPaired()
         // The previous TV's session and any retry wait end now.
-        if switching { await closeLeftSession(keeping: device.ip) }
+        if switching { await closeLeftSession() }
         await refresh()
     }
 
@@ -456,6 +491,7 @@ public final class AppState: ObservableObject {
         if selectedDevice != nil { onLeaveTV?() }
         lastError = nil                     // what went wrong was that TV's
         cancelTVVolumeWalk()
+        behindBox.stopSending()
         volumeTask?.cancel()
         volumeTask = nil
         volumeAskedAt = nil
@@ -466,6 +502,7 @@ public final class AppState: ObservableObject {
         tvIsOn = nil
         tvCurrentApp = nil
         tvTextField = nil                   // its session's end isn't heard any more
+        ownKeyboard.linkEnded()
         closedTVTextField = nil
         keyHold?.cancel()
         keyHold = nil
@@ -479,11 +516,12 @@ public final class AppState: ObservableObject {
         atvEvents = nil
     }
 
-    /// The network part of leaving a TV. `ip`: the TV chosen now, whose own connect stays.
-    func closeLeftSession(keeping ip: String?) async {
+    /// The network part of leaving a TV. It may come late (a pairing or the microphone is ended first): the session kept is
+    /// that of the TV chosen by then, not of the one chosen when it began.
+    func closeLeftSession() async {
         await atv?.cancelPairing()
         if tvVoiceActive { await endVoiceSearch() }
-        await atv?.disconnect(keeping: ip)
+        await atv?.disconnect(keeping: selectedDevice?.ip)
     }
 
     /// Port: is `device` (the choice now) still `tv`? Its address may have changed (the router);
@@ -491,6 +529,8 @@ public final class AppState: ObservableObject {
     func isSameTV(_ device: DeviceInfo?, as tv: DeviceInfo?) -> Bool {
         guard let device, let tv else { return device == nil && tv == nil }
         if device.ip == tv.ip { return true }
+        // its own ids decide; without them its name does
+        if let same = knownIdentity(ip: tv.ip).same(identity(ip: device.ip)) { return same }
         return device.name == tv.name && !devices.contains { $0.ip == tv.ip && $0.name == tv.name }
     }
 
@@ -697,6 +737,12 @@ public final class AppState: ObservableObject {
         return await sendATV { atv, host in try await atv.launchApp(link: app.link, host: host) } == nil
     }
 
+    /// The link as it is, once; the failure when it certainly didn't go.
+    func openOnATV(_ link: String) async -> Error? {
+        await sendATV { atv, host in try await atv.launchApp(link: link, host: host) }
+    }
+    func connectedATV() async -> Error? { await sendATV { atv, host in try await atv.connect(host: host) } }
+
     static func atvTimedOut(_ error: Error) -> Bool {
         if case ATVError.connectionTimeout = error { return true }
         return false
@@ -717,9 +763,16 @@ public final class AppState: ObservableObject {
     /// a held arrow or typing can't wait for each one. A power key is never waited for: the TV goes off with it.
     @discardableResult
     public func pressTVKey(_ code: Int32, own: Bool = false, confirmed: Bool = false) async -> Bool {
-        if !own, Self.volumeKeys.contains(code), mainIsBehindBox { await stepBehindBox(code); return true }
+        if !own, Self.volumeKeys.contains(code), mainIsBehindBox { return await stepBehindBox(code) }
         if PowerKey.toggles(code) { return await pressPowerKey() }     // port: guarded, never twice
         if lacksKey(code) { return false }                             // port: said in the panel (NoSuchKey.swift)
+        if usesATVSession, !Self.volumeKeys.contains(code) {
+            if tvHasOwnKeyboard {
+                // Enter would press whatever has the focus; a Del too many is "Back" and closes the app
+                if code == 66 || (code == LiveTyping.delKey && ownKeyboard.count == 0) { return false }
+            }
+            if code == LiveTyping.delKey { ownKeyboard.count = max(0, ownKeyboard.count - 1) } else { ownKeyboard.moved() }
+        }
         if confirmed, code != TVKey.sleep, code != TVKey.wakeUp {
             if isSamsungSelected, let hub = samsung {
                 let went = await hub.pressed(code)
@@ -743,6 +796,7 @@ public final class AppState: ObservableObject {
     /// Android TV gets the real key down (it repeats the key itself) and the key up on release,
     /// any other TV the key every 110 ms.
     public func holdTVKey(_ code: Int32) {
+        ownKeyboard.moved()
         let previous = releaseTVKey()
         let timed = isSamsungSelected || isNetTVSelected
         keyHold = Task { [weak self] in
@@ -800,6 +854,7 @@ public final class AppState: ObservableObject {
         guard let v = tvVolume else { return }
         let target = min(v.max, max(0, level))
         let chosen = selectedDevice?.ip                     // the walk is this TV's only
+        let output = cecVolume?.output?.device
         tvVolumeTarget = target
         let previous = tvVolumeTask
         previous?.cancel()
@@ -807,11 +862,11 @@ public final class AppState: ObservableObject {
             _ = await previous?.value                           // one walk at a time
             try? await Task.sleep(for: .milliseconds(150))      // until the slider settles
             guard !Task.isCancelled else { return }
-            await self?.walkTVVolume(to: target, max: v.max, chosen: chosen)
+            await self?.walkTVVolume(to: target, max: v.max, output: output, chosen: chosen)
         }
     }
 
-    private func walkTVVolume(to target: Int, max: Int, chosen: String?) async {
+    private func walkTVVolume(to target: Int, max: Int, output: String?, chosen: String?) async {
         // Every exit but a newer drag clears the target, so the slider never
         // stays on a level the TV isn't at.
         defer { if !Task.isCancelled { tvVolumeTarget = nil } }
@@ -819,6 +874,8 @@ public final class AppState: ObservableObject {
         var previousUp: Bool?
         for _ in 0..<TVVolumeWalk.maxPresses {
             guard !Task.isCancelled, selectedDevice?.ip == chosen, let now = tvVolume?.level else { return }
+            // the sound went to another output, or the scale is another: `target` was not about it
+            guard tvVolume?.max == max, output == nil || cecVolume?.output?.device == output else { return }
             let step = TVVolumeWalk.next(now: now, target: target, previousUp: previousUp)
             guard case .press(let up) = step else { return }
             previousUp = up
@@ -883,8 +940,16 @@ public final class AppState: ObservableObject {
         let chosen = selectedDevice?.ip
         if !tvPaired, let adbTypeText, await adbTypeText(text) { return ADBText.command(text) != nil }
         guard selectedDevice?.ip == chosen else { return false }
-        let failure = await sendATV { atv, host in try await atv.sendText(text, host: host) }
-        guard let failure else { return true }
+        let unheard = await ownKeyboardSettled()
+        guard selectedDevice?.ip == chosen else { return false }
+        let own = tvHasOwnKeyboard
+        if own, !OwnKeyboard.types(text) { lastError = OwnKeyboard.noLetters; return false }
+        var failure = unheard
+        if failure == nil { failure = await sendATV { atv, host in try await atv.sendText(text, host: host) } }
+        guard let failure else {
+            if own { ownKeyboard.count += text.unicodeScalars.count }
+            return true
+        }
         guard selectedDevice?.ip == chosen else { return false }       // ADB would type on the next TV
         // Port: the text certainly didn't go over the remote and ADB works — it goes over ADB, no error shown.
         if TVConnectionText.remoteIsDown(failure), let adbTypeText, await adbTypeText(text) {
@@ -1115,13 +1180,18 @@ public final class AppState: ObservableObject {
     /// label would update only after a toggle sent from here.
     func watchATVEvents() {
         guard atvEvents == nil, let atv else { return }
+        // before any connect, and with no wait: the TV says once which app it shows, right after connecting (missed, YouTube
+        // wasn't known for it and Cyrillic was dropped without a word), and keys pressed quickly keep their order
+        let events = atv.events()
         atvEvents = Task { [weak self] in
-            for await event in await atv.events() {
+            for await event in events {
                 if Task.isCancelled { return }       // another TV was chosen: not about it
                 switch event {
                 case .connected: self?.atvSessionConnected()
                 case .powerChanged(let on): self?.tvIsOn = on
-                case .appChanged(let package): self?.tvCurrentApp = package
+                case .appChanged(let package):
+                    if self?.tvCurrentApp != package { self?.ownKeyboard.appChanged() }
+                    self?.tvCurrentApp = package
                 case .volumeChanged(let level, let max, let muted):
                     // Port: the Android TV session can outlive the choice of a Samsung / LG /
                     // Roku…: its level is not the selected TV's
@@ -1133,11 +1203,13 @@ public final class AppState: ObservableObject {
                     if let s = self, !s.isSamsungSelected, !s.isNetTVSelected {
                         if report == .closed, s.tvTextField != nil { s.closedTVTextField = s.tvTextField }
                         if case .opened = report { s.closedTVTextField = nil }
+                        if report != .closed { s.ownKeyboard.fieldSeen = true }
                         s.tvFieldOpenings += 1
                         s.tvTextField = TVTextFieldState.after(s.tvTextField, report, closed: s.closedTVTextField,
                                                                fresh: s.tvFieldOpenings)
                     }
                 case .disconnected:
+                    self?.ownKeyboard.linkEnded()
                     self?.tvTextField = nil
                     self?.closedTVTextField = nil
                     self?.atvLinkDropped()           // port: the TV dropped the session
@@ -1167,7 +1239,7 @@ public final class AppState: ObservableObject {
         volume = min(100, max(0, level))
         let target = volume
         volumeAskedAt = Date()
-        if let ip = selectedDevice?.ip { castVolumes[ip] = target }
+        if let ip = selectedDevice?.ip { castVolumes[ip] = target; castVolumeAt = (ip, Date()) }
         endCastVolumeWait()
         volumeTask?.cancel()
         if isSamsungSelected { return }      // port: Samsung volume is the remote's Vol keys
@@ -1213,6 +1285,7 @@ public final class AppState: ObservableObject {
             catch { return error.localizedDescription }
         }
 
+        castToldAt = ProcessInfo.processInfo.systemUptime
         lastError = throughVPN(failure, ip: device)
     }
 
@@ -1236,6 +1309,7 @@ public final class AppState: ObservableObject {
         guard let atv, tv.remote, atv.store.identityExists, !atv.hasPairing(host: tv.ip),
               !atv.store.pairedHosts().isEmpty else { return }
         atv.store.recordPairedHost(tv.ip)
+        watchATVEvents()
         do {
             try await atv.connect(host: tv.ip)
         } catch where Self.saysNothingAboutPairing(error) {
@@ -1278,6 +1352,6 @@ public final class AppState: ObservableObject {
         samsungSelectionChanged()
         netTVSelectionChanged()
         refreshTVPaired()
-        Task { await self.closeLeftSession(keeping: nil) }
+        Task { await self.closeLeftSession() }
     }
 }

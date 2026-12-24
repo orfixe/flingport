@@ -100,6 +100,8 @@ enum RemoteRU {
          "Сцена «$1»: ТВ не сообщает громкость — шаг пропущен."),
         (#"^Scene “(.+)” didn't run: TV “(.+)” wasn't found\.$"#,
          "Сцена «$1» не запущена: ТВ «$2» не найден."),
+        (#"^Scene “(.+)” didn't run: there are several TVs named “(.+)”\.$"#,
+         "Сцена «$1» не запущена: ТВ с именем «$2» несколько."),
         (#"^Scene “(.+)” stopped: another TV was selected\.$"#,
          "Сцена «$1» остановлена: выбран другой ТВ."),
         (#"^Scene “(.+)”: the link must start with http:// or https:// — step skipped\.$"#,

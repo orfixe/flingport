@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 orfixe and the Fling port contributors
 // Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
+import AppKit
 import Combine
 import Foundation
 
@@ -18,10 +19,25 @@ public final class WidgetCenter: ObservableObject {
     public var runtime: URL?
     public var tv: WidgetTV?
 
+    /// Catalog names of the mini apps the app draws itself (CardGroup.drawn): they never load a page.
+    public var native: Set<String> = []
+    private func isNative(_ w: InstalledWidget) -> Bool { native.contains(BundledWidget.catalogName(w.module)) }
+    /// The providers' news, for the cards drawn by the app.
+    public let news = PassthroughSubject<(namespace: String, value: Any), Never>()
+    /// A card drawn by the app asks what a page would ask, and gets the same answers and refusals.
+    public func ask(_ namespace: String, _ method: String, _ args: [String: Any] = [:]) async throws -> Any {
+        guard let p = providers[namespace] else { throw WidgetError(WidgetBridge.Refusal.notSetUp) }
+        return WidgetScrub.value(try await p.widgetCall(method, args))
+    }
+    /// The menu of a card, for a right click on its page.
+    public var cardMenu: ((InstalledWidget) -> NSMenu?)?
+
     private let library: WidgetLibrary
     private var runners: [String: WidgetRunner] = [:]
+    private var quickCards: [String: QuickCard] = [:]
     private var providers: [String: WidgetProvider] = [:]
     private var active: [String: Bool] = [:]
+    private var blockedSinks: [String: AnyCancellable] = [:]
     private var visible = false
     var shippedUnderOldName = BundledWidget.shippedUnderOldName         // tests have their own
 
@@ -44,17 +60,19 @@ public final class WidgetCenter: ObservableObject {
     }
 
     private func event(_ namespace: String, _ value: Any) {
-        guard let read = WidgetPermission(rawValue: namespace) else { return }
         let clean = WidgetScrub.value(value)
-        for r in shownRunners where r.bridge.has(read) && WidgetBridge.owns(r.bridge.widget, read) {
-            if let text = WidgetJSON.text(r.bridge.allowed(clean)) { r.emit(namespace, text) }
+        news.send((namespace, clean))
+        for r in shownRunners where WidgetBridge.hears(r.bridge.widget, namespace) {
+            if let text = WidgetJSON.text(r.bridge.news(namespace, clean)) { r.emit(namespace, text) }
         }
     }
 
     private func updateProviders() {
         for (namespace, p) in providers {
-            guard let read = WidgetPermission(rawValue: namespace) else { continue }
-            let on = visible && shown.contains { $0.permissions.contains(read) }
+            let read = WidgetBridge.readers(namespace)
+            let on = visible && shown.contains { w in
+                !w.permissions.isDisjoint(with: read) || (isNative(w) && CardGroup.of(w.module)?.providers.contains(namespace) == true)
+            }
             if active[namespace] != on {
                 active[namespace] = on
                 p.widgetsActive(on)
@@ -64,17 +82,45 @@ public final class WidgetCenter: ObservableObject {
 
     // MARK: - the panel
 
-    public var shown: [InstalledWidget] { widgets.filter { $0.enabled && !idle.contains($0.id) } }
+    public var shown: [InstalledWidget] { widgets.filter(isShown) }
+    /// Those of them with a page of their own.
+    public var pages: [InstalledWidget] { shown.filter { !isNative($0) } }
+    /// One for each card on the panel (CardGroup).
+    public var cards: [InstalledWidget] { CardGroup.cards(widgets, shown: shown) }
+    public func members(_ card: InstalledWidget) -> [InstalledWidget] { CardGroup.members(card, in: shown) }
     /// Cards that are on but have nothing to do on the chosen TV: not shown, not running.
     @Published public private(set) var idle: Set<String> = []
 
     public func setIdle(_ id: String, _ on: Bool) {
         guard idle.contains(id) != on else { return }
         if on { idle.insert(id) } else { idle.remove(id) }
-        if let w = widgets.first(where: { $0.id == id }), w.enabled { runner(w).setVisible(visible && !on) }
+        if let w = widgets.first(where: { $0.id == id }) { showOrDrop(w) }
         updateProviders()
         if visible, !on { stateChanged() }
     }
+
+    /// Own cards that would only repeat what the panel shows (PanelCards.covered): not shown, no page, not offered; they
+    /// stay in the list.
+    @Published public private(set) var covered: Set<String> = []
+
+    public func setCovered(_ names: Set<String>) {
+        guard names != covered else { return }
+        let was = covered
+        covered = names
+        for w in widgets where isCovered(w, by: names) != isCovered(w, by: was) { showOrDrop(w) }
+        updateProviders()
+        if visible { stateChanged() }
+    }
+    private func isCovered(_ w: InstalledWidget, by names: Set<String>) -> Bool { names.contains(BundledWidget.catalogName(w.module)) }
+    private func isShown(_ w: InstalledWidget) -> Bool { w.enabled && !idle.contains(w.id) && !isCovered(w, by: covered) }
+    /// A card that isn't there keeps no page.
+    private func showOrDrop(_ w: InstalledWidget) {
+        if isShown(w), !isNative(w) { runner(w).setVisible(visible) } else { runners.removeValue(forKey: w.id)?.shutDown() }
+        if !isShown(w) { quickCards[w.id] = nil }
+    }
+    /// It has a page loaded or loading.
+    func hasPage(_ id: String) -> Bool { runners[id]?.webView != nil }
+    func hasRunner(_ id: String) -> Bool { runners[id] != nil }
 
     private var shownRunners: [WidgetRunner] { shown.compactMap { runners[$0.id] } }
 
@@ -88,14 +134,28 @@ public final class WidgetCenter: ObservableObject {
             guard let runtime = self?.runtime else { throw WidgetError(WidgetRunner.Stop.noRuntime) }
             return try WidgetFiles(module: w.module, files: files, runtime: runtime)
         }
+        // an address it wants shows on its card, whichever view draws that
+        blockedSinks[w.id] = r.$blocked.dropFirst().removeDuplicates().receive(on: RunLoop.main).sink { [weak self] _ in self?.objectWillChange.send() }
+        r.menu = { [weak self] in self?.cardMenu?(w) }
         runners[w.id] = r
         return r
+    }
+
+    /// What "Quick keys" or "Favourites" shows, drawn by the app.
+    public func quick(_ w: InstalledWidget) -> QuickCard {
+        if let q = quickCards[w.id] { return q }
+        let q = QuickCard(bridge: WidgetBridge(widget: w, store: WidgetKV(file: library.storeFile(w.module)), tv: tv))
+        q.bridge.active = visible
+        if let tv { q.take(tv.widgetState()) }
+        quickCards[w.id] = q
+        return q
     }
 
     /// The panel opened or closed (or its widget block was hidden).
     public func setVisible(_ on: Bool) {
         visible = on
-        for w in shown { runner(w).setVisible(on) }
+        for w in pages { runner(w).setVisible(on) }
+        for q in quickCards.values { q.bridge.active = on }
         updateProviders()
     }
 
@@ -103,10 +163,11 @@ public final class WidgetCenter: ObservableObject {
     public func stateChanged() {
         guard visible, let tv else { return }
         let state = tv.widgetState()
-        guard let text = WidgetJSON.text(state.object), let look = WidgetJSON.text(state.look.object) else { return }
+        for q in quickCards.values { q.take(state) }
+        guard let look = WidgetJSON.text(state.look.object) else { return }
         for r in shownRunners {
             r.send(look: look)
-            r.send(state: text)
+            if r.bridge.has(.state), let text = WidgetJSON.text(r.bridge.page(state)) { r.send(state: text) }
         }
     }
 
@@ -114,14 +175,15 @@ public final class WidgetCenter: ObservableObject {
 
     private func changed(_ id: String, reload: Bool) {
         widgets = library.widgets
-        if let w = widgets.first(where: { $0.id == id }), w.enabled {
+        if let w = widgets.first(where: { $0.id == id }), isShown(w), !isNative(w) {
             let r = runner(w)
             r.bridge.update(w)
             if reload { r.reload() }
-            r.setVisible(visible && !idle.contains(id))
+            r.setVisible(visible)
         } else {
             runners.removeValue(forKey: id)?.shutDown()
         }
+        if let w = widgets.first(where: { $0.id == id }), isShown(w) { quickCards[id]?.update(w) } else { quickCards[id] = nil }
         updateProviders()
     }
 
@@ -147,10 +209,10 @@ public final class WidgetCenter: ObservableObject {
         return ok
     }
 
-    /// The first mini apps, for somebody who has never had a list of them (WidgetLibrary.startSet).
+    /// The first mini apps, for somebody who has never had a list of them (WidgetLibrary.startSet); `asked`: "Restore the set" was pressed.
     @discardableResult
-    public func startSet(_ read: () throws -> [(package: WidgetPackage, start: BundledWidget?)]) -> Bool {
-        guard library.isNew, let items = try? read(), (try? library.startSet(items)) == true else { return false }
+    public func startSet(asked: Bool = false, _ read: () throws -> [(package: WidgetPackage, start: BundledWidget?)]) -> Bool {
+        guard asked || library.isNew, let items = try? read(), (try? asked ? library.restoreSet(items) : library.startSet(items)) == true else { return false }
         widgets = library.widgets
         updateProviders()
         return true
@@ -175,8 +237,24 @@ public final class WidgetCenter: ObservableObject {
         return (try? WidgetPackage.read(folder: library.files(old.module))).map { shippedUnderOldName.contains($0.digest) } ?? false
     }
 
+    /// Up to 1.0.0 the Fling Agent card dimmed the picture too: whoever has that card gets "Dimming" beside it, once,
+    /// before the card is replaced by today's (the PC's _split_dim). `p`: the dimming card that comes with FlingPort.
+    @discardableResult
+    public func splitDim(_ p: WidgetPackage) -> Bool {
+        let agent = AgentWidgetProvider.module, dim = AgentWidgetProvider.dimModule
+        guard p.module.name == dim, let old = widgets.first(where: { $0.module == agent }), old.permissions.contains(.agent),
+              !widgets.contains(where: { $0.module == dim }),
+              let js = try? String(contentsOf: library.files(agent).appendingPathComponent(agent + ".js"), encoding: .utf8),
+              js.contains("flingport.agent.dim") else { return false }
+        return save(dim, reload: false) { try library.add(p, after: old.id, enabled: old.enabled) }
+    }
+
     public func setEnabled(_ id: String, _ on: Bool) { save(id, reload: false) { try library.setEnabled(id, on) } }
     public func move(_ id: String, by step: Int) { save(id, reload: false) { try library.move(id, by: step) } }
+    /// The card changes places with another one; all of its mini apps go with it.
+    public func swapCards(_ id: String, _ other: String) {
+        save(id, reload: false) { try library.setOrder(CardGroup.swapped(widgets, id, other)) }
+    }
     public func remove(_ id: String) { save(id, reload: false) { try library.remove(id) } }
     public func setHeight(_ id: String, _ h: Int) { save(id, reload: true) { try library.setHeight(id, h) } }
     public func setHosts(_ id: String, _ hosts: [String]) { save(id, reload: true) { try library.setHosts(id, hosts) } }
@@ -187,7 +265,7 @@ public final class WidgetCenter: ObservableObject {
     }
 
     /// What the running page was refused, for the settings.
-    public func blockedHosts(_ id: String) -> [String] { runners[id]?.blocked ?? [] }
+    public func blockedHosts(_ id: String) -> [String] { runners[id]?.blocked ?? quickCards[id]?.blocked ?? [] }
 
     /// Throws `badConfig` for the settings field to show.
     public func setConfig(_ id: String, _ text: String) throws {

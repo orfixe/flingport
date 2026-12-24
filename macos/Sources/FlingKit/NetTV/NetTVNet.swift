@@ -62,6 +62,8 @@ public enum NetTVNet {
                                       trustHost: https ? ip : nil)
             } catch {
                 last = error
+                // a command that may have arrived isn't said twice (a power key toggles)
+                if method != "GET", !NetTVHub.neverArrived(error), (error as? URLError)?.code != .secureConnectionFailed { throw error }
             }
         }
         throw last ?? URLError(.cannotConnectToHost)

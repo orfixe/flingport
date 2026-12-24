@@ -8,11 +8,14 @@ import FlingKit
 /// wording follows desktop/fling_remote.py and fling_tvagent.py.
 enum TVHelperRU {
     static let exact: [String: String] = [
-        "TV helper": "Помощник на ТВ",
-        "Install it": "Поставить",
-        "Without it": "Без помощника",
-        "App names and icons. Installs Fling Agent on the TV over ADB.":
-            "Названия и значки приложений. Ставит на ТВ Fling Agent по ADB.",
+        AgentAbout.what: "Затемняет экран ТВ, держит его на связи во сне и предупреждает о неполадках.",
+        AgentAbout.without: "Пульт работает и без него. Меньше 110 КБ, без интернета, можно удалить.",
+        "Remove Fling Agent…": "Удалить Fling Agent…",
+        "Remove Fling Agent": "Удалить Fling Agent",
+        "Remove Fling Agent from {name}?": "Удалить Fling Agent с {name}?",
+        "Names and icons of the TV's apps": "Названия и значки приложений ТВ",
+        "Read over ADB": "Читаются через ADB",
+        TVHelperText.noRemoval: "ТВ не удалил Fling Agent. Удалите его в настройках ТВ, в разделе приложений.",
         "Add an app": "Добавить приложение",
         "Fill with the TV's apps": "Заполнить приложениями с ТВ",
         "Every app on the TV has a tile already": "Все приложения с ТВ уже на плитках",

@@ -30,6 +30,8 @@ struct TVTweaksTests {
     final class FakeTV: @unchecked Sendable {
         var calls: [[String]] = []
         var disabled: Set<String> = ["com.google.android.feedback"]
+        var opens = "", forgets = false      // who opens the inputs; turns apps straight back on
+        var dump: String?                       // the answer to `dumpsys package`, instead of an ordinary app's
         let installed = ["com.google.android.feedback", "com.mitv.ads.banner", "com.mitv.ads.special", "com.mitv.expert",
                          "com.google.android.tvlauncher", "com.example.home", "com.example.ime", "com.example.video"]
         var run: TVTweaks.Run {
@@ -47,12 +49,15 @@ struct TVTweaksTests {
                 if cmd == "pm list packages -d" {
                     return ProcessResult(exitCode: 0, stdout: self.disabled.map { "package:" + $0 }.joined(separator: "\n"), stderr: "")
                 }
+                if cmd == TVTweaks.opens { return ProcessResult(exitCode: 0, stdout: self.opens, stderr: "") }
+                if cmd.hasPrefix("dumpsys package ") { return ProcessResult(exitCode: 0, stdout: self.dump
+                    ?? "Packages:\n  Package [\(args.last!)] (1):\n    requested permissions:\n      android.permission.INTERNET\n", stderr: "") }
                 if cmd.hasPrefix("cmd package query-activities") {
                     return ProcessResult(exitCode: 0, stdout: "com.example.home/.Home\ncom.google.android.tvlauncher/.MainActivity\n", stderr: "")
                 }
                 if cmd.hasPrefix("pm disable-user --user 0 ") {
                     let p = args.last!
-                    self.disabled.insert(p)
+                    if !self.forgets { self.disabled.insert(p) }
                     return ProcessResult(exitCode: 0, stdout: "Package \(p) new state: disabled-user", stderr: "")
                 }
                 if cmd.hasPrefix("pm enable --user 0 ") {
@@ -202,6 +207,113 @@ struct TVTweaksTests {
         #expect(again.records[d.key] == nil)
     }
 
+    private static let ad = "com.mitv.ads.banner"
+    private func look(_ tv: FakeTV, cut: String? = nil) -> TVTweaks.Detection {
+        TVTweaks.detect({ args, t in
+            args.dropFirst().joined(separator: " ") == cut ? ProcessResult(exitCode: 1, stdout: "", stderr: "error: closed") : tv.run(args, t)
+        }, ip: "192.0.2.5", catalog: Self.catalog)
+    }
+
+    @Test func onHowManyTVsItIsOff() throws {
+        func list(_ more: String) throws -> TVTweaks.Tweak {
+            try JSONDecoder().decode(TVTweaks.Tweak.self, from: Data("{\"pkg\":\"com.a.b\",\"vendor\":\"android\",\"risk\":\"safe\",\"name\":\"n\",\"ru\":\"r\",\"en\":\"e\"\(more)}".utf8))
+        }
+        #expect(try list(",\"tvs\":12").tvs == 12)
+        #expect(try list("").tvs == 0, "an older list has no such field")
+    }
+
+    @Test func whoOpensTheInputsOrSettingsIsNeverOffered() {
+        let tv = FakeTV()
+        #expect(look(tv).offer("com.mitv.expert") != nil)
+        tv.opens = "  \(Self.ad)/.TvActivity\r\n  com.mitv.expert/com.mitv.expert.Settings\r\n"
+        let d = look(tv)
+        #expect(d.protected.isSuperset(of: [Self.ad, "com.mitv.expert", "com.example.home"]))
+        #expect(d.offer(Self.ad) == nil && d.offer("com.mitv.expert") == nil)
+        #expect(d.offer("com.mitv.ads.special") != nil, "the others are")
+    }
+
+    @Test func anAppTheHDMIInputsNeedStaysOn() {
+        let tv = FakeTV(), d = look(tv)
+        tv.dump = "Packages:\r\n  Package [\(Self.ad)] (1):\r\n    requested permissions:\r\n      android.permission.INTERNET\r\n"
+            + "      android.permission.TV_INPUT_HARDWARE\r\n    install permissions:\r\n"
+        #expect(TVTweaks.disable(tv.run, d, Self.ad, catalog: Self.catalog) == TVTweaks.Result(pkg: Self.ad, ok: false, msg: TVTweaks.forInputs))
+        #expect(tv.calls.last == ["shell", "dumpsys", "package", Self.ad] && !tv.disabled.contains(Self.ad), "asked, nothing sent")
+    }
+
+    /// No word about the app itself: it may be the one HDMI needs, so nothing is sent.
+    @Test func noAnswerAboutTheAppSendsNothing() {
+        for dump in ["", "error: closed", "Unable to find package: \(Self.ad)", "  Package [com.mitv.ads.special] (1):\n"] {
+            let tv = FakeTV(), d = look(tv)
+            tv.dump = dump
+            #expect(TVTweaks.disable(tv.run, d, Self.ad, catalog: Self.catalog) == TVTweaks.Result(pkg: Self.ad, ok: false, msg: TVTweaks.noAnswer))
+            #expect(tv.calls.last == ["shell", "dumpsys", "package", Self.ad] && !tv.disabled.contains(Self.ad), "\(dump)")
+
+            let b = TVTweaksBook(defaults: UserDefaults(suiteName: "tvtweaks-\(UUID().uuidString)")!)
+            _ = off(tv, b, cut: "pm list packages -d")
+            #expect(b.packages(d.key).isEmpty, "nothing was sent: nothing to restore, even without the list")
+            b.add(d, [Self.ad])
+            _ = off(tv, b, cut: "pm list packages -d")
+            #expect(b.packages(d.key) == [Self.ad], "from an earlier time: it stays")
+        }
+    }
+
+    @Test func onlyItsOwnPermissionsCount() {
+        let net = "    requested permissions:\n      android.permission.INTERNET\n", ask = "      android.permission.TV_INPUT_HARDWARE\n"
+        #expect(TVTweaks.drivesInputs(net + ask + "    install permissions:\n"))
+        #expect(!TVTweaks.drivesInputs(net + "    install permissions:\n" + ask), "another app with the same id has it")
+        #expect(!TVTweaks.drivesInputs(ask) && !TVTweaks.drivesInputs(""))
+    }
+
+    /// Runs the way the window does: noted first, switched off, looked at again, settled.
+    private func off(_ tv: FakeTV, _ b: TVTweaksBook, cut: String? = nil) -> [TVTweaks.Result] {
+        let d = look(tv), had = Set(b.packages(d.key))
+        b.add(d, [Self.ad])
+        return b.settle(d.key, [TVTweaks.disable(tv.run, d, Self.ad, catalog: Self.catalog)], look(tv, cut: cut), had: had)
+    }
+
+    @Test func theTVsOwnListHasTheLastWord() {
+        let key = look(FakeTV()).key
+        func fresh() -> TVTweaksBook { TVTweaksBook(defaults: UserDefaults(suiteName: "tvtweaks-\(UUID().uuidString)")!) }
+        let kept = fresh()
+        #expect(off(FakeTV(), kept).first?.ok == true)
+        #expect(kept.packages(key) == [Self.ad], "off, and it stays off")
+
+        let tv = FakeTV(), back = fresh()
+        tv.forgets = true
+        #expect(off(tv, back) == [TVTweaks.Result(pkg: Self.ad, ok: false, msg: TVTweaks.turnedBack)], "said off, is on")
+        #expect(back.packages(key).isEmpty)
+
+        for cut in ["pm list packages -d", "pm list packages"] {
+            let unknown = fresh()
+            #expect(off(tv, unknown, cut: cut).first?.ok == true)
+            #expect(unknown.packages(key) == [Self.ad], "no list: nobody knows, so the way back stays")
+        }
+    }
+
+    @Test func whatAnUpdateTurnedBackOnIsNoticed() {
+        let tv = FakeTV(), mine: Set = [Self.ad]
+        #expect(TVTweaks.cameBack(look(tv), mine: mine).map(\.pkg) == [Self.ad])
+        #expect(TVTweaks.cameBack(look(tv), mine: []).isEmpty, "never switched off by FlingPort")
+        #expect(TVTweaks.cameBack(look(tv, cut: "pm list packages -d"), mine: mine).isEmpty, "the TV didn't say what is off")
+        tv.disabled.insert(Self.ad)
+        #expect(TVTweaks.cameBack(look(tv), mine: mine).isEmpty, "still off")
+    }
+
+    /// Wherever Amazon stands in the list of makers.
+    @Test func fireOSIsKnownInAnyOrder() throws {
+        for turn in 0..<3 {
+            var o = try #require(JSONSerialization.jsonObject(with: Data(Self.json.utf8)) as? [String: Any])
+            let v = try #require(o["vendors"] as? [Any])
+            o["vendors"] = Array(v[turn...] + v[..<turn])
+            let c = try #require(TVTweaks.Catalog.load(JSONSerialization.data(withJSONObject: o)))
+            let d = TVTweaks.detect({ args, t in
+                args.count == 2 && args[1].hasPrefix("echo maker=")
+                    ? ProcessResult(exitCode: 0, stdout: "maker=Amazon\nmodel=AFTDEMO\n", stderr: "") : FakeTV().run(args, t)
+            }, ip: "192.0.2.5", catalog: c)
+            #expect(d.fireOS && d.vendors.filter { $0 == "amazon" }.count == 1)
+        }
+    }
+
     /// The shipped list decodes (when the test runs inside the repo).
     @Test func shippedListDecodes() throws {
         var dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
@@ -211,6 +323,8 @@ struct TVTweaksTests {
                 let c = try #require(TVTweaks.Catalog.load(data))
                 #expect(c.tweaks.count > 100)
                 #expect(c.vendors.first?.id == "android")
+                #expect(c.tweaks.contains { $0.tvs > 0 })
+                for v in c.vendors where !v.props.isEmpty { #expect(throws: Never.self) { try NSRegularExpression(pattern: v.props) } }
                 #expect(c.tweaks.allSatisfy { $0.pkg.hasSuffix(".*") || TVTweaks.isPackage($0.pkg) })
                 return
             }

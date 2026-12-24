@@ -301,9 +301,10 @@ public struct LiveADB {
         return r.stdout + r.stderr
     }
 
-    /// Blocking (adb connect can take seconds): call it off the main actor.
-    public func serial(for ip: String) throws -> String {
+    /// Blocking (adb connect can take seconds): call it off the main actor. `isOff`: nobody waits any more.
+    public func serial(for ip: String, isOff: () -> Bool = { false }) throws -> String {
         func check() throws -> String? {
+            if isOff() { throw CancellationError() }
             guard let hit = Self.match(Self.parseDevices(adbRun(["devices"])), ip: ip) else { return nil }
             switch hit.state {
             case "device": return hit.serial
@@ -316,7 +317,7 @@ public struct LiveADB {
         if let announced = Self.parseMDNS(adbRun(["mdns", "services"], timeout: 4))[ip] {
             ports.insert(announced, at: 0)
         }
-        for port in ports {
+        for port in ports where !isOff() {
             _ = adbRun(["connect", "\(ip):\(port)"], timeout: 10)
             if let s = try check() { return s }
         }
@@ -350,7 +351,9 @@ final class RunLog: @unchecked Sendable {
 @MainActor
 public final class TVScreen: ObservableObject {
     @Published public private(set) var running: LiveMode?
-    @Published public private(set) var busy = false
+    /// What is being connected for: `adb connect` alone may take 10 s and more.
+    @Published public private(set) var opening: LiveMode?
+    public var busy: Bool { opening != nil }
     @Published public var options: LiveOptions { didSet { save() } }
 
     /// Window titles (translated by the app).
@@ -374,11 +377,28 @@ public final class TVScreen: ObservableObject {
     private var pending = ""
     // ADB discovery and scrcpy callbacks may finish after the user switches TVs.
     private var session = UUID()
+    /// The connecting under way; it says itself whether it was called off, adb's thread reads that.
+    private var request: Request?
+    private final class Request: @unchecked Sendable {
+        let ip: String
+        private let lock = NSLock()
+        private var off = false
+        init(ip: String) { self.ip = ip }
+        var isOff: Bool { lock.lock(); defer { lock.unlock() }; return off }
+        func callOff() { lock.lock(); off = true; lock.unlock() }
+    }
 
     private func invalidateSession() {
         session = UUID()
         pending = ""
-        busy = false
+        cancelOpening()
+    }
+
+    /// Not waited for: adb ends its own `connect`, and its answer starts nothing. A picture that runs stays.
+    public func cancelOpening() {
+        request?.callOff()
+        request = nil
+        if opening != nil { opening = nil }
     }
     /// Set by the app before open: scrcpy opens on the panel's screen (not the primary by chance).
     public var placement: LiveWindowFrame?
@@ -416,8 +436,9 @@ public final class TVScreen: ObservableObject {
         if !list.contains(ip) { list.append(ip); defaults.set(list, forKey: Self.plainKey) }
     }
 
-    /// The same menu item again closes it; the other mode replaces it.
+    /// The same menu item again closes it, or stops the connecting; the other mode replaces it.
     public func toggle(_ mode: LiveMode, ip: String?) {
+        if opening == mode { cancelOpening(); return }
         if running == mode { stop(); return }
         open(mode, ip: ip)
     }
@@ -431,25 +452,27 @@ public final class TVScreen: ObservableObject {
 
     public func open(_ mode: LiveMode, ip: String?) {
         guard let ip, !ip.isEmpty else { onError?(.noTV); return }
-        guard !busy else { return }
+        if opening == mode, request?.ip == ip { return }       // on its way
+        cancelOpening()
         guard let exe = find("scrcpy") else { onError?(.noScrcpy); return }
         guard let adb = find("adb") else { onError?(.noADB); return }
-        busy = true
-        let request = session
+        let request = Request(ip: ip)
+        self.request = request
+        opening = mode
         let runner = self.runner
-        Task.detached {
-            let result = Result { try LiveADB(adb: adb, runner: runner).serial(for: ip) }
-            await MainActor.run {
-                guard self.session == request else { return }
-                self.busy = false
-                switch result {
-                case .success(let serial):
-                    if let port = serial.split(separator: ":").last.flatMap({ Int($0) }) { self.onADB?(ip, port) }
-                    self.stop()
-                    self.start(exe: exe, adb: adb, ip: ip, serial: serial, mode: mode, mouse: nil)
-                case .failure(let e):
-                    self.onError?(e as? LiveError ?? .notConnected)
-                }
+        Task {
+            let result = await offPool(.userInitiated) {
+                Result { try LiveADB(adb: adb, runner: runner).serial(for: ip, isOff: { request.isOff }) }
+            }
+            guard self.request === request else { return }
+            self.cancelOpening()
+            switch result {
+            case .success(let serial):
+                if let port = serial.split(separator: ":").last.flatMap({ Int($0) }) { self.onADB?(ip, port) }
+                self.stop()
+                self.start(exe: exe, adb: adb, ip: ip, serial: serial, mode: mode, mouse: nil)
+            case .failure(let e):
+                self.onError?(e as? LiveError ?? .notConnected)
             }
         }
     }

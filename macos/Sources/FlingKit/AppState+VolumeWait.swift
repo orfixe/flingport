@@ -63,8 +63,17 @@ extension AppState {
 
     /// The chosen TV's status was read (or the read failed): the wait is over.
     func castAnswered(_ status: CastStatus?) {
-        if let ip = selectedDevice?.ip, status?.volume != nil { castVolumes[ip] = volume }
+        if let ip = selectedDevice?.ip, status?.volume != nil {
+            castVolumes[ip] = volume
+            castVolumeAt = (ip, Date())
+        }
         endCastVolumeWait()
+    }
+
+    /// Read or set in the last seconds: a step may start from it.
+    var castVolumeFresh: Bool {
+        guard castVolumeKnown, let at = castVolumeAt, at.ip == selectedDevice?.ip else { return false }
+        return abs(Date().timeIntervalSince(at.at)) < BehindBoxVolume.freshFor
     }
 
     /// The Cast level was read or set for the chosen TV: a number worth showing.

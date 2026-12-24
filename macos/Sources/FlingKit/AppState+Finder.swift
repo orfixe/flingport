@@ -7,10 +7,16 @@ import Foundation
 public extension AppState {
 
     /// "Search again", the list opened: joins a search under way.
-    func startFinding() { if !finder.running { addedByFind = [] }; finder.start() }
+    func startFinding() { willFind(); finder.start() }
 
     /// The same, until its end.
-    func findTVs() async { if !finder.running { addedByFind = [] }; await finder.start().value }
+    func findTVs() async { willFind(); await finder.start().value }
+
+    private func willFind() {
+        guard !finder.running else { return }
+        addedByFind = []
+        rememberIdentities()
+    }
 
     /// The panel's foot with no TV chosen.
     var noTVLine: String {
@@ -59,8 +65,7 @@ public extension AppState {
                 if d.ip == selectedDevice?.ip, list[i].name != d.name { continue }
                 list[i] = DeviceMemory.fresher(d, over: list[i])
             } else {
-                let moved = f.castID.map { id in list.contains { CastIDBook.shared.id(for: $0.ip) == id } } ?? false
-                if !moved { list.append(d); addedByFind.insert(d.ip) }
+                if listedElsewhere(identity(ip: d.ip, cast: f.castID), ip: d.ip) == nil { list.append(d); addedByFind.insert(d.ip) }
             }
         }
         if list != devices { devices = list }
@@ -77,26 +82,31 @@ public extension AppState {
             guard let a = CastIDBrowse.normalized(before[ip]), let b = CastIDBrowse.normalized(ids[ip]) else { return false }
             return a == b
         }
+        let isNow = Dictionary(Set(all.map(\.device.ip)).map { ($0, identity(ip: $0, cast: ids[$0])) }, uniquingKeysWith: { a, _ in a })
         func merged() -> (devices: [DeviceInfo], selected: DeviceInfo?) {
             DeviceMemory.merge(found: all.map(listed), known: devices, selected: old, alsoSeen: names,
                                mac: { TVMACBook.shared.mac(for: $0) },
                                castID: { ids[$0] ?? CastIDBook.shared.id(for: $0) }, stillThere: stillThere,
-                               listedBefore: Set(devices.map(\.ip)).subtracting(addedByFind), chooses: !choiceRemoved)
+                               listedBefore: Set(devices.map(\.ip)).subtracting(addedByFind), chooses: !choiceRemoved,
+                               was: { self.knownIdentity(ip: $0) }, now: { isNow[$0] ?? self.identity(ip: $0) })
         }
         var next = merged()
         // The router gave the chosen TV a new address: its pairing goes along (upstream PR #16).
         // A tailnet address stays the TV's own. The user may choose another TV meanwhile: then the
         // list is all this search still says.
         if let old, let new = next.selected, old.ip != new.ip, !old.isTailnet {
-            await atv?.movePairing(from: old.ip, to: new.ip)
             // its ADB port too: the TV trusts this Mac's key at any address, so ADB comes back by itself
-            if let port = adbPorts.port(for: old.ip), adbPorts.port(for: new.ip) == nil { adbPorts.setPort(port, for: new.ip) }
+            await carryLinks(from: old.ip, to: new.ip)
         } else if let old, next.selected == nil {
             await atv?.doubtPairing(host: old.ip)               // the TV there now may be another
         }
         let still = selectedDevice == old
         next = merged()
+        // the card book is by address: another TV there now, and the old one's card isn't its own
+        for (ip, id) in isNow where identities[ip]?.same(id) == false { TVMACBook.shared.move(from: ip, to: next.devices.first {
+            $0.ip != ip && isNow[$0.ip].map { identities[ip]?.same($0) == true } == true }?.ip) }
         CastIDBook.shared.learn(ids)                            // after: the old address's id found the TV
+        identities = identities.merging(isNow.filter { $0.value.isKnown }) { $1 }
         let list = TailnetTVStore.shared.merged(into: next.devices)
         if list != devices { devices = list }
         guard still else { saveDeviceMemory(); return }
@@ -116,7 +126,7 @@ public extension AppState {
         guard changed else { return }
         if old != nil {
             if chosen == nil { apply(tab: tab, status: .empty) }  // what plays there is the other TV's
-            await closeLeftSession(keeping: chosen?.ip)
+            await closeLeftSession()
         }
         guard selectedDevice == chosen else { return }
         Task { await self.refreshStatus() }
@@ -137,6 +147,7 @@ public extension AppState {
     func addTV(ip raw: String) async -> String? {
         let parsed = Self.parseTVAddress(raw, own: TVReachability.localIPv4())
         guard let ip = parsed.ip else { return parsed.why }
+        rememberIdentities()                                    // the hubs and the books are about to learn the new address
         let start = ContinuousClock.now
         let deadline = start + addLimit
         let samsung = self.samsung, netTV = self.netTV, google = self.googleAt
@@ -169,12 +180,20 @@ public extension AppState {
     }
 
     private func addGoogle(_ f: TVFound) async {
+        let who = identity(ip: f.device.ip, cast: f.castID)          // before the book learns it: another TV was there
         if let id = f.castID { CastIDBook.shared.learn([f.device.ip: id]) }
-        await addFound(f.device)
+        await addFound(f.device, who)
     }
 
-    private func addFound(_ d: DeviceInfo) async {
-        if let i = devices.firstIndex(where: { $0.ip == d.ip }) { devices[i] = d } else { devices.append(d) }
+    private func addFound(_ d: DeviceInfo, _ who: TVIdentity? = nil) async {
+        let id = who ?? identity(ip: d.ip)
+        // known at the address it had before: one TV, one card, and what it trusted comes along
+        if let was = listedElsewhere(id, ip: d.ip) {
+            await carryLinks(from: was.ip, to: d.ip)
+            devices.removeAll { $0.ip == d.ip }
+            if let i = devices.firstIndex(where: { $0.ip == was.ip }) { devices[i] = d } else { devices.append(d) }
+        } else if let i = devices.firstIndex(where: { $0.ip == d.ip }) { devices[i] = d } else { devices.append(d) }
+        if id.isKnown { identities[d.ip] = id }
         await select(device: d)
     }
 }

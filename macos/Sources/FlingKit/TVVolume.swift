@@ -3,6 +3,10 @@ public struct TVVolume: Equatable, Sendable {
     public let level: Int
     public let max: Int
     public let muted: Bool
+    /// False: the TV said its level, not whether its sound is on; `muted` is then only a guess.
+    public var muteSaid = true
+    /// Nil: it didn't say.
+    public var toldMuted: Bool? { muteSaid ? muted : nil }
 }
 
 /// One decision of the volume walk: the remote protocol has no "set level",

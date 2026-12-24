@@ -42,29 +42,28 @@ func animate(_ a: Animation, _ change: () -> Void) {
     }
 }
 
-/// "Working…": the system's small spinner; with motion off three dots lit in turn.
+extension View {
+    /// `.animation(_:value:)`, or nothing with motion off.
+    func moves(_ a: Animation, value: some Equatable) -> some View {
+        animation(Motion.shared.on ? a : nil, value: value)
+    }
+}
+
+/// "Working…": the system's small spinner; with motion off an hourglass that stands still, as big.
 struct BusyMark: View {
     @ObservedObject private var motion = Motion.shared
 
     var body: some View {
-        if motion.on {
-            ProgressView().controlSize(.small)
-        } else {
-            TimelineView(.periodic(from: .now, by: 0.6)) { ctx in
-                dots(MotionMode.litDot(ctx.date.timeIntervalSinceReferenceDate))
-            }
-            .frame(width: 16, height: 16)
-            .accessibilityLabel(tr("Working…"))
-        }
-    }
-
-    private func dots(_ lit: Int) -> some View {
-        HStack(spacing: 2) {
-            ForEach(0..<3, id: \.self) { i in
-                Circle().fill(Color.secondary).frame(width: 4, height: 4)
-                    .opacity(i == lit ? 1 : 0.35)
+        Group {
+            if motion.on {
+                ProgressView().controlSize(.small)
+            } else {
+                Image(systemName: "hourglass").font(.system(size: 11)).foregroundStyle(.secondary)
             }
         }
+        .frame(width: 16, height: 16)
+        .accessibilityElement()
+        .accessibilityLabel(tr("Working…"))
     }
 }
 

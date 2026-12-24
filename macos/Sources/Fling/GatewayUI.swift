@@ -12,7 +12,7 @@ final class GatewayController: ObservableObject {
     static let onKey = "gatewayOn", tvsKey = "gatewayTVs", knownKey = "gatewayTVsKnown"
     static let recheck: TimeInterval = 30          // the Mac's tailnet address is looked up again
 
-    @Published var on: Bool { didSet { UserDefaults.standard.set(on, forKey: Self.onKey); apply() } }
+    @Published var on: Bool { didSet { UserDefaults.standard.set(on, forKey: Self.onKey); apply(); Beat.shared.look() } }
     @Published var tvs: [String] { didSet { UserDefaults.standard.set(tvs, forKey: Self.tvsKey); apply() } }
     /// Which TV each ticked address is (GatewayChoice): the tick follows the TV to a new address.
     private var known: [String: GatewayChoice]
@@ -21,7 +21,6 @@ final class GatewayController: ObservableObject {
 
     private let gateway = TailnetGateway()
     private weak var state: AppState?
-    private var timer: Timer?
     /// While it forwards, the Mac doesn't fall asleep by itself (closing the lid still sleeps it).
     private var awake: NSObjectProtocol?
 
@@ -38,9 +37,7 @@ final class GatewayController: ObservableObject {
     /// At launch (AppDelegate).
     func start(state: AppState) {
         self.state = state
-        timer = Timer.scheduledTimer(withTimeInterval: Self.recheck, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.apply() }
-        }
+        Beat.shared.add("gateway", every: { [weak self] in self?.on == true ? Self.recheck : nil }) { [weak self] in self?.apply() }
         apply()
     }
 

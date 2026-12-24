@@ -48,7 +48,7 @@ struct AboutSettings: View {
                 HStack(spacing: 12) {
                     Button(tr("Check for updates")) { check() }
                         .disabled(status == .checking)
-                    if status == .checking { ProgressView().controlSize(.small) }
+                    if status == .checking { BusyMark() }
                     VStack(alignment: .leading, spacing: 2) { statusLine }
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)

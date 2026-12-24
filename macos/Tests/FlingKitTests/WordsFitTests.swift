@@ -96,14 +96,21 @@ import Testing
         return out
     }
 
-    /// RemoteModes' tabs in the narrowest panel, 6 at each side. Wider than the
-    /// panel, they cut the left edge of everything in it.
+    /// RemoteModes' switch in the narrowest panel: every word whole, in every language.
     @Test(.enabled(if: isThere())) func theRemotesTabsKeepThePanelsWidth() throws {
-        let room = PanelGeometry.widths["s"]! - 12
-        #expect(WordRoom.tabs(["Frecce", "Touchpad", "Numeri", "Contenuti multimediali"]) > room, "as it was in Italian")
+        let panel = PanelGeometry.widths["s"]!
+        #expect(WordRoom.tabs(["Frecce", "Touchpad", "Numeri", "Contenuti multimediali"], panel: panel) < WordRoom.leastTab,
+                "as it was in Italian")
         let all = try Self.rows(["Arrows", "Touchpad", "Numbers", "Media"])
         #expect(all.count == 31)
-        for (lang, words) in all { #expect(WordRoom.tabs(words) <= room, "\(lang): \(words)") }
+        for (lang, words) in all { #expect(WordRoom.tabs(words, panel: panel) >= WordRoom.leastTab, "\(lang): \(words)") }
+    }
+
+    @Test func aSwitchsPartsAreAlikeUntilAWordIsLong() {
+        #expect(WordRoom.parts([40, 50, 40, 30], room: 240) == [60, 60, 60, 60])
+        #expect(WordRoom.parts([100, 40, 40, 20], room: 240) == [110, 50, 50, 30])
+        #expect(WordRoom.parts([200, 100], room: 150) == [100, 50])
+        #expect(WordRoom.parts([], room: 100).isEmpty)
     }
 
     /// DeviceFooter: half of the panel is left for the dot, the TV's name and ▾, in every language and size.
