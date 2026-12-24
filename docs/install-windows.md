@@ -73,8 +73,8 @@ Update: run `install.cmd` again. Remove: `uninstall.cmd`.
 2. The FlingPort icon appears **bottom right, next to the clock** (click **^** if hidden and drag it
    onto the taskbar).
 3. **Left-click** opens the panel, **right-click** the menu.
-4. After ~10 s the TV's name shows in the panel's last row with a green dot. If not, press **Select TV** there.
-5. **Pair the remote once:** "Pair" → type the 6-character code shown on the TV.
+4. After ~10 s the TV's name shows in the panel's last row with a green dot. If not, press **Find a TV** there.
+5. **Pair the remote once:** "Connect" → type the 6-character code shown on the TV.
    For the real title and artwork of whatever plays on the TV, open **Connection…** (the icon of a TV with a plus in the
    panel's last row) and turn on debugging as step 3 explains.
 6. If adb or scrcpy is missing (a source install, or you prefer your own copy), open **Tools…**
@@ -181,7 +181,7 @@ connections* in the firewall must be off. On a work computer these rules may bel
 
 | Symptom | Fix |
 |---|---|
-| "No TV selected" | Same network? Allow FlingPort/Python on **Private** networks in [Windows Firewall](#windows-firewall); set your network profile to **Private**. VPNs, guest Wi-Fi and router "client isolation" block discovery — add the TV by its address (**Select TV** in the panel's last row → **+**) |
+| "No TV selected" | Same network? Allow FlingPort/Python on **Private** networks in [Windows Firewall](#windows-firewall); set your network profile to **Private**. VPNs, guest Wi-Fi and router "client isolation" block discovery — add the TV by its address (**Find a TV** in the panel's last row → **+**) |
 | Extension says the app isn't running | Start FlingPort. A taken port is no problem: FlingPort takes the next free one and the extension finds it. If you once set a port by hand, it must be the same in `"bridge_port"` in `fling.json` and in the extension settings |
 | The extension says FlingPort asks whether to let it in | Press **Allow** in FlingPort's question; closed it? *Settings → Casting → Ask about extensions again* |
 | "Cast this tab" is grey | Install the extension (Part 2) and open a video tab |

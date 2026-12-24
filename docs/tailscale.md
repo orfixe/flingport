@@ -89,7 +89,7 @@ turn on *Always-on* / start at boot, so the TV stays reachable after a restart.
 
 ## 2. Add the TV in FlingPort
 
-**Desktop.** Open the list of TVs: click the TV's name in the panel's last row (or *Select TV*). The **Via Tailscale** group
+**Desktop.** Open the list of TVs: click the TV's name in the panel's last row (or *Find a TV*). The **Via Tailscale** group
 lists the TVs on your tailnet with their online state; click **Add**. You can also type a
 Tailscale address after pressing **+**: `100.x.y.z` or a MagicDNS name (`living-room` or
 `living-room.your-tailnet.ts.net`). FlingPort checks which of Cast (8009), the remote (6466) and
@@ -106,7 +106,7 @@ from home and shows the example ACL. FlingPort finds the Tailscale app's command
 itself (Tailscale.app or Homebrew) and only reads `tailscale status --json`. On the Mac the
 remote works over the tailnet; casting tabs through catt needs the home network (see below).
 A TV paired at home is tried with the same key on its Tailscale address; if it asks, pair once
-more (*Pair* in the panel).
+more (*Connect* in the panel).
 
 Pair the remote and allow ADB **once at home** (Connect TV); the pairing keeps working over
 the tailnet.

@@ -36,6 +36,10 @@ Two more things are in the panel itself:
   and Enter opens; F1 lists the keys. Ctrl+. stops casting.
 - **The last row** has the TV's name (click it to pick another TV), *Connection*, *Theme* and *Settings*. The *Casting*
   button at the top shows and hides the second window.
+- **The Browser card** in the second window has the browsers' keys and the clipboard in one row: a browser's key shows
+  its open tab, *Clipboard* sends the copied link and is read only on that press.
+- **Every card** has one menu: right-click it, press *…*, or Shift+F10 when Tab stands on it. It moves the card, takes it
+  to the panel and back, folds or hides it; *Add* brings a hidden card back.
 - **Browser tab:** with the [extension](extension.md) FlingPort takes the open tab. Without it this
   works only in Firefox: FlingPort reads the tab from the session file. To have it updated faster, set
   `browser.sessionstore.interval` to `2000` in `about:config`. The extension is optional: *Don't show* puts its offer away, and it can
@@ -95,7 +99,7 @@ fling tui         terminal remote (Linux)
 | "Not a video page" | Plain web pages can't be cast; open the video page itself. |
 | Files from a Windows PC don't reach the TV | Windows Firewall blocks FlingPort: see [what to press](install-windows.md#windows-firewall). |
 | Files from a Linux computer don't reach the TV | A firewall (ufw, firewalld) is on. FlingPort shows the command that lets this one TV in; run it in a terminal and send the file again. With ufw: `sudo ufw allow proto tcp from <TV address> to any port 32768:65535`. |
-| Can't type the TV code | Press **Pair** in the panel: there are keys to click under the field. |
+| Can't type the TV code | Press **Connect** in the panel: there are keys to click under the field. |
 | TV screenshot is black | DRM: video surfaces are protected; FlingPort uses media metadata instead. |
 | Bluetooth remote not visible (Linux) | Press *Connect as Bluetooth remote* again (the window lasts 3 min); check `bluetoothctl show` lists *Human Interface Device*. |
 | Panel is tiny / blurry (Linux) | FlingPort reads the XWayland scale from `~/.config/kwinrc`; set `QT_SCALE_FACTOR` to override. |

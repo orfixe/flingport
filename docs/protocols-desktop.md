@@ -4,9 +4,13 @@ ADB has its own section in [Protocols](protocols.md#adb-over-tcp).
 
 ## Common to all
 
-- **Who a TV is:** its MAC address or its Cast uuid. A new address with the same id is the same TV; keys and
-  tokens move with it. Viera, Kodi, DLNA, and an LG before its first connection, tell no id here: such a TV is
-  followed to a new address only if exactly one new entry has the same kind, name and model.
+- **Who a TV is:** its MAC address, its Cast uuid or its UPnP id (UDN). A new address with the same id is the same
+  TV; keys and tokens move with it. One that tells none (Kodi, an LG before its first connection) is followed to a
+  new address only if exactly one new entry has the same kind, name, model and network card, as this computer's
+  neighbour table shows it. Never by the name alone.
+- **One line per TV:** two addresses that have just answered with one id (cable and Wi-Fi) are one line. Another TV
+  at a known address takes nothing over from the one before. Two TVs of one name show their addresses and keep
+  settings of their own.
 - **Search:** mDNS (`_googlecast._tcp`), SSDP from every local address, and direct questions to an address
   typed by hand. A failed or empty search removes no TV from the list.
 - **A VPN or a system proxy:** requests to a TV never use the system's proxy. When a VPN has the
@@ -59,7 +63,9 @@ ADB has its own section in [Protocols](protocols.md#adb-over-tcp).
 - **Works:** keys, text, the list of installed apps, links (its browser or the app), one file at a time over DLNA,
   screen mirroring over Miracast.
 - **On:** wake-on-LAN. **Off:** `KEY_POWER`, after the TV has said that it is on. If the link is down, "off" is
-  sent as soon as it is back, within 20 s.
+  sent as soon as it is back, within 20 s. A TV without `PowerState` in its description goes on answering for two
+  minutes after it was turned off: one that answers is taken for on, but a group, a scene and the sleep timer
+  refuse for three minutes after FlingPort sent its power key or after it came back from a silence.
 - **Volume:** the level and mute are read and the level is set over UPnP (port 9197), only while a window shows it,
   once the TV has allowed FlingPort. A TV that doesn't answer there gets − / mute / +.
 
@@ -71,7 +77,8 @@ ADB has its own section in [Protocols](protocols.md#adb-over-tcp).
   8 s to connect, 60 s for the answer on the TV. Arrows and buttons use a second, "pointer" socket.
 - **Works:** keys, text, app list, links, media files.
 - **On:** wake-on-LAN. **Off:** `ssap://system/turnOff`. That request turns *on* a set in standby that kept
-  its network, so the sleep timer's "off" asks `getPowerState` first; older sets lack it and get the request at once.
+  its network, so the sleep timer's "off" asks `getPowerState` first. Older sets lack it and are asked for the app on
+  the screen (none in standby); one that tells neither gets nothing, and it is said.
   With the link down FlingPort connects first, for up to 20 s.
 
 ## Roku (ECP)
@@ -87,7 +94,8 @@ ADB has its own section in [Protocols](protocols.md#adb-over-tcp).
 
 - **Found:** `http://TV:1925/…/system`; the MAC address from `network/devices` (API 5 and newer).
 - **Works:** keys, volume. No text, no links, no files; each says so.
-- **Off by the sleep timer** asks `powerstate` first where the set has it.
+- **Off** (menu, group, scene, sleep timer) asks `powerstate` first: `Standby` toggles. API 1 sets don't tell it, so
+  they are turned off by the power key only, and it is said.
 - **Not supported:** Philips Android sets that want pairing on port 1926. They are driven as Android TV.
 
 ## Panasonic Viera
@@ -95,9 +103,11 @@ ADB has its own section in [Protocols](protocols.md#adb-over-tcp).
 - **Found:** SSDP and `http://TV:55000/nrc/ddd.xml`.
 - **Works:** keys (`X_SendKey`), volume and files over UPnP. No text, no links.
 - **Not supported:** sets, mostly from 2019 on, that take keys only after pairing with a code. They are
-  recognised by `X_GetEncryptSessionId` in `/nrc/sdd_0.xml` and the person is told.
-- **On over the network:** no; it says so. **Off** is the set's `POWER` key, which toggles, and the set's state isn't
-  asked before.
+  recognised by `X_GetEncryptSessionId` in `/nrc/sdd_0.xml` and the person is told. Their volume, play and pause
+  go over UPnP instead.
+- **On over the network:** no; it says so. **Off** is the set's `POWER` key, which toggles, so `GetMute` is asked first:
+  a set in standby refuses it. A set without a media player can't tell and gets nothing, and it is said. For 15 s
+  after an "off" no second one is sent.
 
 ## Kodi
 
@@ -109,6 +119,8 @@ ADB has its own section in [Protocols](protocols.md#adb-over-tcp).
 
 - **Found:** SSDP `MediaRenderer:1`. The description's address is looked up again when its port changed.
 - **Works:** files, play / pause / stop / next / previous, volume where the renderer has RenderingControl.
+- **A refused file:** the renderer's own list (`GetProtocolInfo`) is then asked, to tell a format it can't play from
+  another refusal. Samsung and Viera the same.
 - **The weakest kind:** used only when nothing better answers at that address. A chosen Cast TV never turns into it.
 
 ## Miracast
@@ -166,7 +178,7 @@ ADB has its own section in [Protocols](protocols.md#adb-over-tcp).
 | Samsung, LG | said; link dropped | by itself, if a key is kept | by MAC | said at every press; "Try again" |
 | Roku | said | by itself | by MAC | the setting is named |
 | Philips | said | by itself | by MAC, API 5+ | said |
-| Viera | said | by itself | by name and model | code pairing is named |
-| Kodi | said | by itself | by name; the login is asked again | login window |
-| DLNA | said | by itself | by name and model | said |
+| Viera | said | by itself | by UPnP id | code pairing is named |
+| Kodi | said | by itself | by name and network card; the login is asked again | login window |
+| DLNA | said | by itself | by UPnP id | said |
 | Miracast | the system's window | by hand | by name (no other id) | the system's window |

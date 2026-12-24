@@ -252,7 +252,7 @@ Or add the TV by IP. The address is on the TV: Settings → Network.
 Or drag the chrome folder from Explorer onto the Extensions page.
 Over ADB only Latin letters and digits can be typed. Pair the remote to type any text.
 Over Bluetooth only Latin letters and digits can be typed.
-Pair FlingPort with the TV once to get apps, arrows and typing.
+Connect FlingPort to the TV once to get apps, arrows and typing.
 Paired. Connecting on the connection port…
 Pairs the remote and turns on ADB. The steps below say what to press on the TV.
 Press “Pair” and enter the code from the TV screen.

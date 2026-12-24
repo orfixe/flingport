@@ -16,7 +16,7 @@ Visible words in FlingPort. One thing, one name. File names, keys and APIs stay 
 | второе окно | side window | Casting, files and mini apps beside the panel. · Трансляция, файлы и мини-приложения рядом с панелью. |
 | устройство | device | An item in the TV list: a TV, a box or a player. · Пункт в списке: ТВ, приставка или плеер. |
 | приставка | box | An Android TV stick or box plugged into the TV. · Android TV-приставка, вставленная в ТВ. |
-| сопряжение | pairing | The one-time code or Allow on the TV. The button stays «Связать» / Pair. · Одноразовый код или «Разрешить» на ТВ. Кнопка остаётся «Связать» / Pair. |
+| сопряжение | pairing | The one-time code or Allow on the TV. The button that starts it says «Подключить» / Connect; «Связать» / Pair only sends the code typed in. · Одноразовый код или «Разрешить» на ТВ. Начинает его кнопка «Подключить» / Connect; «Связать» / Pair только отправляет введённый код. |
 | подключение | connection | The live link to the TV, including ADB. · Живая связь с ТВ, в том числе ADB. |
 | Связать | Pair | The short pairing button. · Короткая кнопка сопряжения. |
 | Подключить | Connect | Open the connection. · Открыть подключение. |

@@ -50,6 +50,7 @@ def make_cert(folder: str) -> None:
 
 def serve(certs: str, files: str, version: str, port: int = 443) -> None:
     names = sorted(os.listdir(files))
+    cuts = [3]                                  # the setup's connection breaks this many times, half-way
 
     class GitHub(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
@@ -69,9 +70,19 @@ def serve(certs: str, files: str, version: str, port: int = 443) -> None:
                     body = f.read()
             else:
                 return self.send_error(404)
-            self.send_response(200)
+            start = int((self.headers.get("Range") or "bytes=0-")[6:].split("-")[0])
+            if start >= len(body):
+                self.send_response(416)
+                self.send_header("Content-Length", "0")
+                return self.end_headers()
+            body = body[start:]
+            self.send_response(206 if start else 200)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
+            if path.endswith(".exe") and cuts[0]:
+                cuts[0] -= 1
+                body, self.close_connection = body[:len(body) // 2], True
+                print(f"CUT after {start + len(body)}", flush=True)
             self.wfile.write(body)
 
         def log_message(self, fmt, *args):

@@ -66,6 +66,10 @@ power actions. An action with no choices yet (no saved scenes) stays in the list
 `GET /v1/status` tells how it went. `"scene"`: `{"name", "state": "running" / "done" / "stopped", "step",
 "steps", "text"}`; `text` says why it stopped. `"group"`: `{"command", "busy", "tvs": [{"name", "ip", "result"}]}`,
 where `result` is `ok`, `busy`, `silent`, `off` (already), `cant`, `unpaired` or `failed`. Both are `null` until used.
+Since 1.1.0 each of `tvs` also has `command`, `state`: `waiting`, `sent` (the TV was told), `confirmed` (it shows it),
+`refused` or `unknown` (no answer: it may have got it), and `why` of a refusal: `queue` (too many commands wait),
+`gone` (the TV left the list), `replaced` or empty. Beside `tvs`: `op` (the command's number), `cancelled` (TVs unticked
+while commands waited for them) and `absent` (names of ticked TVs that are not on the list now).
 
 Installing an APK, the ADB console, files and typing are not in this list.
 
@@ -75,6 +79,12 @@ Installing an APK, the ADB console, files and typing are not in this list.
 way: one volume key of the TV for a click when the remote works, otherwise 2 points of the Cast
 volume. Fast clicks add up (at most 30 wait each way). The answer has `"volume"` (0…100, or `null`
 when the TV does not report its level) and `"muted"`.
+
+### Which TV
+
+An action goes to the TV chosen in FlingPort at that moment. A program that shows the TV's name may add
+`"tv": "<the ip from the status>"` to any action: when another TV has been chosen since, nothing is done and the
+answer is `other_tv`. `"for_tv"` in `features` says that this FlingPort knows it; an older one ignores the field.
 
 ### Answers
 
@@ -88,7 +98,9 @@ A request that is not carried out is `{"ok": false, "error": "…", "code": "…
 | `unknown_action` | 400 | no such action |
 | `bad_param` | 400 | a value is missing, out of range, or names a scene / app that is gone |
 | `no_device` | 409 | no TV is chosen in FlingPort |
-| `no_group` | 409 | no TVs are ticked in “Several TVs…” |
+| `other_tv` | 409 | the action was for another TV than the one chosen now (`tv`) |
+| `no_group` | 409 | no TVs are ticked in “Several TVs…”, or none of them is on the list now |
+| `group_busy` | 409 | every ticked TV still has as many commands waiting as it takes |
 | `unavailable` | 409 | the TV does not take keys now |
 | `too_fast` | 429 | more than 60 volume steps in a second |
 

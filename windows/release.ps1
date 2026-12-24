@@ -242,12 +242,10 @@ try {
   }
 
   Write-Host '==> check' -ForegroundColor Cyan
-  # through Invoke-Said: fling-guard is a window program, and PowerShell doesn't wait for one that is called
-  # bare: $LASTEXITCODE stays that of the program before it, and these two checks could not fail
-  $r = Invoke-Said { & (Join-Path $Bin 'fling-guard.exe') verify $Sums }
+  $r = Invoke-Guard (Join-Path $Bin 'fling-guard.exe') verify $Sums
   Write-Host $r.Said
   if (-not $r.Ok) { throw 'SHA256SUMS.txt signature does not verify' }
-  $r = Invoke-Said { & (Join-Path $Bin 'fling-guard.exe') check (Join-Path $Repo 'build\windows\out\Fling') }
+  $r = Invoke-Guard (Join-Path $Bin 'fling-guard.exe') check (Join-Path $Repo 'build\windows\out\Fling')
   Write-Host $r.Said
   # "UNSIGNED list" with whole files is exit 0: such a build closes itself as tampered on every computer
   if (-not $r.Ok -or $r.Said -notmatch '(?m)^signed list: ') { throw 'the signed install list does not verify' }

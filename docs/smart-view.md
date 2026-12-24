@@ -53,7 +53,7 @@ in the normal TV chooser next to Chromecast and Google TV.
 
 | Problem | What to do |
 |---|---|
-| The TV isn't in the list | Turn it on, click the TV's name in the panel's last row (or **Select TV**) and press *Search again*. On a hotel network only Wi‑Fi Direct works: make sure Wi‑Fi is on on the computer. |
+| The TV isn't in the list | Turn it on, click the TV's name in the panel's last row (or **Find a TV**) and press *Search again*. On a hotel network only Wi‑Fi Direct works: make sure Wi‑Fi is on on the computer. |
 | "Press Allow on the TV screen" stays | Look at the TV: it shows a prompt for *Fling*. If you pressed *Deny*: *Settings → General → External Device Manager → Device Connection Manager* → allow Fling. |
 | The picture on the TV is stretched | Press Win+P → *Second screen only* or *Extend*. In *Duplicate*, Windows sends the laptop's aspect ratio (often 16:10) and the TV stretches it. |
 | Windows' Cast panel opens but nothing is chosen | Pick the TV in it by hand; FlingPort then fixes the resolution anyway. |

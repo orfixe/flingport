@@ -33,7 +33,7 @@
 1. **Install FlingPort** on a computer or phone that is on the same network as the TV: [pick your file](#download).
    If Windows asks about the network, tick **Private networks** and press **Allow**.
 2. **Open FlingPort and choose the TV.** On a computer it is the icon in the tray or the menu bar. If the panel offers
-   *Pair*, press it and type the code from the TV screen. You do this once.
+   *Connect*, press it and type the code from the TV screen. You do this once.
 3. **Press an arrow.** The selection on the TV moves: it works.
 
 To send a video, open it in the browser and press **Win+Shift+C** on Windows, **Meta+Shift+C** on KDE,

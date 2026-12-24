@@ -147,4 +147,5 @@ The example modules in `widgets/examples/` are unmodified; each folder has its l
 | [PyQt6-WebEngine](https://www.riverbankcomputing.com/software/pyqtwebengine/) / [Qt WebEngine](https://doc.qt.io/qt-6/qtwebengine-index.html) | mini apps on Linux: optional, installed on request | GPL-3.0 (PyQt6-WebEngine), LGPL-3.0 (Qt WebEngine, with Chromium's licences) |
 | [uv](https://github.com/astral-sh/uv) | Python and catt install (install.ps1, Linux) | Apache-2.0 / MIT |
 | [BlueZ](http://www.bluez.org/) | Bluetooth LE remote (Linux) | GPL-2.0 |
+| [CleanYourTV](https://github.com/Gathin23/cleanyourtv) (commit 2e51b29) | which apps Optimise TV can disable and on how many TVs people did (package names and counts; none of its code) | MIT, Copyright (c) 2026 Gathin |
 | Android SDK build tools | building the Android app | Apache-2.0 |

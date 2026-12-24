@@ -50,7 +50,7 @@ they must not use the FlingPort release key or claim to be the official build.
 
 ## What protects you after the install (Windows)
 
-`fling-guard.exe` (source in [`guard/`](guard/), Rust, ~0.5 MB on disk, ~2 MB of RAM)
+`fling-guard.exe`, "FlingPort Guard" in Task Manager (source in [`guard/`](guard/), Rust, ~0.5 MB on disk, ~2 MB of RAM)
 starts together with FlingPort:
 
 1. **Signed file list.** The setup contains `fling.manifest` — the SHA-256 of *every*

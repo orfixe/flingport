@@ -16,9 +16,21 @@ $MacInputs = 'macos', 'extension', 'android/assets', 'android/res/raw', 'widgets
 function Get-Sha256([string]$Path) { (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLower() }
 
 # A program's words and exit code. Its stderr must not end the script by itself (Windows PowerShell 5.1).
+# Not for fling-guard: Invoke-Guard.
 function Invoke-Said([scriptblock]$Run) {
   $ErrorActionPreference = 'Continue'
+  $global:LASTEXITCODE = $null               # that of the program before is no answer
   $said = (& $Run 2>&1 | ForEach-Object { "$_" }) -join "`n"
+  [pscustomobject]@{ Ok = ($LASTEXITCODE -eq 0); Said = $said }
+}
+
+# The same for fling-guard.exe, a window program: PowerShell waits for one, and hears it, only when it is piped
+# right where it is called. Inside a block that is piped as a whole (Invoke-Said) it says nothing and the code is
+# that of the program before: a good release was refused, and a bad signature could pass.
+function Invoke-Guard([string]$Guard, [Parameter(ValueFromRemainingArguments)][string[]]$Words) {
+  $ErrorActionPreference = 'Continue'
+  $global:LASTEXITCODE = $null
+  $said = (& $Guard @Words 2>&1 | ForEach-Object { "$_" }) -join "`n"
   [pscustomobject]@{ Ok = ($LASTEXITCODE -eq 0); Said = $said }
 }
 
@@ -57,7 +69,7 @@ function Confirm-MacAttested([string[]]$Files, [string]$Sha) {
 # $Dir holds SHA256SUMS.txt and its .minisig of release $Tag, and the files taken from it.
 function Confirm-MacSigned([string]$Dir, [string]$Tag, [string[]]$Files, [string]$Guard) {
   $sums = Join-Path $Dir 'SHA256SUMS.txt'
-  $r = Invoke-Said { & $Guard verify $sums }
+  $r = Invoke-Guard $Guard verify $sums
   if (-not $r.Ok) { throw "Mac files not signed: the list of $Tag is not signed with the release key.`n$($r.Said)" }
   # the version is in the signed comment: the list of another release, put under this tag, doesn't count
   $v = [regex]::Match($r.Said, 'version=(\S+)').Groups[1].Value

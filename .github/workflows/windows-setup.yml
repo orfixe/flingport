@@ -1,14 +1,14 @@
 name: Windows setup
 # Builds Fling.exe (PyInstaller) and packs it as Fling-Setup-<version>.exe (Inno Setup).
 # Run by hand; the setup is uploaded as a workflow artifact.
-# "update": the last released version, installed there, must update itself to this one (windows/update-check.ps1).
+# "update": each released version named below, installed there, must update itself to this one (windows/update-check.ps1).
 # To be run, and green, before every release: people get the next version only through the one they have.
 on:
   workflow_dispatch:
     inputs:
       from:
-        description: "The release to update from"
-        default: v0.13.6
+        description: "The releases to update from"
+        default: v1.0.0 v0.13.6
   push:
     branches: ["setup/**"]       # try a change to the setup before it goes to main
 
@@ -20,8 +20,8 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
       - name: Inno Setup
         shell: pwsh
         run: |
@@ -39,20 +39,36 @@ jobs:
           $s = Get-ChildItem dist\Fling-Setup-*.exe
           if (-not $s) { throw "no Fling-Setup-*.exe in dist" }
           $s | Format-Table Name, Length
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: Fling-Setup
           path: dist/Fling-Setup-*.exe
           if-no-files-found: error
 
+  from:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tags: ${{ steps.tags.outputs.tags }}
+    steps:
+      - id: tags
+        env:
+          FROM: ${{ inputs.from || 'v1.0.0 v0.13.6' }}
+        run: echo "tags=$(jq -nc --arg f "$FROM" '$f | split(" ") | map(select(length > 0))')" >> "$GITHUB_OUTPUT"
+
   update:
+    needs: from
+    strategy:
+      fail-fast: false
+      matrix:
+        from: ${{ fromJSON(needs.from.outputs.tags) }}
     runs-on: windows-latest
     timeout-minutes: 75
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0             # the released version is built from its tag
-      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
       - name: Inno Setup
         shell: pwsh
         run: |
@@ -63,5 +79,5 @@ jobs:
         shell: pwsh
         env:
           GITHUB_TOKEN: ${{ github.token }}   # build.ps1 asks GitHub for the latest scrcpy
-          FROM: ${{ inputs.from || 'v0.13.6' }}
+          FROM: ${{ matrix.from }}
         run: .\windows\update-check.ps1 -From $env:FROM

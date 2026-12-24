@@ -102,7 +102,7 @@ it: it still has home network addresses, and may have names of files and TVs.
 4. **Android:** uninstall the app, or *Clear storage* in its Android settings.
 5. **Browser:** remove the extension on the browser's extensions page.
 6. **TV:** remove FlingPort (“Fling (Windows)” and the like) from the TV's list of remotes; in *Developer options* press
-   *Revoke debugging authorisations*; uninstall *Fling Agent* in the TV's apps. If you linked YouTube, unlink the device in the TV's
+   *Revoke debugging authorisations*; uninstall *Fling Agent* in the TV's apps (on Windows and Linux also in FlingPort: *Settings → Remote*). If you linked YouTube, unlink the device in the TV's
    YouTube settings.
 7. **Left on purpose:** pictures in the `Fling` folder, reports in Downloads, and `.android/adbkey` in your home folder, which other
    programs use too.

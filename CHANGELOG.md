@@ -10,6 +10,59 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-24
+
+“Coda”, the last release of 2026: a lighter remote, a second window that is useful from the first start, and one place for each thing.
+
+### Added
+- **The second window (Apps) says what to do next** (Windows, Linux): no TV, not connected or not answering, each with the one step that helps. Up to four actions of your TV stand on top, “TV apps” opens and pins the TV's apps from one list, and the window is only as tall as what is in it.
+- **A Browser card** (Windows, Linux): your browsers and the clipboard in one row, the open tab, a file for the TV. Move it, hide it, add it again.
+- **Typing in YouTube and other apps with a keyboard of their own**: Latin letters go to the app's line as you type. For YouTube a line in any language is sent with Enter and opens its results. FlingPort says so where such an app takes no other letters.
+- “Check connection”: what answers, what works and one next step, with a report that holds no names or addresses.
+- Fling Agent, the small app for the TV, is explained in two lines wherever it is offered, and FlingPort can remove it again.
+- **Optimise TV knows 501 apps instead of 188**, now with Hisense, Skyworth, Changhong, Haier, Vestel and XGIMI, and says on how many TVs each one is disabled. The data comes from [CleanYourTV](https://github.com/Gathin23/cleanyourtv). After a firmware update one button disables again what the TV turned back on.
+- **Dimming by the hour** (set from Windows and Linux): the TV dims and brightens by itself, with the computer and the phone off. It needs Fling Agent 10, which also changes the picture softly and has its own page in the TV's app settings.
+- Windows, Linux: Pause has its own key between Back and Home.
+- Android: pause and volume are on the remote at once, with source, file, sleep timer and TV settings under them; app search and pinning; tiles can be moved and removed without dragging, with undo.
+- macOS: the Apps window starts with the TV and its connection, says once why there is nothing to control and has the button for it. Related mini apps are one card, the browser tab and the clipboard are a card you can move or remove, and “+” of the app tiles opens a list with a search.
+- macOS: VoiceOver can use the touchpad page and hears the TV's state in the mini view.
+
+### Changed
+- **Mini apps are joined and never double the remote**: “Sleep and screen” (timer, dimming, break), “TV” (tools and Fling Agent), “Quick keys” with favourites, “Now on TV”. Your settings are kept. Every card has the same menu: right-click it, press “…” or Shift+F10.
+- One volume slider for what you hear; other outputs open by name.
+- One app is one tile: doubles from earlier versions are merged, your own names and order stay.
+- FlingPort asks once for each TV before it turns on Wireless debugging there. Fling Agent and the names and icons of the TV's apps are separate choices.
+- Windows: the icon by the clock is sharp at every display scale and shows five states by shape: no TV, connecting, connected, casting, not responding.
+- The remote looks inactive while the TV doesn't answer; Power stays bright. On low screens the TV's name stays in view. Windows' “Text size” is followed until a scale is chosen in Appearance.
+- Windows: the protection process is called “FlingPort Guard” in Task Manager, with FlingPort's icon.
+- Bridge: actions may name their TV (`tv`), see docs/bridge.md.
+- Android: larger touch targets, right-to-left layout, a visible keyboard focus.
+- macOS: LIVE shows that it is connecting, and pressing it again cancels; after 30 seconds without an answer FlingPort says so and offers to retry. With animations off nothing moves, the first-run tour included.
+- “Even out” of the volume is gone from the Mac too: two scales say nothing of how loud their speakers are.
+
+### Fixed
+- Volume: the box could jump to 15 whatever the slider showed; the volume keys could change the box instead of the TV; turning down could make a TV louder. On Android the slider ends where the finger left it.
+- Switching TVs: late answers, held keys, typed letters and timers of the last TV no longer reach the next one.
+- Connecting and pairing always end, with a reason and a retry; Cancel works from the first moment.
+- Typing: letters typed in FlingPort's own windows never control the TV; Esc closes the nearest thing first; a word cut off by a dropped link leaves no scrap on the TV; a whole emoji is deleted at once.
+- Several TVs: a TV you untick gets no commands that were waiting, “off” is never lost, a TV that is away keeps its tick.
+- “Turn off”, scenes, groups and the sleep timer no longer turn on a TV that says it is off. The timer says “sent” and “turned off” only when that is so.
+- Dimming connects again when the connection was lost, and names the level that is on.
+- The volume slider no longer shows the level of the TV chosen before. “Quieter” in quick keys brings the old level back after a restart too.
+- A hidden mini app card comes back with the same parts on.
+- Optimise TV never disables what opens the HDMI inputs, the channels or Settings, and checks that what it disabled stays off. Prime Video is no longer in the “Safe” group.
+- Android: the sleep timer says so when an Android TV stayed on. Moving the volume while the TV changes no longer moves it on the next TV.
+- Android: letters typed while the TV doesn't answer wait on the phone, and it says so; after two seconds they go only with Enter. In LIVE typing is back about two seconds after a break.
+- Android: Fling Agent removed from a TV is not put on again by itself.
+- Windows: when FlingPort is closed because its files were changed, the message that says why stays on the screen. Programs started just before FlingPort quits are checked too.
+- Browser extension: a button pressed in its window never goes to another TV when the TV was changed in FlingPort meanwhile; holding Enter or Space is one press; the shortcuts do nothing while you type on a page.
+- Windows: an update that broke off goes on from where it stopped, “Install” works while it downloads, and “Skip this version” cancels it.
+- The report for the developer leaves out the TV's YouTube screen id and what was typed into the ADB console.
+- Two TVs with the same name are no longer mixed up; a TV on cable and Wi-Fi at once is one line in the list.
+- Mute works while the level isn't known, and on a Chromecast.
+- macOS: consent to Fling Agent belongs to the TV, not to its address; one card for a TV after its address changed, and two TVs of one name stay apart.
+- macOS: after an update Settings says when macOS has dropped the Accessibility permission, and how to give it back.
+
 ## [1.0.0] - 2026-12-24
 
 ### Added

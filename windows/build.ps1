@@ -122,7 +122,7 @@ Exec $Py -m PyInstaller --noconfirm --clean --windowed --name Fling @languageDat
   --hidden-import fling_tvagent --hidden-import fling_keepawake --hidden-import fling_gateway `
   --hidden-import fling_typing --hidden-import fling_tvaudio --hidden-import fling_fastkeys `
   --add-binary "$Loader;." --add-data "$(Join-Path $D 'mm');mm" `
-  --hidden-import fling_widgets --hidden-import fling_widgetui --hidden-import fling_widgetdrag --hidden-import fling_widgetplaces --hidden-import fling_widgettv --hidden-import fling_widgetagent --hidden-import fling_widgetnet --hidden-import fling_webview2 `
+  --hidden-import fling_widgets --hidden-import fling_widgetui --hidden-import fling_widgetdrag --hidden-import fling_widgetkeys --hidden-import fling_cardgroups --hidden-import fling_cardnative --hidden-import fling_widgetplaces --hidden-import fling_widgetplain --hidden-import fling_widgettv --hidden-import fling_widgetagent --hidden-import fling_widgetnet --hidden-import fling_webview2 `
   --hidden-import fling_tvicons --hidden-import fling_portalkeys --hidden-import fling_tvtweaks --hidden-import fling_nettv --hidden-import fling_live `
   --hidden-import fling_explorer --hidden-import fling_smtc --hidden-import fling_access `
   (Join-Path $D 'fling_app.py')
@@ -262,6 +262,8 @@ Push-Location $GuardDir
 try { Exec $Cargo build --release --locked } finally { Pop-Location; Remove-Item Env:FLING_OFFICIAL -ErrorAction SilentlyContinue }
 $GuardBin = Join-Path $GuardDir 'target\release'
 Copy-Item (Join-Path $GuardBin 'fling-guard.exe') $Out -Force
+# its name and icon in Task Manager; before the list, which holds its SHA-256
+Exec $Py (Join-Path $PSScriptRoot 'guard_info.py') (Join-Path $Out 'fling-guard.exe') $Ver $Ico
 
 Write-Host '==> signed file list' -ForegroundColor Cyan
 Remove-Item (Join-Path $Out 'fling.manifest'), (Join-Path $Out 'fling.manifest.minisig') -ErrorAction SilentlyContinue

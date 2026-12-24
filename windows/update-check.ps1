@@ -2,6 +2,7 @@
 .SYNOPSIS
   Proves on a throwaway Windows (GitHub's machine) that the last released FlingPort updates itself to this one:
   the released version's own updater, guard and setup do all the work, FlingPort is only started and watched.
+  The download breaks three times on the way; the settings, scenes and pairings must be there afterwards, and one FlingPort.
 .DESCRIPTION
   Both versions are built with build.ps1 -Official, signed with a key made here (the release key is never in CI).
   A stand-in for api.github.com and github.com on this machine (update_check_server.py, hosts file, a certificate
@@ -116,6 +117,14 @@ try {
   Run $py "$PSScriptRoot\update_check_server.py" keys "$Repo\desktop" "$env:LOCALAPPDATA\Fling\keys" 'samsung=192.0.2.11=12345678' 'lg=192.0.2.12=0123456789abcdef0123456789abcdef'
   if ($c.upd_failed) { throw "FlingPort says the update to $($c.upd_failed) failed" }
   if (Test-Path "$App.previous") { throw 'the old version was left beside the new one' }
+  if (-not (Select-String -Path "$T\server.txt" -SimpleMatch 'CUT after' -Quiet)) { throw 'the download was never cut: that was not checked' }
+  # one FlingPort by the clock, also after another click on its shortcut (the helpers it starts have words of their own)
+  function Panels { @(Get-CimInstance Win32_Process -Filter "Name='Fling.exe'" | Where-Object { $_.CommandLine -match 'Fling\.exe"?\s+(tray|show)?\s*$' }) }
+  Start-Process "$App\Fling.exe" -ArgumentList 'show' -WorkingDirectory $App
+  Start-Sleep 20
+  $open = Panels
+  $open | ForEach-Object { Write-Host "    $($_.ProcessId) $($_.CommandLine)" }
+  if ($open.Count -ne 1) { throw "$($open.Count) FlingPorts run after the update, not one" }
   $ok = $true
   Write-Host "==> $was updated itself to $new and runs" -ForegroundColor Green
 } finally {

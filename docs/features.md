@@ -113,13 +113,15 @@
   over ADB. What each kind can do: [parity.md](parity.md).
 
 ## Fling Agent on the TV
-- A small FlingPort app for Android TV, put there over ADB only if you allow it. It keeps the TV reachable while it
-  sleeps and tells about low storage, heat and weak Wi-Fi, on the TV too: each at most twice a day.
-  With it FlingPort shows at once what the TV plays, and opens apps quicker. What it sees: [Privacy](../PRIVACY.md#what-each-part-sees).
+- Dims the TV's screen, keeps it reachable while it sleeps and warns about problems.
+  The remote works without it. Under 110 KB, no internet access, can be removed.
+- It is put on an Android TV over ADB only when you press *Install*, for each TV. *Connection…* and *Settings → Remote*
+  show whether it is there, and install, update or remove it (Windows, Linux).
+- What it sees: [Privacy](../PRIVACY.md#what-each-part-sees).
 
 ## Android TV box on a TV
-- Two sliders: the TV's volume and, under it, the box's own, which folds away. When the box is quieter than its
-  top, *Even out* lowers the TV once and raises the box. Many TVs don't let a box change their volume over
+- One slider for what you hear, the TV's volume. On Windows and Linux the box's own is under *Other outputs*,
+  folded until you open it; FlingPort never raises it by itself. Many TVs don't let a box change their volume over
   HDMI‑CEC, so FlingPort talks to the TV over the network. Samsung, LG, Philips, Panasonic, Roku and TVs
   with UPnP are supported.
 - *Optimise TV* switches off the maker's ad and tracking apps. They are not removed, and *Restore all*

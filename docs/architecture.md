@@ -60,7 +60,7 @@ Larger features live in their own modules; `fling_app.py` only calls into them t
 | `fling_keyfile.py` | The `*.flingkeys` file, the same format on every platform |
 | `fling_gateway.py` | This computer as a gateway to the TVs at home, over Tailscale |
 | **The TV** | |
-| `fling_tvagent.py` | Fling Agent on the TV: installing it, its state and problems |
+| `fling_tvagent.py`, `fling_agentui.py` | Fling Agent on the TV: installing it, its state and problems; what is said of it, with Install, Update and Remove |
 | `fling_tvaudio.py` | The TV's own volume: of a TV behind an Android TV box, and of a TV chosen itself |
 | `fling_cec.py` | HDMI-CEC settings of a box |
 | `fling_keepawake.py` | A box reachable while it sleeps; Wake-on-LAN |
@@ -77,7 +77,7 @@ Larger features live in their own modules; `fling_app.py` only calls into them t
 | `fling_portalkeys.py` | Linux: system-wide keys through the XDG portal |
 | `fling_mpris.py` | Linux: what plays on the TV in the desktop's media controls (MPRIS); on the bus only while something plays |
 | **Windows and looks** | |
-| `fling_layout.py`, `fling_mini.py`, `fling_side.py`, `fling_notice.py`, `fling_pin.py`, `fling_volkeys.py` | The panel's layout, the compact view, the second window, messages at the top, the pinned remote, the volume keys |
+| `fling_layout.py`, `fling_mini.py`, `fling_side.py`, `fling_deck.py`, `fling_browsercard.py`, `fling_cardmenu.py`, `fling_tvapps.py`, `fling_notice.py`, `fling_offers.py`, `fling_wifiadb.py`, `fling_pin.py`, `fling_volkeys.py` | The panel's layout, the compact view, the second window, what it offers around the mini apps, the Browser card, the cards' one menu, the list of the TV's apps, messages at the top, the order of the panel's quiet offers, the question before Wireless debugging is switched on, the pinned remote, the volume keys |
 | `fling_studio.py` | The app view (Mini, Standard, Studio) and the Studio window, which borrows the panel's own widgets |
 | `fling_reflow.py` | Settings pages that fit their width: rows and grids stack when the words are long |
 | `fling_nowcard.py` | The "another video plays" notice |
@@ -87,7 +87,7 @@ Larger features live in their own modules; `fling_app.py` only calls into them t
 | `fling_access.py` | Tab through the panel's controls, names for a screen reader |
 | `fling_keys_ui.py`, `fling_climate_ui.py`, `fling_welcome.py` | Settings → Keys, the Climate window, the first run |
 | `fling_help.py`, `fling_help_shots.py` | The built-in guide and its pictures |
-| `fling_motion.py`, `fling_iconfit.py`, `fling_flags.py` | Whether anything moves; icon sizes; flags |
+| `fling_motion.py`, `fling_iconfit.py`, `fling_flags.py`, `fling_trayicon.py` | Whether anything moves; icon sizes; flags; the icon by the clock on Windows (`tools/tray_check.py` looks at the real one) |
 | `fling_langs.py`, `fling_i18n_packs.py` | Interface languages and their packs (`desktop/i18n/*.json`) |
 | `fling_catalog.py` | The Catalog of extra modules |
 | **Mini apps** | |
@@ -247,12 +247,16 @@ It is controlled over `$XDG_RUNTIME_DIR/fling-bt.sock`:
 
 ## Fling Agent on the TV
 
-`android/tvagent` (package `app.fling.tv`): a service without a screen or network access. FlingPort talks to it only
+`android/tvagent` (package `app.fling.tv`): a service without network access, with one page on the TV
+(Settings → Apps → Fling Agent → Open, or its notification; no icon among the apps). FlingPort talks to it only
 over ADB; its two abstract sockets let in the shell, root and the system.
 
 - `fling-agent`: one JSON object per line. The agent says `hello` first (`features`, `perm`); requests carry an `id`:
-  `ping`, `now`, `launch`, `volume`, `health`, `info`, `dim`, `sub`. After `sub` it says when the app in front, what
+  `ping`, `now`, `launch`, `volume`, `health`, `info`, `dim`, `dim_hours`, `sub`. After `sub` it says when the app in front, what
   plays, the volume, the screen or the installed apps change. The protocol only grows: ask `features`, not the version.
+- Dimming by the hour (`dim_hours`: `on`, `level` 1–80, `from` and `to` in minutes of the TV's day) is the agent's own:
+  it works with the computer and the phone off. A level set by hand stays until the next `from` or `to`. One timer, for
+  that moment, only while the screen is on. Rules: `tvagent/Hours.java`, checked by `test/AgentHours.java`.
 - `fling-cursor`: the exact cursor for LIVE (`M x y`, `H`, `P`).
 - `content://app.fling.tv.state/health`: the state and the problems as rows.
 
@@ -260,7 +264,7 @@ At most 8 clients per socket, 16 KB per line and 30 requests a second (more wait
 the TV every 10 minutes. Without the agent every platform falls back to shell commands.
 
 Its APK (`android/assets/tv-agent.apk`) is signed with the release key and committed; `tvagent/build.sh` says what
-to raise when it changes. An older agent on a TV is updated in place when its ADB comes up (`pm install -r`: its
+to raise when it changes. Its words in other languages: `tvagent/i18n/xx.json`, by the English phrase. An older agent on a TV is updated in place when its ADB comes up (`pm install -r`: its
 permissions stay); it is taken off first only when Android says it is signed with another key. On Android one try per
 TV and version, not while something plays; the button in the TV window stays.
 

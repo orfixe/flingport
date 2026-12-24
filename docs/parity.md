@@ -1,6 +1,6 @@
 # What each platform can do
 
-Taken from the code on 2026-12-23 (1.0.0), not from the README. "Yes" means that the code is
+Taken from the code on 2026-12-23 (1.0.0) and gone over for 1.1.0 on 2026-12-24, not from the README. "Yes" means that the code is
 there and reachable from the interface; it does **not** mean that it was tried on a real TV of that kind.
 Paths: `A/` = `android/src/app/fling/`, `K/` = `macos/Sources/FlingKit/`, `F/` = `macos/Sources/Fling/`,
 the rest is under `desktop/` unless it says otherwise.
@@ -45,9 +45,8 @@ Keys = arrows, OK, Back, Home. Level = the volume as a number and a slider; othe
 | **Infrared** | keys | no | no | yes, phones with an emitter, `A/IrRemote.java` |
 | **Vizio, Sony Bravia, Hisense VIDAA** | protocol text only, switched off | `fling_nettv.py` | `K/NetTV/NetTVHub.swift` (`unfinished`) | `A/TvLinks.java` |
 
-What the Mac's kinds can do is one table in the code: `K/NetTV/NetTVCapabilities.swift`. On Android it is the defaults
-of `A/TvLink.java`. The computer has no such table: what a kind lacks is answered by the defaults in
-`fling_nettv.py`, after the press.
+What each kind can do is one table on every platform: `desktop/fling_caps.py` on the computer, `K/NetTV/NetTVCapabilities.swift` on the
+Mac, `A/TvCaps.java` on Android. A button is offered only where the chosen TV has it.
 
 On Windows and Linux the level of a Samsung, LG, Philips, Panasonic, Kodi or DLNA TV is read by the same code whether it is
 **chosen by itself** or stands **behind a box** (`tv_volume_known` in `fling_app.py`, `fling_tvaudio.py`, `_BACKENDS` in
@@ -73,9 +72,12 @@ On Windows and Linux the level of a Samsung, LG, Philips, Panasonic, Kodi or DLN
 | All apps of the TV: stop, disable, uninstall, save | no | no | no | yes, `A/AppsActivity.java` | no |
 | Optimise TV | yes, `fling_tvtweaks.py` | yes | yes, `K/TVTweaks.swift` | yes, `A/TvCleanup.java` | no |
 | Fling Agent: installing and its state | yes, `fling_tvagent.py` | yes | yes, `K/TVAgent.swift` | yes, `A/TvAgent.java` | no |
+| Fling Agent: removing it from the TV | yes | yes | yes | yes | no |
 | Fling Agent: pushes of what plays | yes | yes | yes | yes, `A/TvAgent.java` | no |
 | Fling Agent: dimming | yes | yes | yes | no | no |
 | Scenes | yes | yes | yes | **no** (own keys instead, `A/CustomKeys.java`) | no |
+| "Check connection": what answers and one next step | yes | yes | yes | yes | no |
+| Typing in apps with a keyboard of their own (YouTube) | yes, `fling_ownkeys.py` | yes | yes | yes, `A/OwnKeys.java` | no |
 | Sleep timer | yes | yes | yes | yes, `A/SleepTimer.java` | no |
 | Mouse on the TV | yes | yes | yes | yes, `A/MouseView.java` | no |
 | Gamepad | no | no | no | yes, `A/GamepadActivity.java` | no |
