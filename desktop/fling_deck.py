@@ -143,8 +143,8 @@ def repeats(s, record: dict, there: set) -> bool:
     put there itself ("auto") need two keys of their own: a card for one button is not worth its room."""
     import fling_widgettv as TV
     name = record["module"]
-    if name in G.GONE:
-        return True
+    if name in G.GONE:                                       # its key is on the remote, or on what stands beside
+        return name not in G.LACKS or set(G.SINGLE[name]) <= there
     if name == "MMM-FlingPortVolume":
         return "VOLUME" in there
     if name != KEYS:
@@ -485,7 +485,7 @@ class Deck:
         if not name.startswith("MMM-FlingPort"):
             return self._first_set_only(name)
         c = self.cards.cards.get(name)
-        if name in G.GONE or c is not None and repeats(self.s, c.record, beside(self.panel)):
+        if name in G.GONE and name not in G.LACKS or c is not None and repeats(self.s, c.record, beside(self.panel)):
             return True
         if name == BROWSER:                                 # nothing can be sent there: nothing to send with
             return not sends(self.s)
@@ -534,6 +534,8 @@ class Deck:
         s, p = self.s, self.panel
         if gone(p) or gone(self.top) or gone(p.grid_box.plus):
             return
+        if G.follow(G.on_remote(p)):                         # a row or a page of the remote came or went (Settings →
+            self.cards.sync()                                # Panel view): the one-key cards that have its keys with it
         compact, side = bool(s.conf.get("compact")), p._side
         off = side == "off"
         self._edges(off)

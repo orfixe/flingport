@@ -31,8 +31,22 @@ GROUPS = {g.id: g for g in (
     Group("tv", ("ТВ", "TV"), _own("Agent", "Tools"), _own("Agent", "Tools"), True),
     Group("quick", ("Быстрые кнопки", "Quick keys"), _own("Keys", "Favorites"), _own("Keys")))}
 _OF = {m: g.id for g in GROUPS.values() for m in g.modules}
-# one key each, and the remote has them all: not shown and not offered. Whoever has one keeps its record
-GONE = frozenset(_own("Back", "Home", "Play", "Mute", "VolStep", "Source", "Info", "Channels"))
+# One key each, and the remote has them all: not shown and not offered. Whoever has one keeps its record.
+# 1.1.1: where the person took that part of the remote off the panel (Settings → Panel view: the volume row, the
+# pages, or a layout with one page), such a card is the only place its key has, and it is shown and offered again.
+SINGLE = dict(zip(_own("Back", "Home", "Play", "Mute", "VolStep", "Source", "Info", "Channels"),
+                  (("BACK",), ("HOME",), ("PLAY_PAUSE",), ("MUTE",), ("VOL_UP", "VOL_DOWN"), ("INPUT",), ("INFO",),
+                   ("CH_UP", "CH_DOWN"))))
+GONE = frozenset(SINGLE)
+LACKS: set = set()              # of GONE: those whose key the remote doesn't have now; the cards keep it (follow)
+
+
+def follow(there: set | None) -> bool:
+    """`there`: what the panel's remote has on all its pages (on_remote); None: no panel to ask. True: LACKS changed."""
+    global LACKS
+    now = set() if there is None else {m for m, keys in SINGLE.items() if not set(keys) <= there}
+    changed, LACKS = now != LACKS, now
+    return changed
 
 
 def of(name: str) -> str | None:
@@ -42,7 +56,7 @@ def of(name: str) -> str | None:
 
 def shown(record: dict) -> bool:
     """Does this record have a place on the screen: on, and not one of the singles?"""
-    return bool(record.get("enabled")) and record.get("module") not in GONE
+    return bool(record.get("enabled")) and (record.get("module") not in GONE or record.get("module") in LACKS)
 
 
 def members(records: list, name: str, on=True) -> list[dict]:
@@ -111,7 +125,7 @@ def offers(records: list, bundled: list) -> list[str]:
     on, out = {of(r["module"]) or r["module"] for r in records if shown(r)}, []
     for name in [r["module"] for r in records if not r["enabled"]] + list(bundled):
         unit = of(name) or name
-        if name not in GONE and unit not in on and unit not in out:
+        if (name not in GONE or name in LACKS) and unit not in on and unit not in out:
             out.append(unit)
     return out
 

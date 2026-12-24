@@ -612,12 +612,29 @@ class Deck(M.PanelTest):
         self.assertFalse(page.beside.isHidden())                                         # added before: why it isn't seen
         self.assertIn(U.title_of(self.SOUND[0]), page.beside.text())
 
-    def test_the_singles_are_nowhere(self):
-        self.put(*self.SINGLES)
+    def test_the_singles_are_only_where_the_remote_lost_their_key(self):
+        """1.1.0 hid the one-key cards for good, also from who had taken the remote's volume row or its pages off the
+        panel: their keys were nowhere then. They are shown and offered where the remote hasn't their key."""
+        own = lambda *names: {"MMM-FlingPort" + n for n in names}
+        there = lambda: set(self.cards()) & set(self.SINGLES)
+        self.addCleanup(G.follow, None)
         self.tv(ATV, paired=True)
-        self.lay("volume", "modes", "keyboard")                                          # not even with the remote taken off
-        self.assertEqual(set(self.cards()) & set(self.SINGLES), set())
+        self.lay(pad=None)                                                               # the remote with all its pages
+        self.assertFalse(set(CM.offers(self.panel.widgets)) & set(self.SINGLES))         # the remote has every key
+        self.lay("volume", pad=None)
+        self.assertEqual(set(CM.offers(self.panel.widgets)) & set(self.SINGLES), own("VolStep", "Mute"))
+        self.lay(pad=None)
+        self.put(*self.SINGLES)
+        self.assertEqual(there(), set())
         self.assertFalse(set(CM.offers(self.panel.widgets)) & set(self.SINGLES))
+        self.lay("volume", pad=None)                                                               # the row with the level and − / +
+        self.assertEqual(there(), own("VolStep", "Mute"))
+        self.lay("volume", "modes", "keyboard", pad=None)                                          # and the pages of keys
+        self.assertEqual(there(), set(self.SINGLES))
+        self.lay(pad="dpad")                                                             # a layout with the arrows alone
+        self.assertEqual(there(), own("Play", "Source", "Info", "Channels"))
+        self.lay(pad=None)
+        self.assertEqual(there(), set())
         lib = self.panel.widgets.library
         self.assertTrue(all(lib.get(n)["enabled"] for n in self.SINGLES))                # the file is as it was
 

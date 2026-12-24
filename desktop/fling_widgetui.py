@@ -1501,6 +1501,8 @@ class Cards(QWidget):
         import fling_cardnative as CN
         CN.F, CN.U = F, sys.modules[__name__]
         self._follow_names()
+        p = self.panel                                # the one-key cards come back where the remote lost their key
+        CG.follow(CG.on_remote(p) if isinstance(getattr(p, "layout_now", None), dict) and hasattr(p, "grid_box") else None)
         units = CG.units(self.library.records)
         self._follow_leads(units)
         on = {r["module"]: r for r in self.library.records if r["enabled"]}
