@@ -32,6 +32,12 @@ struct TVStatusLine: View {
 /// Port (TVKeepAsk, as the PC's line for a setting of the person's TV): "Keep this TV reachable while it sleeps?", once for
 /// each TV, in the panel when it opens. Only about the chosen TV, while its ADB is up and the switch in Settings is on.
 struct KeepAskLine: View {
+    /// For the log: which button, and whether the panel had the keys then (a click on a panel left open on the screen).
+    private static func pressed(_ button: String) -> String {
+        let key = NSApp.keyWindow
+        return "button \"\(button)\", the panel \(key?.level == .statusBar ? "is" : "is not") the key window, FlingPort \(NSApp.isActive ? "is" : "is not") in front"
+    }
+
     @ObservedObject var state: AppState
     @ObservedObject var adb: ADBController
     @ObservedObject private var settings = PortSettings.shared
@@ -44,8 +50,8 @@ struct KeepAskLine: View {
                 Text(tr(TVKeepAsk.text)).font(.system(size: 11)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 8) {
-                    Button(tr(TVKeepAsk.yes)) { adb.answerKeep(true) }
-                    Button(tr(TVKeepAsk.no)) { adb.answerKeep(false) }
+                    Button(tr(TVKeepAsk.yes)) { adb.answerKeep(true, from: Self.pressed("Keep reachable")) }
+                    Button(tr(TVKeepAsk.no)) { adb.answerKeep(false, from: Self.pressed("Leave as it is")) }
                 }
                 .controlSize(.small)
             }

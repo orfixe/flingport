@@ -134,6 +134,8 @@ private struct GeneralSettings: View {
                 Toggle(tr("Names and icons of the TV's apps"), isOn: Binding(get: { helper.consent == .yes }, set: { helper.setConsent($0) }))
                 Note("Read over ADB")
                 Toggle(tr("Wake the TV over the network"), isOn: $s.keepTVNet)   // port: TVKeepAwake
+                    // turned on by hand: a yes for the chosen TV whose ADB is up (TVKeepAsk), as on the PC
+                    .onChange(of: s.keepTVNet) { _, on in if on { ADBGlue.shared.keepSwitchedOn() } }
                 Note("The box stays online asleep; slightly more power")
                 if let state = PortServices.shared.state { CECVolumeSetting(state: state, adb: ADBGlue.shared) }
             }

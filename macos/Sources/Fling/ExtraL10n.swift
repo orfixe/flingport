@@ -60,6 +60,11 @@ enum ExtraL10n {
     ]
 
     private static let uk: [String: String] = [
+        // 1.1.1, TVKeepAsk: the same words as the PC (pc-phrases-1.1.1.json)
+        "Keep this TV reachable while it sleeps?": "Залишати цей ТВ на зв’язку уві сні?",
+        "FlingPort can turn off the TV's network sleep, so that it can be turned on from here. In standby the TV then uses a little more power. You can change this in Settings.": "FlingPort може вимкнути на ТВ сон мережі, щоб його можна було ввімкнути звідси. У режимі очікування ТВ витрачатиме трохи більше енергії. Змінити можна в налаштуваннях.",
+        "Keep reachable": "Залишати на зв’язку",
+        "Leave as it is": "Не змінювати",
         "Let a browser extension into FlingPort?": "Дозволити розширенню браузера доступ до FlingPort?",
         "It wants to see what is playing and control the TV. Allow it only if you installed the FlingPort extension yourself.": "Воно хоче бачити, що грає, і керувати ТВ. Дозволяйте, лише якщо самі встановили розширення FlingPort.",
         "Ask about extensions again": "Знову питати про розширення",
@@ -1303,6 +1308,11 @@ enum ExtraL10n {
     ]
 
     private static let pl: [String: String] = [
+        // 1.1.1, TVKeepAsk: the same words as the PC (pc-phrases-1.1.1.json)
+        "Keep this TV reachable while it sleeps?": "Utrzymywać ten TV w zasięgu podczas uśpienia?",
+        "FlingPort can turn off the TV's network sleep, so that it can be turned on from here. In standby the TV then uses a little more power. You can change this in Settings.": "FlingPort może wyłączyć na TV usypianie sieci, żeby dało się go włączyć stąd. W trybie czuwania TV zużyje wtedy trochę więcej prądu. Można to zmienić w Ustawieniach.",
+        "Keep reachable": "Utrzymuj w zasięgu",
+        "Leave as it is": "Zostaw bez zmian",
         "Let a browser extension into FlingPort?": "Wpuścić rozszerzenie przeglądarki do FlingPort?",
         "It wants to see what is playing and control the TV. Allow it only if you installed the FlingPort extension yourself.": "Chce widzieć, co jest odtwarzane, i sterować telewizorem. Zezwól tylko, jeśli rozszerzenie FlingPort zostało zainstalowane przez Ciebie.",
         "Ask about extensions again": "Pytaj ponownie o rozszerzenia",
@@ -2546,6 +2556,11 @@ enum ExtraL10n {
     ]
 
     private static let de: [String: String] = [
+        // 1.1.1, TVKeepAsk: the same words as the PC (pc-phrases-1.1.1.json)
+        "Keep this TV reachable while it sleeps?": "Diesen TV im Schlaf erreichbar halten?",
+        "FlingPort can turn off the TV's network sleep, so that it can be turned on from here. In standby the TV then uses a little more power. You can change this in Settings.": "FlingPort kann den Netzwerk-Schlaf des TVs ausschalten, damit er sich von hier einschalten lässt. Im Standby braucht der TV dann etwas mehr Strom. Das lässt sich in den Einstellungen ändern.",
+        "Keep reachable": "Erreichbar halten",
+        "Leave as it is": "So lassen",
         "Let a browser extension into FlingPort?": "Einer Browser-Erweiterung Zugriff auf FlingPort geben?",
         "It wants to see what is playing and control the TV. Allow it only if you installed the FlingPort extension yourself.": "Sie möchte sehen, was läuft, und den TV steuern. Nur erlauben, wenn du die FlingPort-Erweiterung selbst installiert hast.",
         "Ask about extensions again": "Erneut nach Erweiterungen fragen",
@@ -3752,6 +3767,11 @@ enum ExtraL10n {
     ]
 
     private static let fr: [String: String] = [
+        // 1.1.1, TVKeepAsk: the same words as the PC (pc-phrases-1.1.1.json)
+        "Keep this TV reachable while it sleeps?": "Garder cette TV joignable pendant la veille ?",
+        "FlingPort can turn off the TV's network sleep, so that it can be turned on from here. In standby the TV then uses a little more power. You can change this in Settings.": "FlingPort peut désactiver la veille réseau de la TV, pour qu'elle puisse être allumée d'ici. En veille, la TV consomme alors un peu plus d'énergie. Vous pouvez changer cela dans les Réglages.",
+        "Keep reachable": "Garder joignable",
+        "Leave as it is": "Laisser tel quel",
         "Let a browser extension into FlingPort?": "Laisser une extension du navigateur accéder à FlingPort ?",
         "It wants to see what is playing and control the TV. Allow it only if you installed the FlingPort extension yourself.": "Elle veut voir ce qui est lu et commander la TV. Autorisez-la seulement si vous avez installé vous-même l’extension FlingPort.",
         "Ask about extensions again": "Redemander pour les extensions",
@@ -4995,6 +5015,11 @@ enum ExtraL10n {
     ]
 
     private static let es: [String: String] = [
+        // 1.1.1, TVKeepAsk: the same words as the PC (pc-phrases-1.1.1.json)
+        "Keep this TV reachable while it sleeps?": "¿Mantener este TV accesible mientras duerme?",
+        "FlingPort can turn off the TV's network sleep, so that it can be turned on from here. In standby the TV then uses a little more power. You can change this in Settings.": "FlingPort puede desactivar el reposo de red del TV para poder encenderlo desde aquí. En espera, el TV consumirá un poco más de energía. Puedes cambiarlo en Ajustes.",
+        "Keep reachable": "Mantener accesible",
+        "Leave as it is": "Dejar como está",
         "Let a browser extension into FlingPort?": "¿Dejar que una extensión del navegador acceda a FlingPort?",
         "It wants to see what is playing and control the TV. Allow it only if you installed the FlingPort extension yourself.": "Quiere ver qué se reproduce y controlar la TV. Permítelo solo si instalaste tú la extensión de FlingPort.",
         "Ask about extensions again": "Volver a preguntar por las extensiones",
@@ -6238,6 +6263,11 @@ enum ExtraL10n {
     ]
 
     private static let pt: [String: String] = [
+        // 1.1.1, TVKeepAsk: the same words as the PC (pc-phrases-1.1.1.json)
+        "Keep this TV reachable while it sleeps?": "Manter esta TV acessível enquanto dorme?",
+        "FlingPort can turn off the TV's network sleep, so that it can be turned on from here. In standby the TV then uses a little more power. You can change this in Settings.": "O FlingPort pode desativar a suspensão de rede da TV, para que ela possa ser ligada daqui. Em espera, a TV passa a gastar um pouco mais de energia. Você pode mudar isso nas Configurações.",
+        "Keep reachable": "Manter acessível",
+        "Leave as it is": "Deixar como está",
         "Let a browser extension into FlingPort?": "Deixar uma extensão do navegador acessar o FlingPort?",
         "It wants to see what is playing and control the TV. Allow it only if you installed the FlingPort extension yourself.": "Ela quer ver o que está tocando e controlar a TV. Permita só se você mesmo instalou a extensão do FlingPort.",
         "Ask about extensions again": "Perguntar de novo sobre extensões",
@@ -7481,6 +7511,11 @@ enum ExtraL10n {
     ]
 
     private static let it: [String: String] = [
+        // 1.1.1, TVKeepAsk: the same words as the PC (pc-phrases-1.1.1.json)
+        "Keep this TV reachable while it sleeps?": "Mantenere questo TV raggiungibile mentre dorme?",
+        "FlingPort can turn off the TV's network sleep, so that it can be turned on from here. In standby the TV then uses a little more power. You can change this in Settings.": "FlingPort può disattivare la sospensione di rete del TV, così da poterlo accendere da qui. In standby il TV consuma allora un po’ più di energia. Puoi cambiarlo nelle Impostazioni.",
+        "Keep reachable": "Mantieni raggiungibile",
+        "Leave as it is": "Lascia com’è",
         "Let a browser extension into FlingPort?": "Consentire a un'estensione del browser di accedere a FlingPort?",
         "It wants to see what is playing and control the TV. Allow it only if you installed the FlingPort extension yourself.": "Vuole vedere cosa è in riproduzione e controllare la TV. Consenti solo se hai installato tu l'estensione FlingPort.",
         "Ask about extensions again": "Chiedi di nuovo delle estensioni",
@@ -8724,6 +8759,11 @@ enum ExtraL10n {
     ]
 
     private static let nl: [String: String] = [
+        // 1.1.1, TVKeepAsk: the same words as the PC (pc-phrases-1.1.1.json)
+        "Keep this TV reachable while it sleeps?": "Deze tv bereikbaar houden terwijl hij slaapt?",
+        "FlingPort can turn off the TV's network sleep, so that it can be turned on from here. In standby the TV then uses a little more power. You can change this in Settings.": "FlingPort kan de netwerkslaap van de tv uitzetten, zodat hij van hieruit kan worden aangezet. In stand-by gebruikt de tv dan iets meer stroom. Je kunt dit wijzigen in Instellingen.",
+        "Keep reachable": "Bereikbaar houden",
+        "Leave as it is": "Zo laten",
         "Let a browser extension into FlingPort?": "Een browserextensie toegang geven tot FlingPort?",
         "It wants to see what is playing and control the TV. Allow it only if you installed the FlingPort extension yourself.": "De extensie wil zien wat er speelt en de tv bedienen. Sta dit alleen toe als je de FlingPort-extensie zelf hebt geïnstalleerd.",
         "Ask about extensions again": "Opnieuw vragen over extensies",
@@ -9967,6 +10007,11 @@ enum ExtraL10n {
     ]
 
     private static let cs: [String: String] = [
+        // 1.1.1, TVKeepAsk: the same words as the PC (pc-phrases-1.1.1.json)
+        "Keep this TV reachable while it sleeps?": "Nechat tuto TV dostupnou i ve spánku?",
+        "FlingPort can turn off the TV's network sleep, so that it can be turned on from here. In standby the TV then uses a little more power. You can change this in Settings.": "FlingPort může na TV vypnout spánek sítě, aby ji šlo zapnout odtud. V pohotovostním režimu pak TV spotřebuje o něco víc energie. Změnit to můžete v Nastavení.",
+        "Keep reachable": "Nechat dostupnou",
+        "Leave as it is": "Nechat, jak je",
         "Let a browser extension into FlingPort?": "Pustit rozšíření prohlížeče do FlingPortu?",
         "It wants to see what is playing and control the TV. Allow it only if you installed the FlingPort extension yourself.": "Chce vidět, co se přehrává, a ovládat TV. Povolte to, jen pokud jste rozšíření FlingPort nainstalovali sami.",
         "Ask about extensions again": "Znovu se ptát na rozšíření",
@@ -11210,6 +11255,11 @@ enum ExtraL10n {
     ]
 
     private static let tr: [String: String] = [
+        // 1.1.1, TVKeepAsk: the same words as the PC (pc-phrases-1.1.1.json)
+        "Keep this TV reachable while it sleeps?": "Bu TV uykudayken erişilebilir kalsın mı?",
+        "FlingPort can turn off the TV's network sleep, so that it can be turned on from here. In standby the TV then uses a little more power. You can change this in Settings.": "FlingPort, TV'nin ağ uykusunu kapatabilir; böylece TV buradan açılabilir. Bekleme modunda TV biraz daha fazla güç harcar. Bunu Ayarlar'dan değiştirebilirsiniz.",
+        "Keep reachable": "Erişilebilir kalsın",
+        "Leave as it is": "Olduğu gibi bırak",
         "Let a browser extension into FlingPort?": "Bir tarayıcı uzantısı FlingPort'a erişsin mi?",
         "It wants to see what is playing and control the TV. Allow it only if you installed the FlingPort extension yourself.": "Ne oynatıldığını görmek ve TV'yi kontrol etmek istiyor. Yalnızca FlingPort uzantısını kendiniz yüklediyseniz izin verin.",
         "Ask about extensions again": "Uzantıları yeniden sor",
@@ -12453,6 +12503,11 @@ enum ExtraL10n {
     ]
 
     private static let sv: [String: String] = [
+        // 1.1.1, TVKeepAsk: the same words as the PC (pc-phrases-1.1.1.json)
+        "Keep this TV reachable while it sleeps?": "Hålla den här TV:n nåbar när den sover?",
+        "FlingPort can turn off the TV's network sleep, so that it can be turned on from here. In standby the TV then uses a little more power. You can change this in Settings.": "FlingPort kan stänga av TV:ns nätverksvila så att den kan slås på härifrån. I standby drar TV:n då lite mer ström. Du kan ändra detta i Inställningar.",
+        "Keep reachable": "Håll nåbar",
+        "Leave as it is": "Låt vara",
         "Let a browser extension into FlingPort?": "Släppa in ett webbläsartillägg i FlingPort?",
         "It wants to see what is playing and control the TV. Allow it only if you installed the FlingPort extension yourself.": "Det vill se vad som spelas och styra TV:n. Tillåt bara om du själv har installerat FlingPort-tillägget.",
         "Ask about extensions again": "Fråga om tillägg igen",
@@ -13696,6 +13751,11 @@ enum ExtraL10n {
     ]
 
     private static let ro: [String: String] = [
+        // 1.1.1, TVKeepAsk: the same words as the PC (pc-phrases-1.1.1.json)
+        "Keep this TV reachable while it sleeps?": "Păstrezi acest TV accesibil cât doarme?",
+        "FlingPort can turn off the TV's network sleep, so that it can be turned on from here. In standby the TV then uses a little more power. You can change this in Settings.": "FlingPort poate opri repausul rețelei pe TV, ca să poată fi pornit de aici. În standby, TV-ul consumă atunci puțin mai mult. Poți schimba asta în Setări.",
+        "Keep reachable": "Păstrează accesibil",
+        "Leave as it is": "Lasă cum este",
         "Let a browser extension into FlingPort?": "Permiți unei extensii de browser accesul la FlingPort?",
         "It wants to see what is playing and control the TV. Allow it only if you installed the FlingPort extension yourself.": "Vrea să vadă ce se redă și să controleze televizorul. Permite doar dacă ai instalat chiar tu extensia FlingPort.",
         "Ask about extensions again": "Întreabă din nou despre extensii",
@@ -14939,6 +14999,11 @@ enum ExtraL10n {
     ]
 
     private static let hu: [String: String] = [
+        // 1.1.1, TVKeepAsk: the same words as the PC (pc-phrases-1.1.1.json)
+        "Keep this TV reachable while it sleeps?": "Elérhető maradjon ez a TV alvás közben?",
+        "FlingPort can turn off the TV's network sleep, so that it can be turned on from here. In standby the TV then uses a little more power. You can change this in Settings.": "A FlingPort ki tudja kapcsolni a TV hálózati alvását, hogy innen be lehessen kapcsolni. Készenlétben a TV így kicsit több energiát fogyaszt. Ezt a Beállításokban módosíthatja.",
+        "Keep reachable": "Maradjon elérhető",
+        "Leave as it is": "Maradjon így",
         "Let a browser extension into FlingPort?": "Hozzáférhet egy böngészőbővítmény a FlingPorthoz?",
         "It wants to see what is playing and control the TV. Allow it only if you installed the FlingPort extension yourself.": "Látni szeretné, mi megy, és vezérelni a tévét. Csak akkor engedélyezze, ha a FlingPort bővítményt Ön telepítette.",
         "Ask about extensions again": "Kérdezzen újra a bővítményekről",
@@ -16182,6 +16247,11 @@ enum ExtraL10n {
     ]
 
     private static let el: [String: String] = [
+        // 1.1.1, TVKeepAsk: the same words as the PC (pc-phrases-1.1.1.json)
+        "Keep this TV reachable while it sleeps?": "Να μένει αυτή η TV προσβάσιμη σε αδράνεια;",
+        "FlingPort can turn off the TV's network sleep, so that it can be turned on from here. In standby the TV then uses a little more power. You can change this in Settings.": "Το FlingPort μπορεί να απενεργοποιήσει την αδράνεια δικτύου της TV, ώστε να ανάβει από εδώ. Σε αναμονή η TV θα καταναλώνει λίγο περισσότερη ενέργεια. Μπορείτε να το αλλάξετε στις Ρυθμίσεις.",
+        "Keep reachable": "Να μένει προσβάσιμη",
+        "Leave as it is": "Να μείνει ως έχει",
         "Let a browser extension into FlingPort?": "Να αποκτήσει μια επέκταση του προγράμματος περιήγησης πρόσβαση στο FlingPort;",
         "It wants to see what is playing and control the TV. Allow it only if you installed the FlingPort extension yourself.": "Θέλει να βλέπει τι παίζει και να ελέγχει την τηλεόραση. Επιτρέψτε το μόνο αν εγκαταστήσατε εσείς την επέκταση FlingPort.",
         "Ask about extensions again": "Νέα ερώτηση για τις επεκτάσεις",
@@ -17425,6 +17495,11 @@ enum ExtraL10n {
     ]
 
     private static let ar: [String: String] = [
+        // 1.1.1, TVKeepAsk: the same words as the PC (pc-phrases-1.1.1.json)
+        "Keep this TV reachable while it sleeps?": "هل تريد إبقاء هذا التلفاز متاحًا أثناء السكون؟",
+        "FlingPort can turn off the TV's network sleep, so that it can be turned on from here. In standby the TV then uses a little more power. You can change this in Settings.": "يستطيع FlingPort إيقاف سكون الشبكة في التلفاز ليمكن تشغيله من هنا. في وضع الاستعداد سيستهلك التلفاز طاقة أكثر قليلاً. يمكنك تغيير ذلك في الإعدادات.",
+        "Keep reachable": "إبقاؤه متاحًا",
+        "Leave as it is": "تركه كما هو",
         "Let a browser extension into FlingPort?": "هل تسمح لامتداد متصفح بالوصول إلى FlingPort؟",
         "It wants to see what is playing and control the TV. Allow it only if you installed the FlingPort extension yourself.": "يريد رؤية ما يُعرض والتحكم في التلفاز. اسمح به فقط إذا ثبّتَّ امتداد FlingPort بنفسك.",
         "Ask about extensions again": "السؤال عن الامتدادات من جديد",
@@ -18631,6 +18706,11 @@ enum ExtraL10n {
     ]
 
     private static let hi: [String: String] = [
+        // 1.1.1, TVKeepAsk: the same words as the PC (pc-phrases-1.1.1.json)
+        "Keep this TV reachable while it sleeps?": "क्या यह टीवी सोते समय भी पहुँच में रहे?",
+        "FlingPort can turn off the TV's network sleep, so that it can be turned on from here. In standby the TV then uses a little more power. You can change this in Settings.": "FlingPort टीवी की नेटवर्क स्लीप बंद कर सकता है, ताकि उसे यहाँ से चालू किया जा सके। स्टैंडबाय में टीवी थोड़ी अधिक बिजली लेगा। इसे सेटिंग्स में बदला जा सकता है।",
+        "Keep reachable": "पहुँच में रखें",
+        "Leave as it is": "जैसा है वैसा रहने दें",
         "Let a browser extension into FlingPort?": "क्या ब्राउज़र एक्सटेंशन को FlingPort तक पहुँच दें?",
         "It wants to see what is playing and control the TV. Allow it only if you installed the FlingPort extension yourself.": "यह देखना चाहता है कि क्या चल रहा है और TV को नियंत्रित करना चाहता है। अनुमति तभी दें जब आपने FlingPort एक्सटेंशन खुद इंस्टॉल किया हो।",
         "Ask about extensions again": "एक्सटेंशन के बारे में फिर पूछें",
@@ -19874,6 +19954,11 @@ enum ExtraL10n {
     ]
 
     private static let zh: [String: String] = [
+        // 1.1.1, TVKeepAsk: the same words as the PC (pc-phrases-1.1.1.json)
+        "Keep this TV reachable while it sleeps?": "让这台电视在睡眠时保持可连接？",
+        "FlingPort can turn off the TV's network sleep, so that it can be turned on from here. In standby the TV then uses a little more power. You can change this in Settings.": "FlingPort 可以关闭电视的网络睡眠，这样就能从这里开机。待机时电视的耗电会略高。可在设置中更改。",
+        "Keep reachable": "保持可连接",
+        "Leave as it is": "保持原样",
         "Let a browser extension into FlingPort?": "允许浏览器扩展访问 FlingPort 吗？",
         "It wants to see what is playing and control the TV. Allow it only if you installed the FlingPort extension yourself.": "它想查看正在播放的内容并控制电视。仅当您亲自安装了 FlingPort 扩展时才允许。",
         "Ask about extensions again": "重新询问扩展",
@@ -21117,6 +21202,11 @@ enum ExtraL10n {
     ]
 
     private static let ja: [String: String] = [
+        // 1.1.1, TVKeepAsk: the same words as the PC (pc-phrases-1.1.1.json)
+        "Keep this TV reachable while it sleeps?": "スリープ中もこのテレビにつながるようにしますか？",
+        "FlingPort can turn off the TV's network sleep, so that it can be turned on from here. In standby the TV then uses a little more power. You can change this in Settings.": "FlingPort はテレビのネットワークスリープをオフにして、ここから電源を入れられるようにできます。待機中のテレビの消費電力は少し増えます。設定で変更できます。",
+        "Keep reachable": "つながるようにする",
+        "Leave as it is": "そのままにする",
         "Let a browser extension into FlingPort?": "ブラウザの拡張機能に FlingPort へのアクセスを許可しますか？",
         "It wants to see what is playing and control the TV. Allow it only if you installed the FlingPort extension yourself.": "再生中の内容の確認とテレビの操作を求めています。FlingPort 拡張機能を自分でインストールした場合だけ許可してください。",
         "Ask about extensions again": "拡張機能についてもう一度確認",
@@ -22360,6 +22450,11 @@ enum ExtraL10n {
     ]
 
     private static let ko: [String: String] = [
+        // 1.1.1, TVKeepAsk: the same words as the PC (pc-phrases-1.1.1.json)
+        "Keep this TV reachable while it sleeps?": "절전 중에도 이 TV에 연결할 수 있게 할까요?",
+        "FlingPort can turn off the TV's network sleep, so that it can be turned on from here. In standby the TV then uses a little more power. You can change this in Settings.": "FlingPort가 TV의 네트워크 절전을 꺼서 여기에서 TV를 켤 수 있게 합니다. 대기 중에 TV가 전력을 조금 더 씁니다. 설정에서 바꿀 수 있습니다.",
+        "Keep reachable": "연결 유지",
+        "Leave as it is": "그대로 두기",
         "Let a browser extension into FlingPort?": "브라우저 확장 프로그램이 FlingPort에 접근하도록 허용할까요?",
         "It wants to see what is playing and control the TV. Allow it only if you installed the FlingPort extension yourself.": "재생 중인 내용을 보고 TV를 제어하려고 합니다. FlingPort 확장 프로그램을 직접 설치한 경우에만 허용하세요.",
         "Ask about extensions again": "확장 프로그램에 대해 다시 묻기",
@@ -23603,6 +23698,11 @@ enum ExtraL10n {
     ]
 
     private static let vi: [String: String] = [
+        // 1.1.1, TVKeepAsk: the same words as the PC (pc-phrases-1.1.1.json)
+        "Keep this TV reachable while it sleeps?": "Giữ TV này luôn kết nối được khi ngủ?",
+        "FlingPort can turn off the TV's network sleep, so that it can be turned on from here. In standby the TV then uses a little more power. You can change this in Settings.": "FlingPort có thể tắt chế độ ngủ mạng của TV để có thể bật TV từ đây. Ở chế độ chờ, TV sẽ tốn điện hơn một chút. Bạn có thể thay đổi trong Cài đặt.",
+        "Keep reachable": "Giữ kết nối",
+        "Leave as it is": "Giữ nguyên",
         "Let a browser extension into FlingPort?": "Cho tiện ích mở rộng của trình duyệt truy cập FlingPort?",
         "It wants to see what is playing and control the TV. Allow it only if you installed the FlingPort extension yourself.": "Tiện ích này muốn xem nội dung đang phát và điều khiển TV. Chỉ cho phép nếu chính bạn đã cài tiện ích FlingPort.",
         "Ask about extensions again": "Hỏi lại về tiện ích mở rộng",
@@ -24846,6 +24946,11 @@ enum ExtraL10n {
     ]
 
     private static let id: [String: String] = [
+        // 1.1.1, TVKeepAsk: the same words as the PC (pc-phrases-1.1.1.json)
+        "Keep this TV reachable while it sleeps?": "Biarkan TV ini tetap terjangkau saat tidur?",
+        "FlingPort can turn off the TV's network sleep, so that it can be turned on from here. In standby the TV then uses a little more power. You can change this in Settings.": "FlingPort dapat mematikan tidur jaringan TV agar TV bisa dinyalakan dari sini. Dalam mode siaga, TV akan memakai daya sedikit lebih besar. Anda dapat mengubahnya di Pengaturan.",
+        "Keep reachable": "Tetap terjangkau",
+        "Leave as it is": "Biarkan apa adanya",
         "Let a browser extension into FlingPort?": "Izinkan ekstensi browser mengakses FlingPort?",
         "It wants to see what is playing and control the TV. Allow it only if you installed the FlingPort extension yourself.": "Ekstensi ini ingin melihat apa yang diputar dan mengontrol TV. Izinkan hanya jika Anda sendiri yang memasang ekstensi FlingPort.",
         "Ask about extensions again": "Tanyakan lagi soal ekstensi",
@@ -26089,6 +26194,11 @@ enum ExtraL10n {
     ]
 
     private static let th: [String: String] = [
+        // 1.1.1, TVKeepAsk: the same words as the PC (pc-phrases-1.1.1.json)
+        "Keep this TV reachable while it sleeps?": "ให้ทีวีเครื่องนี้ยังเข้าถึงได้ขณะหลับหรือไม่?",
+        "FlingPort can turn off the TV's network sleep, so that it can be turned on from here. In standby the TV then uses a little more power. You can change this in Settings.": "FlingPort สามารถปิดโหมดหลับของเครือข่ายบนทีวี เพื่อให้เปิดทีวีจากที่นี่ได้ ในโหมดสแตนด์บายทีวีจะใช้ไฟมากขึ้นเล็กน้อย คุณเปลี่ยนได้ในการตั้งค่า",
+        "Keep reachable": "ให้เข้าถึงได้",
+        "Leave as it is": "ปล่อยไว้ตามเดิม",
         "Let a browser extension into FlingPort?": "ให้ส่วนขยายของเบราว์เซอร์เข้าถึง FlingPort หรือไม่",
         "It wants to see what is playing and control the TV. Allow it only if you installed the FlingPort extension yourself.": "ส่วนขยายนี้ต้องการดูว่ากำลังเล่นอะไรและควบคุมทีวี อนุญาตเฉพาะเมื่อคุณติดตั้งส่วนขยาย FlingPort เอง",
         "Ask about extensions again": "ถามเรื่องส่วนขยายอีกครั้ง",
@@ -27333,6 +27443,11 @@ enum ExtraL10n {
 
 
     private static let kk: [String: String] = [
+        // 1.1.1, TVKeepAsk: the same words as the PC (pc-phrases-1.1.1.json)
+        "Keep this TV reachable while it sleeps?": "Бұл теледидар ұйқыда да байланыста қалсын ба?",
+        "FlingPort can turn off the TV's network sleep, so that it can be turned on from here. In standby the TV then uses a little more power. You can change this in Settings.": "FlingPort теледидардағы желі ұйқысын өшіре алады, сонда оны осы жерден қосуға болады. Күту режимінде теледидар сәл көбірек қуат жұмсайды. Мұны параметрлерде өзгертуге болады.",
+        "Keep reachable": "Байланыста қалсын",
+        "Leave as it is": "Өзгертпеу",
         "Let a browser extension into FlingPort?": "Браузер кеңейтіміне FlingPort-қа кіруге рұқсат беру керек пе?",
         "It wants to see what is playing and control the TV. Allow it only if you installed the FlingPort extension yourself.": "Ол не ойнап тұрғанын көргісі және ТД-ны басқарғысы келеді. FlingPort кеңейтімін өзіңіз орнатсаңыз ғана рұқсат беріңіз.",
         "Ask about extensions again": "Кеңейтімдер туралы қайта сұрау",
@@ -28576,6 +28691,11 @@ enum ExtraL10n {
     ]
 
     private static let be: [String: String] = [
+        // 1.1.1, TVKeepAsk: the same words as the PC (pc-phrases-1.1.1.json)
+        "Keep this TV reachable while it sleeps?": "Пакідаць гэты ТБ на сувязі ў сне?",
+        "FlingPort can turn off the TV's network sleep, so that it can be turned on from here. In standby the TV then uses a little more power. You can change this in Settings.": "FlingPort можа выключыць на ТБ сон сеткі, каб яго можна было ўключыць адсюль. У рэжыме чакання ТБ будзе траціць крыху больш энергіі. Змяніць можна ў наладах.",
+        "Keep reachable": "Пакідаць на сувязі",
+        "Leave as it is": "Не мяняць",
         "Let a browser extension into FlingPort?": "Дазволіць пашырэнню браўзера доступ да FlingPort?",
         "It wants to see what is playing and control the TV. Allow it only if you installed the FlingPort extension yourself.": "Яно хоча бачыць, што грае, і кіраваць ТВ. Дазваляйце, толькі калі самі ўсталявалі пашырэнне FlingPort.",
         "Ask about extensions again": "Зноў пытацца пра пашырэнні",
@@ -29819,6 +29939,11 @@ enum ExtraL10n {
     ]
 
     private static let uz: [String: String] = [
+        // 1.1.1, TVKeepAsk: the same words as the PC (pc-phrases-1.1.1.json)
+        "Keep this TV reachable while it sleeps?": "Bu TV uyquda ham aloqada qolsinmi?",
+        "FlingPort can turn off the TV's network sleep, so that it can be turned on from here. In standby the TV then uses a little more power. You can change this in Settings.": "FlingPort TVdagi tarmoq uyqusini o‘chirishi mumkin, shunda uni shu yerdan yoqsa bo‘ladi. Kutish rejimida TV biroz ko‘proq quvvat sarflaydi. Buni sozlamalarda o‘zgartirish mumkin.",
+        "Keep reachable": "Aloqada qolsin",
+        "Leave as it is": "O‘zgartirmaslik",
         "Let a browser extension into FlingPort?": "Brauzer kengaytmasiga FlingPort’ga kirishga ruxsat berilsinmi?",
         "It wants to see what is playing and control the TV. Allow it only if you installed the FlingPort extension yourself.": "U nima ijro etilayotganini ko‘rmoqchi va televizorni boshqarmoqchi. FlingPort kengaytmasini o‘zingiz o‘rnatgan bo‘lsangizgina ruxsat bering.",
         "Ask about extensions again": "Kengaytmalar haqida qayta so‘rash",
@@ -31062,6 +31187,11 @@ enum ExtraL10n {
     ]
 
     private static let az: [String: String] = [
+        // 1.1.1, TVKeepAsk: the same words as the PC (pc-phrases-1.1.1.json)
+        "Keep this TV reachable while it sleeps?": "Bu TV yuxuda olanda əlçatan qalsın?",
+        "FlingPort can turn off the TV's network sleep, so that it can be turned on from here. In standby the TV then uses a little more power. You can change this in Settings.": "FlingPort TV-də şəbəkə yuxusunu söndürə bilər ki, onu buradan yandırmaq mümkün olsun. Gözləmə rejimində TV bir az çox enerji sərf edəcək. Bunu ayarlarda dəyişə bilərsiniz.",
+        "Keep reachable": "Əlçatan qalsın",
+        "Leave as it is": "Olduğu kimi qalsın",
         "Let a browser extension into FlingPort?": "Brauzer genişlənməsinə FlingPort-a giriş verilsin?",
         "It wants to see what is playing and control the TV. Allow it only if you installed the FlingPort extension yourself.": "O, nəyin oxudulduğunu görmək və TV-ni idarə etmək istəyir. Yalnız FlingPort genişlənməsini özünüz quraşdırmısınızsa, icazə verin.",
         "Ask about extensions again": "Genişlənmələr barədə yenidən soruş",
@@ -32305,6 +32435,11 @@ enum ExtraL10n {
     ]
 
     private static let ka: [String: String] = [
+        // 1.1.1, TVKeepAsk: the same words as the PC (pc-phrases-1.1.1.json)
+        "Keep this TV reachable while it sleeps?": "დარჩეს ეს TV ძილის დროს ხელმისაწვდომი?",
+        "FlingPort can turn off the TV's network sleep, so that it can be turned on from here. In standby the TV then uses a little more power. You can change this in Settings.": "FlingPort-ს შეუძლია TV-ზე ქსელის ძილი გამორთოს, რომ მისი ჩართვა აქედან შეიძლებოდეს. მოლოდინის რეჟიმში TV ოდნავ მეტ ენერგიას დახარჯავს. ამის შეცვლა პარამეტრებში შეიძლება.",
+        "Keep reachable": "დარჩეს ხელმისაწვდომი",
+        "Leave as it is": "დარჩეს როგორც არის",
         "Let a browser extension into FlingPort?": "მიეცეს ბრაუზერის გაფართოებას FlingPort-ზე წვდომა?",
         "It wants to see what is playing and control the TV. Allow it only if you installed the FlingPort extension yourself.": "მას სურს ნახოს, რა უკრავს, და მართოს ტელევიზორი. დაუშვით მხოლოდ მაშინ, თუ FlingPort-ის გაფართოება თავად დააყენეთ.",
         "Ask about extensions again": "გაფართოებებზე ხელახლა კითხვა",
@@ -33548,6 +33683,11 @@ enum ExtraL10n {
     ]
 
     private static let hy: [String: String] = [
+        // 1.1.1, TVKeepAsk: the same words as the PC (pc-phrases-1.1.1.json)
+        "Keep this TV reachable while it sleeps?": "Պահե՞լ այս TV-ն հասանելի քնած ժամանակ",
+        "FlingPort can turn off the TV's network sleep, so that it can be turned on from here. In standby the TV then uses a little more power. You can change this in Settings.": "FlingPort-ը կարող է անջատել TV-ի ցանցի քունը, որպեսզի այն հնարավոր լինի միացնել այստեղից։ Սպասման ռեժիմում TV-ն մի փոքր ավելի շատ էներգիա կծախսի։ Սա կարելի է փոխել պարամետրերում։",
+        "Keep reachable": "Պահել հասանելի",
+        "Leave as it is": "Թողնել ինչպես կա",
         "Let a browser extension into FlingPort?": "Թույլ տա՞լ դիտարկիչի ընդլայնմանը մուտք գործել FlingPort",
         "It wants to see what is playing and control the TV. Allow it only if you installed the FlingPort extension yourself.": "Այն ուզում է տեսնել, թե ինչ է նվագարկվում, և կառավարել հեռուստացույցը։ Թույլ տվեք միայն, եթե FlingPort-ի ընդլայնումն ինքներդ եք տեղադրել։",
         "Ask about extensions again": "Նորից հարցնել ընդլայնումների մասին",
@@ -34791,6 +34931,11 @@ enum ExtraL10n {
     ]
 
     private static let ky: [String: String] = [
+        // 1.1.1, TVKeepAsk: the same words as the PC (pc-phrases-1.1.1.json)
+        "Keep this TV reachable while it sleeps?": "Бул сыналгы уйкуда да байланышта калсынбы?",
+        "FlingPort can turn off the TV's network sleep, so that it can be turned on from here. In standby the TV then uses a little more power. You can change this in Settings.": "FlingPort сыналгыдагы тармак уйкусун өчүрө алат, ошондо аны ушул жерден күйгүзүүгө болот. Күтүү режиминде сыналгы бир аз көбүрөөк кубат сарптайт. Муну жөндөөлөрдөн өзгөртсө болот.",
+        "Keep reachable": "Байланышта калсын",
+        "Leave as it is": "Өзгөртпөө",
         "Let a browser extension into FlingPort?": "Браузердин кеңейтүүсүнө FlingPort'ко кирүүгө уруксат берилсинби?",
         "It wants to see what is playing and control the TV. Allow it only if you installed the FlingPort extension yourself.": "Ал эмне ойноп жатканын көргүсү жана сыналгыны башкаргысы келет. FlingPort кеңейтүүсүн өзүңүз орнотсоңуз гана уруксат бериңиз.",
         "Ask about extensions again": "Кеңейтүүлөр жөнүндө кайра суроо",

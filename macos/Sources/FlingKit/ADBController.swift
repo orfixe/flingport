@@ -110,10 +110,12 @@ public final class ADBController: ObservableObject {
 
     /// The person's answer to `keepQuestion`, kept for that TV. "Yes" is done at once while its ADB is still up; else the
     /// next time it comes up.
-    public func answerKeep(_ yes: Bool) {
+    public func answerKeep(_ yes: Bool, from: String = "") {
         guard let asked = keepQuestion else { return }
         keepAnswers.set(yes, for: asked)
         keepQuestion = nil
+        // who answered: a yes nobody remembers pressing was seen once in testing
+        ATVLog.shared.log("app", "\(asked): keep on the network asleep: answered \(yes ? "yes" : "no")\(from.isEmpty ? "" : " (\(from))")")
         guard yes, keepMaster(), asked == ip, isConnected, let c = adb() else { return }
         upTask = Task.detached(priority: .utility) { await offPool(.utility) { _ = TVKeepAwake.keep(ip: asked, adb: c) } }
     }
@@ -272,6 +274,16 @@ public final class ADBController: ObservableObject {
         relink = (ip, t)
         defer { relink = nil }
         return await t.value
+    }
+
+    /// Settings: "Wake the TV over the network" was turned on by hand. As on the PC that is a yes for the chosen TV whose
+    /// ADB is up, done at once: the one place where a "no" for a TV can be taken back.
+    public func keepSwitchedOn() {
+        guard keepMaster(), let ip, isConnected, let c = adb() else { return }
+        keepAnswers.set(true, for: ip)
+        keepQuestion = nil
+        ATVLog.shared.log("app", "\(ip): keep on the network asleep: yes, by the switch in Settings")
+        upTask = Task.detached(priority: .utility) { await offPool(.utility) { _ = TVKeepAwake.keep(ip: ip, adb: c) } }
     }
 
     /// port (as the PC's ADB-up): the TV's MAC for Wake-on-LAN once; the box kept on the

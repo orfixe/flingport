@@ -74,6 +74,32 @@ import Testing
         #expect(written() == 0)
     }
 
+    /// The one place where a TV's "no" can be taken back, as on the PC: the switch in Settings turned on by hand.
+    @Test func theSwitchTurnedOnByHandIsAYesForTheChosenTV() async {
+        let answers = MemoryTVKeepAnswers([ip: false]), (adb, written) = await up(answers)
+        try? await Task.sleep(for: .milliseconds(200))
+        #expect(written() == 0, "it said no")
+        adb.keepSwitchedOn()
+        #expect(await until { written() == TVKeepAwake.commands.count }, "done at once")
+        #expect(answers.answers == [ip: true] && adb.keepQuestion == nil)
+        let unasked = MemoryTVKeepAnswers(), (waiting, sent) = await up(unasked)
+        #expect(waiting.keepQuestion == ip)
+        waiting.keepSwitchedOn()
+        #expect(await until { sent() == TVKeepAwake.commands.count } && waiting.keepQuestion == nil && unasked.answers == [ip: true], "an open question is answered by it too")
+    }
+
+    @Test func theSwitchSaysNothingForATVWithoutADBOrWhileOff() async {
+        let off = MemoryTVKeepAnswers(), (adb, written) = await up(off, master: false)
+        adb.keepSwitchedOn()                                // the setting is still off: not a yes
+        try? await Task.sleep(for: .milliseconds(200))
+        #expect(written() == 0 && off.answers.isEmpty)
+        let none = MemoryTVKeepAnswers()
+        let idle = ADBController(locate: { nil }, keepAnswers: none, keepMaster: { true })
+        idle.use(ip: ip)
+        idle.keepSwitchedOn()                               // no ADB with the chosen TV: nobody to say yes for
+        #expect(none.answers.isEmpty && !idle.isConnected)
+    }
+
     /// People who update: a TV this Mac had ADB with before this version was kept on the network already.
     @Test func anUpdatedInstallationIsNotAsked() async throws {
         let name = "fling-keepask-\(UUID().uuidString)", d = try #require(UserDefaults(suiteName: name))
