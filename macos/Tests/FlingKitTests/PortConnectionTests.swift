@@ -393,10 +393,9 @@ private func key(_ code: Int32) -> Data { ATVRemoteMessage.keyInject(keyCode: co
     @Test func openPortAnswersAndClosedPortDoesNot() async throws {
         let listener = try NWListener(using: .tcp, on: TestPort.next())
         listener.newConnectionHandler = { $0.cancel() }
-        listener.start(queue: .global())
         defer { listener.cancel() }
-        #expect(await waitUntil(3) { listener.state == .ready })
-        let port = try #require(listener.port?.rawValue)
+        // a queue of its own: the shared one is full of the other tests' work on a small Mac
+        let port = try await waitForPort(listener, on: DispatchQueue(label: "test.reach"))
         #expect(await TVReachability.isReachable(host: "127.0.0.1", ports: [port], timeout: 2))
         listener.cancel()
         try await Task.sleep(nanoseconds: 300_000_000)

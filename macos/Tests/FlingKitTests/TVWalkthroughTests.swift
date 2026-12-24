@@ -188,12 +188,13 @@ private final class FakePairing: @unchecked Sendable {
         p.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: 6467)
         p.allowLocalEndpointReuse = true
         listener = try NWListener(using: p)
+        let queue = DispatchQueue(label: "test.pairing")       // not the shared one: the other tests' work fills it
         listener.newConnectionHandler = { [weak self] c in
             self?.kept.mutate { $0.append(c) }
-            c.start(queue: .global())
+            c.start(queue: queue)
             self?.answer(c, 0)
         }
-        listener.start(queue: .global())
+        listener.start(queue: queue)
     }
 
     private func answer(_ c: NWConnection, _ step: Int) {

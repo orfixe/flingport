@@ -48,10 +48,9 @@ private final class Typed: @unchecked Sendable {
     @MainActor @Test func tvAnsweringOnlyOnItsADBPortIsOnline() async throws {
         let listener = try NWListener(using: .tcp, on: TestPort.next())
         listener.newConnectionHandler = { $0.cancel() }
-        listener.start(queue: .global())
         defer { listener.cancel() }
-        #expect(await waitFor { listener.state == .ready })
-        let port = try #require(listener.port?.rawValue)
+        // a queue of its own: the shared one is full of the other tests' work on a small Mac
+        let port = try await waitForPort(listener, on: DispatchQueue(label: "test.adbport"))
 
         let state = AppState(catt: nil, browsers: BrowserReader(runner: Quiet()))
         let ports = MemoryADBPortStore()

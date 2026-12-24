@@ -289,12 +289,11 @@ private final class Way: @unchecked Sendable {
     @Test func anOpenPortIsNotATV() async throws {
         let listener = try NWListener(using: .tcp, on: TestPort.next())
         let kept = Locked<[NWConnection]>([])
-        listener.newConnectionHandler = { c in kept.mutate { $0.append(c) }; c.start(queue: .global()) }
-        listener.start(queue: .global())
+        // a queue of its own: the shared one is full of the other tests' work on a small Mac
+        let queue = DispatchQueue(label: "test.finder")
+        listener.newConnectionHandler = { c in kept.mutate { $0.append(c) }; c.start(queue: queue) }
         defer { listener.cancel() }
-        let up = await until { listener.state == .ready }
-        #expect(up)
-        let port = try #require(listener.port?.rawValue)
+        let port = try await waitForPort(listener, on: queue)
         #expect(await TVReachability.knock(host: "127.0.0.1", port: port, timeout: 2))
         #expect(await LocalNet.certificate("127.0.0.1", port: port, timeout: 0.5) == nil)
         #expect(await TVReachability.answersItself(host: "127.0.0.1", port: port, timeout: 0.5) == false)
@@ -309,12 +308,11 @@ private final class Way: @unchecked Sendable {
         sec_protocol_options_set_local_identity(tls.securityProtocolOptions, try #require(sec_identity_create(identity)))
         let listener = try NWListener(using: NWParameters(tls: tls), on: TestPort.next())
         let kept = Locked<[NWConnection]>([])
-        listener.newConnectionHandler = { c in kept.mutate { $0.append(c) }; c.start(queue: .global()) }
-        listener.start(queue: .global())
+        // a queue of its own: the shared one is full of the other tests' work on a small Mac
+        let queue = DispatchQueue(label: "test.finder")
+        listener.newConnectionHandler = { c in kept.mutate { $0.append(c) }; c.start(queue: queue) }
         defer { listener.cancel() }
-        let up = await until { listener.state == .ready }
-        #expect(up)
-        let port = try #require(listener.port?.rawValue)
+        let port = try await waitForPort(listener, on: queue)
         #expect(await LocalNet.certificate("127.0.0.1", port: port, timeout: 5) != nil)
         #expect(await TailnetProbe.answers("127.0.0.1", port: port))
     }
