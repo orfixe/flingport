@@ -216,6 +216,7 @@ class Body(QWidget):
                 t.tone = tone
                 t.update()
             t.setAccessibleName(F.trf("Вкладка {b}", b=n))
+            t.setToolTip(t.accessibleName())             # as the key beside them ("Send the copied link") has one
             t.setAccessibleDescription(F.tr("Выбрано") if n == on else "")
 
     def sync(self):

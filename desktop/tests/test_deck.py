@@ -809,6 +809,17 @@ class Deck(M.PanelTest):
             QTest.qWait(30)
             self.assertEqual((p._side, seen()), ("off", []))                             # back with the first set: not under the remote
 
+    def test_browser_keys_all_have_a_tip(self):
+        self.tv(ATV, paired=True)
+        self._open()
+        self.tabs(Chrome="https://example.com/a", Edge="https://example.com/b")
+        b = self.panel.browse
+        keys = [*b.keys.values(), b.b_clip]
+        self.assertEqual(len(keys), 3)
+        for k in keys:                                   # the copied link had one, the tabs beside it had none
+            self.assertTrue(k.toolTip())
+            self.assertEqual(k.toolTip(), k.accessibleName())
+
     def test_browser_is_a_card_like_the_others(self):
         self.tv(ATV, paired=True)
         self._open()
