@@ -483,15 +483,15 @@ class Deck:
         """A FlingPort card with nothing to do or to say now: the panel has the same keys (also when the
         card stands among them), the hint says why, or the casting card shows the same session."""
         if not name.startswith("MMM-FlingPort"):
-            return self._first_set_only()
+            return self._first_set_only(name)
         c = self.cards.cards.get(name)
         if name in G.GONE or c is not None and repeats(self.s, c.record, beside(self.panel)):
             return True
         if name == BROWSER:                                 # nothing can be sent there: nothing to send with
             return not sends(self.s)
         if name in ALONE:
-            return self._first_set_only()
-        if name == ABOUT and not self.s.has_media or self._first_set_only():
+            return self._first_set_only(name)
+        if name == ABOUT and not self.s.has_media or self._first_set_only(name):
             return True
         if self.cards.in_panel(name):
             return False
@@ -501,10 +501,11 @@ class Deck:
             return True
         return name == NOW and (not self.s.has_media or self._casting())
 
-    def _first_set_only(self) -> bool:
+    def _first_set_only(self, name: str) -> bool:
         """The second window is hidden, and the cards are the set FlingPort came with: under the small remote
-        they would be in the way of who never asked. Studio has a column for them."""
-        return self.panel._side == "off" and self.cards.library.untouched
+        they would be in the way of who never asked. Studio has a column for them. A card the person put
+        among the remote's keys was asked for: it stays there, as in 1.0.0."""
+        return self.panel._side == "off" and self.cards.library.untouched and not self.cards.in_panel(name)
 
     def nothing_left(self) -> bool:
         """"Quick keys" are on, and the remote has every one of them."""

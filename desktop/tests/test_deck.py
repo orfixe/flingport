@@ -780,6 +780,35 @@ class Deck(M.PanelTest):
             self.panel.i_clip.click()
         self.assertEqual((len(read), f.call_args[0][0]), (1, "https://example.com/v.mp4"))
 
+    def test_a_card_put_into_the_panel_stays_there_without_the_second_window(self):
+        """1.1.0: where there is no second window (a screen too narrow for it, the compact view) a card the person had
+        dragged among the remote's keys was hidden with the rest of the first set, while the list of cards was still
+        FlingPort's own. 1.0.0 showed it there."""
+        self.tv(ATV, paired=True)
+        p, w = self.panel, self.panel.widgets
+        first = (NOW, KEYS, SLEEP, TOOLS, AGENT)
+        seen = lambda: [n for n in first if n in w.cards and p.isAncestorOf(w.cards[n]) and w.cards[n].isVisibleTo(p)]
+        self.addCleanup(w.to_side, SLEEP)
+        w.to_panel(SLEEP, "bottom")
+        self.assertTrue(w.library.untouched)                                             # a place is no change of the list
+        self._open()
+        self.assertEqual((p._side, seen()), ("open", [SLEEP]))
+        with mock.patch.object(type(p.screen()), "availableGeometry", lambda _s: QRect(0, 0, 600, 1019)):
+            p.sync()
+            QTest.qWait(30)
+            self.assertEqual((p._side, seen()), ("off", [SLEEP]))                        # the others stay away, unasked
+            self.assertFalse(p.slot_hosts["bottom"].isHidden())
+        with mock.patch.dict(self.s.conf, {"compact": True}):
+            p.sync()
+            QTest.qWait(30)
+            self.assertEqual((p._side, seen()), ("off", [SLEEP]))
+        p.sync()
+        w.to_side(SLEEP)
+        with mock.patch.object(type(p.screen()), "availableGeometry", lambda _s: QRect(0, 0, 600, 1019)):
+            p.sync()
+            QTest.qWait(30)
+            self.assertEqual((p._side, seen()), ("off", []))                             # back with the first set: not under the remote
+
     def test_browser_is_a_card_like_the_others(self):
         self.tv(ATV, paired=True)
         self._open()
