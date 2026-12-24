@@ -22,6 +22,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - macOS: with the panel closed FlingPort does about a tenth less work than 1.1.0 while something is cast: which cards to hide is worked out only while somebody can see them.
 - macOS: “Restart” in the TV card is set apart in red again, and the “Climate” card has its title like the others.
 - macOS: the English texts say “mini app” in the fourteen places that still said “widget”.
+- Android: the volume slider no longer jumps back for a few seconds when the TV's older level arrives after you moved it.
 
 ## [1.1.0] - 2026-12-24
 

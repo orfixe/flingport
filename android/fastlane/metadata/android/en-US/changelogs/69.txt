@@ -1,2 +1,2 @@
 1.1.1
-- No changes on Android: the version follows the Windows, Linux and macOS fix.
+- The volume slider no longer jumps back for a few seconds after you move it.
