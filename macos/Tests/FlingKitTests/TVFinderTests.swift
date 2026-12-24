@@ -270,11 +270,18 @@ private final class Way: @unchecked Sendable {
 
     @Test func anAddressThatNeverAnswersIsGivenUpInTime() async {
         let s = make()
+        #expect(s.addLimit == .seconds(4), "the program's own limit")
         s.addLimit = .milliseconds(200)
-        s.googleAt = { _ in try? await Task.sleep(for: .seconds(20)); return nil }
-        let start = Date()
+        // told by the order of events: a clock counts the other tests' work too
+        let waitedOut = Locked(false), stopped = Locked(false)
+        s.googleAt = { _ in
+            do { try await Task.sleep(for: .seconds(20)); waitedOut.mutate { $0 = true } } catch { stopped.mutate { $0 = true } }
+            return nil
+        }
         #expect(await s.addTV(ip: "192.0.2.10") == NetTVText.nothingAt("192.0.2.10"))
-        #expect(Date().timeIntervalSince(start) < 5)
+        #expect(!waitedOut.get(), "given up at its own limit")
+        #expect(await until { stopped.get() }, "and the question is stopped")
+        #expect(!waitedOut.get())
         #expect(s.devices.isEmpty)
     }
 
@@ -297,7 +304,7 @@ private final class Way: @unchecked Sendable {
     @Test func aTVShowsItsCertificate() async throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("fling-finder-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: dir) }
-        let identity = try ATVCertificateStore(directory: dir).loadIdentity()
+        let identity = try await offPool { try ATVCertificateStore(directory: dir).loadIdentity() }     // openssl: not on the main thread
         let tls = NWProtocolTLS.Options()
         sec_protocol_options_set_local_identity(tls.securityProtocolOptions, try #require(sec_identity_create(identity)))
         let listener = try NWListener(using: NWParameters(tls: tls), on: TestPort.next())

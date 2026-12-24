@@ -462,21 +462,19 @@ private let other = "chrome-extension://ponmlkjihgfedcbaponmlkjihgfedcba"
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("fling-browser-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: dir) }
         /// As nc, inside "<name>.app", its own bundle in there too, as a browser's network process.
-        func put(_ name: String, schemes: [String]) throws -> URL {
+        func put(_ name: String, schemes: [String]) async throws -> URL {
             let app = dir.appendingPathComponent("\(name).app")
             let inner = app.appendingPathComponent("Contents/Frameworks/Net.app")
             let exe = inner.appendingPathComponent("Contents/MacOS/Net")
             try FileManager.default.createDirectory(at: exe.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try OwnProgram.build(at: exe.path)
+            try await OwnProgram.build(at: exe.path)
             for (bundle, more) in [(app, ["CFBundleURLTypes": [["CFBundleURLSchemes": schemes]]] as [String: Any]),
                                    (inner, ["CFBundleExecutable": "Net", "CFBundlePackageType": "APPL"])] {
                 let info = more.merging(["CFBundleIdentifier": "app.fling.test"]) { a, _ in a }
                 try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
                     .write(to: bundle.appendingPathComponent("Contents/Info.plist"))
             }
-            let sign = try Process.run(URL(fileURLWithPath: "/usr/bin/codesign"), arguments: ["--force", "-s", "-", inner.path])
-            sign.waitUntilExit()
-            try #require(sign.terminationStatus == 0)
+            try #require(try await OwnProgram.run("/usr/bin/codesign", ["--force", "-s", "-", inner.path]) == 0)
             return exe
         }
         let s = try await Setup(.init(allowed: [ours]))

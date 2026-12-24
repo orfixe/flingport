@@ -149,11 +149,13 @@ struct BehindBoxTests {
         var onChange: (() -> Void)?
         var token = false
         var pressed: [String] = []
+        var onPress: ((String) -> Void)?
         var paired: String?
         func hasToken(_ tokenKey: String, host: String) -> Bool { token }
         func press(_ key: String, host: String, tokenKey: String) async -> Bool {
             guard token else { return false }
             pressed.append(key)
+            onPress?(key)
             await Task.yield()
             return true
         }
@@ -228,11 +230,12 @@ struct BehindBoxTests {
         tizen(wire)
         let keys = Keys()
         keys.token = true
+        // the TV moves with its keys: asked again after a pause, it says where it is
+        keys.onPress = { wire.level += $0 == "KEY_VOLUP" ? 1 : $0 == "KEY_VOLDOWN" ? -1 : 0 }
         let v = volume(wire, renderer: samsungRC, keys: keys)
         let c = samsungCandidate
         await v.refresh(c)                                   // GetVolume 8, SetVolume refused
         #expect(v.canSet(c))
-        wire.level = 11                                      // what it has after the steps
         v.set(c, 11)
         for _ in 0..<500 where keys.pressed.count < 3 { await Task.yield() }
         for _ in 0..<200 { await Task.yield() }

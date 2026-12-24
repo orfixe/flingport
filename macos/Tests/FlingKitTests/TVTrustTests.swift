@@ -36,6 +36,11 @@ final class TVCertificate: @unchecked Sendable {
     }
     let spki: Data
 
+    /// openssl runs several times for each: not on the main thread, where every other test's TV waits.
+    static func made(_ dir: URL, _ name: String, key old: String? = nil, rsa: Bool = false) async throws -> TVCertificate {
+        try await offPool { try TVCertificate(dir, name, key: old, rsa: rsa) }
+    }
+
     /// One key in 256 begins with a zero byte: openssl leaves it out of the .p12, and macOS then finds no identity there.
     private static func ecKey() -> String {
         var key = P256.Signing.PrivateKey()
@@ -167,11 +172,11 @@ final class FakeTLSTV: @unchecked Sendable {
         SamsungRemote(tokens: VaultSamsungTokens(vault), tlsPort: port, plainPort: plain, waitAfterOpen: .milliseconds(400))
     }
 
-    @Test func thePinIsTheOneOfThePC() throws {
+    @Test func thePinIsTheOneOfThePC() async throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("fling-trust-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: dir) }
         for rsa in [false, true] {
-            let c = try TVCertificate(dir, rsa ? "rsa" : "ec", rsa: rsa)
+            let c = try await TVCertificate.made(dir, rsa ? "rsa" : "ec", rsa: rsa)
             let want = SHA256.hash(data: c.spki).map { String(format: "%02x", $0) }.joined()
             #expect(!c.spki.isEmpty && c.pin == want)
             for cut in stride(from: 0, to: c.der.count, by: 7) { _ = TVPin.of(certificate: c.der.prefix(cut)) }
@@ -183,7 +188,7 @@ final class FakeTLSTV: @unchecked Sendable {
 
     @Test func aSamsungPairedBeforeIsLearntAtHome() async throws {
         try await with { dir, vault in
-            let one = try TVCertificate(dir, "one")
+            let one = try await TVCertificate.made(dir, "one")
             vault.setSamsungToken("old-key", mac: Self.mac, ip: Self.home, name: "")
             let tv = try await FakeTLSTV(.samsung, one)
             defer { tv.stop() }
@@ -200,7 +205,7 @@ final class FakeTLSTV: @unchecked Sendable {
     /// A firmware update, or somebody else: the TV asks, the key isn't in anything it heard.
     @Test func aSamsungWithAnotherCertificate() async throws {
         try await with { dir, vault in
-            let one = try TVCertificate(dir, "one"), two = try TVCertificate(dir, "two")
+            let one = try await TVCertificate.made(dir, "one"), two = try await TVCertificate.made(dir, "two")
             vault.setSamsungToken("old-key", mac: Self.mac, ip: Self.home, name: "", pin: one.pin)
             let tv = try await FakeTLSTV(.samsung, two)
             defer { tv.stop() }
@@ -222,7 +227,7 @@ final class FakeTLSTV: @unchecked Sendable {
     /// By itself the app makes such a TV ask once, not at every check.
     @Test func aSamsungIsNotMadeToAskAgainAndAgain() async throws {
         try await with { dir, vault in
-            let one = try TVCertificate(dir, "one"), two = try TVCertificate(dir, "two")
+            let one = try await TVCertificate.made(dir, "one"), two = try await TVCertificate.made(dir, "two")
             vault.setSamsungToken("old-key", mac: Self.mac, ip: Self.home, name: "", pin: one.pin)
             let tv = try await FakeTLSTV(.samsung, two, allow: false)
             defer { tv.stop() }
@@ -245,7 +250,7 @@ final class FakeTLSTV: @unchecked Sendable {
     /// Even with the same certificate; the real TV still opens at its own address.
     @Test func aPretenderAtANewAddress() async throws {
         try await with { dir, vault in
-            let one = try TVCertificate(dir, "one")
+            let one = try await TVCertificate.made(dir, "one")
             vault.setSamsungToken("old-key", mac: Self.mac, ip: Self.away, name: "", pin: one.pin)
             let tv = try await FakeTLSTV(.samsung, one, allow: false)
             defer { tv.stop() }
@@ -262,7 +267,7 @@ final class FakeTLSTV: @unchecked Sendable {
 
     @Test func theSamsungMovedAndWasAllowedAgain() async throws {
         try await with { dir, vault in
-            let one = try TVCertificate(dir, "one")
+            let one = try await TVCertificate.made(dir, "one")
             vault.setSamsungToken("old-key", mac: Self.mac, ip: Self.away, name: "", pin: one.pin)
             let tv = try await FakeTLSTV(.samsung, one)
             defer { tv.stop() }
@@ -278,7 +283,7 @@ final class FakeTLSTV: @unchecked Sendable {
 
     @Test func aRenewedCertificateAroundTheSameKey() async throws {
         try await with { dir, vault in
-            let one = try TVCertificate(dir, "one"), again = try TVCertificate(dir, "again", key: "one")
+            let one = try await TVCertificate.made(dir, "one"), again = try await TVCertificate.made(dir, "again", key: "one")
             #expect(again.pin == one.pin && again.der != one.der)
             vault.setSamsungToken("old-key", mac: Self.mac, ip: Self.home, name: "", pin: one.pin)
             let tv = try await FakeTLSTV(.samsung, again)
@@ -336,7 +341,7 @@ final class FakeTLSTV: @unchecked Sendable {
 
     @Test func anLGIsLearntAtHome() async throws {
         try await with { dir, vault in
-            let one = try TVCertificate(dir, "one")
+            let one = try await TVCertificate.made(dir, "one")
             keep(vault, at: Self.home)
             let tv = try await FakeTLSTV(.lg, one)
             defer { tv.stop() }
@@ -350,7 +355,7 @@ final class FakeTLSTV: @unchecked Sendable {
 
     @Test func anLGWithAnotherCertificate() async throws {
         try await with { dir, vault in
-            let one = try TVCertificate(dir, "one"), two = try TVCertificate(dir, "two")
+            let one = try await TVCertificate.made(dir, "one"), two = try await TVCertificate.made(dir, "two")
             keep(vault, at: Self.home, pin: one.pin)
             let tv = try await FakeTLSTV(.lg, two)
             defer { tv.stop() }
@@ -370,7 +375,7 @@ final class FakeTLSTV: @unchecked Sendable {
 
     @Test func anLGAtANewAddress() async throws {
         try await with { dir, vault in
-            let one = try TVCertificate(dir, "one")
+            let one = try await TVCertificate.made(dir, "one")
             keep(vault, at: Self.away, pin: one.pin)
             let tv = try await FakeTLSTV(.lg, one, allow: false)
             defer { tv.stop() }
@@ -395,7 +400,7 @@ final class FakeTLSTV: @unchecked Sendable {
     /// An old set has only ws://: it gets its key there. One that has shown a certificate never does.
     @Test func theOpenPortOfAnLG() async throws {
         try await with { dir, vault in
-            let one = try TVCertificate(dir, "one")
+            let one = try await TVCertificate.made(dir, "one")
             keep(vault, at: Self.home)
             let old = try await FakeTLSTV(.lg, nil)
             defer { old.stop() }

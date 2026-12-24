@@ -6,12 +6,22 @@ import Testing
 @testable import FlingKit
 
 /// A bench of TVs that FlingPort knows, at addresses nobody has (RFC 5737).
+/// A Cast TV that keeps the level it is given and says it when asked.
+final class LevelRunner: ProcessRunning, @unchecked Sendable {
+    private let level: Locked<Int>
+    init(_ level: Int) { self.level = Locked(level) }
+    func run(_ executable: String, _ args: [String], timeout: TimeInterval) throws -> ProcessResult {
+        if let i = args.firstIndex(of: "volume"), i + 1 < args.count, let v = Int(args[i + 1]) { level.mutate { $0 = v } }
+        return ProcessResult(exitCode: 0, stdout: "Volume: \(level.get())\nVolume muted: False", stderr: "")
+    }
+}
+
 @MainActor enum TVBench {
     static func defaults() -> UserDefaults { UserDefaults(suiteName: "fling-bench-\(UUID().uuidString)")! }
 
-    static func state(samsung: [SamsungTV] = [], net: [NetTV] = [], cast: Bool = false,
+    static func state(samsung: [SamsungTV] = [], net: [NetTV] = [], cast: Bool = false, runner: any ProcessRunning = SilentRunner(),
                       probe: @escaping (String) async -> SamsungTV? = { _ in nil }) -> AppState {
-        let s = AppState(catt: cast ? CattClient(executable: "/usr/bin/catt", runner: SilentRunner()) : nil,
+        let s = AppState(catt: cast ? CattClient(executable: "/usr/bin/catt", runner: runner) : nil,
                          browsers: BrowserReader(runner: SilentRunner()))
         s.deviceMemory = nil
         s.reach = { _, _ in true }
@@ -216,9 +226,20 @@ import Testing
 
     /// Three quick clicks are three steps.
     @Test func threeQuickClicksAreThreeSteps() async {
-        let s = TVBench.state(cast: true)
+        await threeClicks(old: false)
+    }
+
+    /// The same from a level read long ago: it is read again first, and no answer on its way undoes a click.
+    @Test func threeQuickClicksFromAnOldLevelToo() async {
+        await threeClicks(old: true)
+    }
+
+    /// The TV says its level when asked, as a real one: a level older than a second is asked for, not taken.
+    private func threeClicks(old: Bool) async {
+        let s = TVBench.state(cast: true, runner: LevelRunner(20))
         s.selectedDevice = DeviceInfo(ip: "192.0.2.9", name: "Den", model: "Chromecast")
         s.setVolume(20)
+        if old { s.castVolumeAt = ("192.0.2.9", Date() - 60) }
         async let a = s.stepMainVolume(1)
         async let b = s.stepMainVolume(1)
         async let c = s.stepMainVolume(1)

@@ -90,7 +90,7 @@ import Testing
     }
 
     /// Read from the sources next to this file: the tables are in the app, which the tests can't import.
-    @Test func everyReasonInEveryLanguage() throws {
+    @Test func everyReasonInEveryLanguage() async throws {
         let app = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("Sources/Fling")
         let packs = try String(contentsOf: app.appendingPathComponent("ExtraL10n.swift"), encoding: .utf8)
@@ -103,7 +103,8 @@ import Testing
         #expect(russian.contains("TVFindText.noNetwork: ") && russian.contains("TVFindText.vpnBlocks: ") && russian.contains("TVFindText.noPermission: "))
         #expect(TVSilence.vpn.text != TVFindText.vpnBlocks, "a silent TV may just be off")
         for why in TVSilence.allCases {
-            #expect(packs.components(separatedBy: "\"\(why.text)\": ").count - 1 == languages, "\(why)")
+            let said = await offPool { packs.components(separatedBy: "\"\(why.text)\": ").count - 1 }
+            #expect(said == languages, "\(why)")
             if [.otherNetwork, .vpn, .off].contains(why) { #expect(russian.contains("\"\(why.text)\":"), "\(why)") }
         }
     }

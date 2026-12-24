@@ -112,15 +112,20 @@ import Testing
 
     @Test func aReadThatHangsIsDotsOnlyForAWhile() async throws {
         let s = try make(TV(22))
-        s.behindBox = BehindBoxVolume(send: { _ in "" }, findRenderer: { _ in try? await Task.sleep(for: .seconds(5)); return nil },
+        // it hangs until the test lets it go: the dots end before it, however slow the Mac is
+        let hangs = Locked(true)
+        defer { hangs.mutate { $0 = false } }
+        s.behindBox = BehindBoxVolume(send: { _ in "" }, findRenderer: { _ in
+            while hangs.get() { try? await Task.sleep(for: .milliseconds(20)) }
+            return nil
+        },
                                       webosKeys: { [:] }, samsungKeys: NoKeys())
+        #expect(s.behindBox.answerWait == .seconds(6), "the program's own limit")
         s.behindBox.answerWait = .milliseconds(100)
         s.gotTVVolume(top)
         s.gotCECVolume(host: box.ip, cec)
         #expect(s.mainVolume == .waiting)
-        let began = Date()
         #expect(await until { s.mainVolume == .keys })
-        #expect(Date().timeIntervalSince(began) < 4)
     }
 
     @Test func aRokuSaysNoLevelSoItsKeysAreThereAtOnce() {

@@ -679,11 +679,17 @@ private final class OneTV: ATVTransporting, @unchecked Sendable {
     }
 
     @MainActor @Test func aTVMissedRightAfterWakingIsNotAway() async {
-        let (state, ip) = away()
-        state.checkGate.wakes()
-        await state.checkOnline(force: true)
-        await state.checkOnline(force: true)
-        #expect(state.tvOnline[ip] == nil && state.lastCheck[ip] == nil)
+        #expect(CheckGate.settle == 10, "the program's own quiet time")
+        var (state, ip) = away(), inTime = false
+        for _ in 0..<20 where !inTime {                 // a Mac too busy for two checks in the quiet time: once more
+            (state, ip) = away()
+            let woke = CheckGate.uptime
+            state.checkGate.wakes()
+            await state.checkOnline(force: true)
+            await state.checkOnline(force: true)
+            inTime = CheckGate.uptime - woke < 10
+        }
+        #expect(inTime && state.tvOnline[ip] == nil && state.lastCheck[ip] == nil)
         state.checkGate = CheckGate()
         await state.checkOnline(force: true)
         await state.checkOnline(force: true)

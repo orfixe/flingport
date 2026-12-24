@@ -99,19 +99,14 @@ extension GuardSuite {
 
     /// A program that sleeps, run from a temporary folder: signed ad-hoc (= "unsigned" for the
     /// guard's rules, like a miner dropped into /tmp).
-    private func unsignedSleep(in d: URL) throws -> String {
+    private func unsignedSleep(in d: URL) async throws -> String {
         let copy = d.appendingPathComponent("sleep").path
-        try OwnProgram.build(at: copy)
+        try await OwnProgram.build(at: copy)
         return copy
     }
 
-    private func codesign(_ args: [String]) throws {
-        let cs = Process()
-        cs.executableURL = URL(fileURLWithPath: "/usr/bin/codesign")
-        cs.arguments = args
-        cs.standardError = FileHandle.nullDevice
-        try cs.run(); cs.waitUntilExit()
-        #expect(cs.terminationStatus == 0)
+    private func codesign(_ args: [String]) async throws {
+        #expect(try await OwnProgram.run("/usr/bin/codesign", args) == 0)
     }
 
     /// These alone: tests running at the same time have programs of their own below this process.
@@ -127,7 +122,7 @@ extension GuardSuite {
     @Test func test_watchdog_stops_a_child_the_rules_refuse() async throws {
         let d = try tempDir()
         defer { try? FileManager.default.removeItem(at: d) }
-        let copy = try unsignedSleep(in: d)
+        let copy = try await unsignedSleep(in: d)
         let policy = ExecutablePolicy(trust: ToolTrust(file: d.appendingPathComponent("t.json")),
                                       signatures: NoSignatures(), untrustedRoots: [d.path])
         let g = ProcessGuard(policy: policy, log: GuardLog(directory: d.appendingPathComponent("log")))
@@ -140,7 +135,7 @@ extension GuardSuite {
         defer { ok.terminate(); bad.terminate() }
         try await Task.sleep(for: .seconds(0.3))
         wd.tick()
-        bad.waitUntilExit()
+        await OwnProgram.end(of: bad)
         #expect(bad.terminationReason == .uncaughtSignal)
         #expect(bad.terminationStatus == SIGTERM)   // the guard's SIGTERM, not macOS
         #expect(ok.isRunning)
@@ -150,7 +145,7 @@ extension GuardSuite {
     @Test func test_watchdog_report_only_does_not_stop() async throws {
         let d = try tempDir()
         defer { try? FileManager.default.removeItem(at: d) }
-        let copy = try unsignedSleep(in: d)
+        let copy = try await unsignedSleep(in: d)
         let policy = ExecutablePolicy(trust: ToolTrust(file: d.appendingPathComponent("t.json")),
                                       signatures: NoSignatures(), untrustedRoots: [d.path])
         let g = ProcessGuard(policy: policy, log: GuardLog(directory: d.appendingPathComponent("log")))
@@ -182,13 +177,13 @@ extension GuardSuite {
         wd.tick()
         try await Task.sleep(for: .seconds(0.4))
         wd.tick()
-        hog.waitUntilExit()
+        await OwnProgram.end(of: hog)
         #expect(reasons == [.cpu])
     }
 
     // MARK: self check on a throw-away bundle
 
-    private func makeBundle(receipt: SelfCheck.Receipt?) throws -> (URL, URL) {
+    private func makeBundle(receipt: SelfCheck.Receipt?) async throws -> (URL, URL) {
         let d = try tempDir()
         let app = d.appendingPathComponent("Test.app")
         let macos = app.appendingPathComponent("Contents/MacOS")
@@ -204,7 +199,7 @@ extension GuardSuite {
         if let receipt {
             try PropertyListEncoder().encode(receipt).write(to: res.appendingPathComponent(SelfCheck.receiptName))
         }
-        try codesign(["--force", "--deep", "--options", "runtime", "-s", "-", app.path])
+        try await codesign(["--force", "--deep", "--options", "runtime", "-s", "-", app.path])
         return (app, exe)
     }
 
@@ -214,8 +209,8 @@ extension GuardSuite {
         return url
     }
 
-    @Test func test_self_check_source_build_is_report_only() throws {
-        let (app, exe) = try makeBundle(receipt: nil)
+    @Test func test_self_check_source_build_is_report_only() async throws {
+        let (app, exe) = try await makeBundle(receipt: nil)
         let d = app.deletingLastPathComponent()
         defer { try? FileManager.default.removeItem(at: d) }
         let none = d.appendingPathComponent("no-record.plist")
@@ -229,8 +224,8 @@ extension GuardSuite {
 
     private let verified = SelfCheck.Receipt(verified: true, version: "9.9.9", releaseSHA256: nil, installedAt: nil)
 
-    @Test func test_self_check_verified_install_and_tampering() throws {
-        let (app, exe) = try makeBundle(receipt: verified)
+    @Test func test_self_check_verified_install_and_tampering() async throws {
+        let (app, exe) = try await makeBundle(receipt: verified)
         let d = app.deletingLastPathComponent()
         defer { try? FileManager.default.removeItem(at: d) }
         let rec = try record(try #require(FileHash.sha256(exe)), in: d)
@@ -246,8 +241,8 @@ extension GuardSuite {
         #expect(bad.mode == .enforce)
     }
 
-    @Test func test_self_check_program_not_the_installed_one() throws {
-        let (app, exe) = try makeBundle(receipt: verified)
+    @Test func test_self_check_program_not_the_installed_one() async throws {
+        let (app, exe) = try await makeBundle(receipt: verified)
         let d = app.deletingLastPathComponent()
         defer { try? FileManager.default.removeItem(at: d) }
         // e.g. the bundle re-signed after its code was changed: the signature is fine again,

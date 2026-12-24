@@ -169,18 +169,16 @@ struct DeskRemoteTests {
         defer { try? FileManager.default.removeItem(at: app) }
         let appex = app.appendingPathComponent("Contents/PlugIns/FlingportWidget.appex")
         let exe = appex.appendingPathComponent("Contents/MacOS/FlingportWidget")
-        func put(_ kind: Int) throws {
+        func put(_ kind: Int) async throws {
             try? FileManager.default.removeItem(at: appex)
             try FileManager.default.createDirectory(at: exe.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try OwnProgram.build(at: exe.path, kind: kind)
+            try await OwnProgram.build(at: exe.path, kind: kind)
             let info = ["CFBundleIdentifier": "app.fling.test", "CFBundleExecutable": "FlingportWidget", "CFBundlePackageType": "XPC!"]
             try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
                 .write(to: appex.appendingPathComponent("Contents/Info.plist"))
-            let sign = try Process.run(URL(fileURLWithPath: "/usr/bin/codesign"), arguments: ["--force", "-s", "-", appex.path])
-            sign.waitUntilExit()
-            try #require(sign.terminationStatus == 0)
+            try #require(try await OwnProgram.run("/usr/bin/codesign", ["--force", "-s", "-", appex.path]) == 0)
         }
-        try put(1)
+        try await put(1)
         let caller = try #require(WidgetCaller(app: app))
         let seen = Locked<[Bool]>([])
         let door = BrowserBridge(port: 47691, widget: { from, to in
@@ -197,7 +195,7 @@ struct DeskRemoteTests {
             try p.run()
             // "connected": macOS ends a program whose file is replaced while it is still starting
             _ = said.fileHandleForReading.availableData
-            if before == 1 { try put(2) }
+            if before == 1 { try await put(2) }
             // should it have ended all the same: a failure here, no SIGPIPE for all the tests
             _ = fcntl(input.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
             try? input.fileHandleForWriting.write(contentsOf: Data("GET \(DeskRemote.path) HTTP/1.1\r\nHost: 127.0.0.1:\(door.port)\r\nX-Fling: 1\r\n\r\n".utf8))

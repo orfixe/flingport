@@ -117,7 +117,7 @@ struct TVSocketTests {
     @Test func anotherCertificateEndsTheSocketOnBothWays() async throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("fling-pin-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: dir) }
-        let one = try TVCertificate(dir, "one"), two = try TVCertificate(dir, "two")
+        let one = try await TVCertificate.made(dir, "one"), two = try await TVCertificate.made(dir, "two")
         let lo = await loopback()
         for card in lo == nil ? [nil] : [nil, lo] {
             for (pin, good) in [("", true), (one.pin, true), (two.pin, false)] {

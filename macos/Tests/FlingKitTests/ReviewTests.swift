@@ -14,37 +14,48 @@ import Testing
         #expect(TVHTTP.parse(Data("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n2;x=1\r\nde\r\n0\r\n\r\n".utf8), whole: false)?.2 == Data("abcde".utf8))
     }
 
-    @Test func manySmallChunks() {
+    @Test func manySmallChunks() async {
         let raw = Data(("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n" + String(repeating: "1\r\nx\r\n", count: 100_000) + "0\r\n\r\n").utf8)
-        let t0 = Date()
-        #expect(TVHTTP.parse(raw, whole: false)?.2.count == 100_000)
-        let took = Date().timeIntervalSince(t0)
+        let (count, took) = await offPool {
+            let t0 = Date()
+            return (TVHTTP.parse(raw, whole: false)?.2.count, Date().timeIntervalSince(t0))
+        }
+        #expect(count == 100_000)
         #expect(took < 2, "\(took)")
     }
 
     /// Every layout there can be: each block goes where it is dropped or as near as it may, and the keyboard reaches the ends.
-    @Test func everyLayoutAndEveryDrop() {
+    /// Seconds of counting, so neither on the main thread nor on the shared pool: other tests' clocks run meanwhile.
+    @Test func everyLayoutAndEveryDrop() async {
+        let wrong = await offPool { Self.wrongDrops() }
+        #expect(wrong.isEmpty, "\(wrong.prefix(5))")
+    }
+
+    private nonisolated static func wrongDrops() -> [String] {
+        var wrong: [String] = []
+        func check(_ ok: Bool, _ what: @autoclosure () -> String) { if !ok { wrong.append(what()) } }
         var g = SystemRandomNumberGenerator()
         for _ in 0..<200 {
             let l = PanelLayout(preset: nil, order: PanelLayout.ids.shuffled(using: &g), hidden: PanelLayout.ids.filter { _ in Bool.random(using: &g) }, tiles: 0, keys: "m").normalized()
             for b in l.board {
                 for i in 0..<l.board.count {
                     let n = l.placing(b, at: i)
-                    #expect(Set(n.order) == Set(PanelLayout.ids) && n.order.count == PanelLayout.ids.count && Set(n.hidden) == Set(l.hidden))
-                    #expect(n.board.filter { $0 != b } == l.board.filter { $0 != b })
+                    check(Set(n.order) == Set(PanelLayout.ids) && n.order.count == PanelLayout.ids.count && Set(n.hidden) == Set(l.hidden), "blocks lost: \(l.board) \(b) at \(i): \(n.board)")
+                    check(n.board.filter { $0 != b } == l.board.filter { $0 != b }, "others moved: \(l.board) \(b) at \(i): \(n.board)")
                     let want = l.board.filter { $0 != b }.prefix(i), got = n.board.prefix { $0 != b }
                     let others = Set(PanelLayout.ids).subtracting(PanelLayout.outside)
                     // an outer block among outer ones, a remote one among the remote's: exactly there
                     if PanelLayout.outside.contains(b), want.allSatisfy({ !others.contains($0) }) || l.board.filter({ $0 != b }).dropFirst(i).allSatisfy({ !others.contains($0) }) {
-                        #expect(Array(want) == Array(got), "\(l.board) \(b) at \(i): \(n.board)")
+                        check(Array(want) == Array(got), "\(l.board) \(b) at \(i): \(n.board)")
                     }
-                    #expect(n.stepping(b, by: 1).stepping(b, by: -1).board == n.board || n.stepping(b, by: 1) == n)
+                    check(n.stepping(b, by: 1).stepping(b, by: -1).board == n.board || n.stepping(b, by: 1) == n, "a step and back: \(n.board) \(b)")
                 }
                 var up = l
                 for _ in 0..<8 { up = up.stepping(b, by: -1) }
-                if PanelLayout.outside.contains(b) { #expect(up.board.first == b) }
+                if PanelLayout.outside.contains(b) { check(up.board.first == b, "not at the top: \(up.board) \(b)") }
             }
         }
+        return wrong
     }
 
     // MARK: ADB
