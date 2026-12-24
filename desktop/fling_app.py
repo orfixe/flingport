@@ -11809,7 +11809,15 @@ class Panel(QWidget):
             "QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0}"
             "QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical{background:transparent}")
         self.scroll.viewport().installEventFilter(self)   # the wheel: the TV's menus when paired
-        root.addWidget(self.scroll, 0, Qt.AlignmentFlag.AlignTop)
+        # under it, outside what scrolls: the last row while the body is taller than the screen (_fit)
+        self.foot_dock = QWidget()
+        dl = QVBoxLayout(self.foot_dock); dl.setContentsMargins(0, 0, 0, 0); dl.setSpacing(0)
+        self.foot_dock.hide()
+        self.foot_dock.installEventFilter(self)            # its row grows by its words (fit_words): as the body
+        col = QVBoxLayout(); col.setContentsMargins(0, 0, 0, 0); col.setSpacing(0)
+        col.addWidget(self.scroll, 0, Qt.AlignmentFlag.AlignTop)
+        col.addWidget(self.foot_dock, 0, Qt.AlignmentFlag.AlignLeft)
+        root.addLayout(col)
         v = QVBoxLayout(self.body)
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(0)
@@ -12336,7 +12344,7 @@ class Panel(QWidget):
             tl.addWidget(b)
         ft.addWidget(self.foot_tools)
         ft.addWidget(self.mini.tools)
-        fw = QWidget(); fw.setLayout(ft)
+        self.foot = fw = QWidget(); fw.setLayout(ft)
         v.addWidget(fw)
         # One footer row. The same three choices are available in the compact menu.
         import fling_settings
@@ -12701,7 +12709,7 @@ class Panel(QWidget):
         if obj is self._view and et in (QEvent.Type.Hide, QEvent.Type.Close) and obj.isHidden():
             soon(self, 0, lambda: self._view_gone(obj))
             return False
-        if obj is getattr(self, "body", None) and et == QEvent.Type.LayoutRequest:
+        if et == QEvent.Type.LayoutRequest and obj in (getattr(self, "body", None), getattr(self, "foot_dock", None)):
             if self.isVisible() and not getattr(self, "_fit_queued", False):
                 self._fit_queued = True                   # grew / shrank: same edge to the taskbar
                 QTimer.singleShot(0, self._refit)
@@ -13941,6 +13949,15 @@ class Panel(QWidget):
                     box.layout().invalidate()
                 box = box.parentWidget()
         bh = measure()
+        # The last row (the TV's name, Connection, Theme, Settings) stays in view on a screen the full view is
+        # taller than: it stands under what scrolls there (_foot_move), and the body has that much less room.
+        out = self.foot.parentWidget() is self.foot_dock
+        if out and MINI.on(self.state):
+            out = self._foot_move(False)
+            bh = measure()
+        fh = sum(max(w.sizeHint().height(), w.minimumHeight()) for w in (self.foot_sep, self.foot) if not w.isHidden())
+        if out:
+            cap -= fh
         if self._side != "off":                          # the cover is not in the body: always whole
             if art is not None and art.minimumHeight() != self.ART_H:
                 art.setFixedHeight(self.ART_H)
@@ -13963,6 +13980,14 @@ class Panel(QWidget):
                 w = w.parentWidget()
             lay.invalidate()
             bh = measure()
+        if not out and bh > cap and not MINI.on(self.state):
+            out = self._foot_move(True)
+            cap -= fh
+            bh = measure()
+        elif out and bh <= cap:                          # it all fits again: the row goes back to its place
+            out = self._foot_move(False)
+            cap += fh
+            bh = measure()
         pad = self._pad = -bh % q
         if (m.top(), m.bottom()) != ((0, pad) if top else (pad, 0)):
             lay.setContentsMargins(0, 0 if top else pad, 0, pad if top else 0)
@@ -13978,7 +14003,26 @@ class Panel(QWidget):
         if self.scroll.verticalScrollBarPolicy() != want:
             self.scroll.setVerticalScrollBarPolicy(want)
         self.scroll.setFixedSize(self.body_w + sb, h)
+        if out:
+            self.foot_dock.setFixedSize(self.body_w, fh)
+            h += fh
         return QSize(self.body_w + sb + 2, h + 2)
+
+    def _foot_move(self, out: bool) -> bool:
+        """The last row under the scrolled body (`out`), or back at the body's end. Says where it is now."""
+        if out != (self.foot.parentWidget() is self.foot_dock):
+            rows = [(w, w.isHidden()) for w in (self.foot_sep, self.foot)]
+            at = self._body_l.indexOf(self.switch_box) + 1
+            for i, (w, _) in enumerate(rows):
+                if out:
+                    self.foot_dock.layout().addWidget(w)
+                else:
+                    self._body_l.insertWidget(at + i, w)
+            for w, hidden in rows:                       # a widget given another parent is shown an event later
+                w.setVisible(not hidden)
+            self.foot_dock.setVisible(out)
+            self._body_l.invalidate()
+        return out
 
     # the second window (fling_side): what is cast, the widgets and the menu, beside the remote
     _side, _w_want = "off", True
@@ -14077,6 +14121,7 @@ class Panel(QWidget):
                 self.widgets.lay.setContentsMargins(0, 0, 0, 0)     # in line with the cards around it
             else:
                 self.widgets.lay.setContentsMargins(10, 6, 10, 6)
+                self._foot_move(False)               # the indexes below count the last row too
                 for w, at in self._body_at:          # in their order: each index counts the ones before
                     self._body_l.insertWidget(at, w)
                 self._order = None
@@ -14140,6 +14185,8 @@ class Panel(QWidget):
         q = self._glide_step(scr.devicePixelRatio())
         top = av.top() > full.top()
         size = self._fit(av, q or 1, top)
+        if self.foot.parentWidget() is self.foot_dock:  # the glide draws the body's rows: this one isn't among them
+            q = 0
         m = 8
         x = av.right() - size.width() - m
         if top:

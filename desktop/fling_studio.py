@@ -597,6 +597,7 @@ class Studio(QWidget):
         self.menu_l.addWidget(p.b_quick)
         p.house_sep.hide()
         p.b_cast.show()
+        p._foot_move(False)                      # the last row is in the body again: it comes along
         body = p.scroll.takeWidget()
         body.setMinimumHeight(0); body.setMaximumHeight(16777215)
         body.layout().setContentsMargins(0, 0, 0, 0)
