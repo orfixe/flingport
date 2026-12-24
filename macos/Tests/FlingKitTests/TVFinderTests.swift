@@ -303,7 +303,7 @@ private final class Way: @unchecked Sendable {
     @Test func aTVShowsItsCertificate() async throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("fling-finder-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: dir) }
-        let identity = try await offPool { try ATVCertificateStore(directory: dir).loadIdentity() }     // openssl: not on the main thread
+        let identity = try await aside(Aside.programs) { try ATVCertificateStore(directory: dir).loadIdentity() }     // openssl: not on the main thread
         let tls = NWProtocolTLS.Options()
         sec_protocol_options_set_local_identity(tls.securityProtocolOptions, try #require(sec_identity_create(identity)))
         let listener = try NWListener(using: NWParameters(tls: tls), on: TestPort.next())

@@ -81,7 +81,7 @@ final class RudeTV: @unchecked Sendable {
         let runner = ADBScriptRunner()
         runner.on(["forward", "tcp:0"], stdout: "\(tv.port)\n")
         let link = TVAgentLink(ip: "192.0.2.5", adb: ADBClient(executable: "/nonexistent/adb", runner: runner, store: MemoryADBPortStore(), probe: { _, _ in true }))
-        return await offPool {
+        return await aside {
             guard link.open() else { return ("no hello", 0, false) }
             let t0 = Date()
             var what = "ok"
@@ -253,7 +253,7 @@ final class RudeTV: @unchecked Sendable {
         let closed = Locked(false)
         Thread { a.close(); closed.mutate { $0 = true } }.start()
         while !runner.removing.get() { try await Task.sleep(for: .milliseconds(10)) }
-        let ok = await offPool { b.open() && (try? b.call("ping", timeout: 1)) != nil }
+        let ok = await aside { b.open() && (try? b.call("ping", timeout: 1)) != nil }
         #expect(ok && !closed.get(), "the second answered while the first was still closing")
     }
 
@@ -285,7 +285,7 @@ final class RudeTV: @unchecked Sendable {
     }
 
     @Test func adbThatNeverStopsTalking() async throws {
-        let r = try await offPool { try SystemProcessRunner().run("/usr/bin/yes", [String(repeating: "x", count: 1000)], timeout: 1) }
+        let r = try await aside(Aside.programs) { try SystemProcessRunner().run("/usr/bin/yes", [String(repeating: "x", count: 1000)], timeout: 1) }
         #expect(r.timedOut && !r.stdout.isEmpty && r.stdout.utf8.count <= SystemProcessRunner.maxOutput)
     }
 }

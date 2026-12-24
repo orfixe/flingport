@@ -219,7 +219,7 @@ private final class FakePairing: @unchecked Sendable {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("fling-walk-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: dir) }
         let store = ATVCertificateStore(directory: dir)
-        let identity = try await offPool { try store.loadIdentity() }      // openssl: not on the main thread
+        let identity = try await aside(Aside.programs) { try store.loadIdentity() }      // openssl: not on the main thread
         let tv = try FakePairing(identity, hangsUp: hangsUp)
         defer { tv.stop() }
         let s = AppState(catt: nil, browsers: BrowserReader(runner: SilentRunner()), atv: AndroidTVRemote(store: store))

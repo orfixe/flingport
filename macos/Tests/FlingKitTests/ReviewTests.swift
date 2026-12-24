@@ -16,7 +16,7 @@ import Testing
 
     @Test func manySmallChunks() async {
         let raw = Data(("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n" + String(repeating: "1\r\nx\r\n", count: 100_000) + "0\r\n\r\n").utf8)
-        let (count, took) = await offPool {
+        let (count, took) = await aside(Aside.counting) {
             let t0 = Date()
             return (TVHTTP.parse(raw, whole: false)?.2.count, Date().timeIntervalSince(t0))
         }
@@ -27,7 +27,7 @@ import Testing
     /// Every layout there can be: each block goes where it is dropped or as near as it may, and the keyboard reaches the ends.
     /// Seconds of counting, so neither on the main thread nor on the shared pool: other tests' clocks run meanwhile.
     @Test func everyLayoutAndEveryDrop() async {
-        let wrong = await offPool { Self.wrongDrops() }
+        let wrong = await aside(Aside.counting) { Self.wrongDrops() }
         #expect(wrong.isEmpty, "\(wrong.prefix(5))")
     }
 

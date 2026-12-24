@@ -273,7 +273,7 @@ private let other = "chrome-extension://ponmlkjihgfedcbaponmlkjihgfedcba"
                 + h.map { "\($0): \($1)\r\n" }.joined() + "\r\n" + body
             let c = NWConnection(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: bridge.port)!, using: .tcp)
             defer { c.cancel() }
-            c.start(queue: .global())
+            c.start(queue: DispatchQueue(label: "test.browser"))
             return try await withCheckedThrowingContinuation { cont in
                 c.send(content: Data(raw.utf8), completion: .contentProcessed { _ in })
                 func more(_ got: Data) {
@@ -490,11 +490,8 @@ private let other = "chrome-extension://ponmlkjihgfedcbaponmlkjihgfedcba"
                 + "X-Fling: 1\r\nContent-Length: 2\r\n\r\n{}").utf8))
             let stop = Task { try await Task.sleep(for: .seconds(8)); p.terminate() }
             defer { stop.cancel(); if p.isRunning { p.terminate() } }
-            return await withCheckedContinuation { c in
-                DispatchQueue.global().async {
-                    c.resume(returning: String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self))
-                }
-            }
+            let said = output.fileHandleForReading
+            return await aside { String(decoding: said.readDataToEndOfFile(), as: UTF8.self) }
         }
         let browser = try await post(put("Renamed Beta", schemes: ["HTTP", "https"]))
         #expect(refused(browser, nil), "\(browser)")

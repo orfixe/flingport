@@ -3,7 +3,6 @@
 // Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 import Foundation
 import Testing
-@testable import FlingKit
 
 /// A small program of the tests' own, built where it is needed. Copies of the system's (sleep, nc)
 /// signed anew stood here before: on GitHub's macOS 15 such a copy ended by itself with signal 11.
@@ -64,7 +63,7 @@ enum OwnProgram {
 
     /// Runs a program to its end, off the shared pool; its exit code.
     static func run(_ program: String, _ args: [String]) async throws -> Int32 {
-        try await offPool {
+        try await aside(Aside.programs) {
             let p = Process()
             p.executableURL = URL(fileURLWithPath: program)
             p.arguments = args
@@ -77,6 +76,6 @@ enum OwnProgram {
     /// Waits for the end of a program already started, off the shared pool.
     static func end(of p: Process) async {
         nonisolated(unsafe) let p = p
-        await offPool { p.waitUntilExit() }
+        await aside { p.waitUntilExit() }
     }
 }

@@ -22,7 +22,7 @@ import Testing
         let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Sources")
         let files = try #require(FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil)).compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
         #expect(files.count > 50)
-        let found = try await offPool {                     // seconds of reading: not on the shared pool
+        let found = try await aside(Aside.counting) {     // seconds of reading
             var found: [String] = []
             let bad = try Regex(#"(?i)\\\([^)]*(keycode|text\b|pin\b|code\b|token|secret|clientkey|psk|password|\.name\b)[^)]*\)"#)
             for f in files {

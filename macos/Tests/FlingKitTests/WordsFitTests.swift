@@ -16,7 +16,7 @@ import Testing
     /// Every table, read once: reading them for each test kept a small machine busy for half a minute, and the
     /// tests with a time of their own waited behind it. Read off the shared pool: the tests that need it wait
     /// without a thread (six of them held all three of GitHub's runner for three seconds).
-    private static let tables = Task { try await offPool { try read() } }
+    private static let tables = Task { try await aside(Aside.counting) { try read() } }
 
     /// phrase → language → its words. The Russian ones may be in several tables: all of them.
     private static func words(_ phrases: [String]) async throws -> [String: [(String, String)]] {

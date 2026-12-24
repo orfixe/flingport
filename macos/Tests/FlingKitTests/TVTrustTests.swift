@@ -38,7 +38,7 @@ final class TVCertificate: @unchecked Sendable {
 
     /// openssl runs several times for each: not on the main thread, where every other test's TV waits.
     static func made(_ dir: URL, _ name: String, key old: String? = nil, rsa: Bool = false) async throws -> TVCertificate {
-        try await offPool { try TVCertificate(dir, name, key: old, rsa: rsa) }
+        try await aside(Aside.programs) { try TVCertificate(dir, name, key: old, rsa: rsa) }
     }
 
     /// One key in 256 begins with a zero byte: openssl leaves it out of the .p12, and macOS then finds no identity there.

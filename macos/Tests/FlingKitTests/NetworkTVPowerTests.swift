@@ -484,10 +484,10 @@ struct NetworkTVPowerTests {
     }
 
     @Test func searchToOneAddressAndToNowhere() async {
-        #expect(await offPool { NetTVNet.search(["x"], to: "not an address", timeout: 0.2).isEmpty })
+        #expect(await aside { NetTVNet.search(["x"], to: "not an address", timeout: 0.2).isEmpty })
         let started = Date()
         // nothing listens there: no answer, and it comes back when the time is up
-        #expect(await offPool { NetTVNet.search(["M-SEARCH"], to: "127.0.0.1", port: 9, timeout: 0.4).isEmpty })
+        #expect(await aside { NetTVNet.search(["M-SEARCH"], to: "127.0.0.1", port: 9, timeout: 0.4).isEmpty })
         #expect(Date().timeIntervalSince(started) < 3)
     }
 }

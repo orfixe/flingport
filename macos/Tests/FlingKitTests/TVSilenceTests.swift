@@ -103,7 +103,7 @@ import Testing
         #expect(russian.contains("TVFindText.noNetwork: ") && russian.contains("TVFindText.vpnBlocks: ") && russian.contains("TVFindText.noPermission: "))
         #expect(TVSilence.vpn.text != TVFindText.vpnBlocks, "a silent TV may just be off")
         for why in TVSilence.allCases {
-            let said = await offPool { packs.components(separatedBy: "\"\(why.text)\": ").count - 1 }
+            let said = await aside(Aside.counting) { packs.components(separatedBy: "\"\(why.text)\": ").count - 1 }
             #expect(said == languages, "\(why)")
             if [.otherNetwork, .vpn, .off].contains(why) { #expect(russian.contains("\"\(why.text)\":"), "\(why)") }
         }
