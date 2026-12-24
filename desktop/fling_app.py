@@ -23,7 +23,7 @@ if LOGIN_START:                    # the login entry: the other startup programs
 P.prepare_qt_env()
 P.quiet_child_errors()        # adb / scrcpy that cannot start: an exit code, not a system error window
 
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 P.UA = P.user_agent(VERSION)
 
 # A helper launched by the panel needs the Cast transport but none of the UI.

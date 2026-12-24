@@ -110,6 +110,37 @@ class Mini(M.PanelTest):
             self.assertEqual(names.count(names[-1]), 1)
             self.assertIn(F.tr("Подключение…"), names)
 
+    def test_no_card_of_the_second_window_under_it(self):
+        """1.1.0: the mini apps and the "Browser" card stood under the compact view once a card had been changed,
+        and it was as tall as the screen."""
+        import fling_widgets as W
+        p, lib = self.panel, self.panel.widgets.library
+        self.st.conf["side_window"] = False                  # as closed by the person: the compact view all the same
+        self._open()
+        bare = {}
+        for playing in (False, True):
+            self.show(playing=playing)
+            bare[playing] = p.height()
+        for n in ("MMM-FlingPortSleep", "MMM-FlingPortTools"):
+            pkg = W.Package(W.read_package(os.path.join(W.assets(), "modules", n)))
+            lib.install(pkg, list(pkg.permissions), [], W.bundled_start(os.path.join(W.assets(), "modules", n), "ru"))
+        self.assertFalse(lib.untouched)
+        on = lambda: [n for n, c in p.widgets.cards.items() if c.isVisibleTo(p)]
+        for playing in (False, True):
+            self.show(playing=playing)
+            self.assertEqual((on(), p.widgets.isVisibleTo(p), p.height()), ([], False, bare[playing]), playing)
+        p.toggle_compact()                                   # the full view has them, in the panel or beside it
+        QTest.qWait(30)
+        self.assertEqual(p._side, "closed")
+        self.st.conf["side_window"] = True
+        p.sync()
+        QTest.qWait(30)
+        self.assertEqual(p._side, "open")
+        self.assertTrue({"MMM-FlingPortSleep", "MMM-FlingPortTools"} <= {n for n, c in p.widgets.cards.items() if c.isVisibleTo(p.side)})
+        p.toggle_compact()
+        QTest.qWait(30)
+        self.assertEqual((on(), p.height()), ([], bare[True]))
+
     def test_the_row_while_something_plays(self):
         self._open()
         k = self.show(playing=True).keys

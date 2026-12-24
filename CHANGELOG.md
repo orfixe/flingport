@@ -10,6 +10,11 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-24
+
+### Fixed
+- Windows, Linux: the compact view is small again. In 1.1.0 the mini apps and the “Browser” card of the second window stood under it, so it could be as tall as the screen. They are in the full view and in Studio.
+
 ## [1.1.0] - 2026-12-24
 
 “Coda”, the last release of 2026: a lighter remote, a second window that is useful from the first start, and one place for each thing.

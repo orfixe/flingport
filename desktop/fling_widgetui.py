@@ -1613,9 +1613,13 @@ class Cards(QWidget):
 
     def _side_shown(self) -> bool:
         """Something to see in the second window: a card that is off this TV takes no room. FlingPort's own
-        first set stays in that window: under the small remote it would be in the way of who never asked."""
-        if self.deck is None and self.library.untouched and getattr(self.panel, "_side", "") == "off" \
-                and getattr(self.panel, "studio", False) is not True:         # there they have a column of their own
+        first set stays in that window: under the small remote it would be in the way of who never asked.
+        The compact view has none of that window's cards: it is what plays, the volume and the TV, and with
+        them under it it was as tall as the screen. A card the person put among the remote's keys is the panel's."""
+        under = getattr(self.panel, "_side", "") == "off" and getattr(self.panel, "studio", False) is not True
+        if under and (getattr(self.state, "conf", None) or {}).get("compact"):
+            return False
+        if self.deck is None and self.library.untouched and under:           # Studio has a column of their own
             return False
         return any(self.units[n].fit for n in self.side_names())
 
