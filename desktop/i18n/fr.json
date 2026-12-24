@@ -2005,6 +2005,7 @@
     "Card height": "Hauteur de la carte",
     "fits the content": "s'adapte au contenu",
     "Set up…": "Configurer…",
+    "“{n}” is out of sight while the remote already has every one of its keys. To see the card, give it other keys: the gear on its tile above.": "« {n} » ne s'affiche pas tant que la télécommande a déjà toutes ses touches. Pour voir la carte, donnez-lui d'autres touches : l'engrenage sur sa tuile ci-dessus.",
     "Collapse the mini app": "Replier le widget",
     "Expand the mini app": "Déplier le widget",
     "Wants to connect to {h}: Allow": "Veut se connecter à {h} : Autoriser",

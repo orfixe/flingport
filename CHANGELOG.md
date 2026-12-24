@@ -12,13 +12,23 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [1.1.1] - 2026-12-24
 
+### Changed
+- Windows, Linux, macOS: before FlingPort turns off a TV's network sleep, so that the TV can be turned on from the computer, it asks once for each TV. Until you answer nothing is changed on that TV. TVs it already kept reachable go on as before; “Wake the TV over the network” in Settings stays the switch over all of it.
+
 ### Fixed
 - Windows, Linux: the compact view is small again. In 1.1.0 the mini apps and the “Browser” card of the second window stood under it, so it could be as tall as the screen. They are in the full view and in Studio.
 - Windows, Linux, macOS: “Quick keys” no longer show a key for an app that “Favourites” in the same card already show as a tile (YouTube stood there twice).
 - Windows, Linux: a card you had moved into the panel and then hid comes back to its place there; it used to come back in the second window.
+- Windows, Linux: a card you had put among the remote's keys is there again on a screen too narrow for the second window and in the compact view; since 1.1.0 it was gone while the list of cards was still the one FlingPort came with.
 - Windows, Linux: with a sleep timer or a break running, the open panel wakes the computer less: once a second, and only the digits are drawn again.
 - Windows, Linux: the “…” button of every card is named for screen readers and has its hint.
 - Windows: the page of a mini app is named FlingPort, not Widget, wherever the system shows that name.
+- Windows, Linux: on a low or narrow screen the panel's last row (the TV's name, Connection, Theme, Settings) stays in view while the rest scrolls.
+- Windows, Linux: a volume level set from the browser extension, a mini app or the desktop's sound menu no longer makes the TV louder when you turn it down after somebody used the TV's own remote: FlingPort asks the TV where it is first, as the panel's slider does.
+- Windows, Linux: when ADB to a TV was set up before and is only not connected at the moment, the “Fling Agent” and “Dimming” cards say so, instead of telling you to set ADB up.
+- Windows, Linux: Settings → Mini apps lists “Quick keys” once; a line says why its card is not seen and how to give it other keys.
+- Windows, Linux: small buttons in Settings and Studio take a click that lands just beside them, as the panel's keys do; the “Chrome” and “Edge” keys of the Browser card have a hint.
+- Windows, Linux: “not installed”, “not running” and “Update Fling Agent” are translated in the 29 languages that showed them in English.
 - macOS: with the panel closed FlingPort does about a tenth less work than 1.1.0 while something is cast: which cards to hide is worked out only while somebody can see them.
 - macOS: “Restart” in the TV card is set apart in red again, and the “Climate” card has its title like the others.
 - macOS: the English texts say “mini app” in the fourteen places that still said “widget”.

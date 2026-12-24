@@ -1873,6 +1873,7 @@
     "Compact": "간결",
     "Panel layout": "패널 레이아웃",
     "Set up…": "설정…",
+    "“{n}” is out of sight while the remote already has every one of its keys. To see the card, give it other keys: the gear on its tile above.": "리모컨에 그 키가 모두 있는 동안에는 “{n}”이(가) 보이지 않습니다. 카드를 보려면 다른 키를 지정하세요. 위 타일의 톱니바퀴를 누르면 됩니다.",
     "low storage": "저장 공간 부족",
     "skipped": "건너뜀",
     "Run": "실행",

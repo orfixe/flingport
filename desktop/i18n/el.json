@@ -1908,6 +1908,7 @@
     "Compact": "Συμπαγές",
     "Panel layout": "Διάταξη πίνακα",
     "Set up…": "Ρύθμιση…",
+    "“{n}” is out of sight while the remote already has every one of its keys. To see the card, give it other keys: the gear on its tile above.": "Το «{n}» δεν φαίνεται όσο το τηλεχειριστήριο έχει ήδη όλα τα πλήκτρα του. Για να εμφανιστεί η κάρτα, δώστε της άλλα πλήκτρα: το γρανάζι στο πλακίδιό της παραπάνω.",
     "skipped": "παραλείφθηκε",
     "ADB port:": "Θύρα ADB:",
     "IP address:": "Διεύθυνση IP:",

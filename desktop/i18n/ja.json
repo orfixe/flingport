@@ -1886,6 +1886,7 @@
     "Compact": "コンパクト",
     "Panel layout": "パネルの配置",
     "Set up…": "設定…",
+    "“{n}” is out of sight while the remote already has every one of its keys. To see the card, give it other keys: the gear on its tile above.": "リモコンにそのキーがすべてある間、「{n}」は表示されません。カードを表示するには、別のキーを割り当ててください。上のタイルの歯車から設定できます。",
     "low storage": "空き容量不足",
     "skipped": "飛ばしました",
     "ADB port:": "ADB ポート：",

@@ -1975,6 +1975,7 @@
     "Card height": "Kart yüksekliği",
     "fits the content": "içeriğe uyar",
     "Set up…": "Ayarla…",
+    "“{n}” is out of sight while the remote already has every one of its keys. To see the card, give it other keys: the gear on its tile above.": "Kumandada bütün tuşları zaten varken “{n}” görünmez. Kartın görünmesi için ona başka tuşlar verin: yukarıdaki kutucuğundaki dişli.",
     "Collapse the mini app": "Widget'ı katla",
     "Expand the mini app": "Widget'ı aç",
     "Wants to connect to {h}: Allow": "{h} adresine bağlanmak istiyor: İzin ver",

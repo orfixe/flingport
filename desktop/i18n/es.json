@@ -1973,6 +1973,7 @@
     "Card height": "Altura de la tarjeta",
     "fits the content": "se ajusta al contenido",
     "Set up…": "Configurar…",
+    "“{n}” is out of sight while the remote already has every one of its keys. To see the card, give it other keys: the gear on its tile above.": "«{n}» no se ve mientras el mando ya tenga todas sus teclas. Para que aparezca la tarjeta, dele otras teclas: el engranaje de su mosaico, arriba.",
     "Collapse the mini app": "Plegar el widget",
     "Expand the mini app": "Desplegar el widget",
     "Wants to connect to {h}: Allow": "Quiere conectarse a {h}: Permitir",

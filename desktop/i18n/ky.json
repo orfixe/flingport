@@ -1726,6 +1726,7 @@
     "Card height": "Картанын бийиктиги",
     "fits the content": "мазмунга жараша",
     "Set up…": "Жөндөө…",
+    "“{n}” is out of sight while the remote already has every one of its keys. To see the card, give it other keys: the gear on its tile above.": "Пультта бул баскычтардын баары бар кезде «{n}» көрүнбөйт. Карточка көрүнүшү үчүн ага башка баскычтарды бериңиз: жогорудагы плиткасындагы тиштүү дөңгөлөк.",
     "Collapse the mini app": "Мини-колдонмону жыйноо",
     "Expand the mini app": "Мини-колдонмону жайуу",
     "Wants to connect to {h}: Allow": "{h} дарегине туташкысы келет: уруксат берүү",

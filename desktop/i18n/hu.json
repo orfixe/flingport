@@ -1908,6 +1908,7 @@
     "Compact": "Kompakt",
     "Panel layout": "Panel elrendezése",
     "Set up…": "Beállítás…",
+    "“{n}” is out of sight while the remote already has every one of its keys. To see the card, give it other keys: the gear on its tile above.": "A(z) „{n}” nem látszik, amíg a távirányítón minden gombja megvan. Hogy a kártya megjelenjen, adjon neki más gombokat: a fogaskerék a fenti csempéjén.",
     "skipped": "kihagyva",
     "ADB port:": "ADB-port:",
     "IP address:": "IP-cím:",

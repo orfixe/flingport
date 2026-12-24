@@ -2003,6 +2003,7 @@
     "Card height": "Kartın hündürlüyü",
     "fits the content": "məzmuna uyğun",
     "Set up…": "Ayarla…",
+    "“{n}” is out of sight while the remote already has every one of its keys. To see the card, give it other keys: the gear on its tile above.": "Pultda bu düymələrin hamısı olduğu müddətdə «{n}» görünmür. Kartın görünməsi üçün ona başqa düymələr verin: yuxarıdakı plitəsində dişli çarx.",
     "Collapse the mini app": "Mini tətbiqi yığ",
     "Expand the mini app": "Mini tətbiqi genişləndir",
     "Wants to connect to {h}: Allow": "{h} ünvanına qoşulmaq istəyir: İcazə ver",

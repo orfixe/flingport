@@ -1971,6 +1971,7 @@
     "Card height": "Висота картки",
     "fits the content": "підлаштовується під вміст",
     "Set up…": "Налаштувати…",
+    "“{n}” is out of sight while the remote already has every one of its keys. To see the card, give it other keys: the gear on its tile above.": "«{n}» не видно, доки всі ці клавіші вже є в пульті. Щоб картка з'явилася, дайте їй інші клавіші: шестерня на її плитці вище.",
     "Collapse the mini app": "Згорнути віджет",
     "Expand the mini app": "Розгорнути віджет",
     "Wants to connect to {h}: Allow": "Хоче підключитися до {h}: Дозволити",

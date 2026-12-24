@@ -1868,6 +1868,7 @@
     "Wait ": "รอ ",
     "Panel layout": "เลย์เอาต์แผง",
     "Set up…": "ตั้งค่า…",
+    "“{n}” is out of sight while the remote already has every one of its keys. To see the card, give it other keys: the gear on its tile above.": "“{n}” จะไม่แสดงตราบที่รีโมตมีปุ่มทั้งหมดของมันอยู่แล้ว หากต้องการให้การ์ดแสดง ให้กำหนดปุ่มอื่น: รูปเฟืองบนไทล์ของมันด้านบน",
     "Graphite": "กราไฟต์",
     "low storage": "พื้นที่เก็บต่ำ",
     "Offline": "ออฟไลน์",
