@@ -4,6 +4,7 @@ final state with motion off. Run: python -m unittest discover -s desktop/tests""
 import os
 import sys
 import tempfile
+import time
 import types
 import unittest
 from unittest import mock
@@ -313,9 +314,15 @@ class PanelTest(Base):
         self.ws.append(self.panel)
 
     def _open(self):
-        self.panel.show_panel()
+        p = self.panel
+        p.show_panel()
         QTest.qWait(400)
-        self.assertEqual(self.panel.windowOpacity(), 1.0)
+        # by the fade's own end: on a busy machine 400 ms may pass before its last step
+        until = time.monotonic() + 5
+        while (p._unrevealed or p._fade.running()) and time.monotonic() < until:
+            QTest.qWait(10)
+        self.assertEqual(p._fade.ms, 120)
+        self.assertEqual(p.windowOpacity(), 1.0)
 
     def test_views(self):
         p = self.panel
