@@ -17,6 +17,12 @@ enum CardWords {
         return s
     }
 
+    /// The module has this line (a key added by a later version of the module isn't in an older copy).
+    static func has(_ module: String, _ key: String) -> Bool {
+        _ = text(module, key)
+        return read.words[module]?[key] != nil
+    }
+
     private static func load(_ module: String, _ lang: String) -> [String: String] {
         func file(_ path: String) -> [String: String]? {
             (WidgetGlue.resources?.appendingPathComponent(path)).flatMap { try? Data(contentsOf: $0) }
@@ -364,7 +370,8 @@ struct TVCard: View {
         case "silent": return (.orange, helper("SILENT"))
         case "missing": return (.secondary, helper("MISSING"))
         case "asking": return (.orange, word("ASKING"))
-        case "noadb": return (.secondary, word("WHY_ADB"))
+        // ADB was set up for this TV and is only down now: not "connect first", which reads as "never set up"
+        case "noadb": return (.secondary, word(HelperNow.whyADB(again: ADBGlue.shared.mayLinkAgain, hasWords: CardWords.has("Agent", HelperNow.whyADBAgain))))
         default: return (.secondary, word("CHECKING"))
         }
     }

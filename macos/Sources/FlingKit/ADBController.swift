@@ -92,10 +92,30 @@ public final class ADBController: ObservableObject {
     private var artCache: [String: (URL, TimeInterval?)] = [:]
     private var clocks = AppClocks()
 
+    /// Port (TVKeepAsk): the TV whose ADB is up and which has no answer yet to "Keep this TV reachable while it sleeps?".
+    /// Nothing is written to it meanwhile. The panel asks while this is the chosen TV.
+    @Published public private(set) var keepQuestion: String?
+    private let keepAnswers: TVKeepAnswers
+    private let keepMaster: @MainActor () -> Bool
+
     public init(locate: @escaping () -> String? = { ADBLocator.find() },
-                makeClient: @escaping (String) -> ADBClient = { ADBClient(executable: $0) }) {
+                makeClient: @escaping (String) -> ADBClient = { ADBClient(executable: $0) },
+                keepAnswers: TVKeepAnswers = UserDefaultsTVKeepAnswers(),
+                keepMaster: @escaping @MainActor () -> Bool = { PortSettings.shared.keepTVNet }) {
         self.locate = locate
         self.makeClient = makeClient
+        self.keepAnswers = keepAnswers
+        self.keepMaster = keepMaster
+    }
+
+    /// The person's answer to `keepQuestion`, kept for that TV. "Yes" is done at once while its ADB is still up; else the
+    /// next time it comes up.
+    public func answerKeep(_ yes: Bool) {
+        guard let asked = keepQuestion else { return }
+        keepAnswers.set(yes, for: asked)
+        keepQuestion = nil
+        guard yes, keepMaster(), asked == ip, isConnected, let c = adb() else { return }
+        upTask = Task.detached(priority: .utility) { await offPool(.utility) { _ = TVKeepAwake.keep(ip: asked, adb: c) } }
     }
 
     /// adb, found again on each call until it is there (installing it needs no restart).
@@ -131,6 +151,7 @@ public final class ADBController: ObservableObject {
     public func use(ip newIP: String?) {
         guard newIP != ip else { return }
         ip = newIP
+        keepQuestion = nil                 // only the chosen TV is asked about, when its ADB is up
         stopWatch()
         nowPlaying = .idle
         message = nil
@@ -257,7 +278,10 @@ public final class ADBController: ObservableObject {
     /// network asleep; a key adb made in this run copied into the vault
     private func cameUp(_ ip: String, _ c: ADBClient) {
         let learn = TVMACBook.shared.mac(for: ip) == nil
-        let keep = PortSettings.shared.keepTVNet
+        // asked once for each TV; until the answer, and after a "no", nothing of this is written to it
+        let step = TVKeepAsk.step(master: keepMaster(), answer: keepAnswers.answer(for: ip))
+        let keep = step == .write
+        if step == .ask { keepQuestion = ip } else if keepQuestion == ip { keepQuestion = nil }
         upTask = Task.detached(priority: .utility) {
             await offPool(.utility) {
                 if learn { TVMACBook.shared.learn(ip: ip, adb: c) }

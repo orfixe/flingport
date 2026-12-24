@@ -266,6 +266,12 @@ extension Lang {
 private enum RU {
     static let exact: [String: String] = [
         "Allow ⌘⇧C in other apps…": "Разрешить ⌘⇧C в других приложениях…",
+        // TVKeepAsk: asked once for each TV, the same words as the PC
+        "Keep this TV reachable while it sleeps?": "Оставлять этот ТВ на связи во сне?",
+        "FlingPort can turn off the TV's network sleep, so that it can be turned on from here. In standby the TV then uses a little more power. You can change this in Settings.":
+            "FlingPort может выключить на ТВ сон сети, чтобы его можно было включить отсюда. В режиме ожидания ТВ будет тратить чуть больше энергии. Изменить можно в настройках.",
+        "Keep reachable": "Оставлять на связи",
+        "Leave as it is": "Не менять",
         "Space": "Пробел",
         "Back {n}s": "Назад {n} с",
         "Forward {n}s": "Вперёд {n} с",

@@ -118,6 +118,7 @@ struct PanelView: View {
                     if state.isSamsungSelected { SamsungRows(state: state) }   // port: Smart View
                     if state.isNetTVSelected { NetTVRows(state: state) }       // port: LG / Roku / Philips / Panasonic
                     if !offlineIsBeside(apps) { TVStatusLine(state: state) }    // port: the error with its fix in place (TVStatusUI.swift)
+                    KeepAskLine(state: state, adb: ADBGlue.shared)             // port: asked once for each TV (TVKeepAsk)
                     Separator()
                     DeviceFooter(state: state, width: width)    // always the last row
                 }

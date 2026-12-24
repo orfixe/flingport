@@ -266,7 +266,8 @@ private final class SessionTV: ATVTransporting, @unchecked Sendable {
         let r = ADBScriptRunner()
         r.on(["dumpsys"], stdout: "__UP__\n1 1\n")
         let ports = MemoryADBPortStore(); ports.ports[tv.ip] = 5555
-        let adb = ADBController(locate: { "/nowhere/adb" }, makeClient: { ADBClient(executable: $0, runner: r, store: ports, probe: { _, _ in true }) })
+        let adb = ADBController(locate: { "/nowhere/adb" }, makeClient: { ADBClient(executable: $0, runner: r, store: ports, probe: { _, _ in true }) },
+                                keepAnswers: MemoryTVKeepAnswers([tv.ip: true]), keepMaster: { true })       // 1.1.1: only a TV that was asked about and got a "yes"
         func kept() -> Int { r.calls.filter { $0.joined(separator: " ").contains(TVKeepAwake.commands[1]) }.count }
         adb.use(ip: tv.ip)
         #expect(await until(4) { kept() == 1 })

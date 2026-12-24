@@ -29,6 +29,33 @@ struct TVStatusLine: View {
     }
 }
 
+/// Port (TVKeepAsk, as the PC's line for a setting of the person's TV): "Keep this TV reachable while it sleeps?", once for
+/// each TV, in the panel when it opens. Only about the chosen TV, while its ADB is up and the switch in Settings is on.
+struct KeepAskLine: View {
+    @ObservedObject var state: AppState
+    @ObservedObject var adb: ADBController
+    @ObservedObject private var settings = PortSettings.shared
+
+    var body: some View {
+        if let asked = adb.keepQuestion, asked == state.selectedDevice?.ip, adb.isConnected, settings.keepTVNet {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(tr(TVKeepAsk.title)).font(.system(size: 11.5, weight: .semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(tr(TVKeepAsk.text)).font(.system(size: 11)).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    Button(tr(TVKeepAsk.yes)) { adb.answerKeep(true) }
+                    Button(tr(TVKeepAsk.no)) { adb.answerKeep(false) }
+                }
+                .controlSize(.small)
+            }
+            .padding(.horizontal, 14).padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .contain)
+        }
+    }
+}
+
 /// "Connecting…"; after 5 s "Reconnect" joins it: one wait, not a look every second. The line is as high before.
 struct ConnectingLine: View {
     let state: AppState

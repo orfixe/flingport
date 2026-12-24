@@ -113,6 +113,11 @@ public struct HelperNow: Equatable, Sendable {
         for (k, v) in facts where k != "wired" { if let n = v as? Int { numbers[k] = n } }
     }
 
+    public static let whyADBAgain = "WHY_ADB_AGAIN"
+    /// The card's line with no ADB: for a TV that ADB worked with and may connect to again by itself, the module's own line
+    /// for that (1.1.1), where this copy of the module has it; else the line about connecting first.
+    public static func whyADB(again: Bool, hasWords: Bool) -> String { again && hasWords ? whyADBAgain : "WHY_ADB" }
+
     /// The Wi-Fi's four bars, the same steps as the mini app's (agent-model.js).
     public static func bars(_ rssi: Int) -> Int { rssi >= -55 ? 4 : rssi >= -67 ? 3 : rssi >= -75 ? 2 : 1 }
 

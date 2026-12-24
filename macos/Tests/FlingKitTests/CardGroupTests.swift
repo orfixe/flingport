@@ -88,4 +88,11 @@ struct CardGroupTests {
         #expect(HelperNow("?") == HelperNow())
         #expect([-40, -55, -56, -67, -68, -75, -76].map(HelperNow.bars) == [4, 4, 3, 3, 2, 2, 1])
     }
+
+    /// 1.1.1: ADB set up but down now doesn't read as "never set up", once the module has the line for it.
+    @Test func adbThatIsOnlyDownHasItsOwnLine() {
+        #expect(HelperNow.whyADB(again: true, hasWords: true) == "WHY_ADB_AGAIN")
+        #expect(HelperNow.whyADB(again: false, hasWords: true) == "WHY_ADB", "never set up, or disconnected by the person")
+        #expect(HelperNow.whyADB(again: true, hasWords: false) == "WHY_ADB", "an older copy of the module: the line it has")
+    }
 }
