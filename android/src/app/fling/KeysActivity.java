@@ -111,14 +111,15 @@ public class KeysActivity extends Activity {
     private void build() {
         root.removeAllViews();
         LinearLayout header = ui.row();
-        header.setPadding(0, ui.dp(6), ui.dp(4), ui.dp(14));
+        header.setPaddingRelative(0, ui.dp(6), ui.dp(4), ui.dp(14));
         View back = ui.key("left", null, 36, false, v -> finish());
         back.setContentDescription(L.t("Назад"));
         header.addView(back);
         TextView title = ui.text(L.t("Ключи телевизоров"), 26, ui.fg, true);
-        title.setPadding(ui.dp(10), 0, 0, 0);
+        title.setPaddingRelative(ui.dp(10), 0, 0, 0);
         header.addView(title, Ui.lpW(1));
         root.addView(header);
+        ui.reach(root, back);
 
         if (KeyVault.broken(this)) buildBroken();
         else buildKeys();
@@ -199,7 +200,7 @@ public class KeysActivity extends Activity {
     /** A name and what is kept under it, and the key that forgets it. */
     private View line(String glyph, String name, String what, View.OnClickListener forget) {
         LinearLayout r = ui.row();
-        r.setPadding(ui.dp(8), ui.dp(9), ui.dp(6), ui.dp(9));
+        r.setPaddingRelative(ui.dp(8), ui.dp(9), ui.dp(6), ui.dp(9));
         r.addView(ui.disc(glyph, ui.onTonal, ui.tonal), ui.margins(Ui.lp(ui.dp(40), ui.dp(40)), 0, 0, 14, 0));
         LinearLayout t = ui.col();
         t.addView(ui.text(name, 16, ui.fg, false));

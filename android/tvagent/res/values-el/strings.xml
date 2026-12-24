@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<resources>
+    <string name="ch_problems">Προβλήματα TV</string>
+    <string name="running">Κρατά την TV προσβάσιμη για το FlingPort</string>
+    <string name="dimmed">Εικόνα πιο σκοτεινή κατά %1$s</string>
+    <string name="undim">Πλήρης φωτεινότητα</string>
+    <string name="disk_low">Λίγος αποθηκευτικός χώρος στην TV (ελεύθερα %1$s). Οι εφαρμογές μπορεί να μην ενημερωθούν.</string>
+    <string name="ram_low">Λίγη ελεύθερη μνήμη στην TV (%1$s). Κλείστε τις εφαρμογές που δεν χρησιμοποιείτε.</string>
+    <string name="hot">Η TV έχει ζεσταθεί πολύ (%1$s). Αφήστε την να κρυώσει.</string>
+    <string name="wifi_weak">Αδύναμο Wi‑Fi στην TV (%1$s). Το τηλεχειριστήριο και το LIVE μπορεί να καθυστερούν.</string>
+    <string name="adb_off">Ο εντοπισμός σφαλμάτων δικτύου είναι ανενεργός στην TV: το FlingPort δεν έχει πρόσβαση σε εφαρμογές, αρχεία και LIVE.</string>
+    <string name="fixed">Το FlingPort επανέφερε τις ρυθμίσεις που κρατούν την TV προσβάσιμη σε αδράνεια.</string>
+    <string name="what">Σκοτεινιάζει την οθόνη της TV, την κρατά προσβάσιμη σε αδράνεια και προειδοποιεί για προβλήματα.</string>
+    <string name="also">Το τηλεχειριστήριο λειτουργεί και χωρίς αυτό. Κάτω από 110 KB, χωρίς πρόσβαση στο διαδίκτυο, μπορεί να απεγκατασταθεί.</string>
+    <string name="fine">Δεν βρέθηκαν προβλήματα</string>
+    <string name="bright">Χωρίς σκοτείνιασμα</string>
+    <string name="by_hours">Κάθε μέρα %1$s–%2$s: πιο σκοτεινά κατά %3$s</string>
+    <string name="no_hours">Χωρίς σκοτείνιασμα βάσει ώρας</string>
+    <string name="no_overlay">Η TV δεν επιτρέπει το σκοτείνιασμα της οθόνης: συνδέστε ξανά το FlingPort με την TV.</string>
+</resources>

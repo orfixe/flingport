@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<resources>
+    <string name="ch_problems">Potíže s TV</string>
+    <string name="running">Udržuje TV dostupnou pro FlingPort</string>
+    <string name="dimmed">Obraz ztmaven o %1$s</string>
+    <string name="undim">Plný jas</string>
+    <string name="disk_low">Na TV je málo místa (volno %1$s). Aplikace se nemusí aktualizovat.</string>
+    <string name="ram_low">Na TV je málo volné paměti (%1$s). Zavřete aplikace, které nepoužíváte.</string>
+    <string name="hot">TV je horká (%1$s). Nechte ji vychladnout.</string>
+    <string name="wifi_weak">Slabé Wi‑Fi na TV (%1$s). Ovladač a LIVE se mohou zpožďovat.</string>
+    <string name="adb_off">Síťové ladění je na TV vypnuté: FlingPort nemá přístup k aplikacím, souborům a LIVE.</string>
+    <string name="fixed">FlingPort vrátil nastavení, díky kterým je TV dostupná i ve spánku.</string>
+    <string name="what">Ztmavuje obrazovku TV, udržuje ji dostupnou i ve spánku a upozorňuje na potíže.</string>
+    <string name="also">Ovladač funguje i bez něj. Méně než 110 KB, bez přístupu k internetu, lze ho odebrat.</string>
+    <string name="fine">Žádné potíže</string>
+    <string name="bright">Bez ztmavení</string>
+    <string name="by_hours">Každý den %1$s–%2$s: tmavší o %3$s</string>
+    <string name="no_hours">Neztmavovat podle hodin</string>
+    <string name="no_overlay">TV nedovoluje ztmavit obrazovku: připojte k ní FlingPort znovu.</string>
+</resources>

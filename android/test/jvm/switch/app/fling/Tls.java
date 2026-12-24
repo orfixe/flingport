@@ -34,6 +34,7 @@ final class Tls {
     static SSLSocket connectUnpinned(String host, int port, Identity me, int ms) throws Exception { return connect(host, port, me, ms); }
     static void learn(String host, int port, X509Certificate c) { LEARNT.add(host); }
     static void forget(String host) {}
+    static boolean pinned(String host, int port) { return true; }
     static byte[] unsigned(java.math.BigInteger n) {
         byte[] b = n.toByteArray();
         return b[0] == 0 && b.length > 1 ? java.util.Arrays.copyOfRange(b, 1, b.length) : b;

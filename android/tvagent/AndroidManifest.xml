@@ -2,13 +2,14 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- Fling Agent (app.fling.tv): FlingPort's small companion on the TV. Keeps the TV reachable while it
      sleeps, watches for problems (storage, heat, Wi-Fi, ADB) and tells FlingPort on the computer or the
-     phone; shows a notification on the TV when a person has to act. No screen of its own, no
-     network access of its own, no native code: any processor, Android 5.0 (API 21) and later.
+     phone; shows a notification on the TV when a person has to act. One page of its own, opened from
+     the TV's settings or the notification; no icon among the apps, no network access of its own, no native code:
+     any processor, Android 5.0 (API 21) and later.
      Installed and set up by FlingPort over ADB; signed with FlingPort's release key. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="app.fling.tv"
-    android:versionCode="9"
-    android:versionName="0.14.0">
+    android:versionCode="10"
+    android:versionName="0.15.0">
     <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="35" />
 
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -33,7 +34,8 @@
     <application
         android:label="@string/app_name"
         android:icon="@drawable/ic_agent"
-        android:allowBackup="false">
+        android:allowBackup="false"
+        android:supportsRtl="true">
         <!-- exported only to holders of DUMP: the ADB shell (FlingPort starts it with
              am start-foreground-service) and the system; apps on the TV can't -->
         <service
@@ -45,6 +47,19 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Keeps this TV reachable for the user's remote control app on the home network while the TV sleeps, and tells it about problems (storage, heat, Wi-Fi, network debugging)." />
         </service>
+        <!-- INFO, not LAUNCHER: the TV's Settings > Apps shows "Open", the home screen shows nothing -->
+        <activity
+            android:name=".AgentPage"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation"
+            android:theme="@android:style/Theme.Material.NoActionBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.INFO" />
+            </intent-filter>
+        </activity>
         <receiver
             android:name=".BootReceiver"
             android:exported="true">

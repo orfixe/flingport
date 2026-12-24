@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<resources>
+    <string name="ch_problems">TV-ის პრობლემები</string>
+    <string name="running">ინარჩუნებს ტელევიზორის კავშირს FlingPort-თან</string>
+    <string name="dimmed">გამოსახულება ჩაბნელებულია %1$s-ით</string>
+    <string name="undim">სრული სიკაშკაშე</string>
+    <string name="disk_low">ტელევიზორზე ცოტა ადგილია (თავისუფალია %1$s). აპები შეიძლება ვერ განახლდეს.</string>
+    <string name="ram_low">ტელევიზორზე ცოტა თავისუფალი მეხსიერებაა (%1$s). დახურეთ აპები, რომლებსაც არ იყენებთ.</string>
+    <string name="hot">ტელევიზორი ძალიან გახურდა (%1$s). აცადეთ გაგრილება.</string>
+    <string name="wifi_weak">ტელევიზორზე Wi‑Fi სუსტია (%1$s). პულტი და LIVE შეიძლება დაგვიანებით მუშაობდეს.</string>
+    <string name="adb_off">ტელევიზორზე ქსელით გამართვა გამორთულია: FlingPort ვერ წვდება აპებს, ფაილებსა და LIVE-ს.</string>
+    <string name="fixed">FlingPort-მა დააბრუნა პარამეტრები, რომლებითაც ტელევიზორი ძილის დროსაც კავშირზე რჩება.</string>
+    <string name="what">აბნელებს ტელევიზორის ეკრანს, ძილის დროსაც ინარჩუნებს მასთან კავშირს და გაფრთხილებთ პრობლემებზე.</string>
+    <string name="also">პულტი მის გარეშეც მუშაობს. 110 კბ-ზე ნაკლებია, ინტერნეტს არ იყენებს, შეგიძლიათ წაშალოთ.</string>
+    <string name="fine">პრობლემები არ არის</string>
+    <string name="bright">ჩაბნელება არ არის</string>
+    <string name="by_hours">ყოველდღე %1$s–%2$s: %3$s-ით უფრო მუქი</string>
+    <string name="no_hours">არ ჩაბნელდეს საათობრივად</string>
+    <string name="no_overlay">ტელევიზორი ეკრანის ჩაბნელების ნებას არ იძლევა: ხელახლა დააკავშირეთ FlingPort ტელევიზორთან.</string>
+</resources>

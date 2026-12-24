@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<resources>
+    <string name="ch_problems">مشكلات التلفاز</string>
+    <string name="running">يحافظ على اتصال التلفاز بـ FlingPort</string>
+    <string name="dimmed">الصورة معتّمة بنسبة %1$s</string>
+    <string name="undim">السطوع الكامل</string>
+    <string name="disk_low">مساحة التخزين المتبقية على التلفاز قليلة (المتاح: %1$s). قد تفشل تحديثات التطبيقات.</string>
+    <string name="ram_low">الذاكرة الحرة على التلفاز قليلة (%1$s). أغلق التطبيقات التي لا تستخدمها.</string>
+    <string name="hot">التلفاز ساخن (%1$s). دعه يبرد.</string>
+    <string name="wifi_weak">إشارة Wi‑Fi ضعيفة على التلفاز (%1$s). قد يتأخر جهاز التحكم وLIVE.</string>
+    <string name="adb_off">تصحيح أخطاء الشبكة متوقف على التلفاز: لا يصل FlingPort إلى التطبيقات والملفات وLIVE.</string>
+    <string name="fixed">أعاد FlingPort الإعدادات التي تحافظ على الاتصال بالتلفاز أثناء سكونه.</string>
+    <string name="what">يعتّم شاشة التلفاز، ويحافظ على الاتصال به أثناء سكونه، وينبّه إلى المشكلات.</string>
+    <string name="also">يعمل جهاز التحكم بدونه أيضًا. أقل من 110 كيلوبايت، بلا وصول إلى الإنترنت، ويمكن إزالته.</string>
+    <string name="fine">لا توجد مشكلات</string>
+    <string name="bright">غير معتّم</string>
+    <string name="by_hours">كل يوم %1$s–%2$s: أغمق بنسبة %3$s</string>
+    <string name="no_hours">إيقاف التعتيم المجدول</string>
+    <string name="no_overlay">لا يسمح التلفاز بتعتيم الشاشة: وصّل FlingPort بالتلفاز مجددًا.</string>
+</resources>

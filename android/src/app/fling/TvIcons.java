@@ -151,6 +151,7 @@ final class TvIcons {
 
     /** The TV itself: model, android, screen, refresh, ram_total/free, disk_total/free, uptime, apps. */
     static Map<String, String> info(Context c, Adb adb, String host) throws Exception {
+        if (!allowed(c)) return AgentProto.plain(adb.shell(host, AgentProto.PLAIN));
         Map<String, String> m = new java.util.LinkedHashMap<>();
         for (String line : run(c, adb, host, "info", 20000).split("\n")) {
             String[] f = line.trim().split("\t", 2);
@@ -174,7 +175,7 @@ final class TvIcons {
     /** The person agreed to the helper on the TV (First steps / Settings); older installs were never asked. */
     static boolean allowed(Context c) {
         SharedPreferences p = c.getSharedPreferences("fling", Context.MODE_PRIVATE);
-        return !p.contains("tv_helper") || "yes".equals(p.getString("tv_helper", ""));
+        return AgentProto.namesOn(p.getString("tv_helper", null));
     }
 
     private static String run(Context c, Adb adb, String host, String args, int timeoutMs) throws Exception {

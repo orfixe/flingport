@@ -32,15 +32,55 @@ final class TvBook {
      *  "mac" or "uuid") at another one. What `info` doesn't say in `keep` stays as it was. */
     static String put(String raw, JSONObject info, String key, String... keep) throws JSONException {
         JSONArray a = new JSONArray(raw), out = new JSONArray();
-        String h = info.optString("host"), id = id(info.optString(key));
+        String h = info.optString("host");
         for (int i = 0; i < a.length(); i++) {
             JSONObject o = a.optJSONObject(i);
             if (o == null) continue;
-            if (!o.optString("host").equals(h) && (id == null || !id.equals(id(o.optString(key))))) { out.put(o); continue; }
+            if (!o.optString("host").equals(h) && !same(o, info, key)) { out.put(o); continue; }
             for (String k : keep)
                 if (info.optString(k).isEmpty() && !o.optString(k).isEmpty()) info.put(k, o.optString(k));
         }
         return out.put(info).toString();
+    }
+
+    /** The same TV: by `key` when both say it; when one doesn't, by a network card in common (a TV with a
+     *  cable and Wi-Fi has two). Never by its name or model. */
+    static boolean same(JSONObject a, JSONObject b, String key) {
+        String x = id(a.optString(key)), y = id(b.optString(key));
+        if (x != null && y != null) return x.equals(y);
+        for (String k : new String[]{"mac", "mac2"}) {
+            String m = id(a.optString(k));
+            if (m != null && (m.equals(id(b.optString("mac"))) || m.equals(id(b.optString("mac2"))))) return true;
+        }
+        return false;
+    }
+
+    /** Address → new address of the TVs saved elsewhere now than in `before`. */
+    static Map<String, String> moves(Map<String, String> before, Map<String, String> now) {
+        Map<String, String> out = new LinkedHashMap<>();
+        for (Map.Entry<String, String> e : before.entrySet()) {
+            String to = follow(e.getKey(), e.getValue(), now);
+            if (to != null) out.put(e.getKey(), to);
+        }
+        return out;
+    }
+
+    /** The same moves one after another, safe when two TVs changed places: {from, to}, … */
+    static List<String[]> steps(Map<String, String> moves) {
+        List<String[]> out = new java.util.ArrayList<>(), last = new java.util.ArrayList<>();
+        for (Map.Entry<String, String> m : moves.entrySet())
+            if (moves.containsKey(m.getValue())) {                 // its new address is still another's old one
+                out.add(new String[]{m.getKey(), "~" + m.getKey()});
+                last.add(new String[]{"~" + m.getKey(), m.getValue()});
+            } else last.add(new String[]{m.getKey(), m.getValue()});
+        out.addAll(last);
+        return out;
+    }
+
+    /** A card at `host` with this id is one more for a TV already listed (`listed`: address → id), unless it
+     *  is the one chosen now. */
+    static boolean twice(String host, String id, String chosen, Map<String, String> listed) {
+        return id != null && !host.equals(chosen) && !listed.containsKey(host) && listed.containsValue(id);
     }
 
     /** The list without the TV at this address. */
@@ -74,6 +114,15 @@ final class TvBook {
     /** The chosen TV (`want`, its id) was at `host`: its new address, or null to stay. */
     static String follow(String host, String want, Map<String, String> ids) {
         return want == null || want.equals(ids.get(host)) ? null : elsewhere(ids, host, want);
+    }
+
+    /** Where to send what was meant for the TV `want` at `host` a while ago: there, or where the same TV is
+     *  now; null: another TV has the address and the one meant is nowhere. */
+    static String target(String host, String want, Map<String, String> ids) {
+        String there = ids.get(host);
+        if (want == null || want.equals(there)) return host;
+        String now = elsewhere(ids, host, want);
+        return now != null ? now : there == null ? host : null;
     }
 
     /** `removed` was taken off the list and `left` are the addresses still on it: the one chosen now.

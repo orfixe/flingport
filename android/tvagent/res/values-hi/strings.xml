@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<resources>
+    <string name="ch_problems">टीवी की समस्याएँ</string>
+    <string name="running">FlingPort से टीवी का कनेक्शन बनाए रखता है</string>
+    <string name="dimmed">तस्वीर %1$s मंद है</string>
+    <string name="undim">पूरी चमक</string>
+    <string name="disk_low">टीवी पर कम स्टोरेज बचा है (%1$s खाली)। ऐप्स शायद अपडेट न हो सकें।</string>
+    <string name="ram_low">टीवी पर खाली मेमोरी कम है (%1$s)। जो ऐप्स इस्तेमाल नहीं करते, उन्हें बंद करें।</string>
+    <string name="hot">टीवी गर्म है (%1$s)। इसे ठंडा होने दें।</string>
+    <string name="wifi_weak">टीवी पर Wi‑Fi कमज़ोर है (%1$s)। रिमोट और LIVE धीमे पड़ सकते हैं।</string>
+    <string name="adb_off">टीवी पर नेटवर्क डिबगिंग बंद है: FlingPort ऐप्स, फ़ाइलें और LIVE तक नहीं पहुँच सकता।</string>
+    <string name="fixed">FlingPort ने वे सेटिंग्स वापस लगा दीं जिनसे स्लीप में भी टीवी से कनेक्शन बना रहता है।</string>
+    <string name="what">टीवी की स्क्रीन मंद करता है, स्लीप में भी उससे कनेक्शन बनाए रखता है और समस्याओं की चेतावनी देता है।</string>
+    <string name="also">रिमोट इसके बिना भी चलता है। 110 KB से कम, इंटरनेट का इस्तेमाल नहीं, हटाया जा सकता है।</string>
+    <string name="fine">कोई समस्या नहीं मिली</string>
+    <string name="bright">मंद नहीं है</string>
+    <string name="by_hours">रोज़ %1$s–%2$s: %3$s ज़्यादा गहरा</string>
+    <string name="no_hours">समय के हिसाब से मंद न करें</string>
+    <string name="no_overlay">टीवी स्क्रीन मंद नहीं करने देता: FlingPort को टीवी से फिर कनेक्ट करें।</string>
+</resources>

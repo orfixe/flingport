@@ -28,6 +28,11 @@ public final class TvMovesCheck {
         TvMoves.Ident both = TvMoves.ident("\r\n__MAC__\r\na4:30:7a:11:22:33\r\n00:e0:4c:68:00:01\r\n");
         check("no serial, two MACs", both != null && both.serial == null && both.macs.size() == 2);
         check("a shared junk serial is no serial", TvMoves.ident("0123456789ABCDEF\n__MAC__\n") == null);
+        String one = "R58N1234ABC\n__MAC__\na4:30:7a:11:22:33\n", other = "R58N9999XYZ\n__MAC__\na4:30:7a:44:55:66\n", macs = "\n__MAC__\na4:30:7a:44:55:66\na4:30:7a:11:22:33\n";
+        check("another TV at the same address is another", !TvMoves.who(one, "192.0.2.5").equals(TvMoves.who(other, "192.0.2.5")));
+        check("the same TV at another address is the same", TvMoves.who(one, "192.0.2.5").equals(TvMoves.who(one, "192.0.2.6")));
+        check("by its network card, in any order", TvMoves.who(macs, "192.0.2.5").equals("a4:30:7a:11:22:33"));
+        check("one that says nothing: its address", TvMoves.who("", "192.0.2.5").equals("192.0.2.5") && TvMoves.who(null, "192.0.2.5").equals("192.0.2.5"));
         check("unknown is no serial", TvMoves.ident("unknown\n__MAC__\n02:00:00:00:00:00\n") == null);
         check("the placeholder MAC is not a MAC", TvMoves.mac("02:00:00:00:00:00") == null);
         check("zeros are not a MAC", TvMoves.mac("00:00:00:00:00:00") == null);

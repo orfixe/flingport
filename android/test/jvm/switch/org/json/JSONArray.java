@@ -19,6 +19,7 @@ public class JSONArray {
 
     public int length() { return a.size(); }
     public String getString(int i) { return optString(i); }
+    public JSONArray getJSONArray(int i) throws JSONException { JSONArray v = optJSONArray(i); if (v == null) throw new JSONException("no " + i); return v; }
     public JSONObject getJSONObject(int i) { return optJSONObject(i); }
     public String optString(int i) { Object v = i < a.size() ? a.get(i) : null; return v == null ? "" : String.valueOf(v); }
     public JSONArray optJSONArray(int i) {

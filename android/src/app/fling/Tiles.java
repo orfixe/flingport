@@ -4,6 +4,7 @@
 package app.fling;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -75,6 +76,13 @@ final class Tiles {
      *  `cols` or the person opened them, else what is left there beside the "more" tile. */
     static int seen(int apps, int all, int cols, int lines, boolean open) {
         return open || all <= cols * lines ? apps : Math.min(apps, cols * lines - 1);
+    }
+
+    /** Names in the order of the app's language, whatever the case of their letters. */
+    static Comparator<String> names(String lang) {
+        java.text.Collator c = java.text.Collator.getInstance(Locale.forLanguageTag(lang.replace('_', '-')));
+        c.setStrength(java.text.Collator.SECONDARY);
+        return (x, y) -> { int d = c.compare(x, y); return d != 0 ? d : x.compareTo(y); };
     }
 
     /** The answer to `pm path <pkg>; echo __END__`: true only when the TV answered in full and has no such package. */

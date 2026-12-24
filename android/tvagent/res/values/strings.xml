@@ -13,4 +13,12 @@
     <string name="wifi_weak">Weak Wi‑Fi on the TV (%1$s). The remote and LIVE may lag.</string>
     <string name="adb_off">Network debugging is off on the TV: FlingPort can\'t reach apps, files and LIVE.</string>
     <string name="fixed">FlingPort put back the settings that keep the TV reachable while it sleeps.</string>
+    <!-- the page (AgentPage) -->
+    <string name="what">Dims the TV\'s screen, keeps it reachable while it sleeps and warns about problems.</string>
+    <string name="also">The remote works without it. Under 110 KB, no internet access, can be removed.</string>
+    <string name="fine">No problems found</string>
+    <string name="bright">Not dimmed</string>
+    <string name="by_hours">Every day %1$s–%2$s: %3$s darker</string>
+    <string name="no_hours">Don\'t dim on a schedule</string>
+    <string name="no_overlay">The TV doesn\'t let it dim the screen: connect FlingPort to the TV again.</string>
 </resources>

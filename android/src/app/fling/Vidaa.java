@@ -54,14 +54,15 @@ final class Vidaa implements TvLink {
     @Override public boolean linked(String h) { return h != null && h.equals(host) && up; }
     @Override public long pingMs(String h, int timeoutMs) { return Tailnet.connectMs(h, NetTvProto.VIDAA_PORT, timeoutMs); }
     @Override public int volume(String h) { return linked(h) ? vol : -1; }
+    @Override public boolean takesText() { return false; }
     @Override public void text(String h, String s) { say(L.t("Этот ТВ не принимает текст")); }
-    @Override public void textLive(String h, String s) {}
     @Override public void launch(String h, String link) { say(L.t("Этот ТВ не открывает ссылки")); }
     @Override public void play(String h, String url, String title, String mime) throws Exception {
         throw new IOException(L.t("Этот ТВ не принимает файлы"));
     }
     @Override public void wake(String h) { say(L.t("Этот ТВ не включается по сети")); }
-    @Override public void powerOff(String h) { key(h, 223); }
+    /** Its only power key is a toggle, and it has no word for on or off. */
+    @Override public void powerOff(String h, java.util.function.IntConsumer done) { done.accept(OFF_UNSURE); }
     @Override public void forget(String h) {
         if (h != null && h.equals(host)) disconnect();
         try { prefs.edit().putString("tvs", TvBook.without(prefs.getString("tvs", "[]"), h)).apply(); } catch (Exception ignored) {}
@@ -154,6 +155,7 @@ final class Vidaa implements TvLink {
         });
     }
 
+    @Override public boolean hasKey(int code) { return NetTvProto.vidaaKey(code) != null; }
     @Override public void key(String h, int code) {
         String name = NetTvProto.vidaaKey(code);
         if (name == null) { say(L.t("На этом ТВ нет такой кнопки")); return; }

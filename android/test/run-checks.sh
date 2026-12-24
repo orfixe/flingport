@@ -31,7 +31,7 @@ run() {
 
 S=src/app/fling
 {
-    run AgentCheck     $S/AgentProto.java $S/WebOsProto.java tvagent/Wire.java tvagent/Tell.java test/AgentRules.java \
+    run AgentCheck     $S/AgentProto.java $S/AgentRest.java $S/WebOsProto.java tvagent/Wire.java tvagent/Tell.java tvagent/Hours.java test/AgentRules.java test/AgentHours.java \
                        test/jvm/switch/app/fling/JsonText.java $(find test/jvm/switch/org -name '*.java') test/AgentCheck.java
     run AdbWhoCheck    $S/AdbWho.java test/AdbWhoCheck.java
     run LangPacksCheck $S/LangPacks.java test/LangPacksCheck.java
@@ -76,14 +76,21 @@ S=src/app/fling
     run RepoGoneCheck  flavors/github/java/app/fling/RepoGone.java test/RepoGoneCheck.java
     run ResumeCheck    $S/Resume.java test/ResumeCheck.java
     run ScrcpyCheck    $S/ScrcpyProto.java test/ScrcpyCheck.java
-    run SwitchCheck    $S/Limit.java $S/Atv.java $S/Cast.java $S/Dial.java $S/Adb.java $S/AdbLink.java $S/AppClocks.java $S/LevelWalk.java $S/TypedText.java $S/TvField.java $S/OldTvKeyboard.java \
+    run SwitchCheck    $S/ShellTyping.java $S/Limit.java $S/Atv.java $S/Cast.java $S/Dial.java $S/Adb.java $S/AdbLink.java $S/AppClocks.java $S/LevelWalk.java $S/TypedText.java $S/TvField.java $S/OldTvKeyboard.java \
                        $S/Saved.java $S/YtLounge.java $S/Proto.java $S/WebOsProto.java $S/KeyBook.java $S/KeyFile.java \
                        $(find test/jvm/switch -name '*.java') test/SwitchCheck.java
+    run OwnTypingCheck $S/OwnTyping.java $S/OwnKeys.java $S/TypedText.java $S/TvField.java $S/Proto.java test/OwnTypingCheck.java
+    run WifiAdbCheck   $S/WifiAdb.java $S/WebOsProto.java test/jvm/switch/app/fling/JsonText.java $(find test/jvm/switch/org -name '*.java') test/WifiAdbCheck.java
+    run TvCheckCheck   $S/TvCaps.java $S/TvCheck.java test/TvCheckCheck.java
+    run LinkSwitchCheck $S/{TypedText,TvLink,NetTv,Roku,Viera,PhilipsTv,WebOs,Samsung,SamsungLink,SleepOff,Ssdp,LanRule,NetTvProto,WebOsProto,SamsungProto,ServeRule,PauseTurn,TvBook,Saved}.java \
+                       $S/{Ws,Limit,Atv,Dial,TvField,Proto,KeyBook,KeyFile}.java \
+                       $(find test/jvm/switch test/jvm/links -name '*.java' ! -path '*/switch/app/fling/TvLink.java') test/LinkSwitchCheck.java
     run TalkBackCheck  $S/TalkBack.java test/TalkBackCheck.java
-    run TilesCheck     $S/WebOsProto.java $S/SamsungProto.java $S/Tiles.java test/TilesCheck.java
+    run TilesCheck     $S/WebOsProto.java $S/SamsungProto.java $S/Tiles.java $S/AppId.java $S/TvApps.java test/jvm/L.java test/TilesCheck.java
     run TvCleanupCheck $S/TvCleanup.java $S/WebOsProto.java test/jvm/switch/app/fling/JsonText.java test/jvm/switch/android/content/*.java $(find test/jvm/switch/org -name "*.java") test/TvCleanupCheck.java
     run TvFinderCheck  $S/LanRule.java $S/Ssdp.java $S/TvFinder.java $S/WebOsProto.java test/TvFinderCheck.java
     run TvAppsCheck    $S/TvApps.java test/jvm/L.java test/TvAppsCheck.java
+    run TvCapsCheck    $S/TvCaps.java $S/WebOsProto.java $S/NetTvProto.java test/TvCapsCheck.java
     run TvBookCheck    $S/TvBook.java $S/Saved.java $S/WebOsProto.java test/jvm/switch/app/fling/JsonText.java $(find test/jvm/switch/org -name "*.java") test/TvBookCheck.java
     run TvMovesCheck   $S/TvMoves.java test/TvMovesCheck.java
     run TvAudioCheck   $S/WebOsProto.java $S/NetTvProto.java $S/TvAudioProto.java test/TvAudioCheck.java
@@ -93,4 +100,4 @@ S=src/app/fling
 } | tee "$out/result.txt"
 
 awk '/^CHECKS/ { n++; total += $3; if ($4 != "0") bad++ }
-     END { printf "android checks: %d programs, %d checks, %d with failures\n", n, total, bad; exit (n == 47 && bad == 0) ? 0 : 1 }' "$out/result.txt"
+     END { printf "android checks: %d programs, %d checks, %d with failures\n", n, total, bad; exit (n == 52 && bad == 0) ? 0 : 1 }' "$out/result.txt"

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<resources>
+    <string name="ch_problems">ปัญหาของทีวี</string>
+    <string name="running">ช่วยให้ FlingPort เชื่อมต่อทีวีได้เสมอ</string>
+    <string name="dimmed">หรี่ภาพลง %1$s</string>
+    <string name="undim">สว่างเต็มที่</string>
+    <string name="disk_low">พื้นที่เก็บบนทีวีเหลือน้อย (ว่าง %1$s) แอปอาจอัปเดตไม่สำเร็จ</string>
+    <string name="ram_low">หน่วยความจำว่างบนทีวีเหลือน้อย (%1$s) ปิดแอปที่ไม่ได้ใช้</string>
+    <string name="hot">ทีวีร้อน (%1$s) ปล่อยให้เย็นลงก่อน</string>
+    <string name="wifi_weak">Wi‑Fi บนทีวีอ่อน (%1$s) รีโมตและ LIVE อาจหน่วง</string>
+    <string name="adb_off">การแก้จุดบกพร่องผ่านเครือข่ายปิดอยู่บนทีวี: FlingPort เข้าถึงแอป ไฟล์ และ LIVE ไม่ได้</string>
+    <string name="fixed">FlingPort คืนการตั้งค่าที่ช่วยให้ยังเชื่อมต่อทีวีได้ขณะทีวีหลับแล้ว</string>
+    <string name="what">หรี่หน้าจอทีวี ช่วยให้ยังเชื่อมต่อทีวีได้ขณะทีวีหลับ และเตือนเมื่อมีปัญหา</string>
+    <string name="also">รีโมตใช้ได้แม้ไม่มีแอปนี้ ขนาดไม่ถึง 110 KB ไม่ใช้อินเทอร์เน็ต และลบออกได้</string>
+    <string name="fine">ไม่พบปัญหา</string>
+    <string name="bright">ไม่ได้หรี่ภาพ</string>
+    <string name="by_hours">ทุกวัน %1$s–%2$s: มืดลง %3$s</string>
+    <string name="no_hours">ไม่หรี่ภาพตามเวลา</string>
+    <string name="no_overlay">ทีวีไม่อนุญาตให้หรี่หน้าจอ: เชื่อมต่อ FlingPort กับทีวีอีกครั้ง</string>
+</resources>

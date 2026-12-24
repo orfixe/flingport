@@ -5,4 +5,5 @@ package app.fling;
 final class TvLinks {
     TvLink of(String host) { return null; }
     void disconnect() {}
+    void typeDrop() {}
 }

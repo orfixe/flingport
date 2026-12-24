@@ -245,7 +245,6 @@ final class DevicePicker {
 
         LinearLayout head = ui.row();
         back = headKey("left", L.t("Назад к списку"), v -> toggleAdd());
-        if (a.getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL) back.setRotation(180);
         back.setVisibility(View.GONE);
         head.addView(back);
         title = ui.new Fit(L.t("Устройства"), 17, ui.fg, true, 2);
@@ -422,6 +421,9 @@ final class DevicePicker {
             line.addView(what, Ui.lpW(1));
             box.addView(line, ui.margins(Ui.lp(-1, -2), 0, 10, 0, 0));
         }
+        LinearLayout by = ui.pill("plus", L.t("Ввести адрес ТВ"), v -> { if (!adding) toggleAdd(); addField.requestFocus(); });
+        by.setMinimumHeight(ui.dp(48));
+        box.addView(by, ui.margins(Ui.lp(-1, -2), 0, 14, 0, 0));
         return box;
     }
 
@@ -685,7 +687,7 @@ final class DevicePicker {
         head.addView(ui.text(d.name, 20, ui.fg, true), Ui.lpW(1));
         View x = ui.key("close", null, 40, false, v -> box[0].dismiss());
         x.setContentDescription(L.t("Закрыть"));
-        head.addView(x, ui.margins(Ui.lp(ui.dp(40), ui.dp(40)), 8, 0, 0, 0));
+        head.addView(x, ui.margins(Ui.lp(ui.dp(48), ui.dp(48)), 8, 0, 0, 0));
         col.addView(head);
 
         String[][] facts = {{L.t("Адрес устройства"), w.ir ? "" : d.host}, {w.ir ? L.t("ИК") : L.t("Модель"), w.model}, {L.t("Подключение"), w.works}};

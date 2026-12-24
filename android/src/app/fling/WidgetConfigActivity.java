@@ -111,12 +111,12 @@ public class WidgetConfigActivity extends Activity {
 
         // header: back, the title, which widget it is
         LinearLayout header = ui.row();
-        header.setPadding(pad, ui.dim(R.dimen.page_pad_top) + ui.dp(6), pad + ui.dp(4), ui.dp(10));
+        header.setPaddingRelative(pad, ui.dim(R.dimen.page_pad_top) + ui.dp(6), pad + ui.dp(4), ui.dp(10));
         View back = ui.key("left", null, 36, false, v -> finish());
         back.setContentDescription(L.t("Назад"));
         header.addView(back);
         LinearLayout names = ui.col();
-        names.setPadding(ui.dp(10), 0, 0, 0);
+        names.setPaddingRelative(ui.dp(10), 0, 0, 0);
         TextView title = ui.text(L.t("Настроить виджет"), 22, ui.fg, true);
         title.setMaxLines(2);
         names.addView(title);
@@ -416,7 +416,7 @@ public class WidgetConfigActivity extends Activity {
     private View toggle(String title, String hint, boolean now, java.util.function.Consumer<Boolean> on) {
         LinearLayout r = ui.row();
         r.setMinimumHeight(ui.dp(48));
-        r.setPadding(ui.dp(12), ui.dp(7), ui.dp(8), ui.dp(7));
+        r.setPaddingRelative(ui.dp(12), ui.dp(7), ui.dp(8), ui.dp(7));
         LinearLayout t = ui.col();
         t.addView(ui.text(title, 16, ui.fg, false));
         if (hint != null) {
@@ -465,7 +465,7 @@ public class WidgetConfigActivity extends Activity {
         };
         r.addView(mark, Ui.lp(ui.dp(24), ui.dp(24)));
         TextView t = ui.text(title, 16, ui.fg, on);
-        t.setPadding(ui.dp(14), 0, ui.dp(8), 0);
+        t.setPaddingRelative(ui.dp(14), 0, ui.dp(8), 0);
         t.setMaxLines(5);
         t.setEllipsize(android.text.TextUtils.TruncateAt.END);
         r.addView(t, Ui.lpW(1));

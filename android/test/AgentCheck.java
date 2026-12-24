@@ -27,12 +27,42 @@ public final class AgentCheck {
         check(what + " — got " + got + ", want " + want, want == null ? got == null : want.equals(got));
     }
 
+    /** A miss is remembered, but not longer than debugging is away. */
+    private static void rest() {
+        AgentRest r = new AgentRest();
+        int t = r.begin("tv", 1000, 60000);
+        check("the first try goes", t >= 0);
+        r.missed("tv", t, 2000, 60000);
+        check("a minute's rest after a miss", r.begin("tv", 30000, 60000) < 0);
+        check("debugging that never went away changes nothing", !r.back("tv") && r.begin("tv", 30000, 60000) < 0);
+        r.down("tv");
+        check("away: still no knocking", r.begin("tv", 30000, 60000) < 0);
+        check("back: told once", r.back("tv") && !r.back("tv"));
+        int n = r.begin("tv", 30000, 60000);
+        check("and tried at once", n >= 0);
+        check("once, not at every press", r.begin("tv", 30001, 60000) < 0);
+        // the try from before comes to its end only now
+        r.down("tv");
+        r.back("tv");
+        r.missed("tv", n, 31000, 600000);
+        check("a late miss from before isn't held against it", r.begin("tv", 31001, 60000) >= 0);
+        check("another TV has its own", r.begin("tv2", 31001, 60000) >= 0);
+        t = r.begin("none", 0, 60000);
+        r.missed("none", t, 10, 600000);
+        check("no agent there: ten minutes", r.begin("none", 500000, 60000) < 0);
+        r.down("none");
+        r.back("none");
+        check("no agent before the restart: looked at anew after it", r.begin("none", 500001, 60000) >= 0);
+    }
+
     public static void main(String[] a) throws Exception {
         hello();
         now();
         rows();
         lines();
         sameCode();
+        rest();
+        twoAnswers();
         eq("request", AgentProto.request(7, "launch", Collections.singletonMap("pkg", "a.b")), "{\"id\":7,\"op\":\"launch\",\"pkg\":\"a.b\"}\n");
         for (String no : new String[]{"Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE]", "Failure [INSTALL_FAILED_VERIFICATION_FAILURE]", "Failure [INSTALL_FAILED_ABORTED: User rejected permissions]",
                 "Failure [INSTALL_PARSE_FAILED_NO_CERTIFICATES: signatures do not match]", "Success", ""}) check("taken off the TV for: " + no, !AgentProto.otherKey(no));
@@ -50,6 +80,9 @@ public final class AgentCheck {
         check("8 -> 9", AgentProto.outdated(8, 9, null, "9/67"));
         check("a very old one", AgentProto.outdated(1, 9, null, "9/67"));
         check("put by itself on a TV without one", !AgentProto.outdated(0, 9, null, "9/67"));
+        check("taken off the TV a moment ago, put on again by itself", !AgentProto.mayPut(0, false) && !AgentProto.mayPut(-1, false));
+        check("the button puts it on", AgentProto.mayPut(0, true) && AgentProto.mayPut(-1, true));
+        check("an older one there is updated", AgentProto.mayPut(8, false));
         check("the same", !AgentProto.outdated(9, 9, null, "9/67"));
         check("a newer one taken back", !AgentProto.outdated(10, 9, null, "9/67"));
         check("a second try with the same FlingPort", !AgentProto.outdated(8, 9, "9/67", "9/67"));
@@ -106,6 +139,26 @@ public final class AgentCheck {
 
     /** The phone offers "Update" while the agent on the TV has a lower code than VERSION_CODE, and installs the APK
      *  in assets: a higher code there than in the APK, and the offer never ends. */
+    /** Fling Agent and the names and icons of the TV's apps: neither answer speaks for the other. */
+    private static void twoAnswers() throws Exception {
+        check("names: 1.0.0 that never asked, and a yes, stay", AgentProto.namesOn(null) && AgentProto.namesOn("yes"));
+        check("names: a no stays, a question isn't a yes", !AgentProto.namesOn("no") && !AgentProto.namesOn("ask"));
+        check("names: their tool on the TV is a yes", AgentProto.namesThere("/data/local/tmp/fling-icons.dex\n"));
+        check("names: an agent on the TV is not", !AgentProto.namesThere("package:/data/app/app.fling.tv-1/base.apk\n") && !AgentProto.NAMES_THERE.contains("app.fling.tv"));
+        String all = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("src/app/fling/MainActivity.java")), java.nio.charset.StandardCharsets.UTF_8).replace("\r", "");
+        for (String f : new String[]{"private boolean pollAgent(", "private void agentUpdate(", "private void installAgent(", "private void removeAgent("}) {
+            int at = all.indexOf(f), end = all.indexOf("\n    }\n", at);
+            check("the agent asks nothing about names: " + f, at > 0 && end > at && !all.substring(at, end).matches("(?s).*(helperAllowed|tv_helper|namesOn).*"));
+        }
+        Map<String, String> m = AgentProto.plain("manufacturer=ACME\nmodel=TV Box=2\nandroid=14\nsecurity=\nscreen=1920x1080\nuptime=7200\napps=81\n"
+                + "MemTotal:        2000000 kB\nMemAvailable:     500000 kB\n/dev/block/dm-5   6000000 2000000 4000000  34% /data\n");
+        eq("a TV without the tool: its model", m.get("manufacturer") + " " + m.get("model"), "ACME TV Box=2");
+        eq("memory", m.get("ram_total") + " " + m.get("ram_free"), "2048000000 512000000");
+        eq("storage", m.get("disk_total") + " " + m.get("disk_free"), "6144000000 4096000000");
+        eq("nothing said", m.get("security"), null);
+        eq("an old shell", AgentProto.plain("sh: tail: not found\n").size(), 0);
+    }
+
     private static void sameCode() throws Exception {
         java.io.File apk = new java.io.File("assets/tv-agent.apk");
         if (!apk.isFile()) return;                                 // F-Droid builds its own

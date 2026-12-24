@@ -68,6 +68,14 @@ final class FastKeys {
         return true;
     }
 
+    /** One change of the line being typed (plain ASCII, see text). */
+    void type(String host, TypedText.Edit e) {
+        for (int i = 0; i < e.del; i++) tap(host, 67);
+        for (int i = 0; i < e.add.length(); i += ScrcpyProto.TEXT_MAX)
+            text(host, e.add.substring(i, Math.min(e.add.length(), i + ScrcpyProto.TEXT_MAX)));
+        if (e.enter) tap(host, Atv.ENTER);
+    }
+
     /** Typed as keys (scrcpy maps only characters of the TV's key map: plain ASCII is sure);
      *  false when the channel isn't up or the text has other characters. */
     boolean text(String host, String t) {
@@ -146,6 +154,7 @@ final class FastKeys {
                     v.setPressed(true);
                     v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                     release();
+                    if (pressed != null) pressed.accept(code);
                     heldCode = code;
                     repeats = 0;
                     cs.send(ScrcpyProto.key(ScrcpyProto.KEY_DOWN, code, 0, 0));
@@ -161,6 +170,9 @@ final class FastKeys {
         void down(int code);
         void up(int code);
     }
+
+    /** Hears of a key before it goes over the channel. */
+    java.util.function.IntConsumer pressed;
 
     /** Where a held key goes when the channel isn't up. */
     Held held;

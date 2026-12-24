@@ -65,7 +65,7 @@ public class GamepadActivity extends Activity {
             }
             return ins;
         });
-        setContentView(root);
+        setContentView(Ui.ltr(root));
         immersive();
     }
 

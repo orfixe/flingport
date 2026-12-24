@@ -27,6 +27,8 @@ final class FakeSocket extends SSLSocket {
     static final X509Certificate CERT = new Cert();
     final BlockingQueue<byte[]> sent = new LinkedBlockingQueue<>();
     volatile boolean shut;
+    /** Set: a word on its way stops here until it is counted down, so that what comes meanwhile is surely behind it. */
+    volatile java.util.concurrent.CountDownLatch gate;
     /** How long the phone waits for the next word; hush(): the TV is unplugged, that time is over. */
     volatile int soTimeout;
     private static final byte[] HUSH = new byte[0];
@@ -66,7 +68,10 @@ final class FakeSocket extends SSLSocket {
     };
     private final OutputStream out = new OutputStream() {
         private final java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
-        @Override public void write(int c) throws IOException { if (shut) throw new java.net.SocketException("Socket closed"); b.write(c); }
+        @Override public void write(int c) throws IOException {
+            java.util.concurrent.CountDownLatch g = gate;
+            if (g != null) try { g.await(); } catch (InterruptedException e) { throw new IOException(e); }
+            if (shut) throw new java.net.SocketException("Socket closed"); b.write(c); }
         @Override public void flush() { if (b.size() > 0) { sent.add(b.toByteArray()); b.reset(); } }
     };
 

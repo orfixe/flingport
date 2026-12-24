@@ -59,14 +59,16 @@ final class WebOs implements TvLink {
     private volatile String host;
     private volatile boolean ready, asking;
     private volatile int vol = -1;
-    private volatile String pendingButton;                  // pressed while the key socket was opening
+    private volatile String[] pendingButton;                // {TV, button}: pressed while the key socket was opening
     private volatile long pendingAt, ptrAskedAt;
     private volatile Object[] pendingCall;                  // {host, uri, payload, when}: asked for while the session was opening
     private boolean pauseNext = true;                       // play/pause is two buttons on this TV
-    private int liveLen = 100;
     private int seq;
     private String failedHost;                              // the last connect that failed, and when:
     private long failedAt;                                  // keys pressed right after don't each wait for it again
+    private String[] failedSaid = {"offline", ""};          // what was said then
+    /** Bumped by disconnect() (another TV is chosen): what was begun before says nothing any more. */
+    private volatile int gen;
     private final TvBook.Hosts hosts = new TvBook.Hosts();
 
     WebOs(Context ctx, Listener l, Consumer<String> claim) {
@@ -323,14 +325,29 @@ final class WebOs implements TvLink {
     // ------------------------------------------------------------ the session
 
     @Override public void connect(String h) {
-        if (h != null) io.execute(() -> connectNow(h, false));
+        final int n = gen;
+        if (h != null) io.execute(() -> connectNow(h, false, n));
     }
 
     @Override public void ask(String h) {
-        if (h != null) io.execute(() -> connectNow(h, true));
+        final int n = gen;
+        if (h != null) io.execute(() -> connectNow(h, true, n));
     }
 
-    @Override public void disconnect() { io.execute(this::closeNow); }
+    @Override public void disconnect() {
+        gen++;
+        pendingButton = null;                               // not for the next TV, and not for this one later
+        pendingCall = null;
+        io.execute(this::closeNow);
+    }
+
+    /** A connect that failed: said, unless another TV is chosen, and remembered for the next 3 s. */
+    private void failed(String h, int n, String state, String why) {
+        failedHost = h;
+        failedAt = SystemClock.elapsedRealtime();
+        failedSaid = new String[]{state, why};
+        if (n == gen) l.onLink(this, state, why);
+    }
 
     @Override public boolean linked(String h) { return h != null && h.equals(host) && ws != null; }
 
@@ -349,22 +366,25 @@ final class WebOs implements TvLink {
     }
 
     /** On the command thread. A connection that is up or waiting for the person's answer on the
-     *  TV is left alone (each new one would ask again), unless `again`. */
-    private void connectNow(String h, boolean again) {
+     *  TV is left alone (each new one would ask again), unless `again`. `n`: gen when it was asked for. */
+    private void connectNow(String h, boolean again, int n) {
+        if (n != gen) return;                               // another TV is chosen: it doesn't wait for this one
         if (!again && h.equals(host) && ws != null) return;
-        if (!again && h.equals(failedHost) && SystemClock.elapsedRealtime() - failedAt < 3000) return;
+        if (!again && h.equals(failedHost) && SystemClock.elapsedRealtime() - failedAt < 3000) {
+            l.onLink(this, failedSaid[0], failedSaid[1]);   // still so: whoever asks hears it
+            return;
+        }
         closeNow();
         host = h;
         if (KeyVault.broken(ctx)) {                         // without its key the TV would ask about a new device
-            failedHost = h;
-            failedAt = SystemClock.elapsedRealtime();
-            l.onLink(this, "denied", KeyVault.Unavailable.message());
+            failed(h, n, "denied", KeyVault.Unavailable.message());
             return;
         }
         Ws w = null;
         try {
             whoseTv(h);
             Object[] o = open(h, 4000);
+            if (n != gen) { Tls.closeQuietly((Socket) o[0]); return; }      // nothing is asked on the last TV's screen
             final Ws[] me = new Ws[1];
             w = me[0] = new Ws((Socket) o[0], h + ":" + (o[1].equals("1") ? TLS_PORT : PORT), "/",
                     t -> onMessage(me[0], t), () -> onClosed(me[0]));
@@ -372,19 +392,18 @@ final class WebOs implements TvLink {
             w.start();
             w.watch(5000, 12000);                           // an unplugged TV says no goodbye: keys must not go to it for minutes
             w.send(WebOsProto.register(REG, clientKey(h)));
+            failedHost = null;
         } catch (Exception e) {
             if (w != null) w.close();
             closeNow();
-            failedHost = h;
-            failedAt = SystemClock.elapsedRealtime();
-            if (pinChanged(e)) l.onLink(this, "denied", L.t("Это другой ТВ? Настройки → «Забыть разрешения»."));
-            else l.onLink(this, "offline", L.t("ТВ не отвечает — он выключен или в другой сети."));
+            if (pinChanged(e)) failed(h, n, "denied", L.t("Это другой ТВ? Настройки → «Забыть разрешения»."));
+            else failed(h, n, "offline", L.t("ТВ не отвечает — он выключен или в другой сети."));
             return;
         }
         final Ws mine = w;
         bgPool.execute(() -> {                              // nothing at all in 8 s: not waiting for a person
             try { Thread.sleep(8000); } catch (InterruptedException ignored) {}
-            if (ws != mine || ready || asking) return;
+            if (ws != mine || ready || asking || n != gen) return;
             io.execute(() -> { if (ws == mine) closeNow(); });
             l.onLink(this, "error", L.t("ТВ не ответил на запрос разрешения."));
         });
@@ -401,7 +420,8 @@ final class WebOs implements TvLink {
         WebOsProto.Msg m = WebOsProto.parse(text);
         if (m == null || w != ws) return;
         final String h = host;
-        if (m.type.equals("registered")) {
+        if (m.id.equals(POWER) || m.id.equals(FRONT)) offSaid(w, m);
+        else if (m.type.equals("registered")) {
             String k = WebOsProto.clientKey(m);
             if (!k.isEmpty() && h != null && !k.equals(clientKey(h))) KeyVault.keep(ctx, b -> b.letIn("lg", h, k));
             asking = false;
@@ -498,9 +518,9 @@ final class WebOs implements TvLink {
             Ws old = ptr;
             ptr = p;
             if (old != null) old.close();
-            String b = pendingButton;
+            String[] b = pendingButton;
             pendingButton = null;
-            if (b != null && SystemClock.elapsedRealtime() - pendingAt < 4000) p.send(WebOsProto.button(b));
+            if (b != null && b[0].equals(h) && SystemClock.elapsedRealtime() - pendingAt < 4000) p.send(WebOsProto.button(b[1]));
         } catch (Exception e) {
             if (p != null) { p.close(); if (ptr == p) ptr = null; }
             Diag.log("webos", "key socket: " + e.getMessage());
@@ -513,6 +533,9 @@ final class WebOs implements TvLink {
      *  now that it is up; not later than 8 s after the tap. */
     @SuppressWarnings("unchecked")
     private void sendPending(Ws w, String h) throws IOException {
+        java.util.List<TypedText.Edit> typed = typedWait.take(h, SystemClock.elapsedRealtime(), TYPED_MS);
+        if (typed == null) typeLost(gen);
+        else for (TypedText.Edit e : typed) typeNow(w, e);
         Object[] pc = pendingCall;
         pendingCall = null;
         if (pc == null || !pc[0].equals(h) || SystemClock.elapsedRealtime() - (Long) pc[3] > 8000) return;
@@ -523,10 +546,12 @@ final class WebOs implements TvLink {
      *  for it (sendPending). */
     private void call(String h, String uri, Map<String, Object> payload) {
         if (h == null) return;
+        final int n = gen;
         io.execute(() -> {
             if (!h.equals(host) || ws == null || !ready) {
+                if (n != gen) return;                       // asked for before another TV was chosen: too late for it
                 pendingCall = new Object[]{h, uri, payload, SystemClock.elapsedRealtime()};
-                if (!h.equals(host) || ws == null) connectNow(h, false);
+                if (!h.equals(host) || ws == null) connectNow(h, false, n);
                 return;
             }
             try { ws.send(WebOsProto.request((WebOsProto.opens(uri) ? GO : "c") + (++seq), uri, payload)); }
@@ -535,25 +560,27 @@ final class WebOs implements TvLink {
     }
 
     private void button(String h, String name) {
+        final int n = gen;
         io.execute(() -> {
             Ws w = ws, p = ptr;
-            if (!h.equals(host) || w == null) { pend(name); connectNow(h, false); return; }
+            if (!h.equals(host) || w == null) { if (n == gen) { pend(h, name); connectNow(h, false, n); } return; }
             if (!ready) return;                             // the TV is still asking
             try {
-                if (p == null) { pend(name); askPointer(w); return; }
+                if (p == null) { if (n == gen) pend(h, name); askPointer(w); return; }
                 try { p.send(WebOsProto.button(name)); }
                 catch (IOException e) {                     // that socket died: a new one, then the key
                     p.close();
                     if (ptr == p) ptr = null;
-                    pend(name);
+                    if (n == gen && !name.equals("MUTE")) pend(h, name);     // one that switches is not sent twice
                     askPointer(w);
                 }
             } catch (IOException e) { closeNow(); l.onLink(this, "error", L.t("Связь с ТВ прервалась.")); }
         });
     }
 
-    private void pend(String name) { pendingButton = name; pendingAt = SystemClock.elapsedRealtime(); }
+    private void pend(String h, String name) { pendingButton = new String[]{h, name}; pendingAt = SystemClock.elapsedRealtime(); }
 
+    @Override public boolean hasKey(int code) { return code == Atv.PLAY_PAUSE || WebOsProto.buttonFor(code) != null; }
     @Override public void key(String h, int code) {
         if (h == null) return;
         if (code == Atv.POWER) {                            // on: off; no answer: wake it
@@ -584,15 +611,44 @@ final class WebOs implements TvLink {
     }
 
     @Override public void text(String h, String s) {
-        if (s == null || s.isEmpty()) return;
-        call(h, WebOsProto.URI_TEXT, WebOsProto.map("text", s, "replace", 0));
+        if (s != null && !s.isEmpty()) type(h, TypedText.Edit.all(s));
     }
 
-    @Override public void textLive(String h, String s) {
-        if (s == null) return;
-        if (s.isEmpty()) call(h, WebOsProto.URI_DELETE, WebOsProto.map("count", Math.max(1, liveLen)));
-        else call(h, WebOsProto.URI_TEXT, WebOsProto.map("text", s, "replace", 1));
-        liveLen = s.isEmpty() ? 100 : s.length();
+    private final TypedText.Wait typedWait = new TypedText.Wait();
+    private volatile int typeNo;                            // typed before this changed: not sent any more
+    private static final long TYPED_MS = 8000;
+
+    @Override public void typeDrop() { typeNo++; typedWait.drop(); }
+
+    @Override public void type(String h, TypedText.Edit e) {
+        if (h == null) return;
+        final int n = gen, t = typeNo;
+        io.execute(() -> {
+            if (n != gen || t != typeNo) return;
+            Ws w = ws;
+            if (!h.equals(host) || w == null || !ready) {
+                typedWait.put(h, e, SystemClock.elapsedRealtime());
+                if (!h.equals(host) || w == null) connectNow(h, false, n);
+                return;
+            }
+            try { typeNow(w, e); }
+            catch (Exception x) {                           // not sent again: part of it may be there
+                closeNow();
+                typeLost(n);
+                l.onLink(this, "error", L.t("Связь с ТВ прервалась."));
+            }
+        });
+    }
+
+    private void typeNow(Ws w, TypedText.Edit e) throws IOException {
+        if (!e.cut.isEmpty()) w.send(WebOsProto.request("c" + (++seq), WebOsProto.URI_DELETE, WebOsProto.map("count", e.points())));
+        if (!e.add.isEmpty()) w.send(WebOsProto.request("c" + (++seq), WebOsProto.URI_TEXT, WebOsProto.map("text", e.add, "replace", 0)));
+        if (e.enter) w.send(WebOsProto.request("c" + (++seq), WebOsProto.URI_ENTER, null));
+    }
+
+    private void typeLost(int n) {
+        typeDrop();
+        if (n == gen) l.onLink(this, "typelost", "");
     }
 
     @SuppressWarnings("unchecked")
@@ -614,7 +670,46 @@ final class WebOs implements TvLink {
         call(h, WebOsProto.URI_MEDIA, WebOsProto.media(url, title, mime));   // the TV's own player
     }
 
-    @Override public void powerOff(String h) { call(h, WebOsProto.URI_OFF, null); }
+    private static final String POWER = "power", FRONT = "front";
+    private volatile java.util.function.IntConsumer offDone;                 // powerOff waits for the TV's word
+
+    /** turnOff turns a set in standby on: the TV is asked first. An older one that knows no
+     *  getPowerState is on if it has an app on the screen. */
+    @Override public void powerOff(String h, java.util.function.IntConsumer done) {
+        io.execute(() -> {
+            Ws w = ws;
+            if (!up(h) || w == null) { done.accept(OFF_AWAY); return; }
+            if (offDone != null) { done.accept(OFF_UNSURE); return; }        // one question at a time
+            offDone = done;
+            try { w.send(WebOsProto.request(POWER, WebOsProto.URI_POWER, null)); }
+            catch (Exception e) { offEnd(done, OFF_AWAY); return; }
+            bgPool.execute(() -> {
+                try { Thread.sleep(6000); } catch (InterruptedException ignored) {}
+                offEnd(done, OFF_UNSURE);
+            });
+        });
+    }
+
+    private void offEnd(java.util.function.IntConsumer done, int r) {
+        synchronized (this) { if (done == null || offDone != done) return; offDone = null; }
+        done.accept(r);
+    }
+
+    /** The TV's word for powerOff. */
+    private void offSaid(Ws w, WebOsProto.Msg m) {
+        final java.util.function.IntConsumer done = offDone;
+        if (done == null) return;
+        io.execute(() -> {
+            if (offDone != done || ws != w) return;
+            Boolean on = m.id.equals(POWER) ? WebOsProto.isOn(m) : m.type.equals("response") && !WebOsProto.Json.str(m.payload, "appId").isEmpty() ? true : null;
+            try {
+                if (on == null && m.id.equals(POWER)) { w.send(WebOsProto.request(FRONT, WebOsProto.URI_FRONT, null)); return; }
+                if (Boolean.TRUE.equals(on)) w.send(WebOsProto.request("c" + (++seq), WebOsProto.URI_OFF, null));
+                else Diag.log("webos", on == null ? "off not sent: the TV doesn't say whether it is on" : "off not sent: it is off");
+                offEnd(done, on == null ? OFF_UNSURE : OFF);
+            } catch (Exception e) { offEnd(done, OFF_AWAY); }
+        });
+    }
 
     @Override public int volume(String h) { return up(h) ? vol : -1; }
 
@@ -625,6 +720,11 @@ final class WebOs implements TvLink {
     }
 
     // ------------------------------------------------------------ turning the TV on
+
+    @Override public boolean wakes(String h) {
+        JSONObject e = entry(h);
+        return e != null && WebOsProto.magic(e.optString("mac")) != null;
+    }
 
     @Override public void wake(String h) {
         if (!wakeQuietly(h, () -> l.onLink(this, "info", L.t("Включаю ТВ…")))) l.onLink(this, "info", L.t("Не знаю MAC-адрес ТВ — включите его один раз пультом, чтобы FlingPort его запомнил."));

@@ -137,4 +137,5 @@ final class TvLinks {
     }
 
     void disconnect() { for (TvLink k : all) k.disconnect(); }
+    void typeDrop() { for (TvLink k : all) k.typeDrop(); }
 }

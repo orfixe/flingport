@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<resources>
+    <string name="ch_problems">TV 문제</string>
+    <string name="running">TV와 FlingPort의 연결 유지</string>
+    <string name="dimmed">화면을 %1$s 어둡게 함</string>
+    <string name="undim">최대 밝기</string>
+    <string name="disk_low">TV 저장 공간이 부족합니다(%1$s 남음). 앱 업데이트가 실패할 수 있습니다.</string>
+    <string name="ram_low">TV의 남은 메모리가 부족합니다(%1$s). 쓰지 않는 앱을 닫으세요.</string>
+    <string name="hot">TV가 뜨겁습니다(%1$s). 식혀 주세요.</string>
+    <string name="wifi_weak">TV의 Wi‑Fi가 약합니다(%1$s). 리모컨과 LIVE가 지연될 수 있습니다.</string>
+    <string name="adb_off">TV에서 네트워크 디버깅이 꺼져 있습니다. FlingPort가 앱, 파일, LIVE에 접근할 수 없습니다.</string>
+    <string name="fixed">절전 중에도 TV 연결을 유지하는 설정을 FlingPort가 되돌려 놓았습니다.</string>
+    <string name="what">TV 화면을 어둡게 하고, 절전 중에도 연결을 유지하며, 문제가 생기면 알려 줍니다.</string>
+    <string name="also">없어도 리모컨은 작동합니다. 110 KB 미만이고 인터넷에 접속하지 않으며 언제든 제거할 수 있습니다.</string>
+    <string name="fine">문제 없음</string>
+    <string name="bright">어둡게 하지 않음</string>
+    <string name="by_hours">매일 %1$s–%2$s: %3$s 더 어둡게</string>
+    <string name="no_hours">시간대별로 어둡게 하지 않기</string>
+    <string name="no_overlay">TV가 화면을 어둡게 하도록 허용하지 않습니다. FlingPort를 TV에 다시 연결하세요.</string>
+</resources>

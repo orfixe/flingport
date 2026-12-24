@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<resources>
+    <string name="ch_problems">TV sorunları</string>
+    <string name="running">TV\'yi FlingPort için erişilebilir tutar</string>
+    <string name="dimmed">Görüntü %1$s karartıldı</string>
+    <string name="undim">Tam parlaklık</string>
+    <string name="disk_low">TV\'de az yer kaldı (%1$s boş). Uygulamalar güncellenemeyebilir.</string>
+    <string name="ram_low">TV\'de az boş bellek var (%1$s). Kullanmadığınız uygulamaları kapatın.</string>
+    <string name="hot">TV çok ısındı (%1$s). Soğumasını bekleyin.</string>
+    <string name="wifi_weak">TV\'de Wi‑Fi zayıf (%1$s). Kumanda ve LIVE takılabilir.</string>
+    <string name="adb_off">TV\'de ağ hata ayıklama kapalı: FlingPort uygulamalara, dosyalara ve LIVE\'a ulaşamaz.</string>
+    <string name="fixed">FlingPort, TV\'yi uykudayken erişilebilir tutan ayarları geri yükledi.</string>
+    <string name="what">TV ekranını karartır, TV\'yi uykudayken erişilebilir tutar ve sorunları bildirir.</string>
+    <string name="also">Kumanda onsuz da çalışır. 110 KB\'den küçüktür, internete erişmez, kaldırılabilir.</string>
+    <string name="fine">Sorun bulunmadı</string>
+    <string name="bright">Karartılmamış</string>
+    <string name="by_hours">Her gün %1$s–%2$s: %3$s daha karanlık</string>
+    <string name="no_hours">Saatli karartmayı kapat</string>
+    <string name="no_overlay">TV ekranın karartılmasına izin vermiyor: FlingPort\'u TV\'ye yeniden bağlayın.</string>
+</resources>

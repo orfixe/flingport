@@ -100,6 +100,12 @@ public class AppsActivity extends Activity {
     private LinearLayout sortKey;
     private View[] notPicking = {};                               // in a low window they make room for the list while apps are picked
     private ScrollView nothing;                                  // in the list's place: why it is empty
+    private EditText search;
+    private LinearLayout kinds;                                  // user / system / disabled; a search looks through all of them
+    private String tilesKey;                                     // the setting with the remote's tiles of this TV; null: nothing to add to
+    private List<String[]> tiles = new ArrayList<>();
+    private final Set<String> pins = new HashSet<>();            // the packages on them
+    private Comparator<String> names;
 
     @Override protected void attachBaseContext(Context base) { super.attachBaseContext(base); Ui.applyNight(this, base); }
 
@@ -111,6 +117,8 @@ public class AppsActivity extends Activity {
         adb = new Adb(this);
         host = getIntent().getStringExtra("host");
         port = getIntent().getIntExtra("port", 5555);
+        tilesKey = getIntent().getStringExtra("tiles");
+        names = Tiles.names(L.code());
         build();
         load();
     }
@@ -195,7 +203,7 @@ public class AppsActivity extends Activity {
         back.setContentDescription(L.t("Назад"));
         header.addView(back);
         TextView title = ui.new Fit(L.t("Приложения ТВ"), 24, ui.fg, true, 2);
-        title.setPadding(ui.dp(10), 0, ui.dp(8), 0);
+        title.setPaddingRelative(ui.dp(10), 0, ui.dp(8), 0);
         header.addView(title, Ui.lpW(1));
         View refresh = ui.key("refresh", null, 36, false, v -> load());
         refresh.setBackground(pressOval(ui.tonal));
@@ -221,7 +229,7 @@ public class AppsActivity extends Activity {
         LinearLayout keys = tight ? ui.col() : root;
         keys.addView(tools, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 10));
 
-        EditText search = ui.field(L.t("Поиск"), false);
+        search = ui.field(L.t("Поиск"), false);
         search.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
@@ -230,12 +238,13 @@ public class AppsActivity extends Activity {
         root.addView(search, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 10));
 
         String[] filters = {L.t("Пользовательские"), L.t("Системные"), L.t("Отключённые")};
-        keys.addView(ui.segmented(filters, filter, i -> { filter = i; apply(); }), ui.margins(Ui.lp(-1, -2), 0, 0, 0, 4));
+        kinds = ui.segmented(filters, filter, i -> { filter = i; apply(); });
+        keys.addView(kinds, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 4));
 
         // how many there are, and in what order
         LinearLayout line = ui.row();
         status = ui.text("", 13, ui.mute, false);
-        status.setPadding(ui.dp(4), ui.dp(8), ui.dp(8), ui.dp(8));
+        status.setPaddingRelative(ui.dp(4), ui.dp(8), ui.dp(8), ui.dp(8));
         line.addView(status, Ui.lpW(1));
         sortKey = ui.row();
         sortKey.setGravity(Gravity.CENTER);
@@ -275,7 +284,7 @@ public class AppsActivity extends Activity {
         pickBar.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(10));
         LinearLayout top = ui.row();
         pickCount = ui.text("", 15, ui.fg, true);
-        pickCount.setPadding(ui.dp(4), 0, 0, 0);
+        pickCount.setPaddingRelative(ui.dp(4), 0, 0, 0);
         top.addView(pickCount, Ui.lpW(1));
         TextView allBtn = button(L.t("Все"), ui.onTonal, ui.tonal, v -> { for (App a : shown) picked.add(a.pkg); refreshPicks(); });
         top.addView(allBtn, ui.margins(Ui.lp(-2, -2), 8, 0, 6, 0));
@@ -336,14 +345,65 @@ public class AppsActivity extends Activity {
         boolean asks = InstallActivity.unasked();
         if (asks) adb.promptNow(host);
         load();
-        if (asks) say(L.t("На ТВ: «Разрешить отладку?» → «Всегда разрешать» → «Разрешить»."), false);
+        if (asks) {
+            String how = L.t("На ТВ: «Разрешить отладку?» → «Всегда разрешать» → «Разрешить».");
+            if (all.isEmpty()) instead(ui.state("shield", how, L.t("Отмена"), this::finish)); else say(how, false);
+        }
+    }
+
+    /** Why there is no list, and what helps: the way to debugging when it is off on the TV, else once more. */
+    private View failed(String why) {
+        if (!"closed".equals(Adb.lastState) && !"unpaired".equals(Adb.lastState))
+            return ui.state("tv_play", why, L.t("Повторить"), this::again, L.t("Проверить связь"), () -> home("check_link"));
+        return ui.state("tv_play", why, L.t("Как включить"), () -> home("howto_adb"), L.t("Повторить"), this::again);
+    }
+
+    /** Back to the remote, which helps there. */
+    private void home(String what) {
+        startActivity(new Intent(this, Flingport.class).putExtra(what, true)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+        finish();
+    }
+
+    // ---------------------------------------------------------------- the tiles on the remote
+
+    /** The remote's tiles as they are now: the saved ones, or those it chose itself (they came with the intent). */
+    private void readPins() {
+        tiles = new ArrayList<>();
+        pins.clear();
+        List<org.json.JSONObject> l = null;
+        if (tilesKey != null) {
+            String saved = getSharedPreferences("fling", MODE_PRIVATE).getString(tilesKey, getIntent().getStringExtra("tiles_now"));
+            if (saved != null) l = Saved.list(saved);
+        }
+        if (l == null) { tilesKey = null; return; }
+        for (org.json.JSONObject o : l) tiles.add(new String[]{o.optString("name"), o.optString("link"), o.optString("pkg")});
+        AppId ids = new AppId(tiles);
+        Set<String> keys = new HashSet<>();
+        for (String[] t : tiles) keys.add(ids.key(t));
+        for (App a : all) if (keys.contains(ids.key(new String[]{a.label, "", a.pkg}))) pins.add(a.pkg);
+    }
+
+    /** Puts the app on the remote, after the others, or takes it off; MainActivity draws them anew when it is back. */
+    private void pin(App a, boolean on) {
+        readPins();
+        if (tilesKey == null) return;
+        String[] tile = {a.label, TvApps.knownLink(a.pkg), a.pkg};
+        int at = AppId.find(tiles, new String[]{a.label, "", a.pkg});
+        if (on && at >= 0) { toast(L.f("Уже на пульте: %s", tiles.get(at)[0])); return; }
+        if (on && tiles.size() >= MainActivity.MAX_APPS) { toast(L.f("На пульте помещается приложений: %d", MainActivity.MAX_APPS)); return; }
+        if (on) tiles.add(tile); else if (at >= 0) tiles.remove(at);
+        getSharedPreferences("fling", MODE_PRIVATE).edit().putString(tilesKey, MainActivity.tilesJson(tiles)).apply();
+        apply();
+        toast(on ? L.t("На пульте") + ": " + a.label : L.f("Убрано: %s", a.label));
     }
 
     private void load() {
         if (host == null) return;
         instead(null);
-        say(L.t("Загружаю список…"), false);
         final boolean first = all.isEmpty();
+        say(first ? "" : L.t("Загружаю список…"), false);
+        if (first) instead(ui.state("apps", L.t("Загружаю список…"), L.t("Отмена"), this::finish));
         io.execute(() -> {
             if (first) {
                 try {
@@ -369,8 +429,14 @@ public class AppsActivity extends Activity {
             h.post(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 if (why != null && got.isEmpty()) {
-                    if (all.isEmpty()) { say("", false); instead(ui.state("tv_play", why, L.t("Повторить"), this::again)); }
+                    if (all.isEmpty()) { say("", false); instead(failed(why)); }
                     else say(why, true);                                 // the list of last time stays
+                    return;
+                }
+                if (got.isEmpty()) {                                     // an answer with no app in it: not a TV without apps
+                    String none = L.t("ТВ прислал пустой список приложений.");
+                    if (all.isEmpty()) { say("", false); instead(ui.state("apps", none, L.t("Повторить"), this::again)); }
+                    else say(none, true);
                     return;
                 }
                 show(got, false);
@@ -440,18 +506,27 @@ public class AppsActivity extends Activity {
         shown.clear();
         for (App a : all) {
             boolean off = a.disabled || a.removed;
-            if (filter == 0 && a.system) continue;
-            if (filter == 1 && !a.system) continue;
-            if (filter == 2 && !off) continue;
-            if (!query.isEmpty() && !a.label.toLowerCase(Locale.ROOT).contains(query) && !a.pkg.toLowerCase(Locale.ROOT).contains(query)) continue;
+            if (!query.isEmpty()) {                                  // through all of them: YouTube is a system app on many TVs
+                if (!a.label.toLowerCase(Locale.ROOT).contains(query) && !a.pkg.toLowerCase(Locale.ROOT).contains(query)) continue;
+            } else if (filter == 0 && a.system || filter == 1 && !a.system || filter == 2 && !off) continue;
             shown.add(a);
         }
-        Comparator<App> byName = (x, y) -> x.label.compareToIgnoreCase(y.label);
+        readPins();
+        kinds.setVisibility(query.isEmpty() ? View.VISIBLE : View.GONE);
+        Comparator<App> byName = (x, y) -> {
+            boolean px = pins.contains(x.pkg), py = pins.contains(y.pkg);
+            return px != py ? px ? -1 : 1 : names.compare(x.label, y.label);     // those on the remote first
+        };
         if (sort == 1) Collections.sort(shown, (x, y) -> { int c = Long.compare(y.last, x.last); return c != 0 ? c : byName.compare(x, y); });
         else if (sort == 2) Collections.sort(shown, (x, y) -> { int c = Long.compare(y.size, x.size); return c != 0 ? c : byName.compare(x, y); });
         else Collections.sort(shown, byName);
         adapter.notifyDataSetChanged();
-        say(all.isEmpty() ? "" : shown.isEmpty() ? L.t("Нет приложений") : L.f("Приложений: %d", shown.size()), false);
+        if (all.isEmpty()) return;                                    // loading, or why there is none: said already
+        say(shown.isEmpty() ? "" : L.f("Приложений: %d", shown.size()), false);
+        if (!shown.isEmpty()) instead(null);
+        else if (!query.isEmpty()) instead(ui.state("apps", L.t("Ничего не нашлось"), L.t("Сбросить фильтры"), () -> search.setText("")));
+        else if (filter != 0) instead(ui.state("apps", L.t("Нет приложений"), L.t("Сбросить фильтры"), () -> kinds.getChildAt(0).performClick()));
+        else instead(ui.state("apps", L.t("Нет приложений"), L.t("Системные"), () -> kinds.getChildAt(1).performClick()));
     }
 
     /** Icons the phone hasn't kept yet, read from the TV a few at a time (kept for next time). */
@@ -495,6 +570,7 @@ public class AppsActivity extends Activity {
         final ImageView icon = new ImageView(AppsActivity.this);
         final TextView name = ui.text("", 15, ui.fg, true), sub = ui.text("", 12, ui.mute, false), tag = ui.text("", 11, ui.mute, true);
         final Ui.Tick check = ui.new Tick();
+        final ImageView pinned = ui.icon("pin_fill", ui.accentInk, 18);
 
         Holder() {
             root.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8));
@@ -514,6 +590,8 @@ public class AppsActivity extends Activity {
             root.addView(c, Ui.lpW(1));
             tag.setPadding(ui.dp(8), ui.dp(3), ui.dp(8), ui.dp(3));
             root.addView(tag, ui.margins(Ui.lp(-2, -2), 8, 0, 0, 0));
+            pinned.setContentDescription(L.t("На пульте"));
+            root.addView(pinned, ui.margins(Ui.lp(ui.dp(18), ui.dp(18)), 8, 0, 0, 0));
         }
 
         void bind(App a) {
@@ -528,6 +606,7 @@ public class AppsActivity extends Activity {
             tag.setVisibility(t.isEmpty() ? View.GONE : View.VISIBLE);
             tag.setBackground(ui.round(a.removed || a.disabled ? Ui.alpha(ui.orange, 0.18f) : ui.surfVar, 8));
             tag.setTextColor(a.removed || a.disabled ? ui.orangeInk : ui.onSurfVar);
+            pinned.setVisibility(pins.contains(a.pkg) ? View.VISIBLE : View.GONE);
             boolean picking = !picked.isEmpty();
             check.setVisibility(picking ? View.VISIBLE : View.GONE);
             check.set(picked.contains(a.pkg));
@@ -538,7 +617,7 @@ public class AppsActivity extends Activity {
     private String tagOf(App a) {
         if (a.removed) return L.t("Удалено");
         if (a.disabled) return L.t("Отключено");
-        return filter != 1 && a.system ? L.t("Системное") : "";
+        return a.system && (filter != 1 || !query.isEmpty()) ? L.t("Системное") : "";
     }
 
     private String subtitle(App a) {
@@ -622,7 +701,7 @@ public class AppsActivity extends Activity {
         head.addView(who, Ui.lpW(1));
         View x = ui.key("close", null, 40, false, v -> d[0].dismiss());
         x.setContentDescription(L.t("Закрыть"));
-        head.addView(x, ui.margins(Ui.lp(ui.dp(40), ui.dp(40)), 8, 0, 0, 0));
+        head.addView(x, ui.margins(Ui.lp(ui.dp(48), ui.dp(48)), 8, 0, 0, 0));
         col.addView(head);
         TextView pk = ui.text(a.pkg, 12, ui.mute, false);
         pk.setTextIsSelectable(true);
@@ -641,6 +720,10 @@ public class AppsActivity extends Activity {
         else {
             if (a.launch != null && !a.disabled)
                 cells.add(act(d, "tv_play", L.t("Открыть"), true, () -> run(a, L.t("Открыть"), "am start -n " + a.launch)));
+            if (tilesKey != null && (pins.contains(a.pkg) || a.launch != null && !a.disabled)) {
+                final boolean on = pins.contains(a.pkg);
+                cells.add(act(d, on ? "pin_fill" : "pin", L.t(on ? "Убрать с пульта" : "На пульт"), false, () -> pin(a, !on)));
+            }
             if (a.disabled && !vital) cells.add(act(d, "power", L.t("Включить"), true, () -> run(a, L.t("Включить"), "pm enable " + a.pkg)));
             cells.add(act(d, "stop", L.t("Остановить"), false, () -> run(a, L.t("Остановить"), "am force-stop " + a.pkg)));
             cells.add(act(d, "shield", L.t("Разрешения"), false, () -> permissions(a)));

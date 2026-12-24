@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<resources>
+    <string name="ch_problems">TV-Probleme</string>
+    <string name="running">Hält den TV für FlingPort erreichbar</string>
+    <string name="dimmed">Bild um %1$s abgedunkelt</string>
+    <string name="undim">Volle Helligkeit</string>
+    <string name="disk_low">Auf dem TV ist wenig Speicherplatz übrig (%1$s frei). App-Updates können fehlschlagen.</string>
+    <string name="ram_low">Auf dem TV ist wenig Arbeitsspeicher frei (%1$s). Schließen Sie Apps, die Sie nicht brauchen.</string>
+    <string name="hot">Der TV ist heiß (%1$s). Lassen Sie ihn abkühlen.</string>
+    <string name="wifi_weak">Schwaches Wi‑Fi am TV (%1$s). Fernbedienung und LIVE können stocken.</string>
+    <string name="adb_off">Netzwerk-Debugging ist auf dem TV aus: FlingPort erreicht Apps, Dateien und LIVE nicht.</string>
+    <string name="fixed">FlingPort hat die Einstellungen wiederhergestellt, mit denen der TV im Ruhezustand erreichbar bleibt.</string>
+    <string name="what">Dunkelt den TV-Bildschirm ab, hält den TV im Ruhezustand erreichbar und warnt bei Problemen.</string>
+    <string name="also">Die Fernbedienung funktioniert auch ohne. Unter 110 KB, kein Internetzugriff, lässt sich entfernen.</string>
+    <string name="fine">Keine Probleme gefunden</string>
+    <string name="bright">Nicht abgedunkelt</string>
+    <string name="by_hours">Täglich %1$s–%2$s: %3$s dunkler</string>
+    <string name="no_hours">Nicht nach Uhrzeit abdunkeln</string>
+    <string name="no_overlay">Der TV lässt das Abdunkeln nicht zu: Verbinden Sie FlingPort erneut mit dem TV.</string>
+</resources>

@@ -38,13 +38,16 @@ public final class SwitchCheck {
         one("text field", SwitchCheck::textField);
         one("pairing", SwitchCheck::pairing);
         one("pairing mark", SwitchCheck::pairingMark);
+        one("pairing cancelled", SwitchCheck::pairingCancelled);
         one("late code", SwitchCheck::lateCode);
         one("retry", SwitchCheck::retry);
         one("last keys", SwitchCheck::lastKeys);
+        one("sleep timer's off", SwitchCheck::offHeard);
         one("disconnect", SwitchCheck::disconnectKeepsTheKey);
         one("cast command", SwitchCheck::castCommand);
         one("cast load", SwitchCheck::castLoad);
         one("cast status", SwitchCheck::castStatus);
+        one("cast event on its way", SwitchCheck::castEventOnItsWay);
         one("cast gone", SwitchCheck::castGone);
         one("timed thread", SwitchCheck::timedThread);
         one("debugging answer", SwitchCheck::adbAnswer);
@@ -52,6 +55,9 @@ public final class SwitchCheck {
         one("debugging streams", SwitchCheck::adbLate);
         one("levels", SwitchCheck::levels);
         one("typing", SwitchCheck::typing);
+        one("typed lines", SwitchCheck::typedLines);
+        one("typing over the shell", SwitchCheck::shellTyping);
+        one("typing over the remote", SwitchCheck::remoteTyping);
         one("saved lists", SwitchCheck::savedLists);
         one("YouTube link", SwitchCheck::youtubeLink);
         System.out.println(failures == 0 ? "SwitchCheck: all " + checks + " checks passed" : "SwitchCheck: " + failures + " of " + checks + " FAILED");
@@ -235,7 +241,7 @@ public final class SwitchCheck {
         atv.leave();
         atv.text(B, "cat");
         Proto.R edit = b.s == null && !within(2000, () -> b.s != null) ? null : b.got(21);
-        check("text goes out with the number of the last TV's field", edit != null && !edit.has(2));
+        check("text goes out with the number of the last TV's field: " + (edit == null ? "nothing came" : edit.varint(2)), edit != null && !edit.has(2));
     }
 
     /** A TV's pairing service: answers each step; the code is 6 hex digits made of our keys. */
@@ -265,6 +271,26 @@ public final class SwitchCheck {
         check("the code is asked for", within(2000, () -> said.all.contains("pair pin")));
         atv.finishPairing(code());
         check("paired: " + said.all, within(2000, () -> atv.up(A)) && atv.paired(A) && Tls.LEARNT.contains(A));
+    }
+
+    /** "Cancel" while the TV takes its time: at once, no code asked for after it, and "Pair" works again. */
+    private static void pairingCancelled() throws Exception {
+        CountDownLatch go = new CountDownLatch(1);
+        Tls.TVS.put(A, port -> { go.await(6, TimeUnit.SECONDS); return pairingTv(); });
+        Said said = new Said();
+        Atv atv = new Atv(new android.content.Context(), said);
+        atv.startPairing(A);
+        check("asking for the code", within(1000, () -> said.all.contains("pair starting")));
+        atv.cancelPairing();
+        check("cancelled at once, not when the TV answers: " + said.all, within(700, () -> said.all.contains("pair idle")));
+        go.countDown();
+        Thread.sleep(400);
+        check("nothing after the cancel: " + said.all, said.all.get(said.all.size() - 1).equals("pair idle"));
+        Tls.TVS.put(A, port -> pairingTv());
+        said.all.clear();
+        atv.startPairing(A);
+        check("and again: the code is asked for", within(2000, () -> said.all.contains("pair pin")));
+        atv.disconnect();
     }
 
     private static void pairingMark() throws Exception {
@@ -324,6 +350,28 @@ public final class SwitchCheck {
         Proto.R down = a.got(10), up = a.got(10);
         check("a held key is let go on the TV it was held on", down != null && up != null && up.varint(2) == 2);
         check("then the session ends", within(2000, () -> a.s.shut));
+    }
+
+    private static Boolean off(Atv atv, int wait) throws Exception {
+        BlockingQueue<Boolean> said = new LinkedBlockingQueue<>();
+        atv.powerOff(A, wait, said::add);
+        return said.poll(6, TimeUnit.SECONDS);
+    }
+
+    /** The sleep timer: "off" is the TV's word, not that the key left. */
+    private static void offHeard() throws Exception {
+        Tv a = new Tv();
+        Tls.TVS.put(A, a);
+        Atv atv = new Atv(paired(A), new Said());
+        check("the key left, the TV says it is on still: not off", Boolean.FALSE.equals(off(atv, 700)));
+        check("the key did leave", a.got(10) != null);
+        new Thread(() -> { try { if (a.got(10) != null) a.s.say(frame(power(false))); } catch (Exception ignored) {} }).start();
+        long at = System.nanoTime();
+        check("the TV says it is off", Boolean.TRUE.equals(off(atv, 5000)) && System.nanoTime() - at < 3_000_000_000L);
+        check("off already: nothing goes", Boolean.TRUE.equals(off(atv, 700)) && a.got(10) == null);
+        Tls.TVS.put(A, port -> { throw new java.net.ConnectException("refused"); });
+        Atv none = new Atv(paired(A), new Said());
+        check("no answer: not off", !Boolean.TRUE.equals(off(none, 700)));
     }
 
     /** The tile in the shade: a key, then its service is gone. Only leave() drops what waits. */
@@ -408,6 +456,22 @@ public final class SwitchCheck {
         c.leave();
         Cast.Status s = c.status();
         check("the last TV's film and volume stay: " + s.title + ", " + s.volume, s.title == null && s.volume == -1 && !s.hasMedia());
+    }
+
+    /** The card's service and the remote: the last TV's level was on its way to the screen's thread. */
+    private static void castEventOnItsWay() throws Exception {
+        FakeSocket a = new FakeSocket();
+        Tls.TVS.put(A, port -> a);
+        Said said = new Said();
+        Cast c = new Cast(null, said);
+        BlockingQueue<Runnable> screen = new LinkedBlockingQueue<>();
+        c.ui = screen::add;
+        c.connect(A);
+        a.say(player());
+        Runnable e = screen.poll(2, TimeUnit.SECONDS);
+        c.leave();
+        if (e != null) e.run();
+        check("the last Cast TV's level comes after the change: " + said.all, e != null && said.all.isEmpty());
     }
 
     /** The TV is unplugged: no goodbye, only silence. */
@@ -545,6 +609,60 @@ public final class SwitchCheck {
         check("another TV's level goes to the last TV", w.want(A) == 40 && w.want(B) == 10);
         w.done(A);
         check("only the finished one is free", !w.busy(A) && w.busy(B) && w.start(A, 50));
+
+        // a drag that ends as the worker leaves
+        w = new LevelWalk();
+        w.start(A, 20);
+        int run = w.run(A), at = w.want(A, run);                      // the TV is at 20
+        check("the drag is left to the worker on its way out", !w.start(A, 40));
+        check("it leaves without the last level", !w.finish(A, run, at) && w.busy(A) && w.want(A, run) == 40);
+        check("it leaves when that is reached", w.finish(A, run, 40) && !w.busy(A));
+        check("a drag just after it starts another", w.start(A, 60) && w.run(A) != run);
+        check("the one that left ends the next", w.giveUp(A, run, 40) == -1 && w.busy(A));
+
+        // stuck, or no link
+        run = w.run(A);
+        check("a worker that gave up is still busy", w.giveUp(A, run, 60) == -1 && !w.busy(A));
+        w.start(A, 60);
+        run = w.run(A);
+        w.start(A, 30);
+        check("a level asked for since isn't told", w.giveUp(A, run, 60) == 30 && !w.busy(A));
+
+        // A, B and A again while the first worker still runs
+        w.start(A, 70);
+        run = w.run(A);
+        w.forget();
+        check("another TV's worker goes on", w.want(A, run) == -1 && !w.busy(A));
+        check("back at the first TV the new level waits", w.start(A, 10));
+        check("the old worker takes it, or its own", w.want(A, run) == -1 && w.finish(A, run, 70) && w.giveUp(A, run, 70) == -1);
+        check("the old worker ends the new one", w.busy(A) && w.want(A, w.run(A)) == 10);
+        race();
+    }
+
+    /** The same with threads: whatever the moment, the last level asked for is the one reached. */
+    private static void race() {
+        final LevelWalk w = new LevelWalk();
+        final java.util.concurrent.atomic.AtomicInteger tv = new java.util.concurrent.atomic.AtomicInteger(-1), workers = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newCachedThreadPool();
+        int lost = 0;
+        for (int i = 0; i < 20000; i++) {
+            final int level = i % 101;
+            if (w.start(A, level)) {
+                final int run = w.run(A);
+                workers.incrementAndGet();
+                pool.execute(() -> {
+                    int v;
+                    do { v = w.want(A, run); tv.set(v); } while (!w.finish(A, run, v));
+                    workers.decrementAndGet();
+                });
+            }
+            if (i % 5 != 0) continue;
+            long end = System.nanoTime() + 5_000_000_000L;
+            while (workers.get() > 0 && System.nanoTime() < end) Thread.onSpinWait();
+            if (tv.get() != level || w.busy(A)) lost++;
+        }
+        pool.shutdownNow();
+        check("levels lost in the race: " + lost, lost == 0);
     }
 
     private static void typing() {
@@ -618,6 +736,171 @@ public final class SwitchCheck {
         check("typing goes on from the TV's text", t.change(A, "cats", 5000) && t.del == 0 && t.add.equals("s"));
         t.tv(A, "old");
         check("text that was there can be deleted", t.change(A, "", 9000) && t.del == 3 && t.add.isEmpty());
+    }
+
+    /** An Android field as the TV has it: Del as BaseKeyListener does it, text at the end. */
+    private static String on(String tv, TypedText.Edit e) {
+        for (int i = 0; i < e.del; i++) tv = tv.isEmpty() ? tv : tv.substring(0, TypedText.back(tv, tv.length()));
+        return tv + e.add;
+    }
+
+    private static final String FAMILY = "\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67", FLAG = "\uD83C\uDDE9\uD83C\uDDEA", THUMB = "\uD83D\uDC4D", TONE = "\uD83C\uDFFD",
+            HEART = "\u2764\uFE0F", CAP = "1\uFE0F\u20E3", FARMER = "\uD83D\uDC69\uD83C\uDFFD\u200D\uD83C\uDF3E";
+
+    /** What the phone's field reads, state after state, must be what the TV's field reads. */
+    private static void typedLines() {
+        String[][] lines = {
+                {"setComposingText", "\u0451", "\u0451\u0436", "\u0401\u0436\u0438", "\u0401\u0436\u0438\u043A", "\u0401\u0436\u0438\u043A ", "\u0401\u0436\u0438\u043A 4", "\u0401\u0436\u0438\u043A 42"},
+                {"a word put right by the keyboard", "\u043F\u0440\u0435\u0432\u0435\u0442", "\u043F\u0440\u0438\u0432\u0435\u0442", "\u041F\u0440\u0438\u0432\u0435\u0442, TV!"},
+                {"RU and EN in one line", "\u043A\u0438\u043D\u043E", "\u043A\u0438\u043D\u043E dune", "\u043A\u0438\u043D\u043E dune 2 \u0447\u0430\u0441\u0442\u044C"},
+                {"in the middle, a selection, a cut", "abcdef", "abXcdef", "abXf", "f", "", "again"},
+                {"signs", "100%", "100% & \"it's\" <b>", "100%s %d $(x) `y` \\ ;"},
+                {"right to left", "\u05E9", "\u05E9\u05DC\u05D5\u05DD", "\u05E9\u05DC\u05D5\u05DD TV", "\u0645\u0631\u062D\u0628\u0627"},
+                {"a family", "a" + FAMILY, "a", FAMILY + FAMILY, FAMILY, ""},
+                {"flags", "x" + FLAG + FLAG, "x" + FLAG, "x"},
+                {"skin tones", "ok" + THUMB + TONE, "ok" + THUMB, "ok", "ok" + FARMER, "ok"},
+                {"a selector, a key cap", "i" + HEART + "u", "i" + HEART, "i", "n" + CAP, "n"},
+                {"an accent on its own", "e\u0301", "e", "e\u0301", ""}};
+        for (String[] l : lines) {
+            TypedText t = new TypedText();
+            String tv = "";
+            for (int i = 1; i < l.length; i++) {
+                if (t.change(A, l[i])) tv = on(tv, t.edit(false));
+                check(l[0] + ": the TV reads \"" + tv + "\", not \"" + l[i] + "\"", tv.equals(l[i]));
+            }
+        }
+        // held Del, letter by letter
+        TypedText t = new TypedText();
+        String text = "Ab \u0401\u0436" + FAMILY + FLAG + "e\u0301" + THUMB + TONE + "z", tv = "", now = text;
+        t.change(A, text);
+        tv = on(tv, t.edit(false));
+        while (!now.isEmpty()) {
+            now = now.substring(0, TypedText.back(now, now.length()));
+            t.change(A, now);
+            tv = on(tv, t.edit(false));
+            check("held Del: \"" + tv + "\", not \"" + now + "\"", tv.equals(now) && t.del == 1);
+        }
+        check("a family is one Del", TypedText.chars(FAMILY) == 1 && TypedText.chars(FLAG + FLAG) == 2 && TypedText.chars(FARMER) == 1
+                && TypedText.chars(CAP) == 1 && TypedText.chars("e\u0301") == 2 && TypedText.chars("\u0401\u0436") == 2);
+        check("a pasted line break is a space", TypedText.line("a\r\nb\nc\td").equals("a b c d") && TypedText.line("\u0401\u0436\u0438\u043A 42").equals("\u0401\u0436\u0438\u043A 42"));
+        // letters this TV can't be given are not counted as typed
+        t.clear();
+        t.change(A, "ab");
+        t.change(A, "ab\u0436");
+        t.undo();
+        check("after letters that can't go", t.change(A, "abc") && t.del == 0 && t.add.equals("c"));
+        // one way for a line
+        check("plain letters: the open channel", TypedText.way(TypedText.NONE, "a", true, true, true) == TypedText.FAST);
+        check("others: the remote", TypedText.way(TypedText.FAST, "\u0436", true, true, true) == TypedText.REMOTE);
+        check("and the line stays there", TypedText.way(TypedText.REMOTE, " 42", true, true, true) == TypedText.REMOTE);
+        check("nobody to give them to", TypedText.way(TypedText.NONE, "\u0436", true, false, true) == TypedText.NONE);
+        check("a line the shell still types", TypedText.way(TypedText.SHELL, "b", true, false, true) == TypedText.SHELL);
+        // a line typed while the link opens goes once and whole
+        TypedText.Wait w = new TypedText.Wait();
+        TypedText u = new TypedText();
+        for (String x : new String[]{"c", "ca", "cat"}) { u.change(A, x); w.put(A, u.edit(false), 100); }
+        w.put(A, u.enter(), 200);
+        u.clear();
+        u.change(A, "d");
+        w.put(A, u.edit(false), 300);
+        List<TypedText.Edit> all = w.take(A, 1000, 2000);
+        check("two lines, each once", all != null && all.size() == 2 && all.get(0).add.equals("cat") && all.get(0).enter && all.get(1).add.equals("d") && !all.get(1).enter);
+        check("and never again", w.take(A, 1000, 2000).isEmpty());
+        w.put(A, u.edit(false), 0);
+        check("typed too long ago", w.take(A, 5000, 2000) == null && w.isEmpty());
+        w.put(A, u.edit(false), 0);
+        check("typed for another TV", w.take(B, 1, 2000) == null);
+    }
+
+    private static TypedText.Edit edit(TypedText t, String now, boolean enter) { return t.change(A, now) ? t.edit(enter) : t.enter(); }
+
+    private static void shellTyping() {
+        ShellTyping s = new ShellTyping();
+        TypedText t = new TypedText();
+        check("the first letter starts it", s.put(A, edit(t, "a", false)));
+        check("its command", "input text 'a'".equals(s.take(A)));
+        check("meanwhile nobody else types", !s.put(A, edit(t, "ab", false)) && !s.put(A, edit(t, "abd", false)) && !s.put(A, edit(t, "abc d", false)) && !s.put(A, edit(t, "abc d", true)));
+        check("what was typed meanwhile is one command", "input text 'bc%sd' && input keyevent 66".equals(s.take(A)));
+        check("then nothing", s.take(A) == null && !s.busy());
+        t.clear();
+        s.put(A, edit(t, "it's 100%sure & $(reboot) `x` %", false));
+        String c = s.take(A);
+        check("signs reach the TV as they are: " + c, c.equals("input text 'it'\\''s%s100%' && input text 'sure%s&%s$(reboot)%s`x`%s%'"));
+        s.put(A, edit(t, "it", false));
+        check("Dels in one command", s.take(A).startsWith("input keyevent 67 67 67"));
+        s.put(A, edit(t, "it is", false));
+        s.drop();
+        check("dropped with the link", s.take(A) == null);
+        s.put(A, edit(t, "x", false));
+        check("another TV gets none of it", s.take(B) == null && !s.busy());
+    }
+
+    /** What the TV got: the Dels and letters, as its field would have them. */
+    private static String typedOn(FakeSocket s, String tv, boolean[] enter) throws Exception {
+        for (byte[] b; (b = s.sent.poll(400, TimeUnit.MILLISECONDS)) != null; ) {
+            Proto.R m = read(b);
+            if (m.has(10)) {
+                long k = m.msg(10).varint(1);
+                if (k == 67 && !tv.isEmpty()) tv = tv.substring(0, TypedText.back(tv, tv.length()));
+                if (k == 66) { check("Enter goes once", !enter[0]); enter[0] = true; }
+            }
+            if (m.has(21)) { check("no letters after Enter", !enter[0]); tv += m.msg(21).msg(3).msg(2).str(3); }
+        }
+        return tv;
+    }
+
+    private static final class Typer implements Atv.Listener {
+        final java.util.concurrent.atomic.AtomicInteger lost = new java.util.concurrent.atomic.AtomicInteger();
+        @Override public void onPower(Boolean on) {}
+        @Override public void onApp(String pkg) {}
+        @Override public void onPairing(String state, String message) {}
+        @Override public void onError(String message) {}
+        @Override public void onTypeLost() { lost.incrementAndGet(); }
+    }
+
+    private static void remoteTyping() throws Exception {
+        Tv a = new Tv(), b = new Tv();
+        Tls.TVS.put(A, a); Tls.TVS.put(B, b);
+        Typer l = new Typer();
+        Atv atv = new Atv(paired(A, B), l);
+        BlockingQueue<Runnable> screen = new LinkedBlockingQueue<>();
+        atv.ui = screen::add;                                       // the screen's thread, which also types: it hears of a loss between two letters, never within one
+        atv.connect(A);
+        within(2000, () -> atv.up(A));
+        TypedText t = new TypedText();
+        boolean[] enter = {false};
+        for (String x : new String[]{"\u0451\u0436\u0438\u043A", "\u0401\u0436\u0438\u043A 42", "", "\u041F\u0440\u0438\u0432\u0435\u0442, TV!"}) atv.type(A, edit(t, x, false));
+        atv.type(A, edit(t, "\u041F\u0440\u0438\u0432\u0435\u0442, TV! 100%", true));
+        String tv = typedOn(a.s, "", enter);
+        check("a word taken out whole, and its Enter: \"" + tv + "\"", tv.equals("\u041F\u0440\u0438\u0432\u0435\u0442, TV! 100%") && enter[0]);
+
+        // the link breaks: what was typed on it doesn't come up on the next one
+        FakeSocket old = a.s;
+        t.clear();
+        old.shut = true;                                            // the next write fails
+        atv.type(A, edit(t, "sec", false));
+        Thread.sleep(System.nanoTime() % 3);                        // the loss comes before the next letter, or after it
+        atv.type(A, edit(t, "secret", true));
+        check("the screen hears of it", within(3000, () -> { for (Runnable r; (r = screen.poll()) != null; ) r.run(); return l.lost.get() > 0; }));
+        atv.ui = Runnable::run;
+        within(4000, () -> a.s != old && atv.up(A));
+        enter[0] = false;
+        tv = a.s == old ? "?" : typedOn(a.s, "", enter);
+        check("typed before the break: not after it: \"" + tv + "\"", tv.isEmpty() && !enter[0]);
+        atv.type(A, new TypedText.Edit("", "new", "new", false));
+        check("typed after it: goes", typedOn(a.s, "", enter).equals("new"));
+
+        // the screen closes, another TV is chosen
+        CountDownLatch open = new CountDownLatch(1);
+        Tls.TVS.put(OLD, port -> { open.await(); return b.accept(port); });
+        Atv late = new Atv(paired(OLD), l);
+        late.type(OLD, new TypedText.Edit("", "secret", "secret", true));
+        late.typeDrop();
+        open.countDown();
+        within(2000, () -> late.up(OLD));
+        enter[0] = false;
+        check("the screen was closed while the link opened: nothing goes", late.up(OLD) && typedOn(b.s, "", enter).isEmpty() && !enter[0]);
+        for (String x : Diag.LINES) check("typed text in the log: " + x, !x.contains("secret") && !x.contains("\u0401\u0436\u0438\u043A"));
     }
 
     private static void savedLists() {

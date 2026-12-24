@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<resources>
+    <string name="ch_problems">TV muammolari</string>
+    <string name="running">TVni FlingPort bilan aloqada ushlab turadi</string>
+    <string name="dimmed">Tasvir %1$s ga xiralashtirilgan</string>
+    <string name="undim">Toʻliq yorqinlik</string>
+    <string name="disk_low">TVda joy kam qoldi (%1$s boʻsh). Ilovalar yangilanmasligi mumkin.</string>
+    <string name="ram_low">TVda boʻsh tezkor xotira kam (%1$s). Keraksiz ilovalarni yoping.</string>
+    <string name="hot">TV qizib ketgan (%1$s). Sovishini kuting.</string>
+    <string name="wifi_weak">TVda Wi‑Fi kuchsiz (%1$s). Pult va LIVE kechikishi mumkin.</string>
+    <string name="adb_off">TVda tarmoq orqali debagging oʻchiq: FlingPort ilovalar, fayllar va LIVE ga ulana olmaydi.</string>
+    <string name="fixed">FlingPort TVni uyquda aloqada ushlab turadigan sozlamalarni tikladi.</string>
+    <string name="what">TV ekranini xiralashtiradi, TVni uyquda ham aloqada ushlab turadi va muammolar haqida ogohlantiradi.</string>
+    <string name="also">Pult usiz ham ishlaydi. Hajmi 110 KB dan kam, internetga chiqmaydi, oʻchirib tashlash mumkin.</string>
+    <string name="fine">Muammo topilmadi</string>
+    <string name="bright">Xiralashtirilmagan</string>
+    <string name="by_hours">Har kuni %1$s–%2$s: %3$s qorongʻiroq</string>
+    <string name="no_hours">Soat boʻyicha xiralashtirmaslik</string>
+    <string name="no_overlay">TV ekranni xiralashtirishga ruxsat bermayapti: FlingPortni TVga qayta ulang.</string>
+</resources>

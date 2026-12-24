@@ -1,0 +1,9 @@
+1.1.0
+- Pause and volume at once on the remote; source, file, sleep timer and TV settings under them.
+- One tile per app; doubles are merged, with undo.
+- Move and remove tiles without dragging.
+- The volume slider ends where the finger left it.
+- Typing into YouTube and other apps with their own keyboard.
+- Switching TVs no longer sends a key or text to the other one.
+- "Check connection" says what to do next.
+- Larger touch targets, right-to-left layout.

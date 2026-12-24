@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<resources>
+    <string name="ch_problems">テレビの問題</string>
+    <string name="running">テレビとFlingPortの接続を保ちます</string>
+    <string name="dimmed">画面を%1$s暗くしています</string>
+    <string name="undim">最大の明るさ</string>
+    <string name="disk_low">テレビの空き容量が少ないです（残り %1$s）。アプリの更新に失敗することがあります。</string>
+    <string name="ram_low">テレビの空きメモリが少ないです（%1$s）。使わないアプリを閉じてください。</string>
+    <string name="hot">テレビが熱くなっています（%1$s）。冷ましてください。</string>
+    <string name="wifi_weak">テレビのWi‑Fiが弱いです（%1$s）。リモコンとLIVEが遅れることがあります。</string>
+    <string name="adb_off">テレビでネットワークデバッグがオフです。FlingPortはアプリ、ファイル、LIVEにアクセスできません。</string>
+    <string name="fixed">スリープ中もテレビとの接続を保つ設定を、FlingPortが元に戻しました。</string>
+    <string name="what">テレビ画面を暗くし、スリープ中も接続を保ち、問題があれば知らせます。</string>
+    <string name="also">なくてもリモコンは使えます。110 KB未満、インターネット接続なし、いつでも削除できます。</string>
+    <string name="fine">問題はありません</string>
+    <string name="bright">減光なし</string>
+    <string name="by_hours">毎日 %1$s–%2$s：%3$s暗く</string>
+    <string name="no_hours">時間帯で暗くしない</string>
+    <string name="no_overlay">テレビが画面の減光を許可していません。FlingPortをテレビに接続し直してください。</string>
+</resources>

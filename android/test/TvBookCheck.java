@@ -42,6 +42,44 @@ public final class TvBookCheck {
         check("the chosen one removed: no other is chosen", TvBook.chosenAfter("h1", "h1", Arrays.asList("h2", "h3")) == null);
         check("the only one removed: none", TvBook.chosenAfter("h1", "h1", Collections.emptyList()) == null);
 
+        // the sleep timer: hours later the same TV, never the one that got its address
+        java.util.Map<String, String> at = new java.util.HashMap<>();
+        at.put("h1", "lg:a"); at.put("h2", "lg:b");
+        check("later: still there", "h1".equals(TvBook.target("h1", "lg:a", at)));
+        check("later: it moved, and so does the command", "h2".equals(TvBook.target("h1", "lg:b", at)));
+        check("later: another TV has the address: nothing is sent", TvBook.target("h1", "lg:c", at) == null);
+        check("later: not listed any more: the address as set", "h3".equals(TvBook.target("h3", "lg:c", at)));
+        check("later: a TV that says no id: the address as set", "h1".equals(TvBook.target("h1", null, at)));
+
+        // one TV, one entry: an LG that didn't say its uuid this time, on its other network card
+        JSONObject cable = tv("10.0.0.5", "uuid", "0f3b9c1e-1111-2222-3333-a43111aabbcc").put("mac", "a4:31:11:aa:bb:cc").put("mac2", "a4:31:11:aa:bb:cd");
+        String both = TvBook.put(TvBook.put("[]", cable, "uuid"), tv("10.0.0.7", "mac", "a4:31:11:aa:bb:cd"), "uuid", "uuid", "mac2");
+        check("one TV by its other card: one entry " + both, new org.json.JSONArray(both).length() == 1 && TvBook.ids(both, "uuid").containsKey("10.0.0.7"));
+        String apart = TvBook.put(TvBook.put("[]", cable, "uuid"), tv("10.0.0.7", "uuid", "0f3b9c1e-1111-2222-3333-a43111aabbdd"), "uuid");
+        check("two uuids: two TVs", new org.json.JSONArray(apart).length() == 2);
+        apart = TvBook.put(TvBook.put("[]", tv("h1", "name", "LG").put("model", "C1"), "uuid"), tv("h2", "name", "LG").put("model", "C1"), "uuid");
+        check("one name and model, no id: two TVs", new org.json.JSONArray(apart).length() == 2);
+
+        // widgets, given names and the timer follow every TV that moved, also two that changed places
+        java.util.Map<String, String> then = new java.util.LinkedHashMap<>(), now = new java.util.LinkedHashMap<>();
+        then.put("h1", "lg:a"); then.put("h2", "lg:b"); then.put("h3", "lg:c"); then.put("h5", "lg:gone");
+        now.put("h2", "lg:a"); now.put("h1", "lg:b"); now.put("h3", "lg:c");
+        String w1 = "h1", w2 = "h2", w3 = "h3", w5 = "h5";
+        for (String[] m : TvBook.steps(TvBook.moves(then, now))) {
+            if (w1.equals(m[0])) w1 = m[1];
+            if (w2.equals(m[0])) w2 = m[1];
+            if (w3.equals(m[0])) w3 = m[1];
+            if (w5.equals(m[0])) w5 = m[1];
+        }
+        check("changed places: each follows its TV: " + w1 + " " + w2, w1.equals("h2") && w2.equals("h1"));
+        check("one that stayed, and one that is gone, stay", w3.equals("h3") && w5.equals("h5"));
+
+        java.util.Map<String, String> listed = java.util.Collections.singletonMap("h1", "id1");
+        check("the same Cast id at its address from away: not a second card", TvBook.twice("100.64.0.9", "id1", "h1", listed));
+        check("chosen: stays", !TvBook.twice("100.64.0.9", "id1", "100.64.0.9", listed));
+        check("another id: stays", !TvBook.twice("100.64.0.9", "id2", "h1", listed));
+        check("no id: stays", !TvBook.twice("100.64.0.9", null, "h1", listed));
+
         // an LG saved on someone else's Wi-Fi, an Android TV at that address at home
         String lg = TvBook.put("[]", tv("192.168.1.20", "uuid", "0f3b9c1e-1111-2222-3333-a43111aabbcc"), "uuid");
         check("stale: driven as an LG before", hosts.has(lg, "192.168.1.20"));

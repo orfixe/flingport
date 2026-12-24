@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<resources>
+    <string name="ch_problems">Проблеми ТВ</string>
+    <string name="running">Тримає ТВ на зв\'язку з FlingPort</string>
+    <string name="dimmed">Картинку затемнено на %1$s</string>
+    <string name="undim">Повна яскравість</string>
+    <string name="disk_low">На ТВ мало місця (вільно %1$s). Програми можуть не оновитися.</string>
+    <string name="ram_low">На ТВ мало вільної пам\'яті (%1$s). Закрийте непотрібні програми.</string>
+    <string name="hot">ТВ сильно нагрівся (%1$s). Дайте йому охолонути.</string>
+    <string name="wifi_weak">Слабкий Wi‑Fi на ТВ (%1$s). Пульт і LIVE можуть гальмувати.</string>
+    <string name="adb_off">Мережеве налагодження на ТВ вимкнено: FlingPort не має доступу до програм, файлів і LIVE.</string>
+    <string name="fixed">FlingPort повернув налаштування, з якими ТВ лишається на зв\'язку уві сні.</string>
+    <string name="what">Затемнює екран ТВ, тримає його на зв\'язку уві сні й попереджає про проблеми.</string>
+    <string name="also">Пульт працює і без нього. Менше 110 КБ, без доступу до інтернету, можна видалити.</string>
+    <string name="fine">Проблем не виявлено</string>
+    <string name="bright">Не затемнено</string>
+    <string name="by_hours">Щодня %1$s–%2$s: темніше на %3$s</string>
+    <string name="no_hours">Не затемнювати за годинами</string>
+    <string name="no_overlay">ТВ не дозволяє затемнювати екран: підключіть до нього FlingPort ще раз.</string>
+</resources>

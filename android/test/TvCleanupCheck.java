@@ -21,7 +21,7 @@ final class TvCleanupCheck {
         if (!want.equals(got)) { failed++; System.out.println("FAIL " + what + ": " + got + ", not " + want); }
     }
 
-    private static final String K = "Demo|Box|ABC123", PKG = "com.google.android.leanbacklauncher.recommendations";
+    static final String K = "Demo|Box|ABC123", PKG = "com.google.android.leanbacklauncher.recommendations";
     private static final List<String> NONE = new ArrayList<>(), ONE = Collections.singletonList(PKG);
 
     private static TvCleanup.Detection seen(AdbLink tv) {
@@ -92,6 +92,43 @@ final class TvCleanupCheck {
         tv = new AdbLink();
         disable(c, tv, d, true, true);
         is("done: to restore", TvCleanup.mine(c, K).size() + TvCleanup.anim(c, K).size(), 4);
+
+        // an app that drives the HDMI inputs is never switched off, whatever a list says
+        tv = new AdbLink();
+        tv.dump = "Packages:\n  Package [" + PKG + "] (1):\n    requested permissions:\n      android.permission.INTERNET\n"
+                + "      android.permission.TV_INPUT_HARDWARE\n    install permissions:\n";
+        is("drives the inputs: refused", TvCleanup.disable(tv, d, PKG).ok, false);
+        is("drives the inputs: nothing sent", tv.off, NONE);
+        tv = new AdbLink();
+        tv.dump = "";
+        c = new Context();
+        disable(c, tv, d, true, false);
+        is("no word on what the app is needed for: nothing sent", tv.off, NONE);
+        is("and nothing to bring back", TvCleanup.mine(c, K), NONE);
+        tv = new AdbLink();
+        tv.gone = true;
+        c = new Context();
+        disable(c, tv, d, true, false);
+        is("the link broke before anything was sent: nothing to bring back", TvCleanup.mine(c, K), NONE);
+        TvCleanup.note(c, K, ONE);
+        disable(c, tv, d, true, false);
+        is("noted by an earlier try: kept", TvCleanup.mine(c, K), ONE);
+        is("another app with the same id asks for it", TvCleanup.drivesInputs("    requested permissions:\n      android.permission.INTERNET\n"
+                + "    install permissions:\n      android.permission.TV_INPUT_HARDWARE: granted=true\n"), false);
+        is("no answer about permissions", TvCleanup.drivesInputs(""), false);
+
+        // the TV's own list has the last word; an update that turned it back on is noticed
+        tv = new AdbLink();
+        List<TvCleanup.Result> said = Collections.singletonList(TvCleanup.disable(tv, d, PKG));
+        is("off and stays off", TvCleanup.held(said, TvCleanup.offNow(tv), "back").get(0).ok, true);
+        tv.off.clear();
+        is("said off, is on", TvCleanup.held(said, TvCleanup.offNow(tv), "back").get(0).msg, "back");
+        tv.hush = true;
+        is("no answer: nobody knows", TvCleanup.offNow(tv) == null, true);
+        is("on again after an update", TvCleanup.cameBack(d, ONE), ONE);
+        is("never switched off by FlingPort", TvCleanup.cameBack(d, NONE), NONE);
+        d.offers.get(0).disabled = true;
+        is("still off", TvCleanup.cameBack(d, ONE), NONE);
         System.out.println("CHECKS TvCleanupCheck " + run + " " + failed);
     }
 }
@@ -101,7 +138,8 @@ final class AdbLink {
     final Map<String, String> anim = new TreeMap<>();
     final List<String> off = new ArrayList<>();
     int cut, changes;
-    boolean refuse, hush;
+    boolean refuse, hush, gone;
+    String dump = "Packages:\n  Package [" + TvCleanupCheck.PKG + "] (1):\n    requested permissions:\n      android.permission.INTERNET\n";
 
     AdbLink() {
         anim.put("window_animation_scale", "1.0");
@@ -112,6 +150,12 @@ final class AdbLink {
     String shell(String command, long ms) throws IOException {
         if (cut > 0 && changes >= cut) throw new IOException("ADB connection closed");
         if (hush) return "";
+        if (command.startsWith("dumpsys package ")) { if (gone) throw new IOException("ADB connection closed"); return dump; }
+        if (command.equals("pm list packages -d; echo __DONE__")) {
+            StringBuilder b = new StringBuilder();
+            for (String p : off) b.append("package:").append(p).append('\n');
+            return b + "__DONE__\n";
+        }
         String end = "";
         if (command.endsWith("; echo __DONE__")) { end = "__DONE__\n"; command = command.substring(0, command.indexOf(';')); }
         if (refuse) return "java.lang.SecurityException: no\n" + end;
@@ -132,4 +176,5 @@ final class Guard {
 
 final class L {
     static boolean english() { return true; }
+    static String t(String s) { return s; }
 }

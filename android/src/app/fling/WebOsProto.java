@@ -39,6 +39,18 @@ final class WebOsProto {
     /** Requests that open something on the TV: its refusal is told to the person (others only change nothing). */
     static boolean opens(String uri) { return URI_LAUNCH.equals(uri) || URI_OPEN.equals(uri) || URI_MEDIA.equals(uri); }
 
+    static final String URI_POWER = "ssap://com.webos.service.tvpower/power/getPowerState",
+            URI_FRONT = "ssap://com.webos.applicationManager/getForegroundAppInfo";
+
+    /** getPowerState's answer: true on, false in standby or on its way there; null: the TV didn't say.
+     *  A set in standby that keeps its network still takes connections, and turnOff turns it on. */
+    static Boolean isOn(Msg m) {
+        String st = Json.str(m.payload, "state"), busy = Json.str(m.payload, "processing").toLowerCase(java.util.Locale.ROOT);
+        if (m.type.equals("error") || st.isEmpty()) return null;
+        return !st.equals("Power Off") && !st.equals("Suspend") && !st.equals("Active Standby")
+                && !busy.contains("power off") && !busy.contains("active standby") && !busy.contains("suspend");
+    }
+
     static final String URI_TEXT = "ssap://com.webos.service.ime/insertText";
     static final String URI_DELETE = "ssap://com.webos.service.ime/deleteCharacters";
     static final String URI_ENTER = "ssap://com.webos.service.ime/sendEnterKey";

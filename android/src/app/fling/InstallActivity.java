@@ -183,12 +183,12 @@ public class InstallActivity extends Activity {
         });
 
         LinearLayout header = ui.row();
-        header.setPadding(0, ui.dp(6), ui.dp(4), ui.dp(14));
+        header.setPaddingRelative(0, ui.dp(6), ui.dp(4), ui.dp(14));
         View back = ui.key("left", null, 36, false, v -> finish());
         back.setContentDescription(L.t("Назад"));
         header.addView(back);
         LinearLayout titles = ui.col();
-        titles.setPadding(ui.dp(10), 0, 0, 0);
+        titles.setPaddingRelative(ui.dp(10), 0, 0, 0);
         titles.addView(ui.text(L.t("Установка на ТВ"), 26, ui.fg, true));
         if (host != null) {
             android.content.SharedPreferences p = getSharedPreferences("fling", MODE_PRIVATE);
@@ -259,7 +259,7 @@ public class InstallActivity extends Activity {
         sw.setContentDescription(label);
         LinearLayout r = ui.row();
         r.setMinimumHeight(ui.dp(48));
-        r.setPadding(ui.dp(12), ui.dp(9), ui.dp(8), ui.dp(9));
+        r.setPaddingRelative(ui.dp(12), ui.dp(9), ui.dp(8), ui.dp(9));
         r.addView(ui.icon(glyph, ui.onSurfVar, 22), ui.margins(Ui.lp(ui.dp(22), ui.dp(22)), 0, 0, 14, 0));
         r.addView(ui.text(label, 16, ui.fg, false), Ui.lpW(1));
         r.addView(sw, ui.margins(Ui.lp(-2, -2), 12, 0, 0, 0));

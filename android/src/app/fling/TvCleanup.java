@@ -42,6 +42,7 @@ final class TvCleanup {
 
     static final class Tweak {
         String pkg, vendor, risk, name, ru, en;
+        int tvs;                // on how many TVs of CleanYourTV's lists it is switched off
         boolean matches(String p) {
             if (pkg.endsWith(".*")) return p.startsWith(pkg.substring(0, pkg.length() - 1)) && p.length() > pkg.length() - 1;
             return p.equals(pkg);
@@ -112,7 +113,7 @@ final class TvCleanup {
             JSONObject x = t.getJSONObject(i);
             Tweak w = new Tweak();
             w.pkg = x.getString("pkg"); w.vendor = x.getString("vendor"); w.risk = x.getString("risk");
-            w.name = x.getString("name"); w.ru = x.getString("ru"); w.en = x.getString("en");
+            w.name = x.getString("name"); w.ru = x.getString("ru"); w.en = x.getString("en"); w.tvs = x.optInt("tvs");
             out.add(w);
         }
         tweaks = out;
@@ -179,7 +180,10 @@ final class TvCleanup {
             d.installed.addAll(packages(link.shell("pm list packages", 20000)));
             if (d.installed.size() < 10) { d.error = "pm list packages"; return d; }
             d.disabled.addAll(packages(link.shell("pm list packages -d", 20000)));
-            String home = link.shell("cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME", 15000);
+            // Home, and who opens the HDMI inputs, the channels and Settings: none of these is ever offered
+            String home = link.shell("cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME", 15000)
+                    + "\n" + link.shell("cmd package query-activities --brief -a android.intent.action.VIEW -t vnd.android.cursor.item/channel; "
+                    + "cmd package query-activities --brief -a android.settings.SETTINGS", 15000);
             for (String line : home.split("\n")) {
                 String l = line.trim();
                 int s = l.indexOf('/');
@@ -236,13 +240,55 @@ final class TvCleanup {
 
     // ================================================================ changing the TV (only on request)
 
+    /** `dumpsys package`: the app itself asks for TV_INPUT_HARDWARE, so HDMI and the tuner may go black without it.
+     *  Only its own "requested permissions": apps with a shared id show the others' further down. */
+    static boolean drivesInputs(String dump) {
+        int indent = -1;
+        for (String line : nz(dump, "").split("\n")) {
+            String t = line.trim();
+            int in = line.indexOf(t);
+            if (indent < 0) { if (t.equals("requested permissions:")) indent = in; continue; }
+            if (t.isEmpty() || in <= indent) return false;
+            if (t.startsWith("android.permission.TV_INPUT_HARDWARE")) return true;
+        }
+        return false;
+    }
+
+    /** Switched off by FlingPort, on again now: a firmware update does that. */
+    static List<String> cameBack(Detection det, List<String> mine) {
+        List<String> out = new ArrayList<>();
+        for (Offer o : det.offers) if (!o.disabled && mine.contains(o.pkg)) out.add(o.pkg);
+        return out;
+    }
+
+    /** Said "disabled", yet on in the TV's own list a moment later. */
+    static List<Result> held(List<Result> res, Set<String> off, String why) {
+        List<Result> out = new ArrayList<>();
+        for (Result r : res) out.add(r.ok && !off.contains(r.pkg) ? new Result(r.pkg, false, why) : r);
+        return out;
+    }
+
+    /** What the TV has switched off now; null when it did not say. */
+    static Set<String> offNow(AdbLink link) {
+        try {
+            String said = link.shell("pm list packages -d; echo __DONE__", 20000);
+            return said.contains("__DONE__") && !said.contains("Error") && !said.contains("Exception") ? packages(said) : null;
+        } catch (Exception e) { return null; }
+    }
+
     /** Switches one offered package off. Refuses anything not offered for this TV. */
     static Result disable(AdbLink link, Detection det, String pkg) {
         if (!validPkg(pkg)) return new Result(String.valueOf(pkg), false, "bad package name");
         Offer o = det.offer(pkg);
         if (o == null || isProtected(pkg, det.guarded)) return new Result(pkg, false, "not offered for this TV");
         if (o.disabled) return new Result(pkg, true, "already off");
+        String about;
+        try { about = link.shell("dumpsys package " + pkg, 20000); }
+        catch (Exception e) { return new Result(pkg, false, nz(e.getMessage(), "?")); }      // nothing was sent: no way back needed
         try {
+            // cut off or refused: nobody knows whether the inputs need it, and nothing was sent
+            if (!about.contains("Package [" + pkg + "]")) return new Result(pkg, false, L.t("ТВ не отвечает."));
+            if (drivesInputs(about)) return new Result(pkg, false, L.t("нужно для входов HDMI"));
             String out = link.shell("pm disable-user --user 0 " + pkg, 20000);
             boolean ok = out.contains("disabled-user") && !out.contains("Error") && !out.contains("Exception");
             return new Result(pkg, ok, last(out), !out.trim().isEmpty());

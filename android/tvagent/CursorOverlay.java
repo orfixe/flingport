@@ -48,7 +48,7 @@ final class CursorOverlay {
 
     CursorOverlay(Context ctx) { this.ctx = ctx.getApplicationContext(); }
 
-    void start() { if (door == null) door = new Door(SOCKET, this::client); }
+    void start() { if (door == null) door = new Door(AgentService.own(ctx, SOCKET), this::client); }
 
     private void client(LocalSocket s) throws Exception {
         ui.post(() -> clients++);

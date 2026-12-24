@@ -111,7 +111,42 @@ final class L {
         e("Это служебный адрес, а не адрес устройства. Возьмите адрес из настроек сети ТВ.", "That's a reserved address, not a device's. Use the address from the TV's network settings.");
         e("По адресу %s нет ТВ, которым FlingPort умеет управлять.", "There's no TV FlingPort can control at %s.");
         e("Не удалось проверить %s. Попробуйте ещё раз.", "Couldn't check %s. Try again.");
+        e("Включить на ТВ «Беспроводную отладку»? С ней FlingPort подключится по ADB и после перезагрузки ТВ. Ответ можно изменить в окне «Проверить связь».",
+                "Turn on Wireless debugging on the TV? With it FlingPort can connect over ADB after the TV restarts too. You can change the answer in Check connection.");
+        e("Не включать", "Don't turn on");
+        e("Выключить её можно на ТВ: «Для разработчиков» → «Беспроводная отладка».", "You can turn it off on the TV: Developer options → Wireless debugging.");
+        e("«Беспроводная отладка» на ТВ включена.", "The TV has Wireless debugging turned on.");
+        e("FlingPort не включает на этом ТВ «Беспроводную отладку». После перезагрузки ТВ отладку, возможно, придётся включить заново.",
+                "FlingPort doesn't turn on Wireless debugging on this TV. After the TV restarts you may have to turn debugging on again.");
+        e("Вы разрешили «Беспроводную отладку», но сейчас на ТВ она выключена.", "You allowed Wireless debugging, but it is off on the TV now.");
+        e("Если ТВ спросит — подтвердите на его экране.", "If the TV asks, confirm on its screen.");
+        e("ТВ не дал включить «Беспроводную отладку». По ADB всё работает как раньше.", "The TV didn't let Wireless debugging be turned on. ADB works as before.");
+        // typing into apps with a keyboard of their own (OwnTyping)
+        e("У этого приложения своя клавиатура: таких букв и знаков оно с пульта не принимает.", "This app has a keyboard of its own and takes no such letters or signs from a remote.");
+        e("Набрано на ТВ.", "Typed on the TV.");
+        e("Измените строку и нажмите Enter.", "Change the line and press Enter.");
+        e("Наберите их стрелками.", "Pick them with the arrows.");
+        e("Проверьте на экране ТВ.", "Check on the TV screen.");
+        e("Набираю на экране ТВ…", "Typing on the TV's screen…");
+        e("Сотрите набранное на ТВ и нажмите Enter ещё раз.", "Clear the text on the TV and press Enter again.");
+        e("Набрано без пробелов: на клавиатуре приложения пробел не нашёлся.", "Typed without spaces: the app's keyboard shows no space key.");
+        e("Жду ответа ТВ…", "Waiting for the TV…");
+        e("Буквы ещё не на ТВ. Enter — отправить.", "The letters aren't on the TV yet. Enter: send them.");
+        e("Enter — искать на YouTube", "Enter: search on YouTube");
+        e("Enter — набрать на клавиатуре ТВ", "Enter: type it on the TV's own keyboard");
+        e("На ТВ открылся другой экран: набор остановлен.", "The TV moved to another screen: typing stopped.");
+        e("Экранную клавиатуру этого приложения не удалось прочитать.", "This app's on-screen keyboard can't be read.");
+        e("На клавиатуре ТВ нет такой буквы.", "The TV's keyboard has no such letter.");
+        e("На экране ТВ две одинаковые клавиши: FlingPort не стал гадать.", "Two keys on the TV look the same: FlingPort didn't guess.");
+        e("На экране ТВ пароль: FlingPort его не набирает.", "The TV shows a password: FlingPort doesn't type it.");
+        e("Клавиша на экране ТВ не нашлась стрелками: набор остановлен.", "The arrows didn't lead to the key on the TV: typing stopped.");
         e("Этот ТВ не принимает текст", "This TV doesn't take text");
+        e("Печать на ТВ:", "Typing on:");
+        e("Только латиница:", "Latin only:");
+        e("По ADB печатаются только латиница и цифры. Свяжите пульт, чтобы вводить любой текст.",
+                "Over ADB only Latin letters and digits can be typed. Pair the remote to type any text.");
+        e("ТВ не говорит, включён ли он. Выключите его кнопкой питания.", "The TV doesn't say whether it is on. Turn it off with the power key.");
+        e("ТВ не выключился. Выключите его кнопкой питания.", "The TV didn't turn off. Turn it off with the power key.");
         e("Этот ТВ не открывает ссылки", "This TV doesn't open links");
         e("Этот ТВ не принимает файлы", "This TV doesn't take files");
         e("Этот ТВ не включается по сети", "This TV can't be turned on over the network");
@@ -240,6 +275,15 @@ final class L {
         e("На ТВ сейчас ничего не играет.", "Nothing is playing on the TV.");
         e("Телевизор не запустил проигрыватель вовремя.", "The TV didn't start the player in time.");
         e("Сначала нажмите «Связать»", "Tap “Pair” first");
+        e("ТВ отвечает.", "The TV answers.");
+        e("Работает: %s", "Works: %s");
+        e("Не проверено: %s", "Not checked: %s");
+        e("Нужно разрешение: %s", "Needs permission: %s");
+        e("Сейчас не отвечает: %s", "Doesn't answer now: %s");
+        e("Нет на этом ТВ: %s", "Not on this TV: %s");
+        e("Скопировать отчёт", "Copy the report");
+        e("Отчёт скопирован. В нём нет имён и адресов.", "The report is copied. It has no names or addresses in it.");
+        e("На этом ТВ такого нет", "This TV has no such thing");
         e("Код не совпадает — посмотрите на экран ТВ ещё раз.", "That code doesn't match — check the TV screen again.");
         e("Телевизор закрыл соединение.", "The TV closed the connection.");
         e("Телевизор отклонил код (статус %s). Начните заново.", "The TV rejected the code (status %s). Start over.");
@@ -414,6 +458,9 @@ final class L {
         e("На ТВ уходят только видео, музыка и фото.", "Only video, music and photos go to the TV.");
         e("Не удалось прочитать фото.", "Couldn't read the photo.");
         e("Таймер сна", "Sleep timer");
+        e("Действия", "Actions");
+        e("Настройки ТВ", "TV settings");
+        e("Сменить ТВ", "Switch TV");
         e("Выключить таймер", "Cancel the timer");
         e("Таймер сна выключен", "Sleep timer cancelled");
         e("ТВ выключится в %s", "The TV will turn off at %s");
@@ -482,6 +529,22 @@ final class L {
         e("Размер", "Size");
         e("Загружаю список…", "Loading the list…");
         e("Нет приложений", "No apps");
+        e("Ничего не нашлось", "Nothing found");
+        e("Сбросить фильтры", "Reset filters");
+        e("ТВ прислал пустой список приложений.", "The TV sent an empty list of apps.");
+        e("На пульт", "Add to remote");
+        e("На пульте", "On the remote");
+        e("Убрать с пульта", "Remove from remote");
+        e("Другие выходы", "Other outputs");
+        e("Ввести адрес ТВ", "Enter the TV's address");
+        e("Перетащите плитку или нажмите на неё", "Drag a tile or tap it");
+        e("Выбрать приложения", "Choose apps");
+        e("Убрано: %s", "Removed: %s");
+        e("Порядок изменён", "Order changed");
+        e("На пульте помещается приложений: %d", "Apps the remote has room for: %d");
+        e("Уже на пульте: %s", "Already on the remote: %s");
+        e("Одинаковые плитки объединены: %d", "Duplicate tiles merged: %d");
+        e("Вернуть прежние плитки", "Bring back the old tiles");
         e("Приложений: %d", "Apps: %d");
         e("Выбрано: %d", "Selected: %d");
         e("Все", "All");
@@ -559,6 +622,11 @@ final class L {
         e("Какая функция пропадёт, сказано в описании.", "Some feature goes away — the description says which.");
         e("Системные части, на которые опираются некоторые ТВ. Только если понимаете, что делаете.", "System parts some TVs rely on. Only if you know what you are doing.");
         e("отключено FlingPort", "disabled by FlingPort");
+        e("отключают на %d ТВ", "disabled on %d TVs");
+        e("Отключить снова", "Disable again");
+        e("ТВ включил обратно: %s", "The TV turned back on: %s");
+        e("нужно для входов HDMI", "needed for the HDMI inputs");
+        e("ТВ сразу включил обратно", "the TV turned it right back on");
         e("уже отключено", "already off");
         e("изменено FlingPort", "changed by FlingPort");
         e("Анимации", "Animations");
@@ -592,7 +660,7 @@ final class L {
         e("Включить обратно всё, что FlingPort изменил на «%s» (%d)?", "Turn back on everything FlingPort changed on “%s” (%d)?");
         e("Включено обратно: %d из %d.", "Turned back on: %d of %d.");
         e("Спросить ещё раз", "Ask again");
-        e("Названия и иконки приложений ТВ.", "Names and icons of the TV's apps.");
+        e("Названия и значки приложений ТВ", "Names and icons of the TV's apps");
         e("Янтарный", "Amber");
         e("Телефон не подключён к домашней сети. Включите Wi‑Fi.", "The phone isn't on your home network. Turn on Wi‑Fi.");
         e("ТВ выключен или его закрывает VPN. Проверьте ТВ, затем разрешите в VPN доступ к локальной сети.",
@@ -605,7 +673,6 @@ final class L {
         e("Включаю ТВ…", "Turning the TV on…");
         e("На этот ТВ уходит только первый файл", "Only the first file goes to this TV");
         e("Поставить", "Install");
-        e("Показывает названия и иконки приложений ТВ.", "Shows the names and icons of the TV's apps.");
         e("Чёткая картинка в LIVE", "Sharper picture in LIVE");
         e("Вибрация", "Vibration");
         e("Подключаю геймпад…", "Connecting the gamepad…");
@@ -645,7 +712,6 @@ final class L {
         e("Введите код с экрана ТВ.", "Type the code from the TV screen.");
         e("Показать код", "Show the code");
         e("Всё готово", "All set");
-        e("Помощник на ТВ", "The helper on the TV");
         e("Начать", "Start");
         e("Проверить", "Check");
         e("Кнопками ±30 с", "Keys ±30 s");
@@ -869,6 +935,13 @@ final class L {
         e("Ставлю Fling Agent. Если ТВ спросит — подтвердите на его экране.", "Installing Fling Agent. If the TV asks, confirm on its screen.");
         e("Fling Agent работает", "Fling Agent is running");
         e("Fling Agent не установился: ", "Fling Agent didn't install: ");
+        e("Держит ТВ на связи во сне и предупреждает о неполадках.", "Keeps the TV reachable while it sleeps and warns about problems.");
+        e("Пульт работает и без него. Меньше 110 КБ, без интернета, можно удалить.", "The remote works without it. Under 110 KB, no internet access, can be removed.");
+        e("Удалить Fling Agent с ТВ «%s»?", "Remove Fling Agent from the TV “%s”?");
+        e("ТВ может пропадать из сети во сне, а предупреждений о месте и нагреве не будет. Затемнение, включённое с компьютера, снимется. Пульт и трансляция останутся.",
+                "The TV may drop off the network while it sleeps, and there will be no warnings about space and heat. Dimming switched on from a computer goes off. The remote and casting stay.");
+        e("Fling Agent удалён", "Fling Agent removed");
+        e("Fling Agent не удалился: ", "Fling Agent wasn't removed: ");
         e("мало места", "low storage");
         e("мало памяти", "low memory");
         e("перегрев", "overheating");

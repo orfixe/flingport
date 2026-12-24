@@ -58,6 +58,7 @@ public final class AgentService extends Service {
     };
     private final BroadcastReceiver events = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
+            if (!"android.net.conn.CONNECTIVITY_CHANGE".equals(i.getAction())) Dim.look(c);     // an edge gone by meanwhile
             handler.removeCallbacks(delayed);
             handler.postDelayed(delayed, 3000);     // let the TV settle (Wi-Fi reconnects, standby starts)
         }
@@ -95,7 +96,7 @@ public final class AgentService extends Service {
         cursor.start();
         link = new Link(this, handler);
         link.start();
-        Dim.restore(this);                          // the picture stays as dim as it was before the reboot
+        Dim.begin(this);                            // the picture stays as dim as it was before the reboot, or as the hours say
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
@@ -106,7 +107,7 @@ public final class AgentService extends Service {
         lasting();                                   // startForegroundService wants startForeground each time
         handler.removeCallbacks(delayed);
         handler.post(delayed);                       // FlingPort asked: check now
-        if (Dim.level() == 0) Dim.restore(this);     // the overlay permission may have come back only now
+        Dim.begin(this);                             // the overlay permission may have come back only now
         return START_STICKY;
     }
 
@@ -123,24 +124,31 @@ public final class AgentService extends Service {
 
     @Override public IBinder onBind(Intent intent) { return null; }
 
-    /** The dimming changed: the lasting notification says it. Any thread. */
+    /** The dimming or its hours changed: the lasting notification, the page and FlingPort say it. Any thread. */
     static void dimmed() {
         AgentService s = running;
-        if (s != null) s.ui.post(() -> { if (running == s && s.shownDim != Dim.level()) s.lasting(); });
+        if (s != null) s.ui.post(() -> {
+            if (running != s || s.shownDim == Dim.level()) return;
+            s.lasting();
+            s.link.dimmed();
+        });
+        AgentPage.refresh();
     }
 
     /** The lasting notification: what the agent is for, or how dark it made the picture and the way back. */
     private void lasting() {
         int level = Dim.level();
+        PendingIntent page = PendingIntent.getActivity(this, 0, new Intent(this, AgentPage.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
         Notification n;
         if (level > 0) {
             Intent off = new Intent(this, AgentService.class).setAction(UNDIM);
             PendingIntent p = PendingIntent.getService(this, 0, off,
                     Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
-            n = builder(CH_STATUS, getString(R.string.dimmed, level + " %"), true).setContentIntent(p)
+            n = builder(CH_STATUS, getString(R.string.dimmed, level + " %"), true).setContentIntent(page)
                     .addAction(R.drawable.ic_agent_small, getString(R.string.undim), p).build();
         } else {
-            n = builder(CH_STATUS, getString(R.string.running), true).build();
+            n = builder(CH_STATUS, getString(R.string.running), true).setContentIntent(page).build();
         }
         shownDim = level;
         try {
@@ -165,6 +173,11 @@ public final class AgentService extends Service {
 
     private synchronized void check() {
         List<String[]> rows = Health.collect(this);
+        if (trial(this)) {                          // the real one beside it mends and warns
+            last = rows;
+            checkedAt = System.currentTimeMillis();
+            return;
+        }
         List<String> fixed = new ArrayList<>();
         for (String[] r : rows) {
             if (!"problem".equals(r[0])) continue;
@@ -211,9 +224,8 @@ public final class AgentService extends Service {
             if (!"problem".equals(r[0])) continue;
             String[] p = r[1].split("\t", 2);
             if (!tell.due(p[0], now, wall, told.getLong(p[0], 0), on, plays)) continue;
-            int res = getResources().getIdentifier(p[0], "string", getPackageName());
-            if (res == 0) continue;
-            String text = getString(res, p.length > 1 ? p[1] : "");
+            String text = words(this, r[1]);
+            if (text == null) continue;
             card.append(card.length() > 0 ? "\n" : "").append(text);
             told.edit().putLong(p[0], wall).apply();
             try {
@@ -222,6 +234,21 @@ public final class AgentService extends Service {
         }
         if (card.length() > 0) Card.show(this, card.toString());
     }
+
+    /** A problem ("<code>\t<detail>") in words; null: not one for a person. */
+    static String words(Context c, String problem) {
+        String[] p = problem.split("\t", 2);
+        int i = Tell.id(p[0]);
+        return i < 0 ? null : c.getString(SAID[i], p.length > 1 ? p[1] : "");
+    }
+
+    /** As in Tell.CODES. */
+    private static final int[] SAID = {R.string.disk_low, R.string.ram_low, R.string.hot, R.string.wifi_weak, R.string.adb_off};
+
+    /** What a name both agents would want ends in: the trial one (build.sh) lives beside the real one. */
+    static String own(Context c, String name) { return trial(c) ? name + "-trial" : name; }
+
+    private static boolean trial(Context c) { return c.getPackageName().endsWith(".trial"); }
 
     @SuppressWarnings("deprecation")
     private Notification.Builder builder(String channel, String text, boolean ongoing) {

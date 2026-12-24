@@ -97,7 +97,7 @@ final class PanelBoard extends LinearLayout {
                 if (e.getActionMasked() == MotionEvent.ACTION_DOWN) return start(this, e.getRawY());
                 return follow(this, e);
             });
-            line.addView(grip, Ui.lp(ui.dp(44), -1));
+            line.addView(grip, Ui.lp(ui.dp(48), -1));
 
             LinearLayout mid = ui.col();
             mid.setPadding(0, ui.dp(7), 0, ui.dp(9));
@@ -128,7 +128,7 @@ final class PanelBoard extends LinearLayout {
                 lay.setHidden(id, true);
                 changed.accept(id);
             });
-            line.addView(off, Ui.lp(ui.dp(44), -1));
+            line.addView(off, Ui.lp(ui.dp(48), -1));
             if (real != null) {
                 if (real.getParent() != null) ((ViewGroup) real.getParent()).removeView(real);
                 if (opened) addView(real, Ui.lp(-1, -2));
@@ -292,7 +292,7 @@ final class PanelBoard extends LinearLayout {
         for (String id : RemoteLayout.HIDABLE) {
             if (!l.hides(id)) continue;
             LinearLayout p = ui.pill("plus", MainActivity.blockName(id), v -> { l.setHidden(id, false); add.accept(id); });
-            p.setPadding(ui.dp(12), ui.dp(12), ui.dp(14), ui.dp(12));
+            p.setPaddingRelative(ui.dp(12), ui.dp(12), ui.dp(14), ui.dp(12));
             p.setMinimumHeight(ui.dp(48));
             p.setContentDescription(L.t("Добавить") + ": " + MainActivity.blockName(id));
             w.addView(p);

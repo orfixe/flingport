@@ -43,6 +43,8 @@ abstract class NetTv implements TvLink {
     private String failedHost;                              // the last TV that didn't answer, and when:
     private long failedAt;                                  // keys pressed right after don't each wait for it again
     protected volatile int vol = -1;
+    /** Bumped by disconnect() (another TV is chosen): what was begun before says nothing any more. */
+    private volatile int gen;
 
     /** The TV answered with an HTTP error: it is there, it refused. */
     static final class Refused extends IOException {
@@ -64,20 +66,63 @@ abstract class NetTv implements TvLink {
     abstract JSONObject identify(String h) throws Exception;
     /** After the TV answered on connect: read what the remote shows (volume, apps). Blocking. */
     void opened(String h) {}
+    /** Its volume as it said it. An answer that comes when another TV is in use is not that one's. */
+    protected void level(String h, int v) {
+        if (v < 0 || !linked(h) || vol == v) return;
+        vol = v;
+        l.onLink(this, "volume", "");
+    }
 
     @Override public String askText() { return ""; }
     @Override public boolean allowed(String h) { return handles(h); }      // nothing to allow on these TVs
     @Override public boolean linked(String h) { return h != null && h.equals(host) && up; }
     @Override public long pingMs(String h, int timeoutMs) { return Tailnet.connectMs(h, ports()[0], timeoutMs); }
     @Override public int volume(String h) { return linked(h) ? vol : -1; }
+    @Override public boolean takesText() { return false; }
     @Override public void text(String h, String s) { say(L.t("Этот ТВ не принимает текст")); }
-    @Override public void textLive(String h, String s) {}
     @Override public void launch(String h, String link) { say(L.t("Этот ТВ не открывает ссылки")); }
     @Override public void play(String h, String url, String title, String mime) throws Exception {
         throw new IOException(L.t("Этот ТВ не принимает файлы"));
     }
+    @Override public boolean wakes(String h) {
+        JSONObject e = entry(h);
+        return e != null && WebOsProto.magic(e.optString("mac")) != null;
+    }
     @Override public void wake(String h) {
         if (!wol(h, () -> say(L.t("Включаю ТВ…")))) say(L.t("Не знаю MAC-адрес ТВ — включите его один раз пультом, чтобы FlingPort его запомнил."));
+    }
+
+    /** What a TV says of its power: true on, false off, null: nobody knows. Throws when it doesn't answer. */
+    protected interface Asked { Boolean on() throws Exception; }
+
+    /** powerOff for a TV whose off key is also its on key: sent only to one that says it is on. */
+    protected void offIfOn(String h, java.util.function.IntConsumer done, Asked asked, Call off) {
+        if (h == null) { done.accept(OFF_AWAY); return; }
+        if (!offOnce(h)) { done.accept(OFF); return; }
+        final int n = gen;
+        final int[] r = {OFF_AWAY};
+        io.execute(() -> {
+            try {
+                Boolean on = asked.on();
+                if (n != gen) return;                               // another TV is chosen
+                if (Boolean.TRUE.equals(on)) off.run();
+                else Diag.log(id(), on == null ? "off not sent: the TV doesn't say whether it is on" : "off not sent: it is off");
+                r[0] = on == null ? OFF_UNSURE : OFF;
+            } catch (Refused e) {
+                Diag.log(id(), "off refused: " + e.getMessage());
+                r[0] = OFF_UNSURE;
+            } catch (Exception e) {
+                down(h, n, e);
+            } finally {
+                if (r[0] != OFF) offAt = SystemClock.elapsedRealtime() - 60_000;     // nothing went: it may be asked again
+                done.accept(r[0]);
+            }
+        });
+    }
+
+    /** powerOff for a TV with an off key that is only that. */
+    protected void offKey(String h, java.util.function.IntConsumer done, Call off) {
+        offIfOn(h, done, () -> true, off);
     }
 
     protected void say(String message) { l.onLink(this, "info", message); }
@@ -228,42 +273,98 @@ abstract class NetTv implements TvLink {
         }
     }
 
+    /** The request can't have reached the TV: there was no connection at all. No answer after it went is
+     *  something else: the TV may have done it and gone off. */
+    protected static boolean neverSent(IOException e) {
+        if (e instanceof java.net.ConnectException || e instanceof java.net.NoRouteToHostException || e instanceof java.net.UnknownHostException) return true;
+        return e instanceof java.net.SocketTimeoutException && String.valueOf(e.getMessage()).toLowerCase(java.util.Locale.ROOT).contains("connect");
+    }
+
     protected interface Call { void run() throws Exception; }
 
     /** A command on the command thread. The TV not answering makes the remote "offline" (and
      *  keys pressed in the next 3 s don't each wait for it); a refusal is said once. */
     protected void send(String h, Call c) {
         if (h == null) return;
+        final int n = gen;
         io.execute(() -> {
             if (h.equals(failedHost) && SystemClock.elapsedRealtime() - failedAt < 3000) return;
             try {
                 c.run();
-                if (!h.equals(host) || !up) { host = h; up = true; l.onLink(this, "ready", ""); }
+                if (n == gen && !linked(h)) ready(h);
             } catch (Refused e) {
                 Diag.log(id(), "refused: " + e.getMessage());
-                say(L.t("ТВ отклонил команду"));
+                if (n == gen) say(L.t("ТВ отклонил команду"));
             } catch (Exception e) {
-                down(h, e);
+                down(h, n, e);
             }
         });
     }
 
-    private void down(String h, Exception e) {
+    private volatile int typeNo;                            // typed before this changed: not sent any more
+
+    @Override public void typeDrop() { typeNo++; }
+    protected int typing() { return typeNo; }
+    protected void still(int t) throws Dropped { if (t != typeNo) throw new Dropped(); }
+    protected static final class Dropped extends Exception {}
+
+    /** send() for typing: one that fails takes what was typed after it along, or the line would go on
+     *  without its middle. */
+    protected void sendTyped(String h, Call c) {
+        if (h == null) return;
+        final int n = gen, t = typeNo;
+        io.execute(() -> {
+            if (n != gen || t != typeNo) return;
+            boolean ok = false;
+            try {
+                if (h.equals(failedHost) && SystemClock.elapsedRealtime() - failedAt < 3000) return;
+                c.run();
+                ok = true;
+                if (n == gen && !linked(h)) ready(h);
+            } catch (Dropped e) {
+                ok = true;                                          // stopped on purpose: nobody waits to hear of it
+            } catch (Refused e) {
+                Diag.log(id(), "refused: typing");
+                if (n == gen) say(L.t("ТВ отклонил команду"));
+            } catch (Exception e) {
+                down(h, n, e);
+            } finally {
+                if (!ok) { typeNo++; if (n == gen) l.onLink(this, "typelost", ""); }
+            }
+        });
+    }
+
+    private void ready(String h) {
+        host = h;
+        up = true;
+        l.onLink(this, "ready", "");
+        bg.execute(() -> { try { opened(h); } catch (Exception ignored) {} });
+    }
+
+    private void down(String h, int n, Exception e) {
         Diag.log(id(), "no answer: " + e);
         failedHost = h;
         failedAt = SystemClock.elapsedRealtime();
-        boolean was = up && h.equals(host);
+        if (n != gen) return;
         host = h;
         up = false;
         vol = -1;
-        if (was || failedAt > 0) l.onLink(this, "offline", L.t("ТВ не отвечает — он выключен или в другой сети."));
+        sayOffline();
     }
 
-    @Override public void connect(String h) {
+    private void sayOffline() { l.onLink(this, "offline", L.t("ТВ не отвечает — он выключен или в другой сети.")); }
+
+    @Override public void connect(String h) { connect(h, false); }
+    /** The person asks: tried now, also right after a failure or when it seems to be up. */
+    @Override public void ask(String h) { connect(h, true); }
+
+    private void connect(String h, boolean now) {
         if (h == null) return;
+        final int n = gen;
         io.execute(() -> {
-            if (h.equals(host) && up) return;
-            if (h.equals(failedHost) && SystemClock.elapsedRealtime() - failedAt < 3000) return;
+            if (n != gen) return;                          // another TV is chosen: it doesn't wait for this one
+            if (!now && linked(h)) return;
+            if (!now && h.equals(failedHost) && SystemClock.elapsedRealtime() - failedAt < 3000) { sayOffline(); return; }   // still: whoever asks hears it
             try {
                 JSONObject i = identify(h);
                 if (i == null) throw new IOException("not a " + tag());
@@ -271,17 +372,16 @@ abstract class NetTv implements TvLink {
                     if (!handles(h)) return;               // taken off the list meanwhile
                     remember(i.put("host", h));
                 }
-                host = h;
-                up = true;
-                l.onLink(this, "ready", "");
-                bg.execute(() -> { try { opened(h); } catch (Exception ignored) {} });
+                failedHost = null;
+                if (n == gen) ready(h);
             } catch (Exception e) {
-                down(h, e);
+                down(h, n, e);
             }
         });
     }
 
     @Override public void disconnect() {
+        gen++;
         up = false;
         vol = -1;
     }

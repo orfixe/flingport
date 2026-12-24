@@ -301,6 +301,15 @@ final class NetTvProto {
     }
 
     static String[] vieraSendKey(String key) { return soap(VIERA_NRC, "X_SendKey", "X_KeyEvent", key); }
+    static String[] getMute() { return soap(UPNP_RC, "GetMute", "InstanceID", "0", "Channel", "Master"); }
+
+    /** GET /<api>/powerstate of a Philips: true on, false standby or off, null unknown. */
+    static Boolean philipsPower(String json) {
+        java.util.regex.Matcher m = Pattern.compile("\"powerstate\"\\s*:\\s*\"([^\"]{1,40})\"", Pattern.CASE_INSENSITIVE).matcher(json == null ? "" : json);
+        String st = m.find() ? m.group(1).trim().toLowerCase(Locale.ROOT) : "";
+        return st.equals("on") ? Boolean.TRUE : st.equals("standby") || st.equals("off") || st.equals("standbykeep") ? Boolean.FALSE : null;
+    }
+
     static String[] getVolume() { return soap(UPNP_RC, "GetVolume", "InstanceID", "0", "Channel", "Master"); }
     static String[] setVolume(int level) {
         return soap(UPNP_RC, "SetVolume", "InstanceID", "0", "Channel", "Master", "DesiredVolume", String.valueOf(Math.max(0, Math.min(100, level))));

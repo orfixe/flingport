@@ -30,6 +30,8 @@ public class JSONObject {
         if (v == null) throw new JSONException("no " + k);
         return v;
     }
+    public Object opt(String k) { return wrap(m.get(k)); }
+    public int length() { return m.size(); }
     public Object remove(String k) { return m.remove(k); }
     public boolean has(String k) { return m.containsKey(k); }
     public boolean isNull(String k) { return m.get(k) == null; }
@@ -40,6 +42,7 @@ public class JSONObject {
     public boolean optBoolean(String k, boolean d) { Object v = m.get(k); return v instanceof Boolean ? (Boolean) v : d; }
     public double optDouble(String k, double d) { Object v = m.get(k); return v instanceof Number ? ((Number) v).doubleValue() : d; }
     public long optLong(String k, long d) { Object v = m.get(k); return v instanceof Number ? ((Number) v).longValue() : d; }
+    public int optInt(String k) { Object v = m.get(k); return v instanceof Number ? ((Number) v).intValue() : 0; }
     public JSONObject optJSONObject(String k) { Object v = wrap(m.get(k)); return v instanceof JSONObject ? (JSONObject) v : null; }
     public JSONArray getJSONArray(String k) { return optJSONArray(k); }
     public JSONArray optJSONArray(String k) { Object v = wrap(m.get(k)); return v instanceof JSONArray ? (JSONArray) v : null; }

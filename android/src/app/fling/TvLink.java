@@ -48,15 +48,32 @@ interface TvLink extends Ssdp.Asker {
 
     /** An Android key code (Atv's constants); a key the TV doesn't have does nothing. */
     void key(String host, int code);
+    /** key() has something to send for this code (POWER apart: every system has its own way). */
+    boolean hasKey(int code);
     void text(String host, String s);
-    /** The whole text of the TV's field, as typed. */
-    void textLive(String host, String s);
+    /** Letters can be typed on this TV at all. */
+    default boolean takesText() { return true; }
+    /** One change of the line being typed, letter by letter; with e.enter, the TV's Enter after it.
+     *  All of it or, when the link is gone, nothing: then the listener hears "typelost". */
+    default void type(String host, TypedText.Edit e) {
+        if (!e.add.isEmpty() && e.add.length() == e.whole.length()) text(host, e.add);     // "takes no text": once a line
+        if (e.enter) key(host, Atv.ENTER);
+    }
+    /** What was typed and hasn't left yet never will (the screen closed, the link broke). */
+    default void typeDrop() {}
     /** What Atv.launch gets (an app's link or id, or a web page). */
     void launch(String host, String link);
-    /** Off, never on (the sleep timer). */
-    void powerOff(String host);
+    /** What powerOff came to. */
+    int OFF = 1, OFF_AWAY = 0, OFF_UNSURE = -1;
+    /** Off, never on (the sleep timer): on most of these TVs power is a toggle, and one in standby may
+     *  still answer, so the TV is asked first. done hears, once and on any thread: OFF, it was told to
+     *  turn off or is off already; OFF_AWAY, no answer; OFF_UNSURE, it can't say whether it is on. Only
+     *  with OFF may anything have been sent. */
+    void powerOff(String host, java.util.function.IntConsumer done);
     /** On over the network (Wake-on-LAN). */
     void wake(String host);
+    /** Its network card's number is known: wake() can reach it switched off. */
+    default boolean wakes(String host) { return false; }
     /** Plays a file or a stream by its URL. Slow: off the main thread. */
     void play(String host, String url, String title, String mime) throws Exception;
     /** What the TV's player does now (ServeRule.PLAYING, PAUSED, OVER), UNKNOWN when this system doesn't

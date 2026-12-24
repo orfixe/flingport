@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<resources>
+    <string name="ch_problems">Tv-problemen</string>
+    <string name="running">Houdt de tv bereikbaar voor FlingPort</string>
+    <string name="dimmed">Beeld %1$s gedimd</string>
+    <string name="undim">Volle helderheid</string>
+    <string name="disk_low">Weinig opslagruimte over op de tv (%1$s vrij). Apps bijwerken kan mislukken.</string>
+    <string name="ram_low">Weinig geheugen vrij op de tv (%1$s). Sluit apps die je niet gebruikt.</string>
+    <string name="hot">De tv is heet (%1$s). Laat hem afkoelen.</string>
+    <string name="wifi_weak">Zwakke Wi‑Fi op de tv (%1$s). De afstandsbediening en LIVE kunnen haperen.</string>
+    <string name="adb_off">Netwerkfoutopsporing staat uit op de tv: FlingPort kan niet bij apps, bestanden en LIVE.</string>
+    <string name="fixed">FlingPort heeft de instellingen teruggezet die de tv bereikbaar houden in slaapstand.</string>
+    <string name="what">Dimt het tv-scherm, houdt de tv bereikbaar in slaapstand en waarschuwt bij problemen.</string>
+    <string name="also">De afstandsbediening werkt ook zonder. Minder dan 110 KB, geen internettoegang, kan worden verwijderd.</string>
+    <string name="fine">Geen problemen gevonden</string>
+    <string name="bright">Niet gedimd</string>
+    <string name="by_hours">Elke dag %1$s–%2$s: %3$s donkerder</string>
+    <string name="no_hours">Niet dimmen volgens schema</string>
+    <string name="no_overlay">De tv staat het dimmen van het scherm niet toe: verbind FlingPort opnieuw met de tv.</string>
+</resources>

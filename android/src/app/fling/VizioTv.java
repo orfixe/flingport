@@ -61,14 +61,15 @@ final class VizioTv extends NetTv {
                 NetTvProto.vizioKeyBody(codeset, code), "application/json", auth(h), 4000);
     }
 
+    @Override public boolean hasKey(int code) { return NetTvProto.vizioKey(code) != null; }
     @Override public void key(String h, int code) {
         int[] pair = NetTvProto.vizioKey(code);
         if (pair == null) { say(L.t("На этом ТВ нет такой кнопки")); return; }
         send(h, () -> putKey(h, pair[0], pair[1]));
     }
 
-    @Override public void powerOff(String h) {
-        if (offOnce(h)) send(h, () -> putKey(h, 11, 0));
+    @Override public void powerOff(String h, java.util.function.IntConsumer done) {
+        offKey(h, done, () -> putKey(h, 11, 0));
     }
 
     /** Pair with the PIN shown on the TV; stores AUTH token. Blocking — call off the UI thread. */

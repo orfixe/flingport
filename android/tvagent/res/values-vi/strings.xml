@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<resources>
+    <string name="ch_problems">Sự cố TV</string>
+    <string name="running">Giữ kết nối giữa TV và FlingPort</string>
+    <string name="dimmed">Hình ảnh tối đi %1$s</string>
+    <string name="undim">Độ sáng tối đa</string>
+    <string name="disk_low">TV còn ít dung lượng (trống %1$s). Ứng dụng có thể không cập nhật được.</string>
+    <string name="ram_low">TV còn ít bộ nhớ trống (%1$s). Hãy đóng các ứng dụng không dùng.</string>
+    <string name="hot">TV đang nóng (%1$s). Hãy để TV nguội bớt.</string>
+    <string name="wifi_weak">Wi‑Fi trên TV yếu (%1$s). Điều khiển và LIVE có thể trễ.</string>
+    <string name="adb_off">Gỡ lỗi mạng đang tắt trên TV: FlingPort không tới được ứng dụng, tệp và LIVE.</string>
+    <string name="fixed">FlingPort đã khôi phục các cài đặt giúp giữ kết nối với TV khi TV ngủ.</string>
+    <string name="what">Làm tối màn hình TV, giữ kết nối khi TV ngủ và báo khi có sự cố.</string>
+    <string name="also">Không có nó điều khiển vẫn chạy. Dưới 110 KB, không dùng internet, có thể gỡ.</string>
+    <string name="fine">Không có sự cố</string>
+    <string name="bright">Không làm tối</string>
+    <string name="by_hours">Hằng ngày %1$s–%2$s: tối hơn %3$s</string>
+    <string name="no_hours">Không làm tối theo giờ</string>
+    <string name="no_overlay">TV không cho làm tối màn hình: hãy kết nối lại FlingPort với TV.</string>
+</resources>

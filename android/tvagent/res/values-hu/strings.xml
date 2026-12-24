@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<resources>
+    <string name="ch_problems">TV-problémák</string>
+    <string name="running">Elérhetően tartja a TV-t a FlingPort számára</string>
+    <string name="dimmed">A kép %1$s-kal sötétebb</string>
+    <string name="undim">Teljes fényerő</string>
+    <string name="disk_low">Kevés a tárhely a TV-n (%1$s szabad). Lehet, hogy az alkalmazások nem tudnak frissülni.</string>
+    <string name="ram_low">Kevés a szabad memória a TV-n (%1$s). Zárd be a nem használt alkalmazásokat.</string>
+    <string name="hot">A TV nagyon felmelegedett (%1$s). Hagyd lehűlni.</string>
+    <string name="wifi_weak">Gyenge a Wi‑Fi a TV-n (%1$s). A távirányító és a LIVE késhet.</string>
+    <string name="adb_off">A hálózati hibakeresés ki van kapcsolva a TV-n: a FlingPort nem éri el az alkalmazásokat, a fájlokat és a LIVE-ot.</string>
+    <string name="fixed">A FlingPort visszaállította azokat a beállításokat, amelyekkel a TV alvás közben is elérhető marad.</string>
+    <string name="what">Sötétíti a TV képernyőjét, alvás közben is elérhetően tartja a TV-t, és figyelmeztet a problémákra.</string>
+    <string name="also">A távirányító enélkül is működik. 110 KB-nál kisebb, nem éri el az internetet, és eltávolítható.</string>
+    <string name="fine">Nincs probléma</string>
+    <string name="bright">Nincs sötétítés</string>
+    <string name="by_hours">Minden nap %1$s–%2$s: %3$s-kal sötétebb</string>
+    <string name="no_hours">Ne sötétítsen időzítve</string>
+    <string name="no_overlay">A TV nem engedi sötétíteni a képernyőt: csatlakoztasd újra a FlingPortot a TV-hez.</string>
+</resources>

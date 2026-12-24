@@ -43,9 +43,9 @@ final class Help {
            + "• В углу — пинг до ТВ. Видео YouTube и Netflix может быть чёрным — защита от записи, меню видно.\n"
            + "• «Сделать снимок» — снимок экрана ТВ."},
             {"Fling Agent на телевизоре",
-             "• Маленькое приложение FlingPort на ТВ. Ставится с компьютера или с телефона: «⋯» → «Поставить Fling Agent».\n"
-           + "• Держит ТВ на связи во сне — поэтому включение работает без пульта.\n"
-           + "• Следит за местом, памятью, нагревом и Wi‑Fi: проблема — уведомление на ТВ. Состояние видно и в телефоне: кнопка «⋯» вверху → строка «Fling Agent»."},
+             "• Держит ТВ на связи во сне и предупреждает о неполадках.\n"
+           + "• Пульт работает и без него. Меньше 110 КБ, без интернета, можно удалить.\n"
+           + "• Поставить, посмотреть состояние, удалить: кнопка «⋯» вверху → «Fling Agent»."},
             {"Вне дома",
              "• Установите на телефон Tailscale, ZeroTier или NetBird: все три бесплатны для дома.\n"
            + "• Есть дома компьютер с FlingPort — включите на нём «Настройки → Удалённый доступ → Через этот компьютер» и добавьте ТВ по адресу, который он покажет. На самом ТВ тогда ничего не нужно.\n"
@@ -88,9 +88,9 @@ final class Help {
            + "• The corner shows the ping to the TV. YouTube and Netflix video may be black — copy protection; menus show.\n"
            + "• “Take screenshot” — a picture of the TV screen."},
             {"Fling Agent on the TV",
-             "• A small FlingPort app on the TV. Installed from the computer or from the phone: “⋯” → “Install Fling Agent”.\n"
-           + "• Keeps the TV reachable while it sleeps — that's why turning it on works without the remote.\n"
-           + "• Watches storage, memory, heat and Wi‑Fi: a problem means a notification on the TV. The phone shows it too: the “⋯” key at the top → the “Fling Agent” line."},
+             "• Keeps the TV reachable while it sleeps and warns about problems.\n"
+           + "• The remote works without it. Under 110 KB, no internet access, can be removed.\n"
+           + "• Install it, see its state, remove it: the “⋯” key at the top → “Fling Agent”."},
             {"Away from home",
              "• Install Tailscale, ZeroTier or NetBird on the phone: all three are free at home.\n"
            + "• A computer with FlingPort at home? Turn on Settings → Remote access → “Through this computer” there and add the TV by the address it shows. Nothing is needed on the TV itself then.\n"

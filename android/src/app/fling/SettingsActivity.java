@@ -148,7 +148,7 @@ public class SettingsActivity extends Activity {
             ScrollView ls = new ScrollView(this);
             ls.setClipToPadding(false);
             side = ui.col();
-            side.setPadding(ui.dim(R.dimen.page_pad), ui.dim(R.dimen.page_pad_top), ui.dp(4), ui.dp(24));
+            side.setPaddingRelative(ui.dim(R.dimen.page_pad), ui.dim(R.dimen.page_pad_top), ui.dp(4), ui.dp(24));
             ls.addView(side);
             two.addView(ls, Ui.lp(ui.dp(340), -1));
             two.addView(scroll, new LinearLayout.LayoutParams(0, -1, 1));
@@ -167,29 +167,31 @@ public class SettingsActivity extends Activity {
 
         // header: back + title
         LinearLayout header = ui.row();
-        header.setPadding(0, ui.dp(6), ui.dp(4), ui.dp(14));
+        header.setPaddingRelative(0, ui.dp(6), ui.dp(4), ui.dp(14));
         View back = ui.key("left", null, 36, false, v -> back());
         back.setContentDescription(L.t("Назад"));
         header.addView(back);
         final String page = shownPage();
         TextView title = ui.text(page == null ? L.t("Настройки") : pageTitle(page), 26, ui.fg, true);
-        title.setPadding(ui.dp(10), 0, 0, 0);
+        title.setPaddingRelative(ui.dp(10), 0, 0, 0);
         header.addView(title, Ui.lpW(1));
         root.addView(header);
+        ui.reach(root, back);
         if (side != null) {                                           // the list's own title and way out; the page's back only from a page under a page
             header.setMinimumHeight(ui.dp(56));                       // level with the list's title, with a back key or without
             back.setVisibility(over(page) == null ? View.GONE : View.VISIBLE);
             LinearLayout page0 = root;
             root = side;
             LinearLayout h = ui.row();
-            h.setPadding(0, ui.dp(6), ui.dp(4), ui.dp(14));
+            h.setPaddingRelative(0, ui.dp(6), ui.dp(4), ui.dp(14));
             View out = ui.key("left", null, 36, false, v -> finish());
             out.setContentDescription(L.t("Назад"));
             h.addView(out);
             TextView name = ui.text(L.t("Настройки"), 26, ui.fg, true);
-            name.setPadding(ui.dp(10), 0, 0, 0);
+            name.setPaddingRelative(ui.dp(10), 0, 0, 0);
             h.addView(name, Ui.lpW(1));
             root.addView(h);
+            ui.reach(root, out);
             categories(over(page) == null ? page : over(page));
             root = page0;
         }
@@ -238,7 +240,7 @@ public class SettingsActivity extends Activity {
     /** A picture on a round ground, a name and under it what is there now. */
     private LinearLayout line(String icon, String name, String under, boolean on, View.OnClickListener go) {
         LinearLayout r = ui.row();
-        r.setPadding(ui.dp(8), ui.dp(9), ui.dp(12), ui.dp(9));
+        r.setPaddingRelative(ui.dp(8), ui.dp(9), ui.dp(12), ui.dp(9));
         r.setBackground(ui.rippleRound(0, ui.dimDp(R.dimen.row_radius)));
         r.addView(ui.disc(icon, on ? ui.onPrimC : ui.onTonal, on ? ui.primC : ui.tonal), ui.margins(Ui.lp(ui.dp(40), ui.dp(40)), 0, 0, 14, 0));
         LinearLayout t = ui.col();
@@ -716,7 +718,7 @@ public class SettingsActivity extends Activity {
     /** Chips, three in a row (two when the words are long for that), under a small heading. */
     private void chips(LinearLayout col, String head, java.util.List<String> names, String now, java.util.function.IntConsumer on) {
         TextView h = ui.label(head);
-        h.setPadding(ui.dp(4), ui.dp(12), 0, ui.dp(6));
+        h.setPaddingRelative(ui.dp(4), ui.dp(12), 0, ui.dp(6));
         col.addView(h);
         LinearLayout row = null;
         // 80: the dialog's sides; 6 and 24: between the chips and inside one
@@ -970,7 +972,7 @@ public class SettingsActivity extends Activity {
             for (String id : RemoteLayout.HIDABLE) {
                 if (!l.hides(id)) continue;
                 LinearLayout p = ui.pill("plus", MainActivity.blockName(id), v -> { l.setHidden(id, false); panelFocus = id; savePanel(l); });
-                p.setPadding(ui.dp(12), ui.dp(12), ui.dp(14), ui.dp(12));
+                p.setPaddingRelative(ui.dp(12), ui.dp(12), ui.dp(14), ui.dp(12));
                 p.setContentDescription(L.t("Добавить") + ": " + MainActivity.blockName(id));
                 w.addView(p);
             }
@@ -1145,7 +1147,7 @@ public class SettingsActivity extends Activity {
         c.addView(toggle("tv_play", L.t("Чёткая картинка в LIVE"), L.t("Чётче, но менее плавно."), "live_sharp", false, null));
         final boolean on = TvIcons.allowed(this);
         prefs.edit().putBoolean("tv_helper_on", on).apply();
-        c.addView(toggle("apps", L.t("Помощник на ТВ"), L.t("Названия и иконки приложений ТВ."), "tv_helper_on", on,
+        c.addView(toggle("apps", L.t("Названия и значки приложений ТВ"), null, "tv_helper_on", on,
                 () -> prefs.edit().putString("tv_helper", prefs.getBoolean("tv_helper_on", true) ? "yes" : "no").apply()));
         if (TvAudio.seenBox(this))                                        // only where a box sits on a TV FlingPort can drive
             c.addView(toggle("spk_wave", L.t("Громкость — на ТВ за приставкой"), L.t("Громкость меняет сам телевизор."), "tv_behind", true, null));
@@ -1154,7 +1156,7 @@ public class SettingsActivity extends Activity {
     private View toggle(String glyph, String title, String hint, String key, boolean def, Runnable after) {
         LinearLayout r = ui.row();
         r.setMinimumHeight(ui.dp(48));
-        r.setPadding(ui.dp(12), ui.dp(9), ui.dp(8), ui.dp(9));
+        r.setPaddingRelative(ui.dp(12), ui.dp(9), ui.dp(8), ui.dp(9));
         r.addView(ui.icon(glyph, ui.onSurfVar, 22), ui.margins(Ui.lp(ui.dp(22), ui.dp(22)), 0, 0, 14, 0));
         LinearLayout t = ui.col();
         t.addView(ui.text(title, 16, ui.fg, false));
@@ -1189,7 +1191,7 @@ public class SettingsActivity extends Activity {
                 && yt.here(prefs.getString("host", null), prefs.getString("name", null));
         final TextView[] says = new TextView[1];
         LinearLayout box = ui.col();
-        box.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(6));
+        box.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(8));
         box.addView(ui.segmented(new String[]{L.t("Кнопками ±30 с").replace("30 ", "30\u00a0"), L.t("Точно, по коду")}, exact ? 1 : 0, idx -> {
             if (idx == 0) { prefs.edit().putString("yt_seek", "keys").apply(); restyle(); return; }
             final String tv = prefs.getString("host", null), tvName = prefs.getString("name", null);

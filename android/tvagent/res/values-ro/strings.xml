@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<resources>
+    <string name="ch_problems">Probleme ale TV-ului</string>
+    <string name="running">Menține TV-ul accesibil pentru FlingPort</string>
+    <string name="dimmed">Imagine estompată cu %1$s</string>
+    <string name="undim">Luminozitate maximă</string>
+    <string name="disk_low">Puțin spațiu rămas pe TV (%1$s liber). Aplicațiile s-ar putea să nu se actualizeze.</string>
+    <string name="ram_low">Puțină memorie liberă pe TV (%1$s). Închide aplicațiile pe care nu le folosești.</string>
+    <string name="hot">TV-ul este fierbinte (%1$s). Lasă-l să se răcească.</string>
+    <string name="wifi_weak">Wi‑Fi slab pe TV (%1$s). Telecomanda și LIVE pot întârzia.</string>
+    <string name="adb_off">Depanarea de rețea e oprită pe TV: FlingPort nu poate ajunge la aplicații, fișiere și LIVE.</string>
+    <string name="fixed">FlingPort a readus setările care mențin TV-ul accesibil în repaus.</string>
+    <string name="what">Estompează ecranul TV-ului, îl menține accesibil în repaus și avertizează despre probleme.</string>
+    <string name="also">Telecomanda merge și fără el. Are sub 110 KB, nu accesează internetul și poate fi dezinstalat.</string>
+    <string name="fine">Nicio problemă găsită</string>
+    <string name="bright">Fără estompare</string>
+    <string name="by_hours">Zilnic %1$s–%2$s: mai întunecat cu %3$s</string>
+    <string name="no_hours">Nu estompa după orar</string>
+    <string name="no_overlay">TV-ul nu permite estomparea ecranului: conectează din nou FlingPort la TV.</string>
+</resources>

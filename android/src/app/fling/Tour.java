@@ -76,7 +76,7 @@ final class Tour {
         bubble = ui.col();
         bubble.setBackground(ui.round(ui.card, 18));
         bubble.setElevation(ui.dp(8));
-        bubble.setPadding(ui.dp(18), ui.dp(14), ui.dp(12), ui.dp(8));
+        bubble.setPaddingRelative(ui.dp(18), ui.dp(14), ui.dp(12), ui.dp(8));
         counter = ui.text("", 12, ui.mute, true);
         title = ui.text("", 17, ui.fg, true);
         title.setPadding(0, ui.dp(2), 0, ui.dp(4));

@@ -73,7 +73,7 @@ public class CastService extends Service implements Cast.Listener {
     private SharedPreferences prefs;
     private Cast cast;
     private Atv atv;
-    private String host;
+    private String host, tvName;
     private MediaSession session;
     private VolumeProvider volume;
     private boolean relativeVolume;
@@ -123,11 +123,13 @@ public class CastService extends Service implements Cast.Listener {
         prefs.registerOnSharedPreferenceChangeListener(onPrefs);
         book = new Resume(prefs.getString("resume", null));
         cast = new Cast(this, this);
+        cast.ui = main::post;                                     // a word of the last TV, on its way when it changed, is dropped there
         atv = new Atv(this, new Atv.Listener() {
             public void onPower(Boolean on) {}
             public void onApp(String pkg) {}
             public void onPairing(String state, String message) {}
-            public void onError(String message) {}
+            public void onError(String message) { main.post(() -> { if (!over && message != null && !message.isEmpty()) toast(message); }); }
+            @Override public void onTrouble(String message) {}         // nobody pressed anything
         });
         NotificationManager nm = getSystemService(NotificationManager.class);
         NotificationChannel ch = new NotificationChannel(CHANNEL, L.t("Сейчас на ТВ"), NotificationManager.IMPORTANCE_LOW);
@@ -176,6 +178,7 @@ public class CastService extends Service implements Cast.Listener {
             rule = null;
             sending = false;
             link = links().of(h);
+            tvName = RemoteWidget.savedTvs(this).get(h);
             if (link == null) cast.connect(h);
             setupVolume();
         }
@@ -361,9 +364,9 @@ public class CastService extends Service implements Cast.Listener {
     /** A button the person put on the card: a TV key or a TV app, sent the way the widgets send theirs. */
     private void own(int slot) {
         CustomKeys.Key k = slot < 0 || slot >= CardLook.SLOTS ? null : CardLook.key(look.slots[slot]);
-        if (k == null) return;
-        Intent i = new Intent(this, RemoteWidget.Keys.class).addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
-        if (k.kind.equals("k")) i.setAction(RemoteWidget.A_KEY).putExtra("code", Integer.parseInt(k.value));
+        if (k == null || host == null) return;
+        Intent i = RemoteWidget.key(this, host, 0);                    // this card's TV, whichever the app shows now
+        if (k.kind.equals("k")) i.putExtra("code", Integer.parseInt(k.value));
         else {
             boolean own = SamsungProto.parseLink(k.value) != null;     // a Samsung's own app: a link, not a package
             String link = own ? k.value : "";
@@ -605,17 +608,31 @@ public class CastService extends Service implements Cast.Listener {
         if (now || t - idleSince > (own >= 0 && own == queue.size() - 1 ? DONE_STOP : IDLE_STOP)) stopSelf();
     }
 
+    private boolean levelKnown;               // the Cast device has said how loud it is
+    private TvAudio tva;
+
+    /** The sound may be set on the TV this box is plugged into (as in the app and the widgets, which look for it). */
+    private boolean behind() {
+        if (tva == null) tva = new TvAudio(this, links());
+        return tva.mayDrive(host, prefs.getBoolean("tv_behind", true));
+    }
+
     private void setupVolume() {
-        relativeVolume = paired();
+        levelKnown = false;
+        relativeVolume = paired() || link != null || behind();
         // paired: TV volume keys (also drive a soundbar over HDMI-CEC); otherwise Cast volume, 20 steps of 5 %
         volume = relativeVolume
                 ? new VolumeProvider(VolumeProvider.VOLUME_CONTROL_RELATIVE, 100, 50) {
                     @Override public void onAdjustVolume(int d) {
-                        if (d != 0) atv.key(host, d > 0 ? Atv.VOL_UP : Atv.VOL_DOWN);
+                        if (d == 0) return;
+                        int code = d > 0 ? Atv.VOL_UP : Atv.VOL_DOWN;
+                        if (!behind()) atv.key(host, code);
+                        else sendBroadcast(RemoteWidget.key(CastService.this, host, code));     // the sound is set on the TV behind the box: there, as in the app
                     }
                 }
                 : new VolumeProvider(VolumeProvider.VOLUME_CONTROL_ABSOLUTE, 20, 10) {
                     @Override public void onSetVolumeTo(int v) {
+                        if (!levelKnown) { cast.refresh(); return; }      // how loud it is hasn't been said yet: no step from a guess
                         v = Math.max(0, Math.min(20, v));
                         setCurrentVolume(v);
                         cast.setVolume(v * 5);
@@ -629,6 +646,7 @@ public class CastService extends Service implements Cast.Listener {
         if (over) return;
         stopIfIdle(false);
         if (st == null || !st.hasMedia()) { if (st != null) session.setActive(false); post(); return; }
+        if (st.volume >= 0) levelKnown = true;
         if (!relativeVolume && st.volume >= 0) volume.setCurrentVolume(Math.round(st.volume / 5f));
         boolean q = inQueue(), stuck = st.stuck();
         long actions = PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_STOP
@@ -696,7 +714,7 @@ public class CastService extends Service implements Cast.Listener {
     /** Under the title: the channel and the app ("Channel · YouTube"); when the title is the app
      *  itself or nothing is known, which TV it is on. */
     private String text() {
-        String tv = prefs.getString("name", null);
+        String tv = tvName;                                           // the card's TV, not the one the app shows now
         String where = tv != null ? L.f("На «%s»", tv) : L.t("На телевизоре");
         if (!media()) return where;
         String app = appName();
@@ -831,7 +849,7 @@ public class CastService extends Service implements Cast.Listener {
 
     private PendingIntent pi(String action, int code) {
         // a foreground-service intent: works even if the notification outlived the service
-        return PendingIntent.getForegroundService(this, code, new Intent(this, CastService.class).setAction(action),
+        return PendingIntent.getForegroundService(this, code, new Intent(this, CastService.class).setAction(action).putExtra(EXTRA_HOST, host),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 

@@ -15,6 +15,7 @@ import android.net.Network;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.SystemClock;
 import android.os.Looper;
 import android.text.Editable;
 import android.text.InputType;
@@ -149,7 +150,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.BLACK));
         w.setStatusBarColor(Color.BLACK);
         w.setNavigationBarColor(Color.BLACK);
-        setContentView(build());
+        setContentView(Ui.ltr(build()));
         arrange();
         cm = (ConnectivityManager) getApplicationContext().getSystemService(Context.CONNECTIVITY_SERVICE);
     }
@@ -512,6 +513,9 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
     private void disconnect() {
         releaseKey();                                              // while the channel is there: a key left down goes on repeating on the TV
         releaseVolume();
+        if (atv != null) atv.typeDrop();
+        own.broke();
+        if (kb != null) clearField();                              // typed before the break: not sent over the next link
         h.removeCallbacks(longPress);
         h.removeCallbacks(asking);
         gen++;
@@ -722,6 +726,18 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void press(int code) {
+        moved(code);
+        key(code);
+    }
+
+    /** A key of the remote may move the TV's focus: nothing typed before it is deleted after it. */
+    private void moved(int code) {
+        if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN || code == KeyEvent.KEYCODE_VOLUME_MUTE) return;
+        own.reset();
+        if (ownLine && kb != null && !own.held() && !own.busy()) clearField();
+    }
+
+    private void key(int code) {
         sendKey(ScrcpyProto.KEY_DOWN, code, 0);
         sendKey(ScrcpyProto.KEY_UP, code, 0);
     }
@@ -738,7 +754,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
                     s.text(t.substring(i, end));
                     i = end;
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception e) { lost(s); }
         });
     }
 
@@ -756,6 +772,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         releaseKey();
         heldKey = code;
         heldRepeat = 0;
+        moved(code);
         sendKey(ScrcpyProto.KEY_DOWN, code, 0);
         h.postDelayed(repeatKey, REPEAT_FIRST_MS);
     }
@@ -961,10 +978,10 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
 
     // ------------------------------------------------------------ keyboard (phone IME → TV text)
 
-    private String sent = "";
+    private final TypedText typed = new TypedText();
     private boolean muteWatcher;
 
-    private void enterKey() { press(KeyEvent.KEYCODE_ENTER); }
+    private void enterKey() { key(KeyEvent.KEYCODE_ENTER); }
     /** Text goes through the Android TV Remote protocol when the phone is paired with this TV:
      *  scrcpy's text injection maps characters to key events and drops what the TV's key map
      *  lacks (Cyrillic, emoji). Created on first use, closed in onDestroy. */
@@ -973,16 +990,142 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
     private Atv pairedRemote() {
         if (atv == null) atv = new Atv(this, new Atv.Listener() {   // events of the remote are not shown here
             @Override public void onPower(Boolean on) {}
-            @Override public void onApp(String pkg) {}
+            @Override public void onApp(String pkg) { h.post(() -> { if (own.app(pkg, true) && ownLine && kb != null) clearField(); syncOwn(); }); }
+            @Override public void onField(TvField f) {
+                h.post(() -> {
+                    ownField(f);
+                    tvSecret = f != null && f.password;             // a password on the TV: dots here, and no screenshot
+                    if (!typing()) return;
+                    typeBox.secret(tvSecret);
+                    TypeBox.cover(LiveActivity.this, true, tvSecret);
+                });
+            }
             @Override public void onPairing(String state, String message) {}
             @Override public void onError(String message) {}
+            @Override public void onTypeLost() {
+                boolean had = typing() && kb.length() > 0;
+                if (!own.broke() && kb != null) clearField();
+                if (had) say(L.t("Нет соединения с ТВ"));
+            }
         });
+        atv.ui = h::post;                                    // as the remote's: a loss is heard before the next letter
         return atv.paired(host) ? atv : null;
+    }
+
+    /** An app with a keyboard of its own is in front (YouTube, Kinopoisk): the same rule as the remote's. */
+    private final OwnTyping own = new OwnTyping(new OwnTyping.Door() {
+        @Override public long now() { return SystemClock.elapsedRealtime(); }
+        @Override public boolean paired() { return pairedRemote() != null; }
+        @Override public boolean up() { return atv != null && atv.up(host); }
+        @Override public boolean adb() { return session != null; }
+        @Override public void live(TypedText.Edit e) {
+            ownAt = now();
+            Atv remote = pairedRemote();
+            if (remote != null) remote.type(host, e, own.since()); else keys(e);
+        }
+        @Override public void link(String url, java.util.function.Consumer<Boolean> done) { atv.launchThen(host, url, done); }
+        @Override public String tv() { return host; }
+        @Override public String sh(String tv, String c) throws Exception { return new Adb(LiveActivity.this).shell(tv, c); }
+        @Override public void io(Runnable r) { new Thread(r, "live-type").start(); }
+        @Override public void main(Runnable r) { h.post(r); }
+        @Override public void changed() {
+            if (kb != null && !own.busy() && (ownEnter || kb.length() > 0)) { h.removeCallbacks(retype); retype.run(); }
+            syncOwn();
+        }
+        @Override public void say(String... ru) { LiveActivity.this.say(MainActivity.said(ru)); }
+        @Override public void sent() { if (kb != null) clearField(); }
+    });
+    private long ownAt;
+    private boolean ownLine, ownEnter;                               // the line in the field is for such an app; Enter came before it was known
+    private TvField tvField;
+    private String ownSays;
+    private final Runnable retype = () -> { if (ownEnter()) enterLine(false); else fieldChanged(kb.getText(), false); };
+    private boolean ownEnter() { return ownEnter; }
+
+    /** What Enter will do there, before it is pressed. */
+    private void syncOwn() {
+        String s = own.waits() != null ? own.waits() : kb == null || !kb.hasFocus() || own.busy() ? null : own.mode() == OwnTyping.OWN ? own.hint(kb.getText().toString()) : null;
+        ownSays = s;
+        syncNote();
+    }
+
+    private String told;                                             // what was said while one types, for a moment
+    private boolean typing() { return typeRow != null && typeRow.getVisibility() == View.VISIBLE; }
+
+    /** The line in the field's box: what was just said, else what Enter will do. */
+    private void syncNote() { if (typeBox != null) typeBox.note(!typing() ? null : told != null ? told : ownSays == null ? null : L.t(ownSays)); }
+
+    /** Letters wait for the TV's word. Off the main screen nobody else brings the remote's broken link back. */
+    private void await() {
+        if (!awaits) { awaits = true; Atv remote = pairedRemote(); if (remote != null && !remote.up(host)) remote.connect(host); }
+        h.removeCallbacks(retype);
+        h.postDelayed(retype, 100);
+        syncOwn();
+    }
+    private boolean awaits;
+
+    /** Enter in the phone's field (`now`: pressed just now); true: the line went the ordinary way and the typing is over. */
+    private boolean enterLine(boolean now) {
+        h.removeCallbacks(retype);
+        ownEnter = false;
+        int m = session == null ? OwnTyping.ORDINARY : own.turn(now);
+        if (m == OwnTyping.WAIT) { ownEnter = true; await(); return false; }
+        awaits = false;
+        syncOwn();
+        if (m == OwnTyping.LATE) return false;
+        if (m == OwnTyping.OWN) {
+            ownLine = true;
+            String line = TypedText.line(kb.getText());
+            own.type(line);
+            own.enter(line);
+            return false;
+        }
+        fieldChanged(kb.getText(), true);
+        clearField();
+        return true;
+    }
+
+    /** The TV told of its field only now: a line begun without it goes on there, nothing twice. */
+    private void ownField(TvField f) {
+        own.field(f != null);
+        tvField = f;
+        h.removeCallbacks(join);
+        if (f == null || kb == null || !ownLine) return;
+        if (f.password || f.masked()) { clearField(); return; }
+        h.postDelayed(join, Math.max(50, TypedText.QUIET - (SystemClock.elapsedRealtime() - ownAt)));
+    }
+
+    private final Runnable join = this::joinField;
+
+    private void joinField() {
+        if (tvField == null || !ownLine || kb == null || own.late()) return;
+        String line = TypedText.line(kb.getText()), said = tvField.value;
+        boolean on = own.joins() && !line.isEmpty();
+        String all = on ? OwnTyping.join(said, line, own.live()) : "";
+        clearField();
+        if (!on) return;
+        muteWatcher = true;
+        kb.setText(all);
+        kb.setSelection(all.length());
+        muteWatcher = false;
+        typed.tv(host, said);
+        fieldChanged(all, false);
     }
 
     private void showKeyboard() {
         clearField();
+        syncType();
+        typeRow.setVisibility(View.VISIBLE);
+        typeBox.typing(true);                                        // the TV's name stays with letters there
+        chipRow.setVisibility(View.GONE);                            // its place
+        TypeBox.cover(this, true, false);
+        backEndsTyping(true);
+        Motion.cancel(hint);
+        hint.setVisibility(View.GONE);                               // the field takes its place
+        Atv remote = pairedRemote();
+        if (remote != null) remote.connect(host);                    // it tells the app in front and its field
         kb.requestFocus();
+        syncOwn();
         InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
         if (imm != null) imm.showSoftInput(kb, 0);
         h.removeCallbacks(hideOverlay);
@@ -993,14 +1136,61 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         if (kb == null) return;
         InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
         if (imm != null) imm.hideSoftInputFromWindow(kb.getWindowToken(), 0);
-        kb.clearFocus();
+        if (typeRow.getVisibility() != View.VISIBLE) return;
+        clearField();
+        keysUp = false;
+        tvSecret = false;
+        root.requestFocus();                                        // not onto a key: Space or Enter would press it
+        typeRow.setVisibility(View.GONE);
+        told = ownSays = null;
+        syncNote();
+        chipRow.setVisibility(session != null ? View.VISIBLE : View.GONE);
+        TypeBox.cover(this, false, false);
+        backEndsTyping(false);
+    }
+
+    private Object backCb;
+
+    /** Back with a keyboard of its own plugged in (none of the phone's to put away): the typing ends, not LIVE. */
+    private void backEndsTyping(boolean on) {
+        if (Build.VERSION.SDK_INT < 33) return;                       // onBackPressed below
+        android.window.OnBackInvokedDispatcher d = getOnBackInvokedDispatcher();
+        if (on && backCb == null) {
+            android.window.OnBackInvokedCallback cb = this::hideKeyboard;
+            backCb = cb;
+            d.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb);
+        } else if (!on && backCb != null) {
+            d.unregisterOnBackInvokedCallback((android.window.OnBackInvokedCallback) backCb);
+            backCb = null;
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override public void onBackPressed() {
+        if (typeRow != null && typeRow.getVisibility() == View.VISIBLE) { hideKeyboard(); return; }
+        super.onBackPressed();
+    }
+
+    private TypeBox typeBox;
+    private LinearLayout typeRow;                                    // over the picture while one types
+    private boolean keysUp, tvSecret;
+
+    /** Whose field it is and what the TV takes, before the first letter. */
+    private void syncType() {
+        typeBox.target(pairedRemote() != null ? TypeBox.ANY : TypeBox.LATIN,
+                getSharedPreferences("fling", MODE_PRIVATE).getString("name", host));
+        typeBox.secret(tvSecret);
     }
 
     private void clearField() {
         muteWatcher = true;
         kb.setText("");
         muteWatcher = false;
-        sent = "";
+        typed.clear();
+        own.clear();
+        ownLine = ownEnter = awaits = false;
+        h.removeCallbacks(retype);
+        if (OwnTyping.WAITS.equals(ownSays) || OwnTyping.LATE_SAID.equals(ownSays)) { ownSays = null; syncNote(); }
     }
 
     /** What the phone's keyboard changed since last time goes to the TV's own field: Del for each
@@ -1008,22 +1198,62 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
      *  word as you type). Latin, digits and signs go as keys over LIVE's own channel; any other
      *  text needs the paired remote (scrcpy's keys drop what the TV's key map lacks), and the
      *  whole change then goes through it, so that Del and letters stay in order. */
-    private void fieldChanged(String now) {
-        int p = 0, max = Math.min(now.length(), sent.length());
-        while (p < max && now.charAt(p) == sent.charAt(p)) p++;
-        if (p > 0 && Character.isHighSurrogate(now.charAt(p - 1))) p--;
-        int del = sent.codePointCount(p, sent.length());
-        String add = now.substring(p);
-        Atv remote = add.matches("[ -~]*") ? null : pairedRemote();
-        if (remote != null) {
-            for (int i = 0; i < del; i++) remote.key(host, KeyEvent.KEYCODE_DEL);
-            remote.text(host, add);
-        } else {
-            for (int i = 0; i < del; i++) press(KeyEvent.KEYCODE_DEL);
-            sendText(add);
+    private void fieldChanged(CharSequence now, boolean enter) {
+        if (session == null) { if (kb.length() > 0) clearField(); return; }      // no picture: nothing waits for the next one
+        if (!enter) {
+            int m = own.turn(false);
+            if (m == OwnTyping.WAIT) { await(); return; }
+            awaits = false;
+            syncOwn();
+            if (m == OwnTyping.LATE) { if (now.length() == 0) clearField(); return; }      // taken out here: a new line
+            if (m == OwnTyping.OWN) { ownLine = true; own.type(TypedText.line(now)); syncOwn(); return; }
+            if (ownLine && tvField != null) return;                  // joinField puts the two together
+            ownLine = false;
         }
-        sent = now;
+        boolean changed = typed.change(host, TypedText.line(now));
+        if (!changed && !enter) return;
+        TypedText.Edit e = changed ? typed.edit(enter) : typed.enter();
+        boolean plain = TypedText.plain(e.add);
+        Atv remote = typed.way == TypedText.REMOTE || !plain ? pairedRemote() : null;
+        if (remote == null && !plain) {
+            typed.undo();
+            say(L.t("По ADB печатаются только латиница и цифры. Свяжите пульт, чтобы вводить любой текст."));
+            return;
+        }
+        typed.way = remote != null ? TypedText.REMOTE : TypedText.FAST;
+        if (remote != null) { remote.type(host, e, own.since()); return; }
+        keys(e);
     }
+
+    /** Over LIVE's own channel. */
+    private void keys(TypedText.Edit e) {
+        for (int i = 0; i < e.del; i++) key(KeyEvent.KEYCODE_DEL);
+        sendText(e.add);
+        if (e.enter) enterKey();
+    }
+
+    /** A line over the picture for a moment. */
+    private void say(String text) {
+        if (typing()) {                                              // under the letters, not over the picture
+            told = text;
+            syncNote();
+            h.removeCallbacks(unsay);
+            h.postDelayed(unsay, 6000);
+            return;
+        }
+        Motion.cancel(hint);
+        hint.setText(text);
+        hint.setVisibility(View.VISIBLE);
+        hint.setAlpha(1f);
+        h.removeCallbacks(unsay);
+        h.postDelayed(unsay, 6000);
+    }
+
+    private final Runnable unsay = () -> {
+        told = null;
+        syncNote();
+        Motion.of(hint).alpha(0f).ms(400).end(() -> hint.setVisibility(View.GONE)).start();
+    };
 
     // ------------------------------------------------------------ views
 
@@ -1043,32 +1273,39 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         shade.setVisibility(View.GONE);
         root.addView(shade, new FrameLayout.LayoutParams(-1, -1));
 
-        // hidden field that receives the phone keyboard
-        kb = new EditText(this);
-        kb.setAlpha(0f);
-        kb.setBackground(null);
-        kb.setCursorVisible(false);
-        kb.setSingleLine(true);
-        kb.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        kb.setImeOptions(EditorInfo.IME_ACTION_GO | EditorInfo.IME_FLAG_NO_EXTRACT_UI | EditorInfo.IME_FLAG_NO_FULLSCREEN);
+        // the field for the phone's keyboard: at the top, clear of it, only while one types
+        typeBox = new TypeBox(ui, Ui.blend(ui.card, ui.tonal, 0.35f), ui.fg);
+        typeBox.plain();
+        kb = typeBox.edit;
+        typeRow = new LinearLayout(this);
+        typeRow.setGravity(Gravity.CENTER_VERTICAL);
+        typeRow.setVisibility(View.GONE);
+        typeRow.addView(typeBox, Ui.lpW(1));
+        View off = ui.key("down", null, 48, false, v -> hideKeyboard());
+        off.setContentDescription(L.t("Готово"));
+        typeRow.addView(off, ui.margins(Ui.lp(ui.dp(48), ui.dp(48)), 8, 0, 0, 0));
         kb.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
-            @Override public void afterTextChanged(Editable s) { if (!muteWatcher) fieldChanged(s.toString()); }
+            @Override public void afterTextChanged(Editable s) { if (!muteWatcher) fieldChanged(s, false); }
         });
         kb.setOnEditorActionListener((v, id, ev) -> {
-            enterKey();
-            clearField();
-            hideKeyboard();
+            if (enterLine(true)) hideKeyboard();
             return true;
         });
         kb.setOnKeyListener((v, code, ev) -> {
-            if (ev.getAction() != KeyEvent.ACTION_DOWN) return false;
-            if (code == KeyEvent.KEYCODE_DEL && kb.length() == 0) { press(KeyEvent.KEYCODE_DEL); return true; }
-            if (code == KeyEvent.KEYCODE_ENTER) { enterKey(); clearField(); return true; }
-            return false;
+            boolean enter = code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER, esc = code == KeyEvent.KEYCODE_ESCAPE;
+            // the release, too: left to the field, Enter's moves the focus on, and the next letters press keys
+            if (ev.getAction() != KeyEvent.ACTION_DOWN) { if (esc) hideKeyboard(); return enter || esc; }
+            if (code == KeyEvent.KEYCODE_DEL && kb.length() == 0) {   // on the empty line of an app with its own keyboard it is Back
+                if (own.mode() == OwnTyping.ORDINARY) press(KeyEvent.KEYCODE_DEL);
+                return true;
+            }
+            if (enter && ev.getRepeatCount() == 0) enterLine(true);
+            return enter || esc;
         });
-        root.addView(kb, new FrameLayout.LayoutParams(1, 1, Gravity.TOP | Gravity.START));
+        root.setFocusableInTouchMode(true);                          // where the focus rests when the typing ends
+        root.setDefaultFocusHighlightEnabled(false);
 
         // mini remote (non-clickable containers: touches between buttons reach the video)
         overlay = new FrameLayout(this);
@@ -1155,6 +1392,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         FrameLayout.LayoutParams lpCard = new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER);
         lpCard.setMargins(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
         root.addView(card, lpCard);
+        root.addView(typeRow, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP | Gravity.START));
         closeKey.bringToFront();                                    // there is always a way out
         root.setOnApplyWindowInsetsListener((v, ins) -> {
             int l, t, r, b;
@@ -1168,6 +1406,14 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
             FrameLayout.LayoutParams x = (FrameLayout.LayoutParams) closeKey.getLayoutParams();
             x.leftMargin = ui.dp(14) + l; x.topMargin = ui.dp(12) + t;
             closeKey.setLayoutParams(x);
+            FrameLayout.LayoutParams tl = (FrameLayout.LayoutParams) typeRow.getLayoutParams();
+            tl.leftMargin = ui.dp(74) + l; tl.topMargin = ui.dp(8) + t; tl.rightMargin = ui.dp(12) + r;
+            typeRow.setLayoutParams(tl);
+            if (Build.VERSION.SDK_INT >= 30) {                        // the keyboard put away (Back): that ends the typing
+                boolean up = ins.isVisible(WindowInsets.Type.ime());
+                if (keysUp && !up) h.post(this::hideKeyboard);
+                keysUp = up && typeRow.getVisibility() == View.VISIBLE;
+            }
             FrameLayout.LayoutParams hlp = (FrameLayout.LayoutParams) handle.getLayoutParams();
             hlp.rightMargin = ui.dp(14) + r; hlp.bottomMargin = ui.dp(14) + b;
             handle.setLayoutParams(hlp);

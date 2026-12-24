@@ -59,6 +59,7 @@ final class SamsungLink implements TvLink {
     @Override public void ask(String host) { sam.ask(host); }
     @Override public Map<String, String> ids() { return sam.ids(); }
     @Override public void disconnect() { sam.disconnect(); }
+    @Override public boolean hasKey(int code) { return Samsung.keyName(code) != null; }
     @Override public void key(String host, int code) {
         sam.key(host, code);
         if (code == Atv.VOL_UP || code == Atv.VOL_DOWN || code == Atv.MUTE) volAt = SystemClock.elapsedRealtime() - VOL_FRESH + 500;
@@ -94,10 +95,12 @@ final class SamsungLink implements TvLink {
         });
     }
     @Override public void text(String host, String s) { sam.text(host, s); }
-    @Override public void textLive(String host, String s) { sam.textLive(host, s); }
+    @Override public void type(String host, TypedText.Edit e) { sam.type(host, e); }
+    @Override public void typeDrop() { sam.typeDrop(); }
     @Override public void launch(String host, String link) { sam.launch(host, link); }
-    @Override public void powerOff(String host) { sam.key(host, Atv.POWER); }   // the TV is on if it answers
+    @Override public void powerOff(String host, java.util.function.IntConsumer done) { sam.powerOff(host, done); }
     @Override public void wake(String host) { sam.wake(host); }
+    @Override public boolean wakes(String host) { return sam.wakes(host); }
     @Override public void play(String host, String url, String title, String mime) throws Exception { sam.play(host, url, title, mime); }
     @Override public int player(String host) throws Exception { return sam.player(host); }
     @Override public void stopPlayer(String host) { sam.transport(host, "Stop"); }

@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -157,13 +158,15 @@ public class CleanupActivity extends Activity {
         back.setContentDescription(L.t("Назад"));
         header.addView(back);
         TextView title = ui.new Fit(L.t("Оптимизация ТВ"), 24, ui.fg, true, 2);   // was cut at the edge with no "…" at a large font
-        title.setPadding(ui.dp(10), 0, ui.dp(8), 0);
+        title.setPaddingRelative(ui.dp(10), 0, ui.dp(8), 0);
         header.addView(title, Ui.lpW(1));
         refresh = ui.key("refresh", null, 36, false, v -> { if (!busy) load(); });
         refresh.setBackground(pressOval(ui.tonal));
         refresh.setContentDescription(L.t("Обновить"));
         header.addView(refresh);
         root.addView(header);
+        ui.reach(root, back);
+        ui.reach(root, refresh);
 
         status = ui.text("", 13, ui.mute, false);
         status.setPadding(ui.dp(4), 0, ui.dp(4), ui.dp(8));
@@ -280,6 +283,17 @@ public class CleanupActivity extends Activity {
         top.addView(warn, ui.margins(Ui.lp(-1, -2), 0, 12, 0, 0));
         body.addView(top, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 10));
 
+        final List<String> back = TvCleanup.cameBack(d, mine);
+        if (!back.isEmpty()) {                                      // after a firmware update: what is on again, off again with one tap
+            StringBuilder apps = new StringBuilder();
+            for (String p : back) apps.append(apps.length() > 0 ? ", " : "").append(d.offer(p).tweak.name);
+            LinearLayout bc = ui.card();
+            bc.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12));
+            bc.addView(ui.text(L.f("ТВ включил обратно: %s", apps), 15, ui.fg, true));
+            bc.addView(button(L.t("Отключить снова"), ui.onTonal, ui.tonal, v -> disable(back, false)), ui.margins(Ui.lp(-1, -2), 0, 10, 0, 0));
+            body.addView(bc, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 10));
+        }
+
         int on = 0;
         for (String risk : TvCleanup.RISKS) {
             List<TvCleanup.Offer> group = new ArrayList<>();
@@ -292,7 +306,7 @@ public class CleanupActivity extends Activity {
             boolean keyed = !risk.equals(TvCleanup.CAUTION);        // a key in the head is tall enough by itself
             card.setPadding(ui.dp(6), ui.dp(keyed ? 2 : 12), ui.dp(6), ui.dp(6));
             LinearLayout head = ui.row();
-            head.setPadding(ui.dp(8), 0, ui.dp(4), 0);
+            head.setPaddingRelative(ui.dp(8), 0, ui.dp(4), 0);
             String word = risk.equals(TvCleanup.SAFE) ? L.t("Безопасно") : risk.equals(TvCleanup.CAUTION) ? L.t("Осторожно") : L.t("Для опытных");
             head.addView(ui.icon(risk.equals(TvCleanup.SAFE) ? "shield" : expert ? "gear" : "help", color, 22), ui.margins(Ui.lp(ui.dp(22), ui.dp(22)), 0, 0, 10, 0));
             head.addView(ui.text(word + " · " + group.size(), 16, color, true), Ui.lpW(1));
@@ -356,11 +370,11 @@ public class CleanupActivity extends Activity {
         ac.addView(ar);
         body.addView(ac, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 10));
 
-        TextView note = ui.text(("amazon".equals(d.vendors.isEmpty() ? "" : d.vendors.get(d.vendors.size() - 1))
+        TextView note = ui.text((d.vendors.contains("amazon")
                 ? L.t("Это Fire OS (Amazon), а не Google TV. Часть служб Amazon защищена и не отключится, а обновление Fire OS может включить отключённое обратно.") + "\n" : "")
-                + L.t("После обновления прошивки ТВ может включить приложения обратно — отключите их снова."), 12, ui.mute, false);
+                + (back.isEmpty() ? L.t("После обновления прошивки ТВ может включить приложения обратно — отключите их снова.") : ""), 12, ui.mute, false);
         note.setPadding(ui.dp(6), 0, ui.dp(6), ui.dp(8));
-        body.addView(note);
+        if (note.length() > 0) body.addView(note);
         TextView liability = ui.text(L.t("Все изменения вы вносите на свой риск. FlingPort и его авторы не несут ответственности за последствия любых ваших действий с телевизором, включая сбои в работе и потерю функций."), 12, ui.mute, false);
         liability.setPadding(ui.dp(6), 0, ui.dp(6), ui.dp(8));        // said again, in red, in the question before anything changes
         body.addView(liability);
@@ -393,6 +407,7 @@ public class CleanupActivity extends Activity {
         t.addView(ui.text(o.tweak.name, 15, o.disabled ? ui.mute : ui.fg, true));
         if (o.tweak.risk.equals(TvCleanup.EXPERT)) t.addView(ui.text(o.pkg, 12, ui.mute, false), ui.margins(Ui.lp(-1, -2), 0, 3, 0, 0));
         t.addView(ui.text(o.tweak.desc(), 13, ui.fgA(0.72f), false), ui.margins(Ui.lp(-1, -2), 0, 4, 0, 0));
+        if (o.tweak.tvs > 0) t.addView(ui.text(L.f("отключают на %d ТВ", o.tweak.tvs), 12, ui.mute, false), ui.margins(Ui.lp(-1, -2), 0, 3, 0, 0));
         if (o.disabled) t.addView(ui.text(mine ? L.t("отключено FlingPort") : L.t("уже отключено"), 12, mine ? ui.accentInk : ui.mute, true),
                 ui.margins(Ui.lp(-1, -2), 0, 4, 0, 0));
         r.addView(t, Ui.lpW(1));
@@ -408,17 +423,18 @@ public class CleanupActivity extends Activity {
     // ================================================================ actions
 
     private void disableSelected() {
+        List<String> pkgs = new ArrayList<>();
+        for (Map.Entry<String, Ui.Tick> e : boxes.entrySet()) if (e.getValue().on) pkgs.add(e.getKey());
+        disable(pkgs, animBox != null && animBox.on);
+    }
+
+    /** Asks first, always. */
+    private void disable(final List<String> pkgs, final boolean anim) {
         if (busy || det == null) return;
         final TvCleanup.Detection d = det;
-        final List<String> pkgs = new ArrayList<>();
         StringBuilder lines = new StringBuilder();
         int shown = 0;
-        for (Map.Entry<String, Ui.Tick> e : boxes.entrySet()) {
-            if (!e.getValue().on) continue;
-            pkgs.add(e.getKey());
-            if (shown++ < 12) lines.append("\n• ").append(d.offer(e.getKey()).tweak.name);
-        }
-        final boolean anim = animBox != null && animBox.on;
+        for (String p : pkgs) if (shown++ < 12) lines.append("\n• ").append(d.offer(p).tweak.name);
         if (anim && shown++ < 12) lines.append("\n• ").append(L.t("Анимации быстрее (×0,5)"));
         int total = pkgs.size() + (anim ? 1 : 0);
         if (total == 0) return;
@@ -434,7 +450,9 @@ public class CleanupActivity extends Activity {
                     TvCleanup.note(this, d.key, pkgs);               // before the first change: a way back whatever happens
                     if (anim) TvCleanup.animNote(this, d);
                     io.execute(() -> {
-                        final List<TvCleanup.Result> res = new ArrayList<>(), animRes = new ArrayList<>();
+                        List<TvCleanup.Result> res = new ArrayList<>();
+                        final List<TvCleanup.Result> animRes = new ArrayList<>();
+                        Set<String> now = null;
                         try (AdbLink link = AdbLink.open(adb, host, port)) {
                             int i = 0;
                             for (String p : pkgs) {
@@ -443,6 +461,8 @@ public class CleanupActivity extends Activity {
                                 res.add(TvCleanup.disable(link, d, p));
                             }
                             if (anim) animRes.addAll(TvCleanup.animApply(link));
+                            if (!pkgs.isEmpty()) now = TvCleanup.offNow(link);
+                            if (now != null) res = TvCleanup.held(res, now, L.t("ТВ сразу включил обратно"));
                         } catch (Exception e) {
                             for (String p : pkgs) if (res.size() < pkgs.indexOf(p) + 1) res.add(new TvCleanup.Result(p, false, String.valueOf(e.getMessage())));
                             if (anim && animRes.isEmpty()) animRes.add(new TvCleanup.Result("", false, ""));   // no link: nothing was sent
@@ -453,6 +473,7 @@ public class CleanupActivity extends Activity {
                         StringBuilder bad = new StringBuilder();
                         for (TvCleanup.Result r : res) if (!r.ok) { failed.add(r.pkg); bad.append("\n✗ ").append(r.pkg).append(" — ").append(r.msg); }
                         TvCleanup.settle(this, d.key, res, animRes, had, hadAnim);
+                        if (now != null) { List<String> on = new ArrayList<>(pkgs); on.removeAll(now); TvCleanup.drop(this, d.key, on); }   // on, says the TV: nothing to bring back
                         final String text = L.f("Отключено: %d из %d.", res.size() - failed.size(), res.size())
                                 + (anim ? " " + (animOk ? L.t("Анимации: 0,5.") : L.t("Анимации: не вышло.")) : "")
                                 + (failed.isEmpty() ? "" : "\n" + L.t("Не вышло:") + bad)

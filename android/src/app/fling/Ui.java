@@ -130,8 +130,9 @@ final class Ui {
      *  follow it too. */
     static void applyNight(android.app.Activity a, Context base) {
         String t = theme(base);
-        if (t.equals("system")) return;
-        Configuration c = new Configuration();   // a delta: only uiMode is overridden
+        Configuration c = new Configuration();   // a delta: only the direction of the chosen language and uiMode are overridden
+        c.setLayoutDirection(java.util.Locale.forLanguageTag(L.resolve(L.lang(base)).replace('_', '-')));
+        if (t.equals("system")) { a.applyOverrideConfiguration(c); return; }
         int night = t.equals("light") ? Configuration.UI_MODE_NIGHT_NO : Configuration.UI_MODE_NIGHT_YES;
         c.uiMode = (base.getResources().getConfiguration().uiMode & ~Configuration.UI_MODE_NIGHT_MASK) | night;
         a.applyOverrideConfiguration(c);
@@ -269,8 +270,17 @@ final class Ui {
         return Motion.ripple(ctx, accA(0.22f), content, mask);
     }
 
-    Drawable rippleRound(int color, float r) { return ripple(round(color, r), round(0xFFFFFFFF, r)); }
-    Drawable rippleOval(int color) { return ripple(oval(color), oval(0xFFFFFFFF)); }
+    Drawable rippleRound(int color, float r) { return ripple(ringed(round(color, r), round(0, r)), round(0xFFFFFFFF, r)); }
+    Drawable rippleOval(int color) { return ripple(ringed(oval(color), oval(0)), oval(0xFFFFFFFF)); }
+
+    /** With a ring while a keyboard or a switch stands on it: the shade of a pressed key alone is hard to find. */
+    private Drawable ringed(Drawable face, GradientDrawable ring) {
+        ring.setStroke(dp(2), accentInk);
+        android.graphics.drawable.StateListDrawable s = new android.graphics.drawable.StateListDrawable();
+        s.addState(new int[]{android.R.attr.state_focused}, ring);
+        s.addState(new int[0], new android.graphics.drawable.ColorDrawable(0));
+        return new android.graphics.drawable.LayerDrawable(new Drawable[]{face, s});
+    }
 
     // ------------------------------------------------------------ text
 
@@ -332,6 +342,7 @@ final class Ui {
             setTextColor(color);
             setTypeface(Typeface.create("sans-serif" + (bold ? "-medium" : ""), Typeface.NORMAL));
             setIncludeFontPadding(false);
+            if (rtl()) setGravity(Gravity.TOP | start());
             setMaxLines(lines);
             setEllipsize(TextUtils.TruncateAt.END);
         }
@@ -460,10 +471,20 @@ final class Ui {
         return e;
     }
 
+    boolean rtl() { return ctx.getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL; }
+
+    /** Where a line begins. In Arabic on the right for "YouTube" too: START alone looks at the letters. */
+    int start() { return rtl() ? Gravity.RIGHT : Gravity.START; }
+
+    /** Never mirrored: the arrows, louder and quieter, back and forward in a film stand as on any TV remote. */
+    static <T extends View> T ltr(T v) { v.setLayoutDirection(View.LAYOUT_DIRECTION_LTR); return v; }
+
     static LinearLayout.LayoutParams lp(int w, int h) { return new LinearLayout.LayoutParams(w, h); }
     static LinearLayout.LayoutParams lpW(float weight) { return new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, weight); }
     LinearLayout.LayoutParams margins(LinearLayout.LayoutParams p, float l, float t, float r, float b) {
         p.setMargins(dp(l), dp(t), dp(r), dp(b));
+        p.setMarginStart(dp(l));                             // the first is where a line begins: on the right in Arabic
+        p.setMarginEnd(dp(r));
         return p;
     }
 
@@ -527,14 +548,14 @@ final class Ui {
             setBackground(rippleRound(0x00000000, dimDp(R.dimen.row_radius)));
             ic = new ImageView(ctx);
             LinearLayout.LayoutParams ip = lp(dp(20), dp(20));
-            ip.rightMargin = dp(12);
+            ip.setMarginEnd(dp(12));
             ic.setLayoutParams(ip);
             ic.setVisibility(iconName == null ? GONE : VISIBLE);
             title = text(t, 16, fg, false);
             title.setMaxLines(5);                            // a long name at a large font: more lines, not "…"
             title.setEllipsize(TextUtils.TruncateAt.END);
             trailing = text(trail == null ? "" : trail, 14, mute, false);
-            trailing.setPadding(dp(8), 0, 0, 0);
+            trailing.setPaddingRelative(dp(8), 0, 0, 0);
             trailing.setMaxLines(3);                         // a long value ("Home Assistant") takes a second line: the name keeps its room
             trailing.setGravity(Gravity.END);
             trailing.setEllipsize(TextUtils.TruncateAt.END);
@@ -604,6 +625,7 @@ final class Ui {
             // the d-pad and Back keep their bold strokes; every other key a lighter, Material-like line
             boolean bold = glyph.equals("up") || glyph.equals("down") || glyph.equals("left") || glyph.equals("right") || glyph.equals("back");
             i.setImageDrawable(new Glyph(glyph, accented ? onPrimC : onTonal, bold ? 2.0f : 1.3f));
+            if (glyph.equals("left") && rtl()) i.setRotation(180);   // the way back points the other way there
             int is = Math.round(s * 0.46f);
             f.addView(i, new FrameLayout.LayoutParams(is, is, Gravity.CENTER));
         } else {
@@ -963,7 +985,7 @@ final class Ui {
                     setOrientation(stack ? VERTICAL : HORIZONTAL);
                     for (int i = 0; i < n; i++) {
                         LayoutParams p = stack ? new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT) : new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f);
-                        if (i > 0) { if (stack) p.topMargin = gap; else p.leftMargin = gap; }
+                        if (i > 0) { if (stack) p.topMargin = gap; else p.setMarginStart(gap); }
                         getChildAt(i).setLayoutParams(p);
                     }
                 }
@@ -999,7 +1021,7 @@ final class Ui {
         ImageView i = icon(glyph, onTonal, 16);
         r.addView(i);
         TextView t = text(label, 13, onTonal, false);
-        t.setPadding(dp(6), 0, 0, 0);
+        t.setPaddingRelative(dp(6), 0, 0, 0);
         r.addView(t);
         r.setOnClickListener(on);
         r.setFocusable(true);
@@ -1226,7 +1248,7 @@ final class Ui {
         LinearLayout h = row();
         h.setGravity(Gravity.TOP);
         h.addView(title, margins(lpW(1), 0, title instanceof TextView ? 8 : 0, 8, 0));
-        View x = key("close", null, 40, false, v -> { d.dismiss(); if (act != null) act.run(); });
+        View x = key("close", null, 48, false, v -> { d.dismiss(); if (act != null) act.run(); });
         x.setContentDescription(L.t("Закрыть"));
         h.addView(x);
         return h;
@@ -1338,6 +1360,19 @@ final class Ui {
         b.setBackground(rippleRound(accent, dimDp(R.dimen.btn_radius)));
         b.setOnClickListener(v -> go.run());
         c.addView(b, lp(-1, -2));
+        return c;
+    }
+
+    /** The same with a second way out, quieter, under the first. */
+    LinearLayout state(String glyph, String words, String action, Runnable go, String other, Runnable goOther) {
+        LinearLayout c = state(glyph, words, action, go);
+        TextView b = new Fit(other, 15, accentInk, true, 3);
+        b.setGravity(Gravity.CENTER);
+        b.setMinHeight(dim(R.dimen.tap));
+        b.setPadding(dp(16), dp(12), dp(16), dp(12));
+        b.setBackground(rippleRound(0, dimDp(R.dimen.btn_radius)));
+        b.setOnClickListener(v -> goOther.run());
+        c.addView(b, margins(lp(-1, -2), 0, 4, 0, 0));
         return c;
     }
 
@@ -1485,6 +1520,19 @@ final class Ui {
                     c.drawRoundRect(new RectF(s * .57f, s * .2f, s * .73f, s * .8f), r, r, p);
                     break;
                 }
+                case "playpause": {                 // one key for both, while what the TV does isn't known
+                    fill(c, s, .14f, .24f, .14f, .76f, .5f, .5f);
+                    p.setStyle(Paint.Style.FILL);
+                    float r = s * .04f;
+                    c.drawRoundRect(new RectF(s * .56f, s * .24f, s * .67f, s * .76f), r, r, p);
+                    c.drawRoundRect(new RectF(s * .77f, s * .24f, s * .88f, s * .76f), r, r, p);
+                    break;
+                }
+                case "input":                       // what the TV shows: an arrow into a socket
+                    poly(c, false, s, .46f, .18f, .84f, .18f, .84f, .82f, .46f, .82f);
+                    poly(c, false, s, .12f, .5f, .6f, .5f);
+                    poly(c, false, s, .42f, .32f, .6f, .5f, .42f, .68f);
+                    break;
                 case "stop": {
                     p.setStyle(Paint.Style.FILL);
                     c.drawRoundRect(new RectF(s * .26f, s * .26f, s * .74f, s * .74f), s * .06f, s * .06f, p);
@@ -1896,7 +1944,8 @@ final class Ui {
         FrameLayout f = new FrameLayout(ctx);
         f.addView(art, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(dp(30), dp(30), Gravity.TOP | Gravity.END);
-        bp.setMargins(0, dp(8), dp(8), 0);
+        bp.setMargins(0, dp(8), 0, 0);
+        bp.setMarginEnd(dp(8));
         btn.setElevation(dp(2));
         f.addView(btn, bp);
         reach(f, btn);
@@ -1946,6 +1995,7 @@ final class Ui {
 
         Slider() {
             super(ctx);
+            ltr(this);                                       // drawn from the left
             setLayoutParams(new LinearLayout.LayoutParams(0, dp(48), 1f));
             tp.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             tp.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 13, ctx.getResources().getDisplayMetrics()));
@@ -1958,6 +2008,14 @@ final class Ui {
         }
 
         void set(int v) { if (!dragging) { value = v; state(); invalidate(); } }
+
+        /** What it shows is of another TV now: a finger still on it moves nothing until it is put down anew. */
+        void drop() {
+            pending = false;
+            if (!dragging) return;
+            dragging = false;
+            showBubble(false);
+        }
 
         private String label(int v) { return format != null ? format.apply(v) : String.valueOf(v); }
 
@@ -2143,8 +2201,13 @@ final class Ui {
                     if (dragging) apply(v);
                     return true;
                 case MotionEvent.ACTION_UP:
-                    if (pending && Math.abs(e.getX() - xOf(value)) > dp(24))   // a tap away from the thumb: one step
+                    // a flick so quick that no move was told: sideways it is a drag, as above, not a tap
+                    float fx = Math.abs(e.getX() - downX), fy = Math.abs(e.getY() - downY);
+                    if (pending && fx >= android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop()) {
+                        if (fx >= fy) apply(v);
+                    } else if (pending && Math.abs(e.getX() - xOf(value)) > dp(24))   // a tap away from the thumb: one step
                         apply(stepped(e.getX() > xOf(value) ? 1 : -1));
+                    else if (dragging) apply(v);                      // where the finger left: a quick one tells no move there
                     // fallthrough
                 case MotionEvent.ACTION_CANCEL:
                     pending = false;
@@ -2304,7 +2367,7 @@ final class Ui {
         r.setPadding(dp(12), dp(10), dp(12), dp(10));
         r.addView(icon(glyph, onSurfVar, 20), lp(dp(22), dp(22)));
         TextView t = text(title, 16, fg, false);
-        t.setPadding(dp(14), 0, dp(10), 0);
+        t.setPaddingRelative(dp(14), 0, dp(10), 0);
         t.setMaxLines(5);
         t.setEllipsize(TextUtils.TruncateAt.END);
         r.addView(t, lpW(1));
@@ -2423,6 +2486,7 @@ final class Ui {
         t.setBackground(on ? rippleRound(primC, dimDp(R.dimen.chip_radius)) : rippleRound(0, dimDp(R.dimen.chip_radius)));   // M3: the chosen segment in the primary container
         t.setTextColor(on ? onPrimC : onSurfVar);
         t.setElevation(0);
+        t.setSelected(on);                                           // TalkBack: "selected"
         t.setTypeface(Typeface.create(on ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));
     }
 

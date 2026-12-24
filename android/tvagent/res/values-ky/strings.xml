@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<resources>
+    <string name="ch_problems">Сыналгы көйгөйлөрү</string>
+    <string name="running">Сыналгыны FlingPort менен байланышта кармайт</string>
+    <string name="dimmed">Сүрөт %1$s караңгылатылган</string>
+    <string name="undim">Толук жарыктык</string>
+    <string name="disk_low">Сыналгыда орун аз калды (%1$s бош). Колдонмолор жаңыртылбай калышы мүмкүн.</string>
+    <string name="ram_low">Сыналгыда бош эстутум аз (%1$s). Керексиз колдонмолорду жабыңыз.</string>
+    <string name="hot">Сыналгы ысып кетти (%1$s). Муздаганча күтө туруңуз.</string>
+    <string name="wifi_weak">Сыналгыда Wi‑Fi начар (%1$s). Пульт менен LIVE кечигиши мүмкүн.</string>
+    <string name="adb_off">Сыналгыда тармак аркылуу мүчүлүштүктөрдү оңдоо өчүк: FlingPort колдонмолорго, файлдарга жана LIVE режимине жете албайт.</string>
+    <string name="fixed">FlingPort сыналгыны уктап турганда байланышта кармаган жөндөөлөрдү калыбына келтирди.</string>
+    <string name="what">Сыналгынын экранын караңгылатат, аны уктап турганда да байланышта кармап, көйгөйлөрдү эскертет.</string>
+    <string name="also">Пульт ансыз да иштейт. 110 КБдан аз, интернетке чыкпайт, алып салса болот.</string>
+    <string name="fine">Көйгөй табылган жок</string>
+    <string name="bright">Караңгылатылбаган</string>
+    <string name="by_hours">Күн сайын %1$s–%2$s: %3$s караңгыраак</string>
+    <string name="no_hours">Саат боюнча караңгылатпоо</string>
+    <string name="no_overlay">Сыналгы экранды караңгылатууга уруксат бербей жатат: FlingPort колдонмосун сыналгыга кайра туташтырыңыз.</string>
+</resources>

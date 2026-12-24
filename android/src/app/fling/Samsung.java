@@ -154,7 +154,7 @@ final class Samsung {
                 return new JSONObject().put("host", h).put("name", name)
                         .put("model", dev.optString("modelName", dev.optString("model", "")))
                         .put("mac", dev.optString("wifiMac", "").toLowerCase(Locale.ROOT))
-                        .put("power", dev.optString("PowerState", "on"));
+                        .put("power", dev.optString("PowerState", ""));
             } finally { c.disconnect(); }
         } catch (Exception | StackOverflowError e) {       // the second: brackets in brackets without end (org.json)
             return null;
@@ -170,22 +170,34 @@ final class Samsung {
     // own: each new link without one shows "Allow?" on the TV.
 
     private static final long PING_MS = 5000, DEAD_MS = 12000, KEEP_MS = 15000, IDLE_MS = 10 * 60_000,
-            HELD_MS = 15000, NO_ANSWER_MS = 8000, ASK_AGAIN_MS = 5 * 60_000;
+            TYPED_MS = 8000, HELD_MS = 15000, NO_ANSWER_MS = 8000, ASK_AGAIN_MS = 5 * 60_000;
 
     private long openedAt, connectedAt, lastTry = -60_000, nextTry, keptAt = -60_000, usedAt, askedAt = -ASK_AGAIN_MS;
     private int fails;
     private boolean refused;                     // "Allow?" denied or unanswered: no new link until a key asks
     private java.util.concurrent.ScheduledFuture<?> retry, pinger;
-    private final java.util.ArrayDeque<Object[]> held = new java.util.ArrayDeque<>();   // {message, elapsedRealtime}
+    private final java.util.ArrayDeque<Object[]> held = new java.util.ArrayDeque<>();   // {message, elapsedRealtime, TV}
+    /** Bumped by disconnect() (another TV is chosen): what was begun before says nothing any more. */
+    private volatile int gen;
 
     private static long now() { return android.os.SystemClock.elapsedRealtime(); }
 
     /** Open the link to `h` now (a key, the remote screen); a link already up or opening stays. */
-    void connect(String h) { io.execute(() -> { usedAt = now(); refused = false; openIfNeeded(h, true); }); }
+    void connect(String h) {
+        final int n = gen;
+        io.execute(() -> {
+            if (n != gen) return;                        // another TV is chosen: it doesn't wait for this one
+            usedAt = now();
+            refused = false;
+            openIfNeeded(h, true);
+        });
+    }
 
     /** "Ask again": a link still waiting for "Allow?" makes way for a new one, so that the TV asks anew. */
     void ask(String h) {
+        final int n = gen;
         io.execute(() -> {
+            if (n != gen) return;
             usedAt = now();
             refused = false;
             if (ready(h)) { l.onSamsung("ready", ""); return; }
@@ -208,6 +220,7 @@ final class Samsung {
     }
 
     void disconnect() {
+        gen++;
         io.execute(() -> {
             closeNow();
             host = null;
@@ -251,6 +264,7 @@ final class Samsung {
     /** On `io`. `asked`: a key or the screen asked for it now (a short wait is enough). */
     private void openIfNeeded(String h, boolean asked) {
         long t = now();
+        final int n = gen;
         if (KeyVault.broken(ctx)) {                      // without its token the TV would ask about a new device
             closeNow();
             host = h;
@@ -294,8 +308,9 @@ final class Samsung {
                     try { openNow(h, true, 4000); return; } catch (Exception again) { e = again; }
                 }
             }
+            silent(h);
             failed(h, e);
-            l.onSamsung("offline", L.t("ТВ не отвечает — он выключен или в другой сети."));
+            if (n == gen) l.onSamsung("offline", L.t("ТВ не отвечает — он выключен или в другой сети."));
         }
     }
 
@@ -380,6 +395,10 @@ final class Samsung {
         ws = null;
         ready = false;
         if (was) l.onSamsung("error", "");
+        else if (token(h) == null) {                          // closed while the TV was asking: nobody would hear the end of it
+            refused = true;
+            l.onSamsung("error", L.t("ТВ не ответил на запрос разрешения."));
+        } else l.onSamsung("error", "");
         if (was && now() - connectedAt > 20_000) {             // it worked a while: straight back
             fails = 0;
             nextTry = now();
@@ -406,6 +425,7 @@ final class Samsung {
                     fails = 0;
                     nextTry = 0;
                     refused = false;
+                    heard(h);
                     flushHeld();
                     l.onSamsung("ready", "");
                     askApps(h);
@@ -454,23 +474,30 @@ final class Samsung {
     private void send(String h, JSONObject msg) { send(h, msg.toString()); }
 
     private void send(String h, final String text) {
+        final int n = gen;
         io.execute(() -> {
             usedAt = now();
             Ws w = ws;
+            boolean lost = false;
             if (h.equals(host) && w != null && ready) {
+                if (text.contains("\"KEY_POWER\"")) mark("power_at_", h);
                 try { w.send(text); return; }
-                catch (Exception e) { closeNow(); }           // the TV dropped the link: open it again, the key follows
+                catch (Exception e) { closeNow(); lost = true; }   // the TV dropped the link: open it again, the key follows
             }
-            hold(text);
+            if (n != gen) return;                             // pressed before another TV was chosen: too late for it
+            if (lost && SamsungProto.switches(text)) l.onSamsung("info", L.t("Связь с ТВ прервалась."));   // it may have got there
+            else hold(h, text);
             refused = false;                                  // a key: the person wants this TV, ask again if need be
             openIfNeeded(h, true);
         });
     }
 
     /** A key pressed while the link (re)opens: queued, sent in order once the TV says ready (if still fresh). */
-    private void hold(String m) {
+    private void hold(String h, String m) {
         synchronized (held) {
-            held.addLast(new Object[]{m, now()});
+            if (SamsungProto.switches(m)) for (Object[] e : held)
+                if (e[0].equals(m) && e[2].equals(h) && now() - (Long) e[1] <= HELD_MS) return;      // pressed again while waiting: on and off again
+            held.addLast(new Object[]{m, now(), h});
             while (held.size() > 40) held.removeFirst();
         }
     }
@@ -481,9 +508,23 @@ final class Samsung {
         while (w != null) {
             Object[] e;
             synchronized (held) { e = held.pollFirst(); }
-            if (e == null) return;
-            if (now() - (Long) e[1] > HELD_MS) continue;
-            try { w.send((String) e[0]); } catch (Exception x) { hold((String) e[0]); w.close(); onClosed(host, w); return; }
+            if (e == null) {
+                java.util.List<TypedText.Edit> typed = typedWait.take(host, now(), TYPED_MS);
+                if (typed == null) typeLost(gen);
+                else for (TypedText.Edit x : typed)
+                    try { typeNow(w, x); }
+                    catch (Exception err) { typeLost(gen); w.close(); onClosed(host, w); return; }
+                return;
+            }
+            if (now() - (Long) e[1] > HELD_MS || !e[2].equals(host)) continue;
+            if (((String) e[0]).contains("\"KEY_POWER\"")) mark("power_at_", host);
+            try { w.send((String) e[0]); }
+            catch (Exception x) {
+                if (!SamsungProto.switches((String) e[0])) hold(host, (String) e[0]);
+                w.close();
+                onClosed(host, w);
+                return;
+            }
         }
     }
 
@@ -526,6 +567,58 @@ final class Samsung {
         }
     }
 
+    // ------------------------------------------------------------ off
+
+    private static final long GLOW_MS = 3 * 60_000L;
+
+    /** Marks for afterglow(), by the wall clock: the sleep timer may run in a new process. */
+    private void mark(String what, String h) { prefs.edit().putLong(what + h, System.currentTimeMillis()).apply(); }
+    private boolean marked(String what, String h) { return Math.abs(System.currentTimeMillis() - prefs.getLong(what + h, 0)) < GLOW_MS; }
+
+    /** A TV that tells no PowerState goes on answering from its standby for a minute or two: FlingPort sent
+     *  its power key, or it was silent and came back, less than 3 minutes ago. What can't be seen: that
+     *  somebody has just turned it off with its own remote. */
+    private boolean afterglow(String h) { return marked("power_at_", h) || marked("back_at_", h); }
+
+    private void silent(String h) { prefs.edit().putBoolean("silent_" + h, true).apply(); }
+    private void heard(String h) {
+        if (h == null || !prefs.getBoolean("silent_" + h, false)) return;
+        prefs.edit().remove("silent_" + h).apply();
+        mark("back_at_", h);
+    }
+
+    private String offHost;
+    private long offAt;
+
+    /** Off and never on: KEY_POWER is a toggle, so the TV says first that it is on. Not queued and never
+     *  sent twice. */
+    void powerOff(String h, java.util.function.IntConsumer done) {
+        final int n = gen;
+        io.execute(() -> {
+            int r = TvLink.OFF_AWAY;
+            try {
+                if (h == null || n != gen) return;
+                if (h.equals(offHost) && now() - offAt < 15_000) { r = TvLink.OFF; return; }      // told already: it may not say so yet
+                JSONObject i = info(h, 1500);
+                Ws w = ws;
+                if (i == null || n != gen || !ready(h) || w == null) return;
+                String p = i.optString("power").trim().toLowerCase(Locale.ROOT);
+                if (p.isEmpty() ? afterglow(h) : !p.equals("on")) {
+                    Diag.log("samsung", "off not sent: " + (p.isEmpty() ? "the TV may be answering from its standby" : p));
+                    r = p.isEmpty() ? TvLink.OFF_UNSURE : TvLink.OFF;
+                    return;
+                }
+                w.send(SamsungProto.POWER_CLICK);                  // only then: one that didn't go must not count as told
+                offHost = h;
+                offAt = now();
+                mark("power_at_", h);
+                r = TvLink.OFF;
+            } catch (Exception e) {
+                Diag.log("samsung", "off: " + e.getClass().getSimpleName());
+            } finally { done.accept(r); }
+        });
+    }
+
     void key(String h, int code) {
         String k = keyName(code == Atv.PLAY_PAUSE ? PauseTurn.next(prefs, h) : code);
         if (k == null) { l.onSamsung("info", L.t("На этом ТВ нет такой кнопки")); return; }
@@ -535,25 +628,49 @@ final class Samsung {
         } catch (Exception ignored) {}
     }
 
-    /** The whole text of the TV's field, as typed (the keyboard stays open). */
-    void textLive(String h, String s) {
-        if (s == null) return;
-        try {
-            send(h, new JSONObject().put("method", "ms.remote.control").put("params", new JSONObject()
-                    .put("Cmd", Base64.encodeToString(s.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP))
-                    .put("DataOfCmd", "base64").put("TypeOfRemote", "SendInputString")));
-        } catch (Exception ignored) {}
+    private final TypedText.Wait typedWait = new TypedText.Wait();
+    private volatile int typeNo;                            // typed before this changed: not sent any more
+
+    void typeDrop() { typeNo++; typedWait.drop(); }
+
+    /** The TV takes only the whole line ("SendInputString" replaces what its field holds), and its
+     *  "SendInputEnd" is the keyboard's Done: it goes once, for the person's Enter. */
+    void type(String h, TypedText.Edit e) {
+        if (h == null) return;
+        final int n = gen, t = typeNo;
+        io.execute(() -> {
+            if (n != gen || t != typeNo) return;
+            usedAt = now();
+            Ws w = ws;
+            if (h.equals(host) && w != null && ready) {
+                try { typeNow(w, e); return; }
+                catch (Exception x) { closeNow(); typeLost(n); }    // not sent again
+            } else typedWait.put(h, e, now());
+            refused = false;
+            openIfNeeded(h, true);
+        });
     }
 
+    private void typeNow(Ws w, TypedText.Edit e) throws Exception {
+        if (!e.cut.isEmpty() || !e.add.isEmpty()) w.send(remote(new JSONObject()
+                .put("Cmd", Base64.encodeToString(e.whole.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP))
+                .put("DataOfCmd", "base64").put("TypeOfRemote", "SendInputString")));
+        if (e.enter) w.send(remote(e.whole.isEmpty() ? new JSONObject().put("Cmd", "Click").put("DataOfCmd", "KEY_ENTER")
+                .put("Option", "false").put("TypeOfRemote", "SendRemoteKey") : new JSONObject().put("TypeOfRemote", "SendInputEnd")));
+    }
+
+    private void typeLost(int n) {
+        typeDrop();
+        if (n == gen) l.onSamsung("typelost", "");
+    }
+
+    /** A whole text at once (a key of the person's own, speech), and Done. */
     void text(String h, String s) {
-        if (s == null || s.isEmpty()) return;
-        try {
-            send(h, new JSONObject().put("method", "ms.remote.control").put("params", new JSONObject()
-                    .put("Cmd", Base64.encodeToString(s.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP))
-                    .put("DataOfCmd", "base64").put("TypeOfRemote", "SendInputString")));
-            send(h, new JSONObject().put("method", "ms.remote.control").put("params", new JSONObject()
-                    .put("TypeOfRemote", "SendInputEnd")));
-        } catch (Exception ignored) {}
+        if (s != null && !s.isEmpty()) type(h, new TypedText.Edit("", s, s, true));
+    }
+
+    private static String remote(JSONObject params) throws org.json.JSONException {
+        return new JSONObject().put("method", "ms.remote.control").put("params", params).toString();
     }
 
     void launchApp(String h, String appId, boolean nativeLaunch, String meta) {
@@ -575,6 +692,11 @@ final class Samsung {
     }
 
     // ------------------------------------------------------------ turning the TV on
+
+    boolean wakes(String h) {
+        JSONObject e = entry(h);
+        return e != null && WebOsProto.magic(e.optString("mac")) != null;
+    }
 
     /** Wake-on-LAN to the TV's Wi-Fi MAC (works when "Power On with Mobile" is on in the TV's settings). */
     void wake(String h) {

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<resources>
+    <string name="ch_problems">Problemy z TV</string>
+    <string name="running">Utrzymuje łączność TV z FlingPort</string>
+    <string name="dimmed">Obraz przyciemniony o %1$s</string>
+    <string name="undim">Pełna jasność</string>
+    <string name="disk_low">Mało miejsca na TV (wolne: %1$s). Aplikacje mogą się nie zaktualizować.</string>
+    <string name="ram_low">Mało wolnej pamięci RAM na TV (%1$s). Zamknij nieużywane aplikacje.</string>
+    <string name="hot">TV mocno się nagrzał (%1$s). Pozwól mu ostygnąć.</string>
+    <string name="wifi_weak">Słabe Wi‑Fi na TV (%1$s). Pilot i LIVE mogą się opóźniać.</string>
+    <string name="adb_off">Debugowanie sieciowe na TV jest wyłączone: FlingPort nie ma dostępu do aplikacji, plików i LIVE.</string>
+    <string name="fixed">FlingPort przywrócił ustawienia, dzięki którym uśpiony TV pozostaje w zasięgu.</string>
+    <string name="what">Przyciemnia ekran TV, utrzymuje z nim łączność w uśpieniu i ostrzega o problemach.</string>
+    <string name="also">Pilot działa i bez niego. Poniżej 110 KB, bez dostępu do internetu, można go usunąć.</string>
+    <string name="fine">Nie ma problemów</string>
+    <string name="bright">Bez przyciemnienia</string>
+    <string name="by_hours">Codziennie %1$s–%2$s: ciemniej o %3$s</string>
+    <string name="no_hours">Nie przyciemniaj wg godzin</string>
+    <string name="no_overlay">TV nie pozwala przyciemniać ekranu: połącz z nim FlingPort jeszcze raz.</string>
+</resources>

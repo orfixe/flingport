@@ -9,6 +9,7 @@ interface TvLink {
     void key(String h, int code);
     void launch(String h, String link);
     void text(String h, String s);
-    void textLive(String h, String s);
-    void powerOff(String h);
+    void type(String h, TypedText.Edit e);
+    int OFF = 1;
+    void powerOff(String h, java.util.function.IntConsumer done);
 }

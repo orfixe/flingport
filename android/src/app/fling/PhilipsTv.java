@@ -64,20 +64,22 @@ final class PhilipsTv extends NetTv {
         try {
             int[] v = NetTvProto.philipsVolume(http("GET", api(h) + "audio/volume", null, null, null, 2500));
             if (v[0] < 0) return;
+            if (!linked(h)) return;
             min = v[2];
             max = v[3];
-            if (vol != v[0]) { vol = v[0]; l.onLink(this, "volume", ""); }
+            level(h, v[0]);
         } catch (Exception ignored) {}
     }
 
     @Override void opened(String h) { readVolume(h); }
 
+    @Override public boolean hasKey(int code) { return NetTvProto.philipsKey(code) != null; }
     @Override public void key(String h, int code) {
         if (code == Atv.POWER) {                            // on: standby; no answer: wake it
             send(h, () -> {
                 try { press(h, "Standby"); }
                 catch (Refused e) { throw e; }
-                catch (IOException e) { wol(h); throw e; }
+                catch (IOException e) { if (neverSent(e)) wol(h); throw e; }   // no answer after it went: it may be going off just now
             });
             return;
         }
@@ -87,16 +89,12 @@ final class PhilipsTv extends NetTv {
         send(h, () -> { press(h, k); if (volume) readVolume(h); });
     }
 
-    /** Standby is one key for on and off: not sent to a TV that says it is in standby already. */
-    @Override public void powerOff(String h) {
-        if (!offOnce(h)) return;
-        send(h, () -> {
-            try {
-                String st = http("GET", api(h) + "powerstate", null, null, null, 2500);
-                if (st.toLowerCase(java.util.Locale.ROOT).contains("standby")) return;
-            } catch (Refused ignored) {}                     // older sets don't tell: they answer only while on
-            press(h, "Standby");
-        });
+    /** Standby is one key for on and off: sent only to a TV that says it is on. Older sets don't tell. */
+    @Override public void powerOff(String h, java.util.function.IntConsumer done) {
+        offIfOn(h, done, () -> {
+            try { return NetTvProto.philipsPower(http("GET", api(h) + "powerstate", null, null, null, 2500)); }
+            catch (Refused e) { return null; }
+        }, () -> press(h, "Standby"));
     }
 
     @Override public void setVolume(String h, int level) {

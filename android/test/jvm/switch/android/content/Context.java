@@ -21,11 +21,13 @@ public class Context {
         return new SharedPreferences() {
             public boolean getBoolean(String k, boolean d) { Object v = saved.get(k); return v == null ? d : (Boolean) v; }
             public String getString(String k, String d) { Object v = saved.get(k); return v == null ? d : (String) v; }
+            public long getLong(String k, long d) { Object v = saved.get(k); return v == null ? d : (Long) v; }
             public Map<String, ?> getAll() { return saved; }
             public Editor edit() {
                 return new Editor() {
                     public Editor putBoolean(String k, boolean v) { saved.put(k, v); return this; }
                     public Editor putString(String k, String v) { if (v == null) saved.remove(k); else saved.put(k, v); return this; }
+                    public Editor putLong(String k, long v) { saved.put(k, v); return this; }
                     public Editor remove(String k) { saved.remove(k); return this; }
                     public void apply() {}
                     public boolean commit() { return true; }

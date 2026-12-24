@@ -13,6 +13,9 @@
 # src/app/fling/TvAgent.java, macos/Sources/FlingKit/TVAgent.swift and desktop/tests/test_tv_helpers.py
 # (TVs with the old code are not updated otherwise; FLING_AGENT_SAME_CODE=1 signs the same code again).
 # Without the key: a trial APK with the local debug key in build/, the committed one stays as it is.
+# FLING_AGENT_TRIAL=1: build/tv-agent-trial.apk, a package of its own (app.fling.tv.trial, with its own sockets and
+# state) to try beside the real one; always with the debug key, never in a release.
+# FLING_AGENT_AS="10 0.15.0": the two of them get this versionCode and name, to try an update before the release is signed.
 # (Taken out first, as F-Droid does, the debug-key one goes in its place.)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -30,7 +33,15 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 out=assets/tv-agent.apk
-if [ -z "${FLING_ANDROID_KS:-}" ] || [ -z "${FLING_ANDROID_KS_PASS:-}" ]; then
+manifest=tvagent/AndroidManifest.xml
+trial=()
+if [ -n "${FLING_AGENT_TRIAL:-}" ]; then
+    out=build/tv-agent-trial.apk; mkdir -p build
+    unset FLING_ANDROID_KS FLING_ANDROID_KS_PASS
+    sed -e 's/app\.fling\.tv\.state/app.fling.tv.trial.state/; s/android:label="@string\/app_name"/android:label="Fling Agent (trial)"/' "$manifest" > "$tmp/AndroidManifest.xml"
+    manifest="$tmp/AndroidManifest.xml"
+    trial=(--rename-manifest-package app.fling.tv.trial --rename-resources-package app.fling.tv.trial)
+elif [ -z "${FLING_ANDROID_KS:-}" ] || [ -z "${FLING_ANDROID_KS_PASS:-}" ]; then
     if [ -f "$out" ]; then out=build/tv-agent-debug.apk; mkdir -p build; fi
 elif [ -f "$out" ] && [ -z "${FLING_AGENT_SAME_CODE:-}" ]; then
     was=$("$BT/aapt2$exe" dump badging "$out" | grep -m1 -oE "versionCode='[0-9]+'" | tr -dc 0-9)
@@ -40,12 +51,15 @@ elif [ -f "$out" ] && [ -z "${FLING_AGENT_SAME_CODE:-}" ]; then
     fi
 fi
 
-"$BT/aapt2$exe" compile -o "$tmp/res.zip" --dir tvagent/res
-"$BT/aapt2$exe" link -o "$tmp/base.apk" -I "$PLATFORM/android.jar" --manifest tvagent/AndroidManifest.xml \
+cp -r tvagent/res "$tmp/res"
+python tvagent/words.py "$tmp/res"
+"$BT/aapt2$exe" compile -o "$tmp/res.zip" --dir "$tmp/res"
+[[ "$out" == build/* && -n "${FLING_AGENT_AS:-}" ]] && trial+=(--replace-version --version-code "${FLING_AGENT_AS% *}" --version-name "${FLING_AGENT_AS#* }")
+"$BT/aapt2$exe" link -o "$tmp/base.apk" -I "$PLATFORM/android.jar" --manifest "$manifest" ${trial[@]+"${trial[@]}"} \
     --java "$tmp/gen" "$tmp/res.zip"
 javac --release 8 -nowarn -cp "$PLATFORM/android.jar" -d "$tmp/classes" \
     tvagent/*.java tvtool/Health.java "$tmp"/gen/app/fling/tv/R.java
-"$BT/d8$ext" --min-api 21 --lib "$PLATFORM/android.jar" --output "$tmp" $(find "$tmp/classes" -name '*.class')
+"$BT/d8$ext" --release --min-api 21 --lib "$PLATFORM/android.jar" --output "$tmp" $(find "$tmp/classes" -name '*.class')
 python - "$tmp/base.apk" "$tmp/classes.dex" <<'PY'
 import sys, zipfile
 with zipfile.ZipFile(sys.argv[1], "a", zipfile.ZIP_DEFLATED) as z:

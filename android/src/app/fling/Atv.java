@@ -50,6 +50,8 @@ final class Atv {
         default void onVolume() {}
         /** The TV's focused text field opened or changed its text; null: it closed. */
         default void onField(TvField field) {}
+        /** The link broke: letters typed last may not be there, and won't be sent again. */
+        default void onTypeLost() {}
     }
 
     static final int POWER = 26, HOME = 3, BACK = 4, UP = 19, DOWN = 20, LEFT = 21, RIGHT = 22, OK = 23,
@@ -136,6 +138,7 @@ final class Atv {
         left.countDown();
         left = new CountDownLatch(1);
         dial.stop();
+        pairDial.stop();
         Dial.close(connected ? null : sock, pairSock);      // a session not up yet; one that is ends after its last key
         if (links != null) links.disconnect();
         io.execute(() -> { disconnectNow(); pairSock = null; });
@@ -249,22 +252,28 @@ final class Atv {
 
     // ------------------------------------------------------------ pairing
 
+    /** Bumped by "Pair" and by "Cancel": what an earlier pairing still has to say is not told. */
+    private volatile int pairNo;
+    private final Dial pairDial = new Dial();
+
+    private void said(int n, int p, Runnable word) { tell(n, () -> { if (p == pairNo) word.run(); }); }
+
     void startPairing(String host) {
         TvLink k = link(host);
         if (k != null) { k.connect(host); return; }
         gen++;                                             // a connect retrying meanwhile gives up
         refusedAt.remove(host);
-        final int n = tv;
+        final int n = tv, p = ++pairNo;
         io.execute(() -> {
-            if (n != tv) return;
-            tell(n, () -> l.onPairing("starting", ""));
+            if (n != tv || p != pairNo) return;
+            said(n, p, () -> l.onPairing("starting", ""));
             try {
                 pairAs = Tls.own(ctx);
                 Tls.closeQuietly(pairSock);
                 // the TV may have a new certificate: not checked against the old pin here (the code
                 // proves it), and the old pins go only once the pairing is done
-                pairSock = dial.open(() -> Tls.connectUnpinned(host, 6467, pairAs, 8000), () -> n == tv);
-                if (n != tv) throw new Superseded();
+                pairSock = pairDial.open(() -> Tls.connectUnpinned(host, 6467, pairAs, 8000), () -> n == tv && p == pairNo);
+                if (n != tv || p != pairNo) throw new Superseded();
                 pairHost = host;
                 sendPair(outer().msg(10, new Proto.W().str(1, "atvremote").str(2, clientName())));
                 if (!recvPair().has(11)) throw new IOException("unexpected reply");
@@ -273,24 +282,24 @@ final class Atv {
                 if (!recvPair().has(20)) throw new IOException("unexpected reply");
                 sendPair(outer().msg(30, new Proto.W().msg(1, enc).varint(2, 1)));
                 if (!recvPair().has(31)) throw new IOException("unexpected reply");
-                tell(n, () -> l.onPairing("pin", ""));
+                said(n, p, () -> l.onPairing("pin", ""));
             } catch (Exception e) {
                 Tls.closeQuietly(pairSock);
                 pairSock = null;
-                tell(n, () -> l.onPairing("failed", message(e)));
+                said(n, p, () -> l.onPairing("failed", message(e)));
             }
         });
     }
 
     void finishPairing(String pin) {
-        final int n = tv;
+        final int n = tv, p = pairNo;
         io.execute(() -> {
-            if (n != tv) return;
+            if (n != tv || p != pairNo) return;
             final String host = pairHost;
             byte[] pinBytes;
             try { pinBytes = hex(pin); }
-            catch (IOException e) { tell(n, () -> l.onPairing("pin", e.getMessage())); return; }   // a typo: the code on the TV still holds
-            tell(n, () -> l.onPairing("verifying", ""));
+            catch (IOException e) { said(n, p, () -> l.onPairing("pin", e.getMessage())); return; }   // a typo: the code on the TV still holds
+            said(n, p, () -> l.onPairing("verifying", ""));
             try {
                 if (pairSock == null) throw new IOException(L.t("Сначала нажмите «Связать»"));
                 RSAPublicKey c = (RSAPublicKey) pairAs.cert.getPublicKey();
@@ -303,7 +312,7 @@ final class Atv {
                 h.update(pinBytes, 1, pinBytes.length - 1);
                 byte[] digest = h.digest();
                 if (digest[0] != pinBytes[0]) {             // nothing sent yet: the same code still works
-                    tell(n, () -> l.onPairing("pin", L.t("Код не совпадает — посмотрите на экран ТВ ещё раз.")));
+                    said(n, p, () -> l.onPairing("pin", L.t("Код не совпадает — посмотрите на экран ТВ ещё раз.")));
                     return;
                 }
                 sendPair(outer().msg(40, new Proto.W().bytes(1, digest)));
@@ -316,19 +325,22 @@ final class Atv {
                 Tls.learn(host, 6467, (X509Certificate) pairSock.getSession().getPeerCertificates()[0]);
                 Tls.closeQuietly(pairSock);
                 pairSock = null;
-                tell(n, () -> l.onPairing("idle", ""));
-                connectNow(host, n);
+                said(n, p, () -> l.onPairing("idle", ""));
+                try { connectNow(host, n); }
+                catch (Exception e) { Diag.log("atv", "paired, the first session: " + e); again(host, n); }     // the pairing itself holds
             } catch (Exception e) {
                 Tls.closeQuietly(pairSock);
                 pairSock = null;
-                tell(n, () -> l.onPairing("failed", message(e)));
+                said(n, p, () -> l.onPairing("failed", message(e)));
             }
         });
     }
 
     void cancelPairing() {
-        final int n = tv;
-        io.execute(() -> { Tls.closeQuietly(pairSock); pairSock = null; tell(n, () -> l.onPairing("idle", "")); });
+        final int n = tv, p = ++pairNo;
+        pairDial.stop();                                   // now, not when the TV answers or its time runs out
+        Dial.close(pairSock);
+        said(n, p, () -> l.onPairing("idle", ""));
     }
 
     private Proto.W outer() { return new Proto.W().varint(1, 2).varint(2, 200); }
@@ -495,12 +507,14 @@ final class Atv {
     private void connectOnce(String host, int n) throws Exception {
         disconnectNow();
         Tls.Identity me = trying != null ? trying : Tls.identity(ctx, host);
-        this.host = host;
-        vol = null;                                          // the last TV's level isn't this one's,
-        isOn = null;
-        features = FEATURES;                                 // nor what it can do, nor its text field's number
-        imeCounter = imeField = 0;
-        field = lastField = null;
+        synchronized (this) {                                // the last session reads no more: its socket is gone (readLoop)
+            this.host = host;
+            vol = null;                                      // the last TV's level isn't this one's,
+            isOn = null;
+            features = FEATURES;                             // nor what it can do, nor its text field's number
+            imeCounter = imeField = 0;
+            field = lastField = null;
+        }
         sock = dial.open(() -> Tls.connect(host, 6466, me, 8000), () -> n == tv);
         sock.setSoTimeout(SILENT_MS);                       // unplugged TVs say no goodbye: the session ends, the next key reconnects
         if (n != tv) { disconnectNow(); throw new Superseded(); }
@@ -532,7 +546,7 @@ final class Atv {
     private void disconnectNow() {
         connected = false;
         SSLSocket s = sock;
-        quit = s;                                           // closed by us: no reconnect for it
+        if (s != null) quit = s;                            // closed by us: no reconnect for it, however late its reader ends
         sock = null;
         Tls.closeQuietly(s);
     }
@@ -551,8 +565,10 @@ final class Atv {
                 if (n < 0) break;
                 if (n > MAX_FRAME) break;   // garbage or hostile peer: drop the session, don't OOM
                 Proto.R m = new Proto.R(Proto.readFully(in, (int) n));
-                if (s != sock) break;       // a newer session is up: this one's last words aren't about it
-                handle(m, tvNo, st);
+                synchronized (this) {       // with connectOnce's clearing: a word half read wrote the last TV's field over the next one's
+                    if (s != sock) break;   // a newer session is up: this one's last words aren't about it
+                    handle(m, tvNo, st);
+                }
             }
         } catch (Exception e) {
             why[0] = e;
@@ -572,7 +588,7 @@ final class Atv {
             Tls.closeQuietly(s);                             // off screen nobody connects again and closes it
             // the TV dropped a working session (its remote service restarted, it slept and woke):
             // back by itself, not at the next key press
-            if (!mine && !early) again(host, tvNo);
+            if (!mine && !early) { typeLost(tvNo); again(host, tvNo); }
         }
     }
 
@@ -661,9 +677,12 @@ final class Atv {
 
     /** A key (stale = true) waits for the connection like the others, but at most 3 wait, and one
      *  pressed over 2 s ago is not sent late: it would land on whatever is on the TV by then. */
-    private void command(String host, boolean stale, ThrowingSend body) {
+    private void command(String host, boolean stale, ThrowingSend body) { command(host, stale, body, () -> {}); }
+
+    private void command(String host, boolean stale, ThrowingSend body, Runnable failed) {
         if (!paired(host) && recentlyRefused(host)) {       // refused a moment ago: say it, don't knock again
             l.onError(L.t("ТВ забыл этот телефон."));
+            failed.run();
             return;
         }
         final int n = tv;
@@ -679,6 +698,7 @@ final class Atv {
                 body.run();
             } catch (Exception e) {
                 disconnectNow();
+                failed.run();
                 if (n != tv || e instanceof Superseded) return;
                 Diag.log("atv", "send to " + host + ": " + e);
                 long now = SystemClock.elapsedRealtime();
@@ -778,18 +798,28 @@ final class Atv {
 
     /** Sleep timer: turns the TV off only if it is on (POWER toggles, so a sleeping TV must not get it).
      *  Runs done() in every case, on the remote's thread. */
-    void powerOff(String host, Runnable done) {
+    void powerOff(String host, java.util.function.Consumer<Boolean> done) { powerOff(host, 0, done); }
+
+    /** `wait`: how long the TV has to say that it did (ms; 0: only that the key left). */
+    void powerOff(String host, int wait, java.util.function.Consumer<Boolean> done) {
         TvLink k = link(host);
-        if (k != null) { k.powerOff(host); done.run(); return; }       // the sleep timer: the TV is on if it answers
+        if (k != null) { k.powerOff(host, r -> done.accept(r == TvLink.OFF)); return; }
         final int n = tv;
         io.execute(() -> {
+            boolean ok = false;
             try {
                 connectNow(host, n);   // returns after the TV has reported its power state
-                if (Boolean.TRUE.equals(isOn)) send(new Proto.W().msg(10, new Proto.W().varint(1, POWER).varint(2, 3)).out());
+                ok = isOn != null;                               // it said nothing: not known to be off
+                if (Boolean.TRUE.equals(isOn)) {
+                    send(new Proto.W().msg(10, new Proto.W().varint(1, POWER).varint(2, 3)).out());
+                    // the session's end is its word, too: some go off the network with the screen
+                    for (long end = SystemClock.elapsedRealtime() + wait; Boolean.TRUE.equals(isOn) && SystemClock.elapsedRealtime() < end; ) Thread.sleep(50);
+                    if (wait > 0) ok = !Boolean.TRUE.equals(isOn);
+                }
             } catch (Exception e) {
                 disconnectNow();
             } finally {
-                done.run();
+                done.accept(ok);
             }
         });
     }
@@ -804,26 +834,67 @@ final class Atv {
         if (text == null || text.isEmpty()) return;
         TvLink k = link(host);
         if (k != null) { k.text(host, text); return; }
-        textLive(host, text);
+        type(host, TypedText.Edit.all(text));
     }
 
-    /** Sets the text of the TV's focused field to exactly this (empty clears it): typing is sent
-     *  as it happens, each change replacing the whole field. */
-    void textLive(String host, String text) {
-        if (text == null) return;
+    private volatile int typeNo;                            // typed before this changed: not sent any more
+
+    /** What was typed and hasn't left yet never will (the screen closed, the link broke). */
+    void typeDrop() {
+        typeNo++;
+        if (links != null) links.typeDrop();
+    }
+
+    /** One change of the line being typed, in one piece: Del presses, the new letters, Enter. It goes
+     *  over the link it was typed on, or over the first one to open within 2 s; when a link breaks,
+     *  nothing typed before is sent over the next (onTypeLost). As single keys the Dels were counted
+     *  among the 3 that may wait: of a word taken out at once, some stayed. */
+    void type(String host, TypedText.Edit e) { type(host, e, SystemClock.elapsedRealtime()); }
+
+    /** `since`: when the first of these letters was typed (elapsedRealtime). */
+    void type(String host, TypedText.Edit e, final long since) {
+        if (host == null || e.empty()) return;
         TvLink k = link(host);
-        if (k != null) { k.textLive(host, text); return; }
-        command(host, () -> {
-            int cursor = Math.max(0, text.codePointCount(0, text.length()) - 1);
-            Proto.W obj = new Proto.W();
-            if (cursor != 0) obj.varint(1, cursor).varint(2, cursor);
-            obj.str(3, text);
-            Proto.W b = new Proto.W();
-            if (imeCounter != 0) b.varint(1, imeCounter);
-            if (imeField != 0) b.varint(2, imeField);
-            b.msg(3, new Proto.W().varint(1, 1).msg(2, obj));
-            send(new Proto.W().msg(21, b).out());
-        });
+        if (k != null) { k.type(host, e); return; }
+        final int n = tv, t = typeNo;
+        if (losing == n) { connect(host); return; }          // the rest of a line whose beginning is lost, and the screen is about to hear so
+        final SSLSocket on = connected && host.equals(this.host) ? sock : null;
+        command(host, false, () -> {
+            if (t != typeNo) return;
+            if (on != null ? on != sock : SystemClock.elapsedRealtime() - since > KEY_STALE_MS) {
+                Diag.log("atv", "typing dropped: the link was gone");
+                typeLost(n);
+                return;
+            }
+            for (int i = 0; i < e.del; i++) send(new Proto.W().msg(10, new Proto.W().varint(1, 67).varint(2, 3)).out());
+            if (!e.add.isEmpty()) sendText(e.add);
+            if (e.enter) {
+                send(new Proto.W().msg(10, new Proto.W().varint(1, ENTER).varint(2, 3)).out());
+                l.onSent(ENTER);
+            }
+        }, () -> { if (t == typeNo) typeLost(n); });
+    }
+
+    private volatile int losing = -1;                       // the choice of TV whose loss the screen hasn't heard of yet
+
+    private void typeLost(int n) {
+        if (n != tv) return;                                 // the last TV's: what is typed for this one goes on
+        losing = n;
+        typeNo++;
+        tell(n, () -> { losing = -1; l.onTypeLost(); });
+    }
+
+    /** Text at the cursor of the TV's focused field. */
+    private void sendText(String text) throws IOException {
+        int cursor = Math.max(0, text.codePointCount(0, text.length()) - 1);
+        Proto.W obj = new Proto.W();
+        if (cursor != 0) obj.varint(1, cursor).varint(2, cursor);
+        obj.str(3, text);
+        Proto.W b = new Proto.W();
+        if (imeCounter != 0) b.varint(1, imeCounter);
+        if (imeField != 0) b.varint(2, imeField);
+        b.msg(3, new Proto.W().varint(1, 1).msg(2, obj));
+        send(new Proto.W().msg(21, b).out());
     }
 
     // ------------------------------------------------------------ helpers

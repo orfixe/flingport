@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<resources>
+    <string name="ch_problems">Masalah TV</string>
+    <string name="running">Menjaga TV tetap terjangkau oleh FlingPort</string>
+    <string name="dimmed">Gambar diredupkan %1$s</string>
+    <string name="undim">Kecerahan penuh</string>
+    <string name="disk_low">Penyimpanan di TV tinggal sedikit (%1$s kosong). Aplikasi mungkin gagal diperbarui.</string>
+    <string name="ram_low">Memori kosong di TV sedikit (%1$s). Tutup aplikasi yang tidak dipakai.</string>
+    <string name="hot">TV panas (%1$s). Biarkan dingin dulu.</string>
+    <string name="wifi_weak">Wi‑Fi di TV lemah (%1$s). Remote dan LIVE mungkin lag.</string>
+    <string name="adb_off">Debugging jaringan mati di TV: FlingPort tidak dapat menjangkau aplikasi, file, dan LIVE.</string>
+    <string name="fixed">FlingPort mengembalikan pengaturan yang menjaga TV tetap terjangkau saat tidur.</string>
+    <string name="what">Meredupkan layar TV, menjaga TV tetap terjangkau saat tidur, dan memberi tahu jika ada masalah.</string>
+    <string name="also">Remote tetap berfungsi tanpanya. Kurang dari 110 KB, tanpa akses internet, bisa dihapus.</string>
+    <string name="fine">Tidak ada masalah</string>
+    <string name="bright">Tidak diredupkan</string>
+    <string name="by_hours">Setiap hari %1$s–%2$s: %3$s lebih gelap</string>
+    <string name="no_hours">Matikan peredupan terjadwal</string>
+    <string name="no_overlay">TV tidak mengizinkan layar diredupkan: hubungkan FlingPort ke TV lagi.</string>
+</resources>

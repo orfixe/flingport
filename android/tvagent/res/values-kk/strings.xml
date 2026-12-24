@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<resources>
+    <string name="ch_problems">Теледидар ақаулары</string>
+    <string name="running">Теледидардың FlingPort қолданбасымен байланысын сақтайды</string>
+    <string name="dimmed">Кескін %1$s күңгірттелген</string>
+    <string name="undim">Толық жарықтық</string>
+    <string name="disk_low">Теледидарда орын аз (%1$s бос). Қолданбалар жаңартылмауы мүмкін.</string>
+    <string name="ram_low">Теледидарда бос жад аз (%1$s). Қажетсіз қолданбаларды жабыңыз.</string>
+    <string name="hot">Теледидар қызып кетті (%1$s). Оның суығанын күтіңіз.</string>
+    <string name="wifi_weak">Теледидардың Wi‑Fi сигналы әлсіз (%1$s). Пульт пен LIVE кідіруі мүмкін.</string>
+    <string name="adb_off">Теледидарда желі арқылы түзету өшірулі: FlingPort қолданбаларға, файлдарға және LIVE режиміне қол жеткізе алмайды.</string>
+    <string name="fixed">FlingPort ұйқы режимінде теледидармен байланысты сақтайтын параметрлерді қайтарды.</string>
+    <string name="what">Теледидар экранын күңгірттейді, ұйқы режимінде онымен байланысты сақтайды және ақаулар туралы ескертеді.</string>
+    <string name="also">Пульт онсыз да жұмыс істейді. Көлемі 110 КБ-тан аз, интернетке шықпайды, жоюға болады.</string>
+    <string name="fine">Ақаулар жоқ</string>
+    <string name="bright">Күңгірттелмеген</string>
+    <string name="by_hours">Күн сайын %1$s–%2$s: %3$s күңгірттеу</string>
+    <string name="no_hours">Сағат бойынша күңгірттемеу</string>
+    <string name="no_overlay">Теледидар экранды күңгірттеуге рұқсат бермейді: FlingPort қолданбасын оған қайта қосыңыз.</string>
+</resources>

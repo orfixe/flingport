@@ -13,6 +13,12 @@ import java.util.Map;
 final class SamsungProto {
     private SamsungProto() {}
 
+    /** A key that switches there and back: sent twice, it undoes itself. */
+    static final String POWER_CLICK = "{\"method\":\"ms.remote.control\",\"params\":{\"Cmd\":\"Click\",\"DataOfCmd\":\"KEY_POWER\","
+            + "\"Option\":\"false\",\"TypeOfRemote\":\"SendRemoteKey\"}}";
+
+    static boolean switches(String message) { return message.contains("\"KEY_POWER\"") || message.contains("\"KEY_MUTE\""); }
+
     /** A tile of one of the TV's own apps: tizen:<appId>:<type>. */
     static final String TIZEN = "tizen:";
     static final String APPS_EVENT = "ed.installedApp.get";
@@ -29,12 +35,13 @@ final class SamsungProto {
         Map<String, Object> m = WebOsProto.Json.obj(WebOsProto.Json.parse(text));
         if (!APPS_EVENT.equals(m.get("event"))) return null;
         List<String[]> out = new ArrayList<>();
+        java.util.Set<String> ids = new java.util.HashSet<>();     // an app said twice counts once in MAX_APPS
         Object list = WebOsProto.Json.obj(m.get("data")).get("data");
         if (!(list instanceof List)) return out;
         for (Object o : (List<?>) list) {
             Map<String, Object> a = WebOsProto.Json.obj(o);
             String id = WebOsProto.Json.str(a, "appId"), name = WebOsProto.Json.str(a, "name").trim();
-            if (name.isEmpty() || !id.matches(ID)) continue;
+            if (name.isEmpty() || !id.matches(ID) || !ids.add(id)) continue;
             long type = WebOsProto.Json.num(a, "app_type", 2);
             out.add(new String[]{name, id, String.valueOf(type > 0 && type < 100 ? type : 2)});
             if (out.size() >= MAX_APPS) break;

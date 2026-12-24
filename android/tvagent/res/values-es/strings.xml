@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<resources>
+    <string name="ch_problems">Problemas del TV</string>
+    <string name="running">Mantiene el TV accesible para FlingPort</string>
+    <string name="dimmed">Imagen atenuada un %1$s</string>
+    <string name="undim">Brillo completo</string>
+    <string name="disk_low">Queda poco almacenamiento en el TV (%1$s libres). Puede que las apps no se actualicen.</string>
+    <string name="ram_low">Queda poca memoria libre en el TV (%1$s). Cierra las apps que no uses.</string>
+    <string name="hot">El TV está muy caliente (%1$s). Deja que se enfríe.</string>
+    <string name="wifi_weak">Wi‑Fi débil en el TV (%1$s). El mando y LIVE pueden ir con retraso.</string>
+    <string name="adb_off">La depuración de red está desactivada en el TV: FlingPort no puede llegar a apps, archivos y LIVE.</string>
+    <string name="fixed">FlingPort restauró los ajustes que mantienen el TV accesible en reposo.</string>
+    <string name="what">Atenúa la pantalla del TV, lo mantiene accesible en reposo y avisa de los problemas.</string>
+    <string name="also">El mando funciona sin él. Ocupa menos de 110 KB, no accede a internet y se puede desinstalar.</string>
+    <string name="fine">No hay problemas</string>
+    <string name="bright">Sin atenuar</string>
+    <string name="by_hours">Cada día %1$s–%2$s: %3$s más oscuro</string>
+    <string name="no_hours">No atenuar por horario</string>
+    <string name="no_overlay">El TV no deja atenuar la pantalla: vuelve a conectar FlingPort al TV.</string>
+</resources>

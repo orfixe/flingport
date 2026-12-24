@@ -23,8 +23,46 @@ public final class AudioChainCheck {
         boxOnReceiver();
         fixedBox();
         direct();
+        scales();
         System.out.println(failures == 0 ? "AudioChainCheck: all " + checks + " checks passed" : "AudioChainCheck: " + failures + " of " + checks + " FAILED");
         if (failures != 0) System.exit(1);
+    }
+
+    /** One scale for reading, the label, the slider and the writing, whatever the device's own is. */
+    private static void scales() {
+        int[][] given = {{15, 9}, {25, 21}, {100, 60}, {100, 0}, {30, 30}, {7, 1}};
+        for (int[] g : given) {
+            AudioChain.Facts f = box(g[1], g[0]);
+            AudioChain.Hop m = AudioChain.decide(f).main;
+            eq("read " + g[1] + " of " + g[0] + ", sent back unmoved: the same step", AudioChain.raw(m.pct(), m.max), g[1]);
+        }
+        boolean back = true;
+        for (int max = 1; max <= 100; max++) for (int l = 0; l <= max; l++) {
+            AudioChain.Hop h = new AudioChain.Hop(AudioChain.SELF, "x", null, AudioChain.VIA_DEVICE, l, max);
+            if (AudioChain.raw(h.pct(), max) != l) back = false;
+        }
+        check("every step of every scale up to 100 comes back as itself", back);
+        eq("60 on a scale of 100 is 60, not 15", AudioChain.raw(60, 100), 60);
+        eq("the top is the top", AudioChain.raw(100, 15), 15);
+        eq("beyond it nothing", AudioChain.raw(400, 15), 15);
+        eq("below zero: silence", AudioChain.raw(-5, 15), 0);
+        // which reading: the way that also sends
+        eq("debugging works: its level", java.util.Arrays.toString(AudioChain.own(true, 9, 15, new int[]{40, 100, 0})), "[9, 15]");
+        eq("debugging gone: not its old level on the session's scale", java.util.Arrays.toString(AudioChain.own(false, 9, 15, new int[]{40, 100, 0})), "[40, 100]");
+        check("debugging gone and no session: not known", AudioChain.own(false, 9, 15, null) == null);
+        check("a session that tells no scale: not known", AudioChain.own(true, -1, -1, new int[]{0, 0, 0}) == null);
+        // one device found both as the TV and as the receiver is one row; two of one name and level are two
+        AudioChain.Facts f = box(10, 10);
+        f.tv = true; f.tvName = "Bar"; f.tvHost = "10.0.0.9"; f.tvLevel = 30;
+        f.avr = f.avrActive = true; f.avrName = "Bar"; f.avrHost = "10.0.0.9"; f.avrLevel = 30;
+        int at = 0;
+        for (AudioChain.Hop h : AudioChain.decide(f).hops) if ("10.0.0.9".equals(h.host)) at++;
+        eq("one output found twice: one row", at, 1);
+        f.avrHost = "10.0.0.8";
+        eq("two outputs of one name and level: two rows", AudioChain.decide(f).hops.size(), 3);
+        // keys only: no number
+        f = box(-1, -1);
+        eq("no level: no percent", AudioChain.decide(f).main.pct(), -1);
     }
 
     private static void check(String what, boolean ok) {

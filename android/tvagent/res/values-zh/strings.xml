@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<resources>
+    <string name="ch_problems">电视问题</string>
+    <string name="running">让电视与 FlingPort 保持连接</string>
+    <string name="dimmed">画面已调暗 %1$s</string>
+    <string name="undim">全亮度</string>
+    <string name="disk_low">电视剩余存储很少（还剩 %1$s）。应用可能无法更新。</string>
+    <string name="ram_low">电视可用内存很少（%1$s）。请关闭不用的应用。</string>
+    <string name="hot">电视过热（%1$s）。请让它冷却一下。</string>
+    <string name="wifi_weak">电视 Wi‑Fi 较弱（%1$s）。遥控器和 LIVE 可能卡顿。</string>
+    <string name="adb_off">电视上的网络调试已关闭：FlingPort 无法访问应用、文件和 LIVE。</string>
+    <string name="fixed">FlingPort 已恢复让电视在休眠时保持连接的设置。</string>
+    <string name="what">调暗电视屏幕，让电视在休眠时保持连接，并在出现问题时提醒。</string>
+    <string name="also">没有它遥控器也能用。不到 110 KB，不联网，可随时移除。</string>
+    <string name="fine">未发现问题</string>
+    <string name="bright">未调暗</string>
+    <string name="by_hours">每天 %1$s–%2$s：调暗 %3$s</string>
+    <string name="no_hours">不按时段调暗</string>
+    <string name="no_overlay">电视不允许调暗屏幕：请重新将 FlingPort 连接到电视。</string>
+</resources>

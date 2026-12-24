@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<resources>
+    <string name="ch_problems">TV-ի խնդիրներ</string>
+    <string name="running">Պահպանում է TV-ի կապը FlingPort-ի հետ</string>
+    <string name="dimmed">Պատկերը մթեցված է %1$s-ով</string>
+    <string name="undim">Լրիվ պայծառություն</string>
+    <string name="disk_low">TV-ում քիչ տարածք է մնացել (ազատ է %1$s)։ Հավելվածները կարող են չթարմացվել։</string>
+    <string name="ram_low">TV-ում քիչ ազատ հիշողություն կա (%1$s)։ Փակեք այն հավելվածները, որոնցից չեք օգտվում։</string>
+    <string name="hot">TV-ն շատ է տաքացել (%1$s)։ Թողեք, որ սառչի։</string>
+    <string name="wifi_weak">TV-ում Wi‑Fi-ը թույլ է (%1$s)։ Հեռակառավարիչն ու LIVE-ը կարող են ուշացումով աշխատել։</string>
+    <string name="adb_off">TV-ում ցանցով վրիպազերծումն անջատված է. FlingPort-ը չի հասնում հավելվածներին, ֆայլերին և LIVE-ին։</string>
+    <string name="fixed">FlingPort-ը վերադարձրեց այն կարգավորումները, որոնք պահպանում են կապը քնած TV-ի հետ։</string>
+    <string name="what">Մթեցնում է TV-ի էկրանը, պահպանում է կապը, երբ TV-ն քնած է, և զգուշացնում է խնդիրների մասին։</string>
+    <string name="also">Հեռակառավարիչն աշխատում է նաև առանց դրա։ 110 ԿԲ-ից փոքր է, ինտերնետից չի օգտվում, կարելի է հեռացնել։</string>
+    <string name="fine">Խնդիրներ չկան</string>
+    <string name="bright">Մթեցված չէ</string>
+    <string name="by_hours">Ամեն օր %1$s–%2$s՝ %3$s-ով ավելի մուգ</string>
+    <string name="no_hours">Չմթեցնել ըստ ժամերի</string>
+    <string name="no_overlay">TV-ն թույլ չի տալիս մթեցնել էկրանը. նորից միացրեք FlingPort-ը TV-ին։</string>
+</resources>

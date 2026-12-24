@@ -23,6 +23,7 @@ public final class AgentRules {
         lines();
         pace();
         tell();
+        AgentHours.run();
         eq("short text", Wire.clip("a"), "a");
         eq("no text", Wire.clip(null), null);
         String x = String.join("", Collections.nCopies(299, "x"));

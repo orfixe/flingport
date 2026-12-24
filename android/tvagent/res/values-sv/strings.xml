@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<resources>
+    <string name="ch_problems">TV-problem</string>
+    <string name="running">Håller TV:n nåbar för FlingPort</string>
+    <string name="dimmed">Bilden nedtonad med %1$s</string>
+    <string name="undim">Full ljusstyrka</string>
+    <string name="disk_low">Lite lagringsutrymme kvar på TV:n (%1$s ledigt). Appar kanske inte kan uppdateras.</string>
+    <string name="ram_low">Lite ledigt minne på TV:n (%1$s). Stäng appar du inte använder.</string>
+    <string name="hot">TV:n är het (%1$s). Låt den svalna.</string>
+    <string name="wifi_weak">Svagt Wi‑Fi på TV:n (%1$s). Fjärrkontrollen och LIVE kan släpa efter.</string>
+    <string name="adb_off">Nätverksfelsökning är av på TV:n: FlingPort når inte appar, filer och LIVE.</string>
+    <string name="fixed">FlingPort har återställt inställningarna som håller TV:n nåbar i viloläge.</string>
+    <string name="what">Tonar ned TV-skärmen, håller TV:n nåbar i viloläge och varnar om problem.</string>
+    <string name="also">Fjärrkontrollen fungerar utan den. Under 110 KB, ingen internetåtkomst, kan tas bort.</string>
+    <string name="fine">Inga problem hittades</string>
+    <string name="bright">Inte nedtonad</string>
+    <string name="by_hours">Varje dag %1$s–%2$s: %3$s mörkare</string>
+    <string name="no_hours">Ingen schemalagd nedtoning</string>
+    <string name="no_overlay">TV:n tillåter inte att skärmen tonas ned: anslut FlingPort till TV:n igen.</string>
+</resources>

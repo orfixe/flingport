@@ -60,6 +60,17 @@ final class AudioChain {
         int avrLevel = -1;
     }
 
+    /** The device's own {level, max}, the one that is shown and the one a slider's value is counted on:
+     *  over debugging while it works, else what the remote session said; null: not known. Never one
+     *  way's old number while the other way sends. */
+    static int[] own(boolean adbUp, int adbLevel, int adbMax, int[] session) {
+        if (adbUp && adbMax > 0 && adbLevel >= 0) return new int[]{adbLevel, adbMax};
+        return session != null && session[1] > 0 && session[0] >= 0 ? new int[]{session[0], session[1]} : null;
+    }
+
+    /** A slider's 0–100 on that device's own scale of `max` steps (15, 25, 100…). */
+    static int raw(int pct, int max) { return Math.round(Math.max(0, Math.min(100, pct)) * Math.max(0, max) / 100f); }
+
     final List<Hop> hops;                          // main first
     final Hop main;
     /** The main level is on its way: the slider with "…", not another device's level. */
@@ -124,7 +135,7 @@ final class AudioChain {
             return new AudioChain(out);
         }
         out.add(main);
-        if (main != tv && tv != null && tv.known()) out.add(tv);    // the TV's level stays a tap away
+        if (main != tv && tv != null && tv.known() && !tv.host.equals(main.host)) out.add(tv);    // the TV's level stays a tap away
         if (!f.selfFixed && box.known()) out.add(box);                // a box that forwards its keys has no level of its own
         return new AudioChain(out);
     }

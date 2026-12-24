@@ -73,14 +73,14 @@ final class BraviaTv extends NetTv {
         http("POST", "http://" + h + "/sony/IRCC", call[1], "text/xml; charset=\"utf-8\"", hdr, 4000);
     }
 
+    @Override public boolean hasKey(int code) { return NetTvProto.braviaKey(code) != null; }
     @Override public void key(String h, int code) {
         String k = NetTvProto.braviaKey(code);
         if (k == null) { say(L.t("На этом ТВ нет такой кнопки")); return; }
         send(h, () -> ircc(h, k));
     }
 
-    @Override public void powerOff(String h) {
-        if (!offOnce(h)) return;
-        send(h, () -> ircc(h, NetTvProto.braviaKey(223)));
+    @Override public void powerOff(String h, java.util.function.IntConsumer done) {
+        offKey(h, done, () -> ircc(h, NetTvProto.braviaKey(223)));
     }
 }

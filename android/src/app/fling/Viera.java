@@ -38,22 +38,34 @@ final class Viera extends NetTv {
 
     private void readVolume(String h) {
         try {
-            int v = NetTvProto.volumeOf(call(h, NetTvProto.VIERA_DMR_PATH, NetTvProto.getVolume()));
-            if (v >= 0 && vol != v) { vol = v; l.onLink(this, "volume", ""); }
+            level(h, NetTvProto.volumeOf(call(h, NetTvProto.VIERA_DMR_PATH, NetTvProto.getVolume())));
         } catch (Exception ignored) {}
     }
 
     @Override void opened(String h) { readVolume(h); }
 
+    @Override public boolean hasKey(int code) { return code == Atv.PLAY_PAUSE || NetTvProto.vieraKey(code) != null; }
     @Override public void key(String h, int code) {
         String k = NetTvProto.vieraKey(code == Atv.PLAY_PAUSE ? PauseTurn.next(prefs, h) : code);
         if (k == null) { say(L.t("На этом ТВ нет такой кнопки")); return; }
+        if (code == Atv.POWER) { pressed = h; pressedAt = android.os.SystemClock.elapsedRealtime(); }
         boolean volume = code == Atv.VOL_UP || code == Atv.VOL_DOWN || code == Atv.MUTE;
         send(h, () -> { call(h, NetTvProto.VIERA_NRC_PATH, NetTvProto.vieraSendKey(k)); if (volume) readVolume(h); });
     }
 
-    /** Power is one key on this TV; it answers only while it is on, so this never turns it on. */
-    @Override public void powerOff(String h) { if (offOnce(h)) key(h, Atv.POWER); }
+    private volatile String pressed;
+    private volatile long pressedAt;
+
+    /** Power is one key on this TV, and it has no word for on or off; but in standby, where it keeps the
+     *  port, it refuses to tell whether it is muted. One without a media player (404) can't be asked, and
+     *  one whose power key was pressed a moment ago may still answer as it was. */
+    @Override public void powerOff(String h, java.util.function.IntConsumer done) {
+        if (h != null && h.equals(pressed) && android.os.SystemClock.elapsedRealtime() - pressedAt < 15_000) { done.accept(OFF_UNSURE); return; }
+        offIfOn(h, done, () -> {
+            try { call(h, NetTvProto.VIERA_DMR_PATH, NetTvProto.getMute()); return true; }
+            catch (Refused e) { return e.code == 404 ? null : (Boolean) false; }
+        }, () -> call(h, NetTvProto.VIERA_NRC_PATH, NetTvProto.vieraSendKey(NetTvProto.vieraKey(Atv.POWER))));
+    }
 
     @Override public void wake(String h) { say(L.t("Этот ТВ не включается по сети")); }
 

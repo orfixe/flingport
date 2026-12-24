@@ -21,7 +21,6 @@ import java.util.function.Consumer;
  *  "Play on Roku". Nothing to pair; the TV's setting "Control by mobile apps" must allow it. */
 final class Roku extends NetTv {
     private final Map<String, List<String[]>> appsOf = new ConcurrentHashMap<>();   // host → {name, id}
-    private String live = "";                               // what textLive has typed so far
 
     Roku(Context ctx, Listener l, Consumer<String> claim) { super(ctx, l, claim); }
 
@@ -41,12 +40,13 @@ final class Roku extends NetTv {
 
     private void post(String h, String path) throws IOException { http("POST", at(h, path), "", null, null, 4000); }
 
+    @Override public boolean hasKey(int code) { return NetTvProto.rokuKey(code) != null; }
     @Override public void key(String h, int code) {
         if (code == Atv.POWER) {                            // a Roku TV; a box has no such key and ignores it
             send(h, () -> {
                 try { post(h, NetTvProto.rokuKeyPath("Power")); }
                 catch (Refused e) { throw e; }
-                catch (IOException e) { wol(h); throw e; }   // deep sleep: only the network card listens
+                catch (IOException e) { if (neverSent(e)) wol(h); throw e; }   // deep sleep: only the network card listens; no answer after it went: it may be going off just now
             });
             return;
         }
@@ -55,7 +55,7 @@ final class Roku extends NetTv {
         send(h, () -> post(h, NetTvProto.rokuKeyPath(k)));
     }
 
-    @Override public void powerOff(String h) { if (offOnce(h)) send(h, () -> post(h, NetTvProto.rokuKeyPath("PowerOff"))); }
+    @Override public void powerOff(String h, java.util.function.IntConsumer done) { offKey(h, done, () -> post(h, NetTvProto.rokuKeyPath("PowerOff"))); }
 
     @Override public void wake(String h) {
         boolean sent = wol(h, () -> say(L.t("Включаю ТВ…")));
@@ -63,31 +63,27 @@ final class Roku extends NetTv {
         if (!sent && !linked(h)) super.wake(h);
     }
 
+    @Override public boolean takesText() { return true; }
     @Override public void text(String h, String s) {
-        if (s == null || s.isEmpty()) return;
-        send(h, () -> { for (int i = 0; i < s.length(); i += Character.charCount(s.codePointAt(i))) post(h, NetTvProto.rokuLit(s.codePointAt(i))); });
+        if (s != null && !s.isEmpty()) type(h, TypedText.Edit.all(s));
     }
 
-    /** The field as typed: the TV has no "set the text", so only what changed at the end is sent. */
-    @Override public void textLive(String h, String s) {
-        if (s == null) return;
-        send(h, () -> {
-            int same = 0;
-            while (same < live.length() && same < s.length() && live.charAt(same) == s.charAt(same)) same++;
-            if (same > 0 && ((same < s.length() && Character.isLowSurrogate(s.charAt(same)))
-                    || (same < live.length() && Character.isLowSurrogate(live.charAt(same))))) same--;   // never half a character
-            int gone = live.codePointCount(same, live.length());
-            String add = s.substring(same);
-            live = s;
-            for (int i = 0; i < gone; i++) post(h, NetTvProto.rokuKeyPath("Backspace"));
-            for (int i = 0; i < add.length(); i += Character.charCount(add.codePointAt(i))) post(h, NetTvProto.rokuLit(add.codePointAt(i)));
+    /** Letter by letter, as the TV's own remote app does: Backspace, then the new ones. */
+    @Override public void type(String h, TypedText.Edit e) {
+        final int t = typing();
+        sendTyped(h, () -> {
+            for (int i = e.points(); i > 0; i--) { still(t); post(h, NetTvProto.rokuKeyPath("Backspace")); }
+            for (int i = 0; i < e.add.length(); i += Character.charCount(e.add.codePointAt(i))) {
+                still(t);                                           // a long paste stops with the screen
+                post(h, NetTvProto.rokuLit(e.add.codePointAt(i)));
+            }
+            if (e.enter) { still(t); post(h, NetTvProto.rokuKeyPath("Enter")); }
         });
     }
 
     @Override public void launch(String h, String link) {
         String path = NetTvProto.rokuLaunch(link, list(h));
         if (path == null) { say(L.t("Этого приложения нет на ТВ.")); return; }
-        live = "";
         send(h, () -> post(h, path));
     }
 

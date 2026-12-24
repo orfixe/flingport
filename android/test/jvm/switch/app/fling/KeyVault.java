@@ -24,6 +24,11 @@ final class KeyVault {
     static synchronized <T> T need(Context c, Read<T> r) throws IOException { return r.of(open(c)); }
     static synchronized void edit(Context c, Edit e) throws IOException { e.on(open(c)); epoch++; }
     static void keep(Context c, Edit e) { try { edit(c, e); } catch (IOException x) { throw new AssertionError(x); } }
+    static final class Unavailable extends IOException {
+        static String message() { return "Ключи телевизоров не открываются."; }
+    }
+    static boolean broken(Context c) { return false; }
+    static void observe(Context c, String host, String name, String... kv) {}
     static void dropOldFiles(Context c, String... names) {}
     static void dropOld(Context c, String prefs, String prefix, java.util.function.Predicate<String> which) {}
 }

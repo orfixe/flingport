@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<resources>
+    <string name="ch_problems">Problèmes de la TV</string>
+    <string name="running">Garde la TV joignable pour FlingPort</string>
+    <string name="dimmed">Image assombrie de %1$s</string>
+    <string name="undim">Pleine luminosité</string>
+    <string name="disk_low">Peu d\'espace de stockage sur la TV (%1$s libres). La mise à jour des apps peut échouer.</string>
+    <string name="ram_low">Peu de mémoire libre sur la TV (%1$s). Fermez les apps que vous n\'utilisez pas.</string>
+    <string name="hot">La TV est très chaude (%1$s). Laissez-la refroidir.</string>
+    <string name="wifi_weak">Wi‑Fi faible sur la TV (%1$s). La télécommande et LIVE peuvent ralentir.</string>
+    <string name="adb_off">Le débogage réseau est désactivé sur la TV : FlingPort n\'a pas accès aux apps, aux fichiers ni à LIVE.</string>
+    <string name="fixed">FlingPort a rétabli les réglages qui gardent la TV joignable en veille.</string>
+    <string name="what">Assombrit l\'écran de la TV, la garde joignable en veille et prévient en cas de problème.</string>
+    <string name="also">La télécommande fonctionne aussi sans lui. Moins de 110 Ko, pas d\'accès à Internet, peut être désinstallé.</string>
+    <string name="fine">Aucun problème trouvé</string>
+    <string name="bright">Pas assombri</string>
+    <string name="by_hours">Chaque jour %1$s–%2$s : %3$s plus sombre</string>
+    <string name="no_hours">Ne pas assombrir selon l\'heure</string>
+    <string name="no_overlay">La TV ne permet pas d\'assombrir l\'écran : reconnectez FlingPort à la TV.</string>
+</resources>

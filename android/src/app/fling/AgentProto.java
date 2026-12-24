@@ -94,6 +94,10 @@ final class AgentProto {
         return installed > 0 && installed < mine && !now.equals(tried);
     }
 
+    /** May the agent be put on now? Gone from the TV since it was looked at: the person took it off, and that is a no;
+     *  only the button (`asked`) puts it on again. */
+    static boolean mayPut(int installed, boolean asked) { return asked || installed > 0; }
+
     static String request(int id, String op, Map<String, ?> args) {
         try {
             JSONObject o = new JSONObject();
@@ -102,6 +106,35 @@ final class AgentProto {
             if (args != null) for (Map.Entry<String, ?> e : args.entrySet()) o.put(e.getKey(), e.getValue());
             return o + "\n";
         } catch (org.json.JSONException e) { throw new IllegalArgumentException(op); }
+    }
+
+    // Fling Agent and the names and icons of the TV's apps are two answers: neither one speaks for the other.
+
+    /** "tv_helper" as saved; null: 1.0.0 and before never asked, and showed them. */
+    static boolean namesOn(String answer) { return answer == null || answer.equals("yes"); }
+
+    static final String NAMES_THERE = "ls /data/local/tmp/fling-icons.dex 2>/dev/null";
+    /** The TV has the tool that reads them: somebody said yes here. An agent there says nothing about it. */
+    static boolean namesThere(String out) { return out != null && out.contains("fling-icons.dex"); }
+
+    /** What the TV is, asked of its shell alone: with the names and icons off no tool goes onto the TV. */
+    static final String PLAIN = "echo manufacturer=$(getprop ro.product.manufacturer); echo model=$(getprop ro.product.model); echo android=$(getprop ro.build.version.release); "
+            + "echo security=$(getprop ro.build.version.security_patch); echo screen=$(wm size | tail -n 1 | sed 's/.*: //'); echo uptime=$(cut -d. -f1 /proc/uptime); "
+            + "echo apps=$(pm list packages | wc -l); grep -E 'MemTotal|MemAvailable' /proc/meminfo; df -k /data | tail -n 1";
+
+    private static String kb(String n) { return String.valueOf(Long.parseLong(n) * 1024); }
+
+    static Map<String, String> plain(String out) {
+        Map<String, String> m = new HashMap<>();
+        for (String line : out.split("\n")) {
+            String s = line.trim();
+            String[] f = s.split("\\s+");
+            int eq = s.indexOf('=');
+            if (s.startsWith("Mem") && f.length > 1 && f[1].matches("\\d+")) m.put(s.startsWith("MemTotal") ? "ram_total" : "ram_free", kb(f[1]));
+            else if (f.length >= 6 && f[1].matches("\\d+") && f[3].matches("\\d+")) { m.put("disk_total", kb(f[1])); m.put("disk_free", kb(f[3])); }
+            else if (eq > 0 && eq + 1 < s.length()) m.put(s.substring(0, eq), s.substring(eq + 1));
+        }
+        return m;
     }
 
     static String subscribe(int id) {

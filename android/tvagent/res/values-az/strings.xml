@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<resources>
+    <string name="ch_problems">TV problemləri</string>
+    <string name="running">TV-ni FlingPort ilə əlaqədə saxlayır</string>
+    <string name="dimmed">Təsvir %1$s qaraldılıb</string>
+    <string name="undim">Tam parlaqlıq</string>
+    <string name="disk_low">TV-də az yer qalıb (%1$s boşdur). Tətbiqlər yenilənməyə bilər.</string>
+    <string name="ram_low">TV-də boş əməli yaddaş azdır (%1$s). İstifadə etmədiyiniz tətbiqləri bağlayın.</string>
+    <string name="hot">TV çox qızıb (%1$s). Qoyun soyusun.</string>
+    <string name="wifi_weak">TV-də Wi‑Fi zəifdir (%1$s). Pult və LIVE ləngiyə bilər.</string>
+    <string name="adb_off">TV-də şəbəkə üzərindən sazlama söndürülüb: FlingPort tətbiqlərə, fayllara və LIVE-a daxil ola bilmir.</string>
+    <string name="fixed">FlingPort TV-ni yuxuda əlaqədə saxlayan ayarları bərpa etdi.</string>
+    <string name="what">TV ekranını qaraldır, TV-ni yuxuda da əlaqədə saxlayır və problemlər barədə xəbərdar edir.</string>
+    <string name="also">Pult onsuz da işləyir. 110 KB-dan azdır, internetə çıxmır, silmək olar.</string>
+    <string name="fine">Problem tapılmadı</string>
+    <string name="bright">Qaraldılmayıb</string>
+    <string name="by_hours">Hər gün %1$s–%2$s: %3$s daha qaranlıq</string>
+    <string name="no_hours">Saatla qaraltmanı söndür</string>
+    <string name="no_overlay">TV ekranı qaraltmağa icazə vermir: FlingPort-u TV-yə yenidən qoşun.</string>
+</resources>

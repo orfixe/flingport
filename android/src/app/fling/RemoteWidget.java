@@ -121,6 +121,14 @@ public class RemoteWidget extends AppWidgetProvider {
     private static final long FAIL_MS = 2000;
     /** {widget, key} of the tap this thread is at work for; key 0: a tile or the status. */
     private static final ThreadLocal<int[]> tapOf = new ThreadLocal<>();
+    private static final int ELSEWHERE = -1;                          // no widget: the playback card, the Quick Settings tile
+
+    /** A key pressed outside the widgets (the card, the tile) for the TV shown there: goes the widgets' way,
+     *  and a refusal is said by a message, there being no widget to show it. */
+    static Intent key(Context c, String host, int code) {
+        return new Intent(c, Keys.class).addFlags(Intent.FLAG_RECEIVER_FOREGROUND).setAction(A_KEY)
+                .putExtra("code", code).putExtra("host", host).putExtra("aloud", true);
+    }
 
     private static final List<android.widget.Toast> told = new ArrayList<>();      // main thread
 
@@ -134,13 +142,14 @@ public class RemoteWidget extends AppWidgetProvider {
         SharedPreferences.Editor e = prefs(app).edit();
         passing(app, e, host, why, SAY_MS);
         final int[] tap = tapOf.get();
-        final boolean line = tap == null || tap[0] == 0 || line(app, tap[0]);
-        if (!line && tap[1] != 0) {
+        final boolean line = tap == null || tap[0] == 0 || tap[0] != ELSEWHERE && line(app, tap[0]);
+        if (!line && tap[0] != ELSEWHERE && tap[1] != 0) {
             e.putString("w_fail", WidgetState.fail(tap[0], tap[1], System.currentTimeMillis()));
             main.postDelayed(() -> refresh(app), FAIL_MS + 100);
         }
         e.apply();
         refresh(app);
+        if (tap != null && tap[0] == ELSEWHERE) PauseTile.refused(host, why);
         final String text = whole != null ? whole : line ? null : why;      // Android 13+: seen only with notifications allowed, the "!" always
         if (text != null) main.post(() -> {
             for (android.widget.Toast t : told) t.cancel();            // the next tap's message, not a queue of the same
@@ -162,7 +171,7 @@ public class RemoteWidget extends AppWidgetProvider {
         String why = Lan.why(host), name = savedTvs(app).get(host);
         boolean net = why != null && !why.equals(L.t(Lan.TV_OFF));
         int[] tap = tapOf.get();
-        boolean line = tap == null || tap[0] == 0 || line(app, tap[0]);
+        boolean line = tap == null || tap[0] == 0 || tap[0] != ELSEWHERE && line(app, tap[0]);
         say(app, host, L.t("Не отвечает"), net ? why : line ? null : L.f("%s не отвечает", name == null ? L.t("ТВ") : name));
     }
 
@@ -323,6 +332,7 @@ public class RemoteWidget extends AppWidgetProvider {
     /** The app found a saved TV at another address: the widgets set up for it follow. */
     static void moved(Context c, String from, String to) {
         if (from == null || to == null || from.equals(to)) return;
+        SleepTimer.moved(c, from, to);
         SharedPreferences p = prefs(c);
         SharedPreferences.Editor e = null;
         for (int[] w : placedIds(c)) {
@@ -1104,7 +1114,7 @@ public class RemoteWidget extends AppWidgetProvider {
         if (A_KEY.equals(a)) pressed(app, host, code);
         final android.content.BroadcastReceiver.PendingResult done = r.goAsync();                         // the network is never touched on the main thread
         final long at = SystemClock.elapsedRealtime();
-        final int[] tap = {widgetOf(i), code};
+        final int[] tap = {i.getBooleanExtra("aloud", false) ? ELSEWHERE : widgetOf(i), code};
         new Thread(() -> {
             tapOf.set(tap);
             try {
@@ -1307,18 +1317,27 @@ public class RemoteWidget extends AppWidgetProvider {
         if (s.links.of(host) != null) {                               // the TV's own remote: it connects and sends by itself
             how = "link";
             s.key(host, code);
-            if (!live) Thread.sleep(2000);                            // the first key: until it has left
-            left = true;
+            TvLink k = s.links.of(host);
+            left = k != null && k.linked(host);                       // never a link: it went nowhere. POWER may end one
+            for (int i = 0; k != null && i < (live ? 15 : 35) && !(left && (live || i >= 20)); i++) {      // the first key: until it has left
+                Thread.sleep(100);
+                left |= k.linked(host);
+            }
         } else if (s.paired(host)) {
             how = "remote";
             final CountDownLatch gone = new CountDownLatch(1);
             final boolean[] ok = {false};
             final AtomicInteger way = new AtomicInteger();            // who has the key: 0 nobody yet, 1 the remote, 2 given up on it
-            s.keyThen(host, code, () -> way.compareAndSet(0, 1), v -> { ok[0] = v; gone.countDown(); });
+            // shown as on, the press says "Turning off…": then only off, also when the TV has gone to sleep since
+            final boolean off = code == Atv.POWER && Shown.at(app, host).power == 1;
+            if (off) s.powerOff(host, v -> { ok[0] = v; gone.countDown(); });
+            else s.keyThen(host, code, () -> way.compareAndSet(0, 1), v -> { ok[0] = v; gone.countDown(); });
             boolean said = gone.await(live ? 2500 : 4500, TimeUnit.MILLISECONDS);
             left = said ? ok[0] : !way.compareAndSet(0, 2);           // no answer yet, but the key is on its way: not twice
-            if (!left && SystemClock.elapsedRealtime() - at < 6000)   // a broadcast has 10 s in all
-                left = adbKey(app, host, code);                       // the remote didn't take it: debugging, if allowed
+            if (!left && way.get() != 1 && SystemClock.elapsedRealtime() - at < 6000) {   // it may have got there: mute or pause twice is none. A broadcast has 10 s in all
+                left = adbKey(app, host, off ? 223 : code);                       // the remote didn't take it: debugging, if allowed
+                if (left) how = "adb";
+            }
         } else {                                                      // not paired: debugging, if this TV already allowed the phone
             how = "adb";
             left = adbKey(app, host, code);
@@ -1327,7 +1346,7 @@ public class RemoteWidget extends AppWidgetProvider {
         Diag.log("widget", "key " + code + " over " + how + (left ? "" : ": didn't leave") + ", " + (SystemClock.elapsedRealtime() - now) + " ms");
         if (!left) { say(app, host, L.t("Не отправлено")); return; }
         sent(app, code);
-        if ((code == Atv.VOL_UP || code == Atv.VOL_DOWN) && s.links.of(host) == null) levelUnknown(app, host);
+        if ((code == Atv.VOL_UP || code == Atv.VOL_DOWN) && how.equals("remote")) levelUnknown(app, host);
         synchronized (CLOSE) { keyAt.put(host, SystemClock.elapsedRealtime()); }
         main.removeCallbacks(close);
         main.postDelayed(close, WidgetState.IDLE_MS);
@@ -1385,7 +1404,16 @@ public class RemoteWidget extends AppWidgetProvider {
     private static boolean adbKey(Context app, String host, int code) {
         try {
             if (adb == null) adb = new Adb(app);
-            adb.shellQuiet(host, code == Atv.POWER ? Power.ADB : "input keyevent " + code);
+            if (code != Atv.VOL_UP && code != Atv.VOL_DOWN) {
+                adb.shellQuiet(host, code == Atv.POWER ? Power.ADB : "input keyevent " + code);
+                return true;
+            }
+            // nobody else tells the level here: it is asked for with the key
+            String out = adb.shellQuiet(host, "input keyevent " + code + "; cmd media_session volume --stream 3 --get");
+            java.util.regex.Matcher m = MainActivity.VOL_GET.matcher(out == null ? "" : out);
+            // still at its top after "quieter": a box whose sound is set on the TV behind it, its own level says nothing
+            if (m.find() && !(code == Atv.VOL_DOWN && m.group(1).equals(m.group(2)))) learn(app, host, new int[]{Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), 0}, null, null);
+            else levelUnknown(app, host);
             return true;
         } catch (Exception e) {
             Diag.log("widget", "adb: " + e);

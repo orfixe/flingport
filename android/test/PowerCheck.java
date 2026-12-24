@@ -26,6 +26,8 @@ public final class PowerCheck {
         check("after the hold it goes again", Power.take("192.0.2.21", 7000));
         check("over ADB: sleep when awake", Power.ADB.contains("=Awake*|*mWakefulness=Dreaming*) input keyevent 223"));
         check("over ADB: wake up when asleep", Power.ADB.contains("*mWakefulness=*) input keyevent 224"));
+        check("told to sleep and awake still: not off", Power.awake("  mWakefulness=Awake\n") && Power.awake("  mWakefulness=Dreaming\n"));
+        check("asleep: off", !Power.awake("  mWakefulness=Asleep\n") && !Power.awake("  mWakefulness=Dozing\n"));
         check("the key server leaves the screen off", ScrcpyProto.controlOnlyCommand(1).contains(" power_on=false"));
         check("LIVE still lights it", !ScrcpyProto.serverCommand(1, "h264", 1280, 8_000_000, 60, 2, false).contains("power_on=false"));
         if (failures != 0) System.exit(1);

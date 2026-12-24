@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<resources>
+    <string name="ch_problems">Праблемы ТБ</string>
+    <string name="running">Трымае ТБ на сувязі з FlingPort</string>
+    <string name="dimmed">Выява зацемнена на %1$s</string>
+    <string name="undim">Поўная яркасць</string>
+    <string name="disk_low">На ТБ мала месца (вольна %1$s). Праграмы могуць не абнавіцца.</string>
+    <string name="ram_low">На ТБ мала вольнай памяці (%1$s). Закрыйце непатрэбныя праграмы.</string>
+    <string name="hot">ТБ моцна нагрэўся (%1$s). Дайце яму астыць.</string>
+    <string name="wifi_weak">Слабы Wi‑Fi на ТБ (%1$s). Пульт і LIVE могуць тармазіць.</string>
+    <string name="adb_off">На ТБ выключана адладка па сетцы: FlingPort не бачыць праграм, файлаў і LIVE.</string>
+    <string name="fixed">FlingPort вярнуў налады, з якімі ТБ застаецца на сувязі ў сне.</string>
+    <string name="what">Зацямняе экран ТБ, трымае яго на сувязі ў сне і папярэджвае пра непаладкі.</string>
+    <string name="also">Пульт працуе і без яго. Менш за 110 КБ, без доступу да інтэрнэту, можна выдаліць.</string>
+    <string name="fine">Непаладак няма</string>
+    <string name="bright">Не зацемнена</string>
+    <string name="by_hours">Штодня %1$s–%2$s: цямней на %3$s</string>
+    <string name="no_hours">Не зацямняць па гадзінах</string>
+    <string name="no_overlay">ТБ не дае зацямняць экран: падключыце да яго FlingPort яшчэ раз.</string>
+</resources>

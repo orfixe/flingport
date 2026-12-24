@@ -11,7 +11,8 @@ import java.util.Set;
 
 /** JVM self-check of the app tiles' rule (Tiles.java), no TV needed:
  *    cd android && javac -d build/check src/app/fling/WebOsProto.java src/app/fling/SamsungProto.java \
- *      src/app/fling/Tiles.java test/TilesCheck.java && java -ea -cp build/check app.fling.TilesCheck */
+ *      src/app/fling/Tiles.java src/app/fling/AppId.java src/app/fling/TvApps.java test/jvm/L.java test/TilesCheck.java \
+ *      && java -ea -cp build/check app.fling.TilesCheck */
 public final class TilesCheck {
     static {
         Runtime.getRuntime().addShutdownHook(new Thread(() -> System.out.println("CHECKS TilesCheck " + TilesCheck.checks + " " + TilesCheck.failures)));
@@ -25,6 +26,10 @@ public final class TilesCheck {
         samsung();
         missing();
         seen();
+        oneAppOneTile();
+        differentApps();
+        merged();
+        order();
         System.out.println(failures == 0 ? "TilesCheck: all " + checks + " checks passed" : "TilesCheck: " + failures + " of " + checks + " FAILED");
         if (failures != 0) System.exit(1);
     }
@@ -44,6 +49,61 @@ public final class TilesCheck {
         StringBuilder b = new StringBuilder();
         for (String[] x : l) b.append(b.length() == 0 ? "" : ",").append(x[0]);
         return b.toString();
+    }
+
+    private static List<String[]> l(String[]... t) { return new java.util.ArrayList<>(Arrays.asList(t)); }
+
+    private static String all(List<String[]> l) {
+        StringBuilder b = new StringBuilder();
+        for (String[] x : l) b.append(String.join("|", x)).append(';');
+        return b.toString();
+    }
+
+    private static final String NF = "com.netflix.ninja", YT = "com.google.android.youtube.tv";
+
+    /** The desktop's cases (TASK-FULL, appendix B), on the phone's tiles. */
+    private static void oneAppOneTile() {
+        String[] link = t("Netflix", "netflix://", ""), whole = t("Netflix", "netflix://", NF), pkg = t("Netflix", "", NF);
+        eq("a link, then the same with its package", all(AppId.unique(l(link, whole))), all(l(whole)));
+        eq("the package alone, then its link", all(AppId.unique(l(pkg, link))), all(l(whole)));
+        eq("adding finds the one there", AppId.find(l(t("VLC", "", "org.videolan.vlc"), link), pkg), 1);
+        String[] vlc = t("VLC", "", "org.videolan.vlc"), other = t("Other", "", "org.example.other");
+        eq("a saved repeat", all(AppId.unique(l(vlc, vlc, other))), all(l(vlc, other)));
+        List<String[]> many = l();
+        for (int i = 0; i < 15; i++) many.add(vlc);
+        many.add(other);
+        eq("repeats don't push another app out of the limit", all(AppId.unique(many)), all(l(vlc, other)));
+        eq("the TV names an app twice", AppId.unique(l(t("YouTube", "tizen:111299001912:2", ""), t("YouTube", "tizen:111299001912:2", ""))).size(), 1);
+        eq("a Samsung's own id and the usual link", AppId.unique(l(t("YouTube", "vnd.youtube.launch://", YT), t("YouTube", "tizen:111299001912:2", ""))).size(), 1);
+        eq("LG's id and the package", AppId.unique(l(t("Netflix", "", "netflix"), pkg)).size(), 1);
+        eq("Fire TV's package of YouTube", AppId.unique(l(t("YouTube", "", "com.amazon.firetv.youtube"), t("YouTube", "", YT))).size(), 1);
+        eq("a pair this TV's own tile confirms", AppId.unique(l(t("Foo", "foo://start", "com.foo.tv"), t("Foo", "foo://start", ""))).size(), 1);
+        eq("nothing chosen stays nothing", AppId.unique(l()).size(), 0);
+    }
+
+    private static void differentApps() {
+        eq("one title, two apps", AppId.unique(l(t("VLC", "", "org.videolan.vlc"), t("VLC", "", "org.example.other"))).size(), 2);
+        eq("YouTube and YouTube Music", AppId.unique(l(t("YouTube", "", YT), t("YouTube", "", "com.google.android.youtube.tvmusic"))).size(), 2);
+        eq("two titles of one app", AppId.unique(l(t("A", "netflix://title/1", NF), t("B", "netflix://title/2", NF), t("Netflix", "netflix://", NF))).size(), 3);
+        eq("two profiles, by the parameters", AppId.unique(l(t("Me", "https://www.netflix.com/browse?p=1", ""), t("Kids", "https://www.netflix.com/browse?p=2", ""))).size(), 2);
+        eq("a link two packages claim says nothing", AppId.unique(l(t("A", "https://tv.example/", "com.a.a"), t("B", "https://tv.example/", "com.b.b"), t("C", "https://tv.example/", ""))).size(), 3);
+        eq("tiles that open nothing are not one app", AppId.unique(l(t("A", "", ""), t("B", "", ""))).size(), 2);
+    }
+
+    private static void merged() {
+        List<String[]> was = l(t("Netflix", "netflix://", ""), t("VLC", "", "org.videolan.vlc"), t("Кино", "", NF));
+        List<String[]> now = AppId.unique(was);
+        eq("the first place, the person's own name, both ways to open", all(now), "Кино|netflix://|" + NF + ";VLC||org.videolan.vlc;");
+        eq("once more changes nothing", all(AppId.unique(now)), all(now));
+        eq("what was given is left as it was", was.get(0)[0], "Netflix");
+        eq("the TV's own id is the one that opens", AppId.unique(l(t("YouTube", "vnd.youtube.launch://", ""), t("YouTube", "tizen:111299001912:2", ""))).get(0)[1], "tizen:111299001912:2");
+    }
+
+    private static void order() {
+        List<String> n = new java.util.ArrayList<>(Arrays.asList("яблоко", "Ёлка", "Zoo", "apple", "Жук", "Élan"));
+        n.sort(Tiles.names("ru"));
+        eq("names in the language's order", n.indexOf("Ёлка") < n.indexOf("Жук") && n.indexOf("Жук") < n.indexOf("яблоко"), true);
+        eq("whatever the case", n.indexOf("apple") < n.indexOf("Élan") && n.indexOf("Élan") < n.indexOf("Zoo"), true);
     }
 
     private static void packages() {

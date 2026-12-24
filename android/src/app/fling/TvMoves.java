@@ -70,6 +70,12 @@ final class TvMoves {
         return id.empty() ? null : id;
     }
 
+    /** The TV itself by IDENT's output, not where it is: its serial, else the first of its MACs; its address when it says neither. */
+    static String who(String out, String host) {
+        Ident id = ident(out);
+        return id == null ? host : id.serial != null ? id.serial : Collections.min(id.macs);
+    }
+
     static String serial(String s) {
         if (s == null) return null;
         String t = s.trim();

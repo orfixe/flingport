@@ -43,6 +43,8 @@ final class TvField {
             Proto.R st = ime.msg(2);
             if (st == null) return null;
             Proto.R app = ime.msg(1);
+            // names the app and counts no field (both counters 0): an app that draws its own keyboard
+            if (app != null && none(app.varint(1)) && none(st.varint(1)) && none(st.str(2))) return null;
             Long type = app == null ? null : app.varint(2);
             return new TvField(st.str(2), type != null && isPassword(type));
         }
@@ -57,4 +59,7 @@ final class TvField {
         }
         return now;
     }
+
+    private static boolean none(Long n) { return n == null || n == 0; }
+    private static boolean none(String t) { return t == null || t.isEmpty(); }
 }

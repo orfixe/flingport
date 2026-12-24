@@ -40,14 +40,16 @@ import java.util.regex.Pattern;
 
 /** FlingPort's control link to the agent: abstract socket "fling-agent" (adb forward tcp:N localabstract:fling-agent),
  *  shell / root only. One JSON object per line. On connect the agent sends
- *    {"ev":"hello","proto":1,"code":9,"version":"…","features":[…],"perm":{…}}
+ *    {"ev":"hello","proto":1,"code":10,"version":"…","features":[…],"perm":{…}}
  *  Requests {"id":n,"op":…} get {"id":n,"ok":true,…} or {"id":n,"ok":false,"err":"…"}:
  *    ping · now · launch {pkg | uri [pkg]} · volume [set | delta | mute] · health · sub {events:[…]}
  *    dim [level 0–80] → {dim: the level now} (dims the picture; err "overlay" without the permission)
+ *    dim_hours [on, level 1–80, from, to: minutes of the TV's day] → {on, level, from, to, dim, max, clock} (Hours: the
+ *      agent dims by itself; err "bad_args", "overlay": nothing changed)
  *    info → {rows: [[key, value]…]} (Info: model, screen, memory, storage; feature "info")
  *    health {fresh: true} checks now, not up to 10 minutes ago (with "info"; an older agent ignores it)
  *  `now` / `fg` include capture: "secure" when the app in front blanks LIVE (DRM), else "open".
- *  Events after sub: fg {pkg,capture} · media {sessions} · volume {level,max,muted} · screen {on} · apps {pkg,what}.
+ *  Events after sub: fg {pkg,capture} · media {sessions} · volume {level,max,muted} · screen {on} · apps {pkg,what} · dim {dim}.
  *  The protocol only grows: `features` says what this agent has.
  *
  *  Nobody subscribed: nothing here listens or runs, and the TV's own events don't reach the
@@ -55,8 +57,8 @@ import java.util.regex.Pattern;
 final class Link {
     static final int PROTO = 1;
     private static final String SOCKET = "fling-agent";
-    private static final String[] FEATURES = {"ping", "now", "launch", "volume", "health", "sub", "dim", "info",
-            "capture", "ev.fg", "ev.media", "ev.volume", "ev.screen", "ev.apps"};
+    private static final String[] FEATURES = {"ping", "now", "launch", "volume", "health", "sub", "dim", "dim_hours", "info",
+            "capture", "ev.fg", "ev.media", "ev.volume", "ev.screen", "ev.apps", "ev.dim"};
     private static final Pattern PKG = Pattern.compile("[A-Za-z][\\w]*(\\.[A-Za-z_][\\w]*)+");
 
     private final Context ctx;
@@ -127,7 +129,7 @@ final class Link {
         else ctx.registerReceiver(events, f, null, bg);
     }
 
-    void start() { if (door == null) door = new Door(SOCKET, this::client); }
+    void start() { if (door == null) door = new Door(AgentService.own(ctx, SOCKET), this::client); }
 
     void stop() {
         if (door != null) door.stop();
@@ -171,6 +173,14 @@ final class Link {
         }
     }
 
+    private static JSONObject dimEvent() {
+        JSONObject o = obj("ev", "dim");
+        put(o, "dim", Dim.level());
+        return o;
+    }
+
+    void dimmed() { bg.post(() -> send("dim", dimEvent())); }
+
     private void pollFg() {
         bg.removeCallbacks(fgPoll);
         bg.post(fgPoll);
@@ -198,6 +208,8 @@ final class Link {
                 }
                 try {
                     res = handle(c, req);
+                } catch (org.json.JSONException e) {        // a field of another kind
+                    res = err(req.opt("id"), "bad_args");
                 } catch (Throwable e) {
                     res = err(req.opt("id"), "failed: " + e.getClass().getSimpleName());
                 }
@@ -234,7 +246,7 @@ final class Link {
         return p;
     }
 
-    private JSONObject handle(Client c, JSONObject req) {
+    private JSONObject handle(Client c, JSONObject req) throws org.json.JSONException {
         Object id = req.opt("id");
         String op = req.optString("op");
         JSONObject r = obj("id", id);
@@ -295,6 +307,23 @@ final class Link {
                 put(r, "dim", Dim.level());
                 put(r, "max", Dim.MAX);
                 return r;
+            case "dim_hours":
+                Hours h = Dim.hoursNow(ctx);
+                if (req.has("on") || req.has("level") || req.has("from") || req.has("to")) {
+                    // what is there and is no number is an error, not the old value
+                    String no = Dim.setHours(ctx, req.has("on") ? req.getBoolean("on") : h.on, req.has("level") ? req.getInt("level") : h.level,
+                            req.has("from") ? req.getInt("from") : h.from, req.has("to") ? req.getInt("to") : h.to);
+                    if (no != null) return err(id, no);
+                    h = Dim.hoursNow(ctx);
+                }
+                put(r, "on", h.on);
+                put(r, "level", h.level);
+                put(r, "from", h.from);
+                put(r, "to", h.to);
+                put(r, "dim", Dim.level());
+                put(r, "max", Dim.MAX);
+                put(r, "clock", Hours.clock(System.currentTimeMillis(), java.util.TimeZone.getDefault()));
+                return r;
             case "sub":
                 Set<String> want = new HashSet<>();
                 JSONArray ev = req.optJSONArray("events");
@@ -305,6 +334,7 @@ final class Link {
                     if (want.contains("media")) sentMedia = "";
                     listen();
                     if (want.contains("fg")) pollFg();
+                    if (want.contains("dim")) c.event(dimEvent());
                 });
                 return r;
             default:

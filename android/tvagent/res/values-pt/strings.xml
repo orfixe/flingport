@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<resources>
+    <string name="ch_problems">Problemas da TV</string>
+    <string name="running">Mantém a TV acessível para o FlingPort</string>
+    <string name="dimmed">Imagem escurecida em %1$s</string>
+    <string name="undim">Brilho total</string>
+    <string name="disk_low">Pouco espaço restante na TV (%1$s livres). Os apps podem não ser atualizados.</string>
+    <string name="ram_low">Pouca memória livre na TV (%1$s). Feche os apps que você não usa.</string>
+    <string name="hot">A TV está muito quente (%1$s). Deixe-a esfriar.</string>
+    <string name="wifi_weak">Wi‑Fi fraco na TV (%1$s). O controle e o LIVE podem atrasar.</string>
+    <string name="adb_off">A depuração de rede está desligada na TV: o FlingPort não alcança apps, arquivos e LIVE.</string>
+    <string name="fixed">O FlingPort restaurou as configurações que mantêm a TV acessível em espera.</string>
+    <string name="what">Escurece a tela da TV, mantém a TV acessível em espera e avisa sobre problemas.</string>
+    <string name="also">O controle funciona sem ele. Tem menos de 110 KB, não acessa a internet e pode ser desinstalado.</string>
+    <string name="fine">Nenhum problema</string>
+    <string name="bright">Sem escurecimento</string>
+    <string name="by_hours">Todo dia %1$s–%2$s: %3$s mais escuro</string>
+    <string name="no_hours">Não escurecer por horário</string>
+    <string name="no_overlay">A TV não deixa escurecer a tela: conecte o FlingPort à TV de novo.</string>
+</resources>

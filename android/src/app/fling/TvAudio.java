@@ -144,6 +144,11 @@ final class TvAudio {
     private static final long PROBE_AGAIN_MS = 10 * 60_000, CEC_AGAIN_MS = 60_000;
     private final Map<String, Long> probedAt = new java.util.concurrent.ConcurrentHashMap<>();
 
+    /** The box's TV is of a maker whose volume FlingPort can set over the network, once it is found there. Quick. */
+    boolean mayDrive(String box, boolean enabled) {
+        return enabled && box != null && links.of(box) == null && cec(box).type != 0 && kindOf(box) != null;
+    }
+
     /** The TV the box `box` is plugged into, or null (then the box's own volume is used). Quick:
      *  a maker other than Samsung is looked for by find(). */
     String tv(String box, boolean enabled) {

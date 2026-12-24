@@ -14,6 +14,10 @@ final class Power {
             + "*mWakefulness=*) input keyevent 224; echo on;; "
             + "*) input keyevent 26; echo toggle;; esac";
 
+    static final String STATE = "dumpsys power 2>/dev/null | grep -m1 mWakefulness=";
+    /** STATE's output: the TV is on. */
+    static boolean awake(String out) { return out.contains("=Awake") || out.contains("=Dreaming"); }
+
     private static String host;
     private static long at;
 

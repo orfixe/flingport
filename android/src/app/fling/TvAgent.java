@@ -30,7 +30,7 @@ final class TvAgent {
     static final String PKG = "app.fling.tv";
     /** The versionCode of the APK in assets, as in android/tvagent/AndroidManifest.xml. What an agent on
      *  the TV can do is asked of the agent itself (AgentProto.Hello), never concluded from this. */
-    static final int VERSION_CODE = 9;
+    static final int VERSION_CODE = 10;
     private static final Pattern CODE = Pattern.compile("versionCode=(\\d+)");
 
     /** The agent's versionCode on the TV, 0 when it isn't there. */
@@ -48,7 +48,9 @@ final class TvAgent {
         byte[] apk = Guard.asset(c, "tv-agent.apk");
         final String at = "/data/local/tmp/fling-agent-" + Long.toHexString(System.nanoTime()) + ".apk";   // two phones at once: each its own file
         try (AdbLink link = AdbLink.open(adb, host, 5555)) {
-            if (installed(link) < VERSION_CODE) {
+            int there = installed(link);
+            if (!AgentProto.mayPut(there, asked)) throw new IOException("taken off the TV meanwhile, not put on again");
+            if (there < VERSION_CODE) {
                 String out;
                 try {
                     link.push(apk, at, 0100644);
@@ -74,6 +76,22 @@ final class TvAgent {
         }
     }
 
+    /** What `installed` finds, by its name ("0.14.0"); "" when it isn't there. */
+    static String version(Adb adb, String host) throws Exception {
+        try (AdbLink link = AdbLink.open(adb, host, 5555)) {
+            Matcher m = Pattern.compile("versionName=(\\S+)").matcher(link.shell("dumpsys package " + PKG + " | grep -m1 versionName", 8000));
+            return m.find() ? m.group(1) : "";
+        }
+    }
+
+    /** Takes the agent off the TV, and nothing else. */
+    static void remove(Adb adb, String host) throws Exception {
+        try (AdbLink link = AdbLink.open(adb, host, 5555)) {
+            String out = link.shell("pm uninstall " + PKG, 60000);
+            if (!out.contains("Success") && installed(link) > 0) throw new IOException(AgentProto.refusal(out));
+        }
+    }
+
     /** The TVs looked at since their ADB came up. */
     private static final Set<String> seen = ConcurrentHashMap.newKeySet();
     /** A computer that updates the agent, too, does so as soon as ADB is up: it goes first. */
@@ -90,16 +108,17 @@ final class TvAgent {
         if (!seen.add(host) || known >= VERSION_CODE || plays.getAsBoolean()) return;
         final android.content.SharedPreferences p = c.getSharedPreferences("agent", Context.MODE_PRIVATE);
         final String now = VERSION_CODE + "/" + BuildConfig.VERSION_CODE;
-        if (now.equals(p.getString("tried_" + host, null))) return;
         Thread t = new Thread(() -> {
             try {
                 if (!AgentProto.outdated(installed(adb, host), VERSION_CODE, null, now)) return;
+                final String tried = "tried_" + TvMoves.who(adb.shell(host, TvMoves.IDENT), host);      // the TV itself: another one may get this address
+                if (now.equals(p.getString(tried, null))) return;
                 Thread.sleep(LET_OTHERS_MS);
                 if (plays.getAsBoolean()) return;
                 if (away.getAsBoolean()) { seen.remove(host); return; }
                 int code = installed(adb, host);
-                if (!AgentProto.outdated(code, VERSION_CODE, p.getString("tried_" + host, null), now)) return;
-                p.edit().putString("tried_" + host, now).commit();              // before the try: whatever becomes of it, it was the one
+                if (!AgentProto.outdated(code, VERSION_CODE, p.getString(tried, null), now)) return;
+                p.edit().putString(tried, now).commit();              // before the try: whatever becomes of it, it was the one
                 notice.run();
                 install(c, adb, host, false);
                 Diag.log("agent", host + ": updated by itself from " + code + " to " + installed(adb, host));
@@ -139,15 +158,16 @@ final class TvAgent {
             final String host;
             final AdbLink link;
             final AdbLink.Stream st;
+            final int ticket;
             volatile AgentProto.Hello hello;
-            Line(String host, AdbLink link, AdbLink.Stream st) { this.host = host; this.link = link; this.st = st; }
+            Line(String host, AdbLink link, AdbLink.Stream st, int ticket) { this.host = host; this.link = link; this.st = st; this.ticket = ticket; }
         }
 
         private final Runnable changed;
         private final AtomicInteger ids = new AtomicInteger();
         private final Map<Integer, ArrayBlockingQueue<JSONObject>> waiting = new ConcurrentHashMap<>();
         private final Set<String> started = Collections.newSetFromMap(new ConcurrentHashMap<>());
-        private final Map<String, Long> notBefore = new ConcurrentHashMap<>();
+        private final AgentRest rest = new AgentRest();
         private final Object opening = new Object();
         private volatile Line line;
         private volatile int era;                                  // close() ends what is still connecting
@@ -166,7 +186,17 @@ final class TvAgent {
         int code(String host) { Line l = line(host); return l == null ? 0 : l.hello.code; }
 
         /** After an install: try at once. */
-        void forget(String host) { notBefore.remove(host); started.remove(host); close(); }
+        void forget(String host) { rest.clear(host); started.remove(host); close(); }
+
+        /** Debugging on this TV doesn't answer. */
+        void adbDown(String host) { rest.down(host); }
+
+        /** A command got its answer. True: debugging had been away, the link may be tried at once. Opens nothing itself. */
+        boolean adbBack(String host) {
+            if (!rest.back(host)) return false;
+            started.remove(host);
+            return true;
+        }
 
         void close() {
             era++;
@@ -181,8 +211,10 @@ final class TvAgent {
             t.start();
         }
 
+        private static long now() { return android.os.SystemClock.elapsedRealtime(); }
+
         private void fail(Line l) {
-            notBefore.put(l.host, android.os.SystemClock.elapsedRealtime() + AGAIN_MS);
+            rest.missed(l.host, l.ticket, now(), AGAIN_MS);
             if (line == l) line = null;
             end(l);
         }
@@ -192,10 +224,8 @@ final class TvAgent {
             if (l != null) return l;
             synchronized (opening) {
                 if ((l = line(host)) != null) return l;
-                Long t = notBefore.get(host);
-                long now = android.os.SystemClock.elapsedRealtime();
-                if (t != null && now < t) return null;
-                notBefore.put(host, now + AGAIN_MS);
+                final int ticket = rest.begin(host, now(), AGAIN_MS);
+                if (ticket < 0) return null;
                 int mine = era;
                 Line old = line;
                 line = null;
@@ -203,7 +233,7 @@ final class TvAgent {
                 AdbLink link = null;
                 try {
                     link = AdbLink.open(adb, host, 5555);
-                    l = new Line(host, link, stream(link, host));
+                    l = new Line(host, link, stream(link, host, ticket), ticket);
                     ArrayBlockingQueue<JSONObject> first = new ArrayBlockingQueue<>(1);
                     final Line it = l;
                     Thread r = new Thread(() -> read(it, first), "agent-link");
@@ -215,11 +245,11 @@ final class TvAgent {
                     line = l;
                     if (mine != era) { line = null; throw new IOException("no longer needed"); }
                     Diag.log("agent", host + ": link up, agent " + l.hello.code);
-                    notBefore.remove(host);
+                    rest.clear(host);
                     return l;
                 } catch (Exception e) {
                     if (link != null) link.close();
-                    if (mine != era) notBefore.remove(host);
+                    if (mine != era) rest.clear(host);
                     else Diag.log("agent", host + ": " + e.getMessage());
                     return null;
                 }
@@ -227,12 +257,12 @@ final class TvAgent {
         }
 
         /** The agent's socket; an installed agent that isn't running (stopped in the TV's settings) is started once. */
-        private AdbLink.Stream stream(AdbLink link, String host) throws Exception {
+        private AdbLink.Stream stream(AdbLink link, String host, int ticket) throws Exception {
             try { return link.open(AgentProto.SOCKET, 3000); }
             catch (IOException e) {
                 if (!link.isOpen()) throw e;
                 if (!link.shell("pm path " + PKG, 8000).contains("package:")) {
-                    notBefore.put(host, android.os.SystemClock.elapsedRealtime() + NONE_MS);
+                    rest.missed(host, ticket, now(), NONE_MS);
                     throw new IOException("no agent on this TV");
                 }
                 if (!started.add(host)) throw e;
@@ -307,6 +337,12 @@ final class TvAgent {
                 v = r == null ? null : r.optJSONObject("volume");
             }
             return v == null || v.optLong("level", -1) != want ? null : new int[]{want, max};
+        }
+
+        /** The dimming a computer may have switched on, off: before the agent goes. */
+        void undim(String host) {
+            Line l = line(host);
+            if (l != null && l.hello.features.contains("dim")) ask(host, "dim", Collections.singletonMap("level", 0));
         }
 
         /** Model, screen, memory, storage under TvIcons.info's names; null: an agent without it. */
