@@ -595,10 +595,18 @@ class Together(Cards):
             S.F = F
             page = U.WidgetsPage(self.state, self.cards)
             self.addCleanup(page.deleteLater)
-            self.assertIn(U.unit_title("quick"), [t.title for t in page.more.tiles])
-            self.assertIn(U.unit_title("quick"), page.beside.text())
+            # on, and nothing of it shows: it stays in its list and is not offered a second time under "Add";
+            # one line says why and what to do (the gear gives it other keys)
+            self.assertIn(U.unit_title("quick"), [t.title for t in page.mine.tiles])
+            self.assertNotIn(U.unit_title("quick"), [t.title for t in page.more.tiles])
+            self.assertTrue(page.beside.isHidden())
+            self.assertFalse(page.beside_how.isHidden())
+            self.assertEqual(page.beside_how.text(), F.tr(U.HOW_KEYS).replace("{n}", U.unit_title("quick")))
+            self.assertEqual((page.beside.text() + page.beside_how.text()).count(U.unit_title("quick")), 1)
         self.cards.push()
         self.assertTrue(self.part(KEYS).fit)                     # the panel has no such keys now
+        page._changed()
+        self.assertTrue(page.beside_how.isHidden())              # and the line goes with its reason
 
 
 class Drawn:

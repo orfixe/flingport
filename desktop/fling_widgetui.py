@@ -76,6 +76,9 @@ GUIDE_URL = "https://github.com/orfixe/flingport/blob/main/docs/widgets-guide{}.
 RELEASES_URL = P.PROJECT_URL + "/releases"
 RUNTIME_URL = "https://go.microsoft.com/fwlink/p/?LinkId=2124703"      # Microsoft's small WebView2 installer
 KEYS, ABOUT = "MMM-FlingPortKeys", "MMM-FlingPortAbout"
+# Settings → Mini apps: "Quick keys" are on and the remote has every one of them, so no card is seen
+HOW_KEYS = ("«{n}» не видно, пока все эти кнопки уже есть в пульте. "
+            "Чтобы карточка появилась, дайте ей другие кнопки: шестерёнка на её плитке выше.")
 KEEP_MS = 120_000                     # the pages stay loaded this long after the panel closed
 PING_MS, HUNG_PINGS = 5000, 3         # no answer to three pings in a row: the page hangs
 
@@ -124,6 +127,8 @@ PHRASES = [
     ("Вставить исходные настройки", "Insert the module's defaults"),
     ("Высота карточки", "Card height"), ("по содержимому", "fits the content"),
     ("Настроить…", "Set up…"), 
+    (HOW_KEYS, "“{n}” is out of sight while the remote already has every one of its keys. "
+               "To see the card, give it other keys: the gear on its tile above."),
     ("Хочет подключиться к {h}: разрешить", "Wants to connect to {h}: Allow"),
     ("Удалить мини-приложение «{n}» вместе с его данными?", "Remove the mini app “{n}” and its data?"),
     ("Мини-приложение загружается…", "The mini app is loading…"), ("Запустить снова", "Start again"),
@@ -2377,6 +2382,8 @@ class WidgetsPage(QWidget):
         v.addWidget(self.later)
         self.beside = S.note("")                       # on, and the panel has the same keys (Cards.repeats)
         v.addWidget(self.beside)
+        self.beside_how = S.note("")                   # and what to do about it: "Quick keys" can be given other keys
+        v.addWidget(self.beside_how)
         self._twice: list[str] = []
         state.changed.connect(self._changed)
         self.more_title = S.section("Добавить")
@@ -2416,7 +2423,8 @@ class WidgetsPage(QWidget):
         paths = {os.path.basename(p): p for p in W.bundled()}
         have = {W.key_of(r["module"]) for r in lib.records}
         names = CG.offers(lib.records, [m for m in paths if W.key_of(m) not in have or CG.of(m)])
-        names += [n for n in (CG.of(m) or m for m in self._twice) if n not in names]      # on, and nothing of it shows
+        # One that is on and shows nothing (the remote has its keys) is in the list above, with the gear on its tile
+        # and a line that says why: offered here as well, it was to the eye the same card twice.
         for n in names:
             m = CG.GROUPS[n].base[0] if n in CG.GROUPS else n
             if m in W.VOLUME_CARDS and spare(self.cards, m):
@@ -2450,17 +2458,23 @@ class WidgetsPage(QWidget):
 
     def _say_elsewhere(self):
         twice, on = self._repeats(), [r for r in self.library.records if CG.shown(r)]
+        # the card of "Quick keys" is said in its own words below: it can be given other keys
+        keys = next((n for n, rs in CG.units(on) if any(r["module"] == KEYS for r in rs)), None)
         fits = lambda r: TV.fits(self.state, {**r, "auto": False}, [o["module"] for o in on if o is not r])
         off = [n for n, rs in CG.units(on) if not any(r["module"] in twice or fits(r) for r in rs)] if self.state.device else []
         same = [n for n, rs in CG.units(on) if all(r["module"] in twice for r in rs)]
         later = [m for m in off if TV.not_yet(self.state, m)]
         for lab, line, names in ((self.elsewhere, "Не для выбранного ТВ: {n}", [m for m in off if m not in later]),
                                  (self.later, "После подключения ТВ: {n}", later),
-                                 (self.beside, "Уже есть в пульте: {n}", same)):
+                                 (self.beside, "Уже есть в пульте: {n}", [n for n in same if n != keys])):
             text = F.tr(line).replace("{n}", ", ".join(map(unit_title, names))) if names else ""
             if text != lab.text():
                 lab.setText(text)
             lab.setVisible(bool(names))
+        how = F.tr(HOW_KEYS).replace("{n}", unit_title(keys)) if keys in same else ""
+        if how != self.beside_how.text():
+            self.beside_how.setText(how)
+        self.beside_how.setVisible(bool(how))
 
     def _order(self, name: str, before: str) -> None:
         """Dropped before another card, or last: among those that are on; the others keep their places."""
