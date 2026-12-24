@@ -36,6 +36,7 @@ public final class SwitchCheck {
         one("event on its way", SwitchCheck::eventOnItsWay);
         one("features", SwitchCheck::features);
         one("text field", SwitchCheck::textField);
+        one("late goodbye", SwitchCheck::lateGoodbye);
         one("pairing", SwitchCheck::pairing);
         one("pairing mark", SwitchCheck::pairingMark);
         one("pairing cancelled", SwitchCheck::pairingCancelled);
@@ -242,6 +243,63 @@ public final class SwitchCheck {
         atv.text(B, "cat");
         Proto.R edit = b.s == null && !within(2000, () -> b.s != null) ? null : b.got(21);
         check("text goes out with the number of the last TV's field: " + (edit == null ? "nothing came" : edit.varint(2)), edit != null && !edit.has(2));
+    }
+
+    /** The last TV's session ends on its own thread, and that thread is late: the next TV is still being
+     *  connected to. Its end is no loss of what is typed for the next one. (Left to luck in "text field",
+     *  this dropped the text in one run of three.) */
+    private static void lateGoodbye() throws Exception {
+        Tv a = new Tv(), b = new Tv();
+        Tls.TVS.put(A, a);
+        Tls.TVS.put(B, port -> { Thread.sleep(300); return b.accept(port); });
+        Typer l = new Typer();
+        Atv atv = new Atv(paired(A, B), l);
+        atv.connect(A);
+        within(2000, () -> atv.up(A));
+        a.s.lateEnd = 100;
+        atv.leave();
+        atv.text(B, "cat");
+        Proto.R edit = within(2000, () -> b.s != null) ? b.got(21) : null;
+        String came = edit == null ? null : edit.msg(3).msg(2).str(3);
+        check("text typed right after the change is dropped by the last TV's late goodbye: " + came, "cat".equals(came));
+        check("the last TV's goodbye is told as a loss on the next: " + l.lost.get(), l.lost.get() == 0);
+
+        // the last TV hung up by itself a moment before; the phone's reader is still closing its end
+        Tv c = new Tv(), d = new Tv();
+        Tls.TVS.put(A, c);
+        Tls.TVS.put(B, port -> { Thread.sleep(300); return d.accept(port); });
+        Atv hung = new Atv(paired(A, B), new Typer());
+        hung.connect(A);
+        within(2000, () -> hung.up(A));
+        CountDownLatch closing = new CountDownLatch(1);
+        c.s.slowClose = closing;
+        c.s.bye();
+        check("the TV hung up", within(2000, () -> !hung.up(A)));
+        hung.leave();
+        hung.text(B, "dog");
+        Thread.sleep(100);
+        closing.countDown();
+        edit = within(2000, () -> d.s != null) ? d.got(21) : null;
+        came = edit == null ? null : edit.msg(3).msg(2).str(3);
+        check("text typed right after the change is dropped by the drop of the last TV's session: " + came, "dog".equals(came));
+
+        // "Reconnect" on the same TV: the session closed for it ends late, while the new one opens
+        Tv e = new Tv();
+        int[] nth = {0};
+        Tls.TVS.put(A, port -> { if (nth[0]++ > 0) Thread.sleep(300); return e.accept(port); });
+        Typer same = new Typer();
+        Atv again = new Atv(paired(A), same);
+        again.connect(A);
+        within(2000, () -> again.up(A));
+        FakeSocket old = e.s;
+        old.lateEnd = 100;
+        again.reconnect(A);
+        check("the session is closed", within(2000, () -> !again.up(A)));
+        again.text(A, "owl");
+        edit = within(2000, () -> e.s != old) ? e.got(21) : null;
+        came = edit == null ? null : edit.msg(3).msg(2).str(3);
+        check("text typed while the TV is connected to again is dropped by the closed session's goodbye: " + came + ", " + same.lost.get(),
+                "owl".equals(came) && same.lost.get() == 0);
     }
 
     /** A TV's pairing service: answers each step; the code is 6 hex digits made of our keys. */

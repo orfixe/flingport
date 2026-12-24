@@ -27,6 +27,17 @@ final class FakeSocket extends SSLSocket {
     static final X509Certificate CERT = new Cert();
     final BlockingQueue<byte[]> sent = new LinkedBlockingQueue<>();
     volatile boolean shut;
+    /** How long after it was closed the phone's reader hears of it (ms): a real one ends on its own thread, later. */
+    volatile int lateEnd;
+    private java.net.SocketException closed() {
+        try { Thread.sleep(lateEnd); } catch (InterruptedException ignored) {}
+        return new java.net.SocketException("Socket closed");
+    }
+    /** The TV hangs up. Set slowClose first, and the phone's reader stops in its own close() until that is
+     *  counted down (a real close writes to the network): what the check does meanwhile is surely before the reader's end. */
+    void bye() { said.add(END); }
+    volatile java.util.concurrent.CountDownLatch slowClose;
+    private volatile Thread reader;
     /** Set: a word on its way stops here until it is counted down, so that what comes meanwhile is surely behind it. */
     volatile java.util.concurrent.CountDownLatch gate;
     /** How long the phone waits for the next word; hush(): the TV is unplugged, that time is over. */
@@ -50,12 +61,13 @@ final class FakeSocket extends SSLSocket {
         private byte[] now = END;
         private int at;
         @Override public int read() throws IOException {
+            reader = Thread.currentThread();
             while (at >= now.length) {
-                if (shut) throw new java.net.SocketException("Socket closed");
+                if (shut) throw closed();
                 try { now = said.take(); } catch (InterruptedException e) { throw new IOException(e); }
                 at = 0;
                 if (now == HUSH) { now = END; if (soTimeout > 0) throw new java.net.SocketTimeoutException("Read timed out"); continue; }
-                if (now == END) { if (shut) throw new java.net.SocketException("Socket closed"); said.add(END); return -1; }
+                if (now == END) { if (shut) throw closed(); said.add(END); return -1; }
             }
             return now[at++] & 255;
         }
@@ -77,7 +89,12 @@ final class FakeSocket extends SSLSocket {
 
     @Override public InputStream getInputStream() { return in; }
     @Override public OutputStream getOutputStream() { return out; }
-    @Override public void close() { shut = true; said.add(END); }
+    @Override public void close() {
+        java.util.concurrent.CountDownLatch slow = slowClose;
+        if (slow != null && Thread.currentThread() == reader)
+            try { slow.await(5, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) {}
+        shut = true; said.add(END);
+    }
     @Override public void setSoTimeout(int ms) { soTimeout = ms; }
 
     @Override public SSLSession getSession() {
