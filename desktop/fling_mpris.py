@@ -301,8 +301,8 @@ class Controls(QObject):
         self._player.Seeked.emit(_us(pos))
 
     def set_volume(self, v: float):
-        if self.now and v == v:                        # v != v: NaN
-            self.F.set_loudness(self.state, round(100 * max(0.0, min(1.0, v))))
+        if self.now and v == v:                        # v != v: NaN. The desktop's slider: a move from what it shows
+            self.F.set_loudness(self.state, round(100 * max(0.0, min(1.0, v))), self.F.told_loudness(self.state))
 
 
 def attach(F, state, panel) -> Controls | None:

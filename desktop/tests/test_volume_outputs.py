@@ -535,6 +535,48 @@ class Shown(FU.App):
                 s._send_volume()
                 self.assertEqual((sent, s.volume), (want, shown))
 
+    def test_a_level_from_beside_the_panel_is_a_move_from_the_level_told(self):
+        """The extension's slider, a mini app's and the desktop's stand where FlingPort told them: at 50, and the
+        TV was turned down to 10 with its own remote since. "A little quieter" from there is not 45."""
+        import fling_widgettv as TV
+        do = F.bridge_handler(self.s, self.panel)
+        ways = {"the extension": lambda s, v: self.assertTrue(do("/v1/action", {"action": "volume", "level": v})["ok"]),
+                "a mini app": lambda s, v: TV.set_sound(s, v, lambda why: None)}
+        try:                                                           # MPRIS: the code runs wherever Qt has D-Bus
+            import fling_mpris as MP
+            ways["the desktop"] = lambda s, v: MP.Controls.set_volume(types.SimpleNamespace(now={"volume": 0.5}, F=F, state=s), v / 100)
+        except ImportError:
+            pass
+        for name, ask in ways.items():
+            for now, target, want, shown in ((10, 45, [], 10), (50, 45, [["volume", "45"]], 45), (10, 5, [["volume", "5"]], 5),
+                                             (10, 54, [], 10)):
+                with self.subTest(way=name, now=now, target=target):
+                    s, sent = self.cast_only(50, now)
+                    s.status, s._vol_at = {"volume": 50}, time.monotonic() - 60        # told a minute ago
+                    with mock.patch.object(type(s), "tv_paired", False), mock.patch.object(type(s), "remote_ready", False):
+                        self.assertEqual(do("/v1/status", {})["volume"], 50)
+                        ask(s, target)
+                        s._vol_timer.stop()
+                        s._send_volume()
+                    self.assertEqual((sent, s.volume), (want, shown))
+        s, sent = self.cast_only(50, 10)                                   # told nothing: the number is all there is
+        s.status = {}
+        with mock.patch.object(type(s), "tv_paired", False), mock.patch.object(type(s), "remote_ready", False):
+            self.assertIsNone(do("/v1/status", {})["volume"])
+            ways["the extension"](s, 45)
+            s._vol_timer.stop()
+            s._send_volume()
+        self.assertEqual(sent, [["volume", "45"]])
+        self.on_tv(50)                                                 # the TV behind the box: TvAudio asks it first,
+        with mock.patch.object(type(s), "remote_ready", True):         # given where the slider stood (Audio above)
+            for name, ask in ways.items():
+                self.a.set_level.reset_mock()
+                ask(s, 45)
+                self.assertEqual((self.a.set_level.call_args.args[0], self.a.set_level.call_args.kwargs.get("seen")), (45, 50), name)
+            self.a.set_level.reset_mock()                              # `fling volume 45`: no slider, that level
+            self.assertTrue(do("/v1/action", {"action": "volume", "level": 45}, seen=False)["ok"])
+            self.a.set_level.assert_called_once_with(45, seen=None)
+
     def test_a_rise_does_not_go_on_after_sleep(self):
         self.see()
         row = self.panel.r_vol

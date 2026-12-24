@@ -423,10 +423,10 @@ class Kinds(unittest.TestCase):
             self.assertEqual(at(active=True), {"level": 40, "max": 100, "muted": True, "of": "Зал"})
             with mock.patch.object(A, "set_loudness") as other:                # and a level goes to that output or nowhere
                 got = []
-                tva.set_level.side_effect = lambda v, done: done(False) or True
+                tva.set_level.side_effect = lambda v, done, seen=None: done(False) or True
                 TV.set_sound(s, 30, got.append)
                 self.assertTrue(got[0])
-                tva.set_level.side_effect = lambda v, done: False
+                tva.set_level.side_effect = lambda v, done, seen=None: False
                 self.assertRaises(W.ApiError, TV.set_sound, s, 30, got.append)
                 for away in ({"silent": True}, {"takes": True}, {"keys_only": True}):
                     at(**away)
@@ -434,7 +434,7 @@ class Kinds(unittest.TestCase):
                 self.assertFalse(other.called)
                 at()
                 TV.set_sound(s, 30, got.append)
-                other.assert_called_once_with(s, 30)
+                other.assert_called_once_with(s, 30, 27)                       # from the 4 of 15 the card was told
 
     def test_a_card_that_waits_for_the_connection_is_not_called_unfit(self):
         with mock.patch.object(TV.fling_caps, "state", lambda st, op, tv=None: self.can):

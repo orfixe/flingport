@@ -9189,10 +9189,19 @@ def volume_asked(s: "State") -> bool:
     return not s.tv_volume if s.tv_paired else (s.status or {}).get("volume") is None
 
 
+def told_loudness(s: "State") -> int | None:
+    """0–100 as a program beside the panel is told it (the browser extension, a mini app, the desktop's sound
+    menu), and so where its slider stands: the `seen` of a level that it asks for. It can be minutes old, and then
+    the TV is asked before anything is sent: turned down with its own remote meanwhile, the TV is not made louder
+    by "a little quieter" from there. None: no number is told (yet), and a level asked for is exactly that level."""
+    return None if volume_asked(s) else ACT.level(s)[0]
+
+
 def set_loudness(s: "State", pct: int, seen: int | None = None) -> bool:
     """0–100 to whatever the panel's slider moves: the TV behind the box, the TV itself, the Cast volume.
     False: that output takes no level now, and no other one got it instead; last_error says why.
-    `seen`: a slider was moved from there (fling_tvaudio.still_meant); None: exactly this level."""
+    `seen`: a slider was moved from there (fling_tvaudio.still_meant; told_loudness for a slider that is not the
+    panel's); None: exactly this level."""
     pct = max(0, min(100, int(pct)))
     v = tv_volume_known(s)
     if s.tva.active() or s.tva.direct() or s.tva.takes() is True or s.tva.keys_only() is True:
@@ -16747,7 +16756,7 @@ def bridge_handler(state: "State", panel: "Panel"):
             "scanning": state.scanning,
             "panel": state.panel, "casting": state.cast_in_flight,
             "media": {k: st.get(k) for k in ("state", "title", "subtitle", "image", "elapsed", "duration", "app")},
-            "volume": None if volume_asked(state) else ACT.level(state)[0],     # None: not known (yet)
+            "volume": told_loudness(state),            # None: not known (yet)
             "motion": motion(),
             "cast_volume": not state.tv_paired and not SV.is_sv(state.device),   # as the panel: TV keys instead
             "remote": {"paired": state.tv_paired, "on": state.tv_on, "app": app_name(state.tv_app),
@@ -16824,8 +16833,10 @@ def bridge_handler(state: "State", panel: "Panel"):
         elif a in ("next", "prev"):                # the queue, YouTube on this TV, else its own key
             R.controller(state).hotkey(a)
         elif a == "volume":
-            # without a level it used to send the last number FlingPort knew: 50 before the first answer
-            if set_loudness(state, ACT.number(body, "level", 0, 100)) is False:
+            # without a level it used to send the last number FlingPort knew: 50 before the first answer.
+            # Over the bridge the level is a slider's (the extension's popup stands at "volume" of /v1/status);
+            # `fling volume 30` has none behind it and is that level.
+            if set_loudness(state, ACT.number(body, "level", 0, 100), told_loudness(state) if seen else None) is False:
                 raise ACT.Bad("refused", tr(state.last_error or ""), 409)
         elif a == "key":
             name = body.get("key")

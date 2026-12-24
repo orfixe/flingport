@@ -136,11 +136,13 @@ def sound(s) -> dict | None:
 
 
 def set_sound(s, pct: int, done) -> None:
-    """0–100 of the output `sound` speaks of, never of another one."""
+    """0–100 of the output `sound` speaks of, never of another one. The card's slider stood at the level it was
+    told: a move from there (F.told_loudness)."""
     tva = s.tva
+    seen = F.told_loudness(s)
     if tva.active() or tva.direct():
         try:
-            took = tva.set_level(pct, lambda ok: done("the TV didn't take it" if ok is False else None))
+            took = tva.set_level(pct, lambda ok: done("the TV didn't take it" if ok is False else None), seen=seen)
         except TypeError:                 # a TvAudio that doesn't tell how it ended
             took = tva.set_level(pct)
             done(None)
@@ -149,7 +151,7 @@ def set_sound(s, pct: int, done) -> None:
         return
     if tva.keys_only() or _silent(s) or getattr(tva, "takes", lambda: False)() is True:
         raise W.ApiError("unavailable")
-    F.set_loudness(s, pct)
+    F.set_loudness(s, pct, seen)
     done(None)
 
 

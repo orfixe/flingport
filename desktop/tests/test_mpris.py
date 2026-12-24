@@ -52,7 +52,7 @@ def fake_app():
     return SimpleNamespace(
         tr=lambda t: t, cover_url=lambda st: st.get("image"),
         tv_volume_known=lambda s: getattr(s, "tv_volume", None),
-        set_loudness=lambda s, v: s.did.append(("volume", v)),
+        set_loudness=lambda s, v, seen=None: s.did.append(("volume", v)), told_loudness=lambda s: None,
         TA=SimpleNamespace(clean_name=lambda n: n), SV=SimpleNamespace(is_sv=lambda d: d.get("kind") == "samsung"),
         R=SimpleNamespace(controller=lambda s: SimpleNamespace(hotkey=lambda a: s.did.append(("key", a)))))
 

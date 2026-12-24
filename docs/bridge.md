@@ -80,6 +80,11 @@ way: one volume key of the TV for a click when the remote works, otherwise 2 poi
 volume. Fast clicks add up (at most 30 wait each way). The answer has `"volume"` (0…100, or `null`
 when the TV does not report its level) and `"muted"`.
 
+`{"action": "volume", "level": N}` is a slider's move from the `"volume"` that `/v1/status` gave last.
+That number can be minutes old, so FlingPort asks the TV first: if somebody turned it down with its
+own remote meanwhile, "a little quieter" does not make it louder — nothing is sent, and the next
+status has the TV's real level. With `"volume": null` the level is set as it is.
+
 ### Which TV
 
 An action goes to the TV chosen in FlingPort at that moment. A program that shows the TV's name may add
