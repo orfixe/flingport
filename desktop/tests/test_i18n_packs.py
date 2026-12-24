@@ -239,14 +239,14 @@ class FallbackAndPrefs(unittest.TestCase):
                 self.assertEqual(bad[:5], [], code)
             F.LANG = "uk"
             F._TR.clear()
-            self.assertEqual(F.tr(F.tr("Выбрать ТВ")), "Вибрати ТВ")
+            self.assertEqual(F.tr(F.tr("Найти ТВ")), "Знайти ТВ")
             self.assertEqual(F.tr(" " + F.tr("Вкладку на ТВ")), " Вкладка на ТВ")
             # inside a larger text: a line of the guide in its <div>, two phrases joined
             line = "Клацніть значок, щоб відкрити панель. Авторизація на ТВ не потрібна."
             self.assertEqual(F.tr(f"<div>{line}</div>"), f"<div>{line}</div>")
             # a Russian phrase with someone's Ukrainian name in it is still a Russian phrase
-            self.assertEqual(F.tr("Выбрать ТВ «Вітальня»"), F._to_en("Выбрать ТВ «Вітальня»"))
-            self.assertNotIn("Выбрать", F.tr("Выбрать ТВ «Вітальня»"))
+            self.assertEqual(F.tr("Найти ТВ «Вітальня»"), F._to_en("Найти ТВ «Вітальня»"))
+            self.assertNotIn("Найти", F.tr("Найти ТВ «Вітальня»"))
         finally:
             F.LANG = saved
             F._TR.clear()

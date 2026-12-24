@@ -1821,7 +1821,7 @@ class LibraryWindow(QWidget):
     def _present(self, paths, then):
         """The files that are there now, found off the UI thread (a lost drive takes its time)."""
         if not self.state.ip:
-            self.say(M.F.tr("ТВ не выбран. Нажмите «Выбрать ТВ»."))
+            self.say(M.F.tr("ТВ не выбран. Нажмите «Найти ТВ»."))
             return
         self.say("")
 
@@ -1857,7 +1857,7 @@ class LibraryWindow(QWidget):
             self.cast([e.item], start)
         elif M.is_web(e.src):
             if not self.state.ip:
-                self.say(M.F.tr("ТВ не выбран. Нажмите «Выбрать ТВ»."))
+                self.say(M.F.tr("ТВ не выбран. Нажмите «Найти ТВ»."))
                 return
             self._sending(e.title)
             self.state.cast(e.src, start=start, title=(e.history or {}).get("title"))

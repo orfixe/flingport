@@ -10,8 +10,8 @@
     "ru": "Сейчас на ТВ"
    },
    "desc": {
-    "en": "What plays on the TV now, and how loud",
-    "ru": "Покажет, что сейчас играет на ТВ, и его громкость"
+    "en": "What plays on the TV now",
+    "ru": "Покажет, что сейчас играет на ТВ"
    },
    "hosts": [],
    "height": 0,
@@ -133,11 +133,11 @@
        ]
       },
       {
-       "name": "QUIET",
-       "icon": "moon",
+       "name": "HOME",
+       "icon": "home",
        "steps": [
         {
-         "quiet": 10
+         "key": "HOME"
         }
        ]
       }
@@ -172,8 +172,26 @@
     "ru": "Fling Agent"
    },
    "desc": {
-    "en": "The helper on the TV: state, installing, dimming",
-    "ru": "Помощник на ТВ: состояние, установка, затемнение"
+    "en": "The helper on the TV: memory, temperature, cleaning up",
+    "ru": "Fling Agent на ТВ: память, температура, очистка"
+   },
+   "hosts": [],
+   "height": 0,
+   "config": {
+    "en": {}
+   }
+  },
+  {
+   "module": "MMM-FlingPortDim",
+   "kind": "miniapp",
+   "offline": true,
+   "title": {
+    "en": "Dimming",
+    "ru": "Затемнение"
+   },
+   "desc": {
+    "en": "A dark layer over the TV picture. Needs Fling Agent",
+    "ru": "Тёмный слой поверх картинки ТВ. Нужен Fling Agent"
    },
    "hosts": [],
    "height": 0,

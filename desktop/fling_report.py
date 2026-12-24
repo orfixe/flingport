@@ -29,7 +29,8 @@ import zipfile
 import fling_platform as P
 
 _SECRET_NAME = re.compile(r"(token|secret|passw|pass_?word|key|cookie|auth|pat\b|credential|psk)", re.I)
-_WATCHED = ("history", "positions")       # links and files the user opened: a report needs only how many
+_WATCHED = ("history", "positions", "adb_history")   # links and files the user opened, commands typed: only how many
+_WHOLE = ("yt_lounge",)                   # its screenId alone lets anyone drive YouTube on that TV
 _RULES = [
     (re.compile(r"\b(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})"), "<token>"),
     (re.compile(r"(?i)\b(bearer|token|basic)(\s+|=|:\s*)[A-Za-z0-9._~+/=-]{8,}"), r"\1\2<hidden>"),
@@ -37,6 +38,7 @@ _RULES = [
      r"\1<hidden>"),
     (re.compile(r"(?i)\b([a-z][a-z0-9+.-]*://)[^/\s\"'@]+@"), r"\1<login>@"),          # user:password@host
     (re.compile(r"(?i)(\"(?:token|tokens|password|secret|key|auth|cookie)\"\s*:\s*)\"[^\"]*\""), r'\1"<hidden>"'),
+    (re.compile(r"(?m)^(adb console: +\S+) .*(→ .*)$"), r"\1 \2"),        # a log of 1.0.0 has whole commands
     (re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b"), "<email>"),
     (re.compile(r"\b((?:[0-9A-Fa-f]{2}[:-]){4})([0-9A-Fa-f]{2}[:-][0-9A-Fa-f]{2})\b"), r"xx:xx:xx:xx:\2"),
 ]
@@ -78,7 +80,7 @@ def _clean_obj(o):
     """Settings: values under secret-looking names are dropped, the rest is cleaned text."""
     if isinstance(o, dict):
         return {clean(str(k)): (f"<{len(v)} entries>" if k in _WATCHED and isinstance(v, (list, dict)) else
-                                "<hidden>" if _SECRET_NAME.search(str(k)) else _clean_obj(v)) for k, v in o.items()}
+                                "<hidden>" if k in _WHOLE or _SECRET_NAME.search(str(k)) else _clean_obj(v)) for k, v in o.items()}
     if isinstance(o, list):
         return [_clean_obj(v) for v in o]
     if isinstance(o, str):
@@ -159,7 +161,7 @@ def make(F=None, state=None) -> str:
     except Exception as e:
         conf = {"<error>": repr(e)}
     if isinstance(conf, dict):                    # what the person watches is nobody's business: only how much
-        conf.update({k: f"<{len(conf[k])}>" for k in ("history", "positions", "seen", "library")
+        conf.update({k: f"<{len(conf[k])}>" for k in ("history", "positions", "adb_history", "seen", "library")
                      if isinstance(conf.get(k), (dict, list))})
     sys.stdout.flush() if sys.stdout else None
     report = "FlingPort report — attach this file to an issue: https://github.com/orfixe/flingport/issues\n"

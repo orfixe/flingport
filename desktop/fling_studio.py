@@ -118,6 +118,8 @@ def open_window(panel) -> None:
     w = panel._studio
     if w is None:
         w = panel._studio = Studio(panel)
+    if not shown(panel):
+        panel.offers.opening(wireless=False)     # Connect TV asks about that one here
     w.present()
 
 
@@ -142,7 +144,7 @@ def columns(width: int, remote: int, apps: bool) -> dict:
 
     def fits(*least):
         return sum(least) + GAP * (len(least) - 1) <= free
-    play = ["cast", "queue", "recent"]
+    play = ["hint", "cast", "acts", "queue", "recent"]
     if apps and fits(RAIL[0], remote, PLAY[0], APPS[0]):
         cols, w = [["tvs", "scenes", "menu"], ["remote"], play, ["apps"]], [RAIL[0], remote, PLAY[0], APPS[0]]
         most = [RAIL[1], remote, PLAY[1], APPS[1]]
@@ -335,7 +337,7 @@ class Tvs(Part):
         for ip, row in self.tvs.items():
             on = s.tv_status(tvs[ip])
             row.show_tv(tvs[ip], D.DevicePicker._kind(self, tvs[ip], on), ip == cur, on)
-        self.none.setVisible(not tvs)
+        self.none.setVisible(not tvs and self.studio.panel.deck.hint.isHidden())      # one way on, not two
         self.spin.set_running(bool(s.scanning))
         self.again.setVisible(not s.scanning)
 
@@ -430,6 +432,7 @@ class Stand:
         setattr(self._panel, name, value)
 
     _side = "off"                                # the mini apps' own column is always there to drop on
+    studio = True
 
     def isVisible(self):
         return self._studio.isVisible() and not self._studio.isMinimized()
@@ -442,6 +445,13 @@ class Stand:
 
     def place(self): pass
     def hide(self): pass
+
+
+def _bare() -> QWidget:
+    """A place in a column for something with a look of its own."""
+    w = QWidget()
+    QVBoxLayout(w).setContentsMargins(0, 0, 0, 0)
+    return w
 
 
 class Column(QScrollArea):
@@ -538,14 +548,11 @@ class Studio(QWidget):
         self.menu.setObjectName("stmenu")
         self.menu.setStyleSheet(f"QFrame#stmenu{{background:{F.Theme.css(T.surface1)};border-radius:{F.CARD_R}px}}")
         self.menu_l = QVBoxLayout(self.menu); self.menu_l.setContentsMargins(0, 4, 0, 4); self.menu_l.setSpacing(0)
-        add = F.IconBtn(F.R.icon("plus", F.ICON_PX, T.accent), "Добавить мини-приложение", self._add_app, focus=True)
-        self.apps = Part("Мини-приложения", add, flat=True)
+        self.apps = Part("Мини-приложения", flat=True)
         self.apps.v.setSpacing(6)
-        self.no_apps = F.small_button("Добавить мини-приложение", self._add_app)
-        self.no_apps.setFocusPolicy(Qt.FocusPolicy.TabFocus)
-        self.apps.v.addLayout(_indented(self.no_apps))
+        self.hint, self.acts = _bare(), _bare()
         self.parts = {"tvs": Tvs(self), "scenes": Scenes(self), "menu": self.menu, "remote": self.remote,
-                      "cast": self.cast, "queue": Queue(self), "recent": Recent(self), "apps": self.apps}
+                      "hint": self.hint, "cast": self.cast, "acts": self.acts, "queue": Queue(self), "recent": Recent(self), "apps": self.apps}
         self.root = QHBoxLayout(self)
         self.root.setContentsMargins(EDGE, 0, 0, 0)
         self.root.setSpacing(0)                  # the gap is the column's own (Column.set_width)
@@ -560,7 +567,8 @@ class Studio(QWidget):
                         ("Shift+Right", lambda: panel._casting_only(lambda: s.seek(F.SEEK))),
                         ("Ctrl+Left", lambda: panel._casting_only(lambda: s.seek(-F.SEEK))),
                         ("Ctrl+Right", lambda: panel._casting_only(lambda: s.seek(F.SEEK))),
-                        ("Ctrl+.", s.stop), ("Ctrl+Q", QApplication.quit), ("Ctrl+Shift+C", s.cast_tab),
+                        ("Ctrl+.", lambda: panel._not_typing(s.stop)), ("Ctrl+Q", QApplication.quit),
+                        ("Ctrl+Shift+C", lambda: panel._not_typing(s.cast_tab)),
                         ("Ctrl+W", self.close)):
             QShortcut(QKeySequence(seq), self).activated.connect(fn)
         self._save_t = QTimer(self, singleShot=True, interval=500)
@@ -579,8 +587,11 @@ class Studio(QWidget):
         if p.widgets.cards:
             p.widgets.stop_views()               # a web view belongs to the window it was made in
         p._side = "studio"                       # from here on the panel neither places nor sizes them
+        self.hint.layout().addWidget(p.deck.top)
         self.cast.v.addWidget(p.b_cast)
+        self.acts.layout().addWidget(p.deck.acts)
         self.apps.v.addWidget(p.widgets)
+        self.apps.v.addWidget(p.deck.low)
         p.widgets.lay.setContentsMargins(0, 0, 0, 0)
         self.menu_l.addWidget(p.house)
         self.menu_l.addWidget(p.b_quick)
@@ -623,10 +634,7 @@ class Studio(QWidget):
         RF.fit(p.b_quick.layout(), 10000, self._kept)
         # into the second window, as if it stood closed: the panel's own sync takes it from there,
         # also when this mode or this screen has no second window
-        p.side.cast_l.addWidget(p.b_cast)
-        p.side.widgets_l.addWidget(p.widgets)
-        p.side.menu_l.addWidget(p.house)
-        p.side.menu_l.addWidget(p.b_quick)
+        p.side.hold(p)
         p._side, p._shown, p._order = "closed", None, None
         p.apply_layout(p.layout_now)
         p.notice.again()
@@ -738,8 +746,10 @@ class Studio(QWidget):
         if not force and (not shown(self.panel) or not holds(self.panel)):
             return
         p = self.panel
-        self.cast.setVisible("cast" not in p.layout_now["hidden"])
-        self.no_apps.setVisible(not p.widgets.cards)
+        self.cast.setVisible(not (p.casting.isHidden() and p.idle.isHidden()))
+        self.hint.setVisible(not p.deck.top.isHidden())
+        self.acts.setVisible(not p.deck.acts.isHidden())
+        self.apps.setVisible(self._has_apps() or not p.deck.low.isHidden())
         for part in ("tvs", "scenes", "queue", "recent"):
             self.parts[part].sync()
         self._least()
@@ -750,7 +760,7 @@ class Studio(QWidget):
         if not holds(self.panel):
             return
         p = self.panel
-        plan = columns(self.width(), p.body_w + 2, bool(p.widgets.cards))
+        plan = columns(self.width(), p.body_w + 2, self._has_apps())
         if plan["cols"] != self._shape:
             self._shape = plan["cols"]
             for i, c in enumerate(self.cols):
@@ -789,15 +799,15 @@ class Studio(QWidget):
         self.panel._picker_toggle(True, self, search=False)
         self.panel._devices.show_add(True)
 
-    def _add_app(self):
-        F.open_settings(self.panel, "widgets")
+    def _has_apps(self) -> bool:
+        return not self.panel.widgets.isHidden()
 
     # --- the keyboard: the remote, as in the panel; Tab goes round everything else
     def _tab_stops(self):
         """The panel leaves the whole keyboard to the TV. This window has buttons beside the remote too:
         Tab reaches them, and all of the remote but its keys (the keyboard itself is those)."""
         p = self.panel
-        for box in (p.body, p.b_cast, p.house, p.b_quick, p.widgets):
+        for box in (p.body, p.b_cast, p.house, p.b_quick, p.widgets, p.deck.top, p.deck.acts, p.deck.low):
             for b in box.findChildren(QAbstractButton):
                 if b not in self._focus and b.focusPolicy() == Qt.FocusPolicy.NoFocus and not p.modes.stack.isAncestorOf(b):
                     self._focus[b] = b.focusPolicy()
@@ -819,6 +829,7 @@ class Studio(QWidget):
         if k == K.Key_Escape:                    # out of the field or the button, back to the remote; never closes
             if WD.cancel_active():
                 return True
+            F.ACCESS.WK.leave_field()            # a mini app's own field
             if p.type_edit.isVisible():
                 p._hide_type()
             self.setFocus(Qt.FocusReason.OtherFocusReason)

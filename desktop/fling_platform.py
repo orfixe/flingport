@@ -406,9 +406,23 @@ def _xwayland_scale() -> float:
 UI_SCALES = (0.85, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0)     # offered in Settings → Appearance
 
 
+def system_scale() -> float:
+    """Windows' "Text size" (Settings → Accessibility, 100 … 225 %): Qt doesn't know of it. As the nearest scale
+    FlingPort offers, so that Appearance can show it."""
+    if not IS_WIN:
+        return 1.0
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Accessibility") as k:
+            pct = int(winreg.QueryValueEx(k, "TextScaleFactor")[0])
+    except (OSError, ValueError, TypeError):
+        return 1.0
+    return min((s for s in UI_SCALES if s >= 1.0), key=lambda s: abs(s - pct / 100))
+
+
 def ui_scale(conf: dict | None = None) -> float:
-    """The interface scale the user chose (conf "ui_scale"): 1.0 unless set, kept within
-    0.75 … 2.5. Read from fling.json when no conf is given: Qt isn't loaded yet then."""
+    """The interface scale the user chose (conf "ui_scale"), kept within 0.75 … 2.5; not chosen: the system's
+    text size. Read from fling.json when no conf is given: Qt isn't loaded yet then."""
     if conf is None:
         try:
             import json
@@ -418,7 +432,9 @@ def ui_scale(conf: dict | None = None) -> float:
             conf = {}
     if not isinstance(conf, dict):
         return 1.0
-    v = conf.get("ui_scale", 1.0)
+    v = conf.get("ui_scale")
+    if v is None:
+        return system_scale()
     if isinstance(v, bool):
         return 1.0
     try:

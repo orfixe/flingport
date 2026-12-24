@@ -660,7 +660,7 @@ class WindowTest(Base):
         self.assertEqual((self.started.pop(), st.media.count), ((["a", "b"], None), 2))
         st.ip = None
         w.to_tv.click()
-        self.assertEqual((self.started, w._note), ([], "ТВ не выбран. Нажмите «Выбрать ТВ»."))
+        self.assertEqual((self.started, w._note), ([], "ТВ не выбран. Нажмите «Найти ТВ»."))
 
     def test_from_here_to_the_end(self):
         st = self.state(self.lib, shuffle=True)

@@ -10,6 +10,7 @@
   "RUNNING": "The TV turns off in",
   "CANCEL": "Cancel",
   "FIRED": "The timer turned the TV off.",
+  "SENT": "Time is up. The turn-off command was sent.",
   "NO_TV": "Can't reach a TV. Select a TV in FlingPort or turn it on.",
   "AWAY": "The TV isn't answering — it's off or on another network.",
   "FAILED_SET": "The timer didn't start. Press again.",

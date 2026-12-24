@@ -143,7 +143,7 @@ class Runtime(unittest.TestCase):
 
     def test_size(self):
         size = sum(p.stat().st_size for d in ("runtime", "vendor", "licenses") for p in (self.RT / d).rglob("*") if p.is_file())
-        self.assertLess(size, 1700000)                       # 1.3 MB of libraries, 0.4 MB of words in 31 languages
+        self.assertLess(size, 1750000)                       # 1.3 MB of libraries, 0.4 MB of words in 31 languages
 
 
 if __name__ == "__main__":

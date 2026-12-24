@@ -47,6 +47,8 @@ import fling_tvtrust as TR
 from fling_nettv_brands import loads      # a device's JSON
 
 KINDS = {"webos": "LG", "roku": "Roku", "philips": "Philips", "viera": "Panasonic"}
+DOESNT_SAY = "ТВ не говорит, включён ли он. Выключите его кнопкой питания."
+OFF_SETTLE = 15.0        # s: a Panasonic just told to turn off may answer like one that is on; not told again
 STALE_PRESS = 6.0        # s: a key press that waited this long in a remote's queue is dropped
 PORTS = {"webos": (3001, 3000), "roku": (8060,), "philips": (1925,), "viera": (55000,)}
 LABEL = {"webos": "LG · webOS", "roku": "Roku", "philips": "Philips · JointSpace", "viera": "Panasonic · Viera"}
@@ -67,6 +69,12 @@ def _tag(xml: str, name: str) -> str:
     return html.unescape(m[1].strip()) if m else ""
 
 
+def _udn(xml: str, tag: str = "UDN") -> dict:
+    """{"udn"}: what a UPnP device calls itself for good; {} when it says none."""
+    u = _tag(xml, tag).lower().removeprefix("uuid:")
+    return {"udn": u} if re.fullmatch(r"[\w.\-]{8,80}", u) else {}
+
+
 def _esc(s: str) -> str:
     return (s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
 
@@ -83,6 +91,7 @@ _DIGITS = {7 + i: str(i) for i in range(10)}
 URI_POINTER = "ssap://com.webos.service.networkinput/getPointerInputSocket"
 URI_OFF = "ssap://system/turnOff"
 URI_POWER = "ssap://com.webos.service.tvpower/power/getPowerState"
+URI_FRONT = "ssap://com.webos.applicationManager/getForegroundAppInfo"
 URI_APPS = "ssap://com.webos.applicationManager/listLaunchPoints"
 URI_LAUNCH = "ssap://system.launcher/launch"
 URI_OPEN = "ssap://system.launcher/open"
@@ -373,6 +382,32 @@ _VIERA = {19: "UP", 20: "DOWN", 21: "LEFT", 22: "RIGHT", 23: "ENTER", 66: "ENTER
 VIERA_KEYS = {k: f"NRC_{v}-ONOFF" for k, v in _VIERA.items()}
 
 
+_viera_off: dict[str, float] = {}       # address → when it was told to turn off
+
+
+def viera_on(ip: str) -> bool | None:
+    """A Panasonic has no word for on or off, but in standby it keeps the port and refuses to tell its
+    volume. None: it has no media player to ask (404), so nobody knows. Raises when it doesn't answer."""
+    head, body = soap(UPNP_RC, "GetMute", InstanceID=0, Channel="Master")
+    try:
+        http("POST", f"http://{ip}:{PORTS['viera'][0]}/dmr/control_0", body, 'text/xml; charset="utf-8"', {"SOAPACTION": head})
+        return True
+    except Refused as e:
+        return None if e.code == 404 else False
+
+
+def viera_going_off(ip: str) -> bool:
+    return time.monotonic() - _viera_off.get(ip, -1e9) < OFF_SETTLE
+
+
+def viera_power_sent(ip: str, off: bool):
+    """Its power key went out: as "off", or by the person's own press, after which "off" is asked anew."""
+    if off:
+        _viera_off[ip] = time.monotonic()
+    else:
+        _viera_off.pop(ip, None)
+
+
 def soap(service: str, action: str, **args) -> tuple[str, str]:
     """A UPnP SOAP call: (the SOAPACTION header's value, the body)."""
     inner = "".join(f"<{k}>{_esc(str(v))}</{k}>" for k, v in args.items())
@@ -412,6 +447,11 @@ class _LanHttp(urllib.request.HTTPHandler):
 
 
 class _LanHttps(urllib.request.HTTPSHandler):
+    def __init__(self):
+        # not HTTPSHandler's: it reads the system's whole certificate store for every request, plain http
+        # too, and https_open has a context of its own. On a slow PC that was 0.2 s a key, one after another
+        urllib.request.AbstractHTTPHandler.__init__(self)
+
     def https_open(self, req):
         def conn(host, **kw):
             c = HTTPSConnection(host, context=_insecure(), **kw)
@@ -605,15 +645,17 @@ def identify(ip: str, hints: str = "", location: str = "", faked=None, more=None
 
     def roku():
         if _open(ip, 8060):
-            i = roku_info(http("GET", f"http://{ip}:8060/query/device-info", timeout=2.5).decode("utf-8", "replace"))
+            xml = http("GET", f"http://{ip}:8060/query/device-info", timeout=2.5).decode("utf-8", "replace")
+            i = roku_info(xml)
             if i and not android_tv():
-                return dict(i, ip=ip, kind="roku")
+                return dict(i, ip=ip, kind="roku", **_udn(xml, "udn"))
 
     def viera():
         if _open(ip, 55000):
-            i = viera_info(http("GET", f"http://{ip}:55000/nrc/ddd.xml", timeout=2.5).decode("utf-8", "replace"))
+            xml = http("GET", f"http://{ip}:55000/nrc/ddd.xml", timeout=2.5).decode("utf-8", "replace")
+            i = viera_info(xml)
             if i:
-                return dict(i, ip=ip, kind="viera")
+                return dict(i, ip=ip, kind="viera", **_udn(xml))
 
     def webos():
         said = says_webos(hints)
@@ -2068,6 +2110,7 @@ PHRASES = [
     ("Клиентский сертификат", "Client certificate"),
     ("Закрытый ключ", "Private key"),
     ("Kodi просит пароль веб-сервера", "Kodi asks for its web server password"),
+    (DOESNT_SAY, "This TV doesn't say whether it is on. Turn it off with the power key."),
     ("Этот ТВ не меняет громкость по сети", "This TV doesn't change its volume over the network"),
     ("ТВ не включился по сети. Включите его пультом и разрешите включение по сети в настройках ТВ.",
      "The TV didn't turn on over the network. Turn it on with its remote and allow turning on over the network in the TV's settings."),
@@ -2224,7 +2267,7 @@ def upnp_av_description(xml: str, url: str) -> dict | None:
     rc = upnp_parse_description(xml, url)
     maker, model = _tag(xml, "manufacturer"), _tag(xml, "modelName") or _tag(xml, "modelNumber")
     return {"name": _tag(xml, "friendlyName") or "DLNA", "model": " ".join(x for x in (maker, model) if x) or "DLNA",
-            "maker": maker, "avt": avt[0], "avt_service": avt[1], "web": _tag(xml, "presentationURL"),
+            "maker": maker, "avt": avt[0], "avt_service": avt[1], "web": _tag(xml, "presentationURL"), **_udn(xml),
             "rc": {"control": rc["control"], "service": rc["service"], "min": 0, "max": 100} if rc else None}
 
 
@@ -2290,7 +2333,41 @@ def dlna_identify(ip: str, location: str = "") -> dict | None:
             return k
     if soft_renderer(r["maker"], r["model"]):
         return None
-    return {"ip": ip, "name": r["name"], "model": r["model"], "kind": "dlna", "location": r["location"], "port": r["port"]}
+    return {"ip": ip, "name": r["name"], "model": r["model"], "kind": "dlna", "location": r["location"], "port": r["port"],
+            **{k: r[k] for k in ("udn",) if r.get(k)}}
+
+
+def dlna_formats(ip: str, location: str, timeout: float = 2.5) -> set[str]:
+    """The media types a renderer says it plays (ConnectionManager, "Sink"), lower case; empty: it doesn't say."""
+    try:
+        u = urllib.parse.urlparse(location or "")
+        if u.scheme != "http" or u.hostname != ip:
+            return set()
+        xml = http("GET", location, timeout=timeout).decode("utf-8", "replace")
+        for block in re.findall(r"<service>(.*?)</service>", xml, re.S):
+            st = _tag(block, "serviceType")
+            control = urllib.parse.urljoin(_tag(xml, "URLBase") or location, _tag(block, "controlURL"))
+            if ":service:ConnectionManager:" in st and urllib.parse.urlparse(control).hostname == ip:
+                head, body = soap(st, "GetProtocolInfo")
+                got = http("POST", control, body, 'text/xml; charset="utf-8"', {"SOAPACTION": head}, timeout=timeout)
+                sink = html.unescape(_soap_value(got.decode("utf-8", "replace"), "Sink") or "")
+                return {p[2].strip().lower() for x in sink.split(",") if len(p := x.split(":")) >= 3 and p[0].strip() == "http-get"}
+    except Exception:
+        pass
+    return set()
+
+
+_SAME_TYPE = ({"video/x-matroska", "video/x-mkv", "video/matroska"}, {"audio/mpeg", "audio/mp3", "audio/x-mp3", "audio/mpeg3"},
+              {"video/x-msvideo", "video/avi", "video/msvideo", "video/x-avi", "video/divx", "video/x-divx"}, {"audio/flac", "audio/x-flac"},
+              {"audio/wav", "audio/x-wav", "audio/wave"}, {"video/quicktime", "video/mov"}, {"image/jpeg", "image/jpg"},
+              {"audio/mp4", "audio/x-m4a", "audio/m4a"}, {"video/mp2t", "video/mpeg", "video/vnd.dlna.mpeg-tts"})
+
+
+def plays_format(formats: set[str], mime: str) -> bool:
+    """Is it among them? Yes also when nothing is known."""
+    mime = (mime or "").lower()
+    names = next((s for s in _SAME_TYPE if mime in s), {mime})
+    return not formats or bool(formats & (names | {"*", mime.split("/")[0] + "/*"}))
 
 
 def dlna_set_uri(service: str, url: str, title: str, mime: str) -> tuple[str, str]:
@@ -2348,7 +2425,9 @@ def make_remotes(conf: dict, save) -> dict:
         """States as fling_samsung.SamsungRemote: off, connecting, waiting, ready, denied, error."""
         state_changed = pyqtSignal(str)
         said = pyqtSignal(str)                          # a short message for the panel
+        off_sent = pyqtSignal()                         # key(223): an "off" went out to a TV that was on
         kind = ""
+        takes_text = False
 
         def __init__(self):
             super().__init__()
@@ -2373,6 +2452,16 @@ def make_remotes(conf: dict, save) -> dict:
             raise RuntimeError("Этот ТВ не принимает файлы")
 
         _worker = None
+
+        def _went(self, code: int, fn):
+            """`fn`, and for an "off" the word that the TV took it. On the worker thread."""
+            gen = self._gen
+
+            def run():
+                fn()
+                if int(code) == 223:
+                    self._report(gen, ("off",))
+            return run
 
         def _start_worker(self):
             if self._worker is None:
@@ -2451,7 +2540,9 @@ def make_remotes(conf: dict, save) -> dict:
         def _on_result(self, gen, res):
             if gen != self._gen:
                 return
-            if isinstance(res, tuple):
+            if res == ("off",):
+                self.off_sent.emit()
+            elif isinstance(res, tuple):
                 self.said.emit(res[1])
             else:
                 self._set(res)
@@ -2486,6 +2577,7 @@ def make_remotes(conf: dict, save) -> dict:
             return f"http://{self.tv['ip']}:{PORTS[self.kind][0]}{path}"
 
     class Roku(HttpRemote):
+        takes_text = True
         kind = "roku"
 
         def _hello(self, tv):
@@ -2504,12 +2596,32 @@ def make_remotes(conf: dict, save) -> dict:
             return self._do(lambda: http("POST", url, ""), again=again)
 
         def key(self, code: int) -> bool:
-            k = ROKU_KEYS.get(int(code))
-            return self._post("/keypress/" + k, again=int(code) in (223, 224)) if k else True   # one way: safe twice
+            k, tv = ROKU_KEYS.get(int(code)), self.tv
+            if not k or not tv:
+                return not k
+            url, gen = self._url("/keypress/" + k), self._gen
+
+            def send():
+                try:
+                    http("POST", url, "")
+                except Refused as e:
+                    if e.code in (401, 403):            # its setting takes no keys (fling_caps tells the panel)
+                        tv["limited"] = True
+                    raise
+                tv.pop("limited", None)
+                if int(code) == 223:
+                    self._report(gen, ("off",))
+            return self._do(send, again=int(code) in (223, 224))      # one way: safe twice
 
         def text(self, s: str) -> bool:
-            tv = self.tv
-            return self._do(lambda: [http("POST", f"http://{tv['ip']}:8060{roku_lit(ch)}", "") for ch in s]) if tv else False
+            tv, gen = self.tv, self._gen
+
+            def send():
+                for ch in s:                            # a request for each letter
+                    if gen != self._gen:
+                        return                          # another TV chosen meanwhile: the rest is not for this one
+                    http("POST", f"http://{tv['ip']}:8060{roku_lit(ch)}", "")
+            return self._do(send) if tv else False
 
         def launch(self, link: str) -> bool:
             path = roku_launch(link, self.apps)
@@ -2546,15 +2658,21 @@ def make_remotes(conf: dict, save) -> dict:
             tv, base = self.tv, self._base() if self.tv else ""
             if k == "Play" and tv and (tv.get("api") or 1) == 1:
                 k = "PlayPause"                         # API 1 has no Play key
+            gen = self._gen
 
             def send():
-                if int(code) == 223:                    # the sleep timer: never turn a sleeping TV on
+                if int(code) == 223:                    # "off", but Standby toggles: never turn a sleeping TV on
                     try:
-                        if philips_power(http("GET", base + "powerstate", timeout=2.5).decode("utf-8", "replace")) is False:
-                            return
-                    except Refused:
-                        pass
+                        on = philips_power(http("GET", base + "powerstate", timeout=2.5).decode("utf-8", "replace"))
+                    except Refused:                     # API 1 (2011–2015) has no such question
+                        on = None
+                    if on is None:
+                        self._report(gen, ("say", DOESNT_SAY))
+                    if not on:
+                        return
                 http("POST", base + "input/key", json.dumps({"key": k}), "application/json")
+                if int(code) == 223:
+                    self._report(gen, ("off",))
             return self._do(send) if tv else False
 
     class Viera(HttpRemote):
@@ -2569,6 +2687,8 @@ def make_remotes(conf: dict, save) -> dict:
                 wants = b"X_GetEncryptSessionId" in http("GET", self._url("/nrc/sdd_0.xml"), timeout=2.5)
             except Exception:
                 wants = False
+            if wants and self.tv is not None:
+                self.tv["locked"] = True                # fling_caps: its volume and what is cast there still work
             return next(s for s, _en in PHRASES if s.startswith("Этот Panasonic")) if wants else super()._why(e)
 
         def _call(self, path: str, call: tuple[str, str]):
@@ -2583,17 +2703,39 @@ def make_remotes(conf: dict, save) -> dict:
             if code != 85 and code not in VIERA_KEYS:
                 return True
 
+            tv, gen = self.tv, self._gen
+
+            def locked():
+                """A set that takes no key without a code: volume, and what FlingPort plays there, go another way."""
+                if code in (VOLUME_UP, VOLUME_DOWN, VOLUME_MUTE):
+                    if not _VieraVolume().key(tv, conf, code):
+                        raise OSError("no volume")
+                    return
+                act = ("Pause" if getattr(self, "_play_pause", True) else "Play") if code == 85 else \
+                    {126: "Play", 127: "Pause", 86: "Stop"}[code]
+                self._call("/dmr/control_0", soap(UPNP_AVT, act, InstanceID=0, **({"Speed": 1} if act == "Play" else {})))
+                if code == 85:
+                    self._play_pause = act == "Play"
+
             def send():
                 c = code
-                if c == 223:                            # the sleep timer, but POWER toggles: a set in standby
-                    try:                                # keeps the port and refuses to tell its volume
-                        self._call("/dmr/control_0", soap(UPNP_RC, "GetMute", InstanceID=0, Channel="Master"))
-                    except Refused as e:
-                        if e.code != 404:               # 404: no media renderer here, so nothing to learn
-                            return
+                if tv and tv.get("locked") and code in (VOLUME_UP, VOLUME_DOWN, VOLUME_MUTE, 85, 126, 127, 86):
+                    return locked()
+                if c == 223:                            # "off", but POWER toggles
+                    on = viera_on(tv["ip"])
+                    if on is None:
+                        self._report(gen, ("say", DOESNT_SAY))
+                    if not on or viera_going_off(tv["ip"]):
+                        return
                 if c == 85:                             # play / pause is two buttons on this TV
                     c = 127 if getattr(self, "_play_pause", True) else 126
                 self._call("/nrc/control_0", soap(VIERA_NRC, "X_SendKey", X_KeyEvent=VIERA_KEYS[c]))
+                if c in (26, 223):
+                    viera_power_sent(tv["ip"], c == 223)
+                if c == 223:
+                    self._report(gen, ("off",))
+                if tv:
+                    tv.pop("locked", None)
                 if code == 85:                          # only a press the TV took flips it
                     self._play_pause = c == 126
             return self._do(send)
@@ -2604,6 +2746,7 @@ def make_remotes(conf: dict, save) -> dict:
             self._call("/dmr/control_0", soap(UPNP_AVT, "Play", InstanceID=0, Speed=1))
 
     class WebOs(Remote):
+        takes_text = True
         kind = "webos"
 
         def __init__(self):
@@ -2777,8 +2920,15 @@ def make_remotes(conf: dict, save) -> dict:
                 self._set("waiting")                    # the TV asks on its screen
                 self._timer.start(60000)
             elif id_ == "power":                        # off(): an older set has no such question
-                if typ == "error" or p.get("returnValue") is False or webos_is_on(p):
-                    self._request(URI_OFF)
+                if typ == "error" or p.get("returnValue") is False:
+                    self._request(URI_FRONT, None, "front")    # one in standby has no app on the screen
+                elif webos_is_on(p) and self._request(URI_OFF):
+                    self.off_sent.emit()
+            elif id_ == "front":
+                if typ == "error" or p.get("returnValue") is False:
+                    self.said.emit(DOESNT_SAY)
+                elif p.get("appId") and self._request(URI_OFF):
+                    self.off_sent.emit()
             elif id_ == "ptr":
                 if typ == "response" and webos_socket(p.get("socketPath")):
                     self._open_pointer(p.get("socketPath"))
@@ -2958,6 +3108,7 @@ def _more_remotes(Remote, HttpRemote, conf: dict, save) -> list:
             self._playing = True
 
     class Kodi(HttpRemote):
+        takes_text = True
         kind = "kodi"
         _login = pyqtSignal(object, object)              # (generation, tv): Kodi wants a login
         ask = None                                        # (tv) → (login, password) | None; None: a dialog
@@ -3118,9 +3269,9 @@ def _more_remotes(Remote, HttpRemote, conf: dict, save) -> list:
             if not tv:
                 return False
             port, tok = self._port(tv), self._token(tv)
-            return self._do(lambda: http("PUT", vizio_url(tv["ip"], port, "/key_command/"),
-                                         vizio_key_body(*pair), "application/json",
-                                         vizio_auth_headers(tok)))
+            return self._do(self._went(code, lambda: http("PUT", vizio_url(tv["ip"], port, "/key_command/"),
+                                                          vizio_key_body(*pair), "application/json",
+                                                          vizio_auth_headers(tok))))
 
     class Bravia(HttpRemote):
         kind = "bravia"
@@ -3183,9 +3334,9 @@ def _more_remotes(Remote, HttpRemote, conf: dict, save) -> list:
                 return False
             action, body = bravia_ircc_body(ircc)
             psk = self._psk(tv)
-            return self._do(lambda: http("POST", f"http://{tv['ip']}/sony/IRCC", body,
-                                         'text/xml; charset="utf-8"',
-                                         {**bravia_headers(psk), "SOAPACTION": action}))
+            return self._do(self._went(code, lambda: http("POST", f"http://{tv['ip']}/sony/IRCC", body,
+                                                          'text/xml; charset="utf-8"',
+                                                          {**bravia_headers(psk), "SOAPACTION": action})))
 
     class Vidaa(Remote):
         """Hisense VIDAA over MQTT/TLS. Needs user cert paths in conf; no vendor certs shipped."""
@@ -3203,7 +3354,9 @@ def _more_remotes(Remote, HttpRemote, conf: dict, save) -> list:
         def _on_result(self, gen, res):
             if gen != self._gen:
                 return
-            if isinstance(res, tuple):
+            if res == ("off",):
+                self.off_sent.emit()
+            elif isinstance(res, tuple):
                 self.said.emit(res[1])
             else:
                 self._set(res)
@@ -3293,8 +3446,8 @@ def _more_remotes(Remote, HttpRemote, conf: dict, save) -> list:
             tv, m, cid = self.tv, self._mqtt, self._cid
             if not tv or m is None:
                 return False
-            return self._do(lambda: m.publish(vidaa_tv_topic(cid, "remote_service", "sendkey"),
-                                              vidaa_key_body(name)), ok=False) or True
+            return self._do(self._went(code, lambda: m.publish(vidaa_tv_topic(cid, "remote_service", "sendkey"),
+                                                               vidaa_key_body(name))), ok=False) or True
 
     return [Kodi(), Dlna(), Vizio(), Bravia(), Vidaa()]
 

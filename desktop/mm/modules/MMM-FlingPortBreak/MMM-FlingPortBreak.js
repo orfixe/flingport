@@ -50,10 +50,12 @@ Module.register("MMM-FlingPortBreak", {
 		this.draw();
 	},
 
+	/** The clock goes only while a break runs. */
 	watch (on) {
+		this.shown = on;
 		clearInterval(this.clock);
 		this.clock = null;
-		if (on) this.clock = setInterval(() => this.pulse(), 250);
+		if (on && this.timer.phase === "running") this.clock = setInterval(() => this.pulse(), 250);
 	},
 
 	pulse () {
@@ -155,6 +157,7 @@ Module.register("MMM-FlingPortBreak", {
 		} else if (act === "pause") this.timer = FlingPortBreak.pause(this.timer, now);
 		else if (act === "reset") this.timer = FlingPortBreak.reset(this.timer);
 		else if (act === "finish") this.timer = FlingPortBreak.finish(this.timer);
+		this.watch(this.shown !== false);
 		this.persist();
 		this.draw();
 	},
@@ -170,6 +173,7 @@ Module.register("MMM-FlingPortBreak", {
 			d.presetBtns[m].disabled = t.phase === "running" || t.phase === "paused";
 		}
 		d.custom.disabled = t.phase === "running" || t.phase === "paused";
+		d.custom.dataset.escape = this.customOpen && !d.custom.disabled ? "1" : "";
 		d.custom.setAttribute("aria-pressed", String(this.customOpen || !FlingPortBreak.PRESETS.includes(mins)));
 		const running = t.phase === "running", paused = t.phase === "paused", done = t.phase === "done";
 		d.side.hidden = running || paused;

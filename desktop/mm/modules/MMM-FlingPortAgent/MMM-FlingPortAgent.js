@@ -2,7 +2,7 @@
 /* global Module, FlingPortAgent */
 /*
  * Fling Agent — FlingPort's helper on the TV: how it is and how the TV is, putting it there,
- * starting it, freeing the TV's memory, dimming the picture.
+ * starting it, freeing the TV's memory. Dimming the picture is a card of its own (MMM-FlingPortDim).
  * FlingPort says what there is (flingport.agent) and does it; the card only names one of its fixed actions.
  */
 Module.register("MMM-FlingPortAgent", {
@@ -26,8 +26,8 @@ Module.register("MMM-FlingPortAgent", {
 
 	start () {
 		this.agent = FlingPortAgent.read(null);
-		this.sending = false;
-		this.failed = false;
+		this.sending = false;            // or the press that is on its way
+		this.failed = "";
 		this.done = "";                  // what the clean-up gave
 		this.doing = "";
 		this.build();
@@ -37,7 +37,7 @@ Module.register("MMM-FlingPortAgent", {
 	},
 
 	suspend () {
-		this.failed = false;
+		this.failed = "";
 		this.done = "";
 		this.draw();
 	},
@@ -51,9 +51,13 @@ Module.register("MMM-FlingPortAgent", {
 	},
 
 	take (a) {
-		const was = this.agent.state;
+		const was = this.agent;
 		this.agent = FlingPortAgent.read(a);
-		if (this.agent.state !== was) this.failed = false;
+		if (this.agent.state !== was.state) this.failed = "";
+		if (this.agent.tv !== was.tv) {                  // what the other TV gave, or is still to answer, isn't about this one
+			this.sending = false;
+			this.failed = this.done = this.doing = "";
+		}
 		this.draw();
 	},
 
@@ -68,7 +72,7 @@ Module.register("MMM-FlingPortAgent", {
 			el.append(...kids);
 			return el;
 		};
-		const d = this.dom = { levels: [] };
+		const d = this.dom = {};
 		d.dot = make("span", "dot");
 		d.state = make("span", "state");
 		d.state.setAttribute("role", "status");
@@ -82,17 +86,11 @@ Module.register("MMM-FlingPortAgent", {
 		d.why = make("div", "why", { textContent: this.translate("WHY") });
 		d.key = make("button", "key wide", { type: "button" });
 		d.key.addEventListener("click", () => this.run(FlingPortAgent.action(this.agent)));
-		for (const level of FlingPortAgent.LEVELS) {
-			const b = make("button", "key", { type: "button", textContent: level ? level + "%" : this.translate("OFF") });
-			b.addEventListener("click", () => this.dim(level));
-			d.levels.push(b);
-		}
-		d.dim = make("div", "dim", { role: "group" }, make("div", "label", { textContent: this.translate("DIM") }), make("div", "row", {}, ...d.levels));
-		d.dim.setAttribute("aria-label", this.translate("DIM"));
+		d.rest = make("div", "why", { textContent: this.translate("REST") });
 		d.note = make("div", "note");
 		d.note.setAttribute("role", "status");
 		d.root = make("div", "card", {}, make("div", "head", {}, d.dot, make("span", "title", { textContent: this.translate("TITLE") }), d.state, d.again),
-			d.tiles, d.problems, d.why, d.key, d.dim, d.clean, d.note);          // what the clean-up gave stands right under its key
+			d.tiles, d.problems, d.why, d.rest, d.key, d.clean, d.note);          // what the clean-up gave stands right under its key
 		this.draw();
 	},
 
@@ -100,25 +98,23 @@ Module.register("MMM-FlingPortAgent", {
 		if (action) this.send(() => flingport.agent.run(action), action);
 	},
 
-	dim (level) {
-		this.send(() => flingport.agent.dim(level));
-	},
-
 	async send (call, doing = "") {
 		if (this.sending || this.agent.busy) return;
-		this.sending = true;
+		const mine = this.sending = { doing };
 		this.doing = doing;
-		this.failed = false;
+		this.failed = "";
 		this.done = "";
 		this.draw();
 		try {
 			const r = await call();
+			if (this.sending !== mine) return;
 			if (doing === "clean") {
 				const n = FlingPortAgent.freed(r, this.lang());
 				this.done = n ? this.translate("FREED", { n }) : this.translate("NOTHING");
 			}
 		} catch (e) {
-			this.failed = true;
+			if (this.sending !== mine) return;
+			this.failed = e && e.code === "switched" ? "SWITCHED" : "FAILED";
 		}
 		this.sending = false;
 		this.doing = "";
@@ -150,11 +146,11 @@ Module.register("MMM-FlingPortAgent", {
 	draw () {
 		const d = this.dom, M = FlingPortAgent, a = this.agent;
 		if (!window.flingport || !flingport.agent) {
-			d.again.hidden = d.tiles.hidden = d.clean.hidden = d.problems.hidden = d.why.hidden = d.key.hidden = d.dim.hidden = true;
+			d.again.hidden = d.tiles.hidden = d.clean.hidden = d.problems.hidden = d.why.hidden = d.key.hidden = d.rest.hidden = true;
 			d.note.textContent = this.translate("ONLY");
 			return;
 		}
-		const action = M.action(a), off = this.sending || a.busy;
+		const action = M.action(a), off = Boolean(this.sending || a.busy);
 		d.dot.className = "fpag-dot fpag-" + M.mood(a);
 		d.state.textContent = a.state === "old" || a.state === "noadb" ? "" : this.translate(a.state.toUpperCase());
 		const tiles = M.tiles(a, this.lang(), this.config.units), left = M.left(a, tiles);
@@ -175,11 +171,7 @@ Module.register("MMM-FlingPortAgent", {
 		d.key.hidden = !action;
 		d.key.disabled = off;
 		if (action) d.key.textContent = this.translate(action === "install" && a.state === "old" ? "UPDATE" : action.toUpperCase());
-		d.dim.hidden = a.dim === null;
-		d.levels.forEach((b, i) => {
-			b.disabled = off || !a.online;
-			b.setAttribute("aria-pressed", String(a.dim === M.LEVELS[i]));
-		});
-		d.note.textContent = a.busy === "install" ? this.translate("INSTALLING") + " " + this.translate("CONFIRM") + "." : this.failed ? this.translate("FAILED") : this.done;
+		d.rest.hidden = a.state !== "missing" || !a.online;
+		d.note.textContent = a.busy === "install" ? this.translate("INSTALLING") + " " + this.translate("CONFIRM") + "." : this.failed ? this.translate(this.failed) : this.done;
 	}
 });

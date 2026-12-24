@@ -72,10 +72,11 @@ class Finder:
         self._ended(name, got, err)
 
 
-def merge(devices: list[dict], new: list[dict], own) -> list[dict]:
+def merge(devices: list[dict], new: list[dict], own, same=lambda a, b: None) -> list[dict]:
     """`new` put into the list by address: a TV already there keeps its place, others go to the
     end. `own(d)`: the TV has a network remote of its own, which says more than Cast does (an LG
-    with Chromecast built in is one line)."""
+    with Chromecast built in is one line). `same(a, b)`: False when their ids say two TVs: the router
+    gave the address to another one, which takes nothing over from the first."""
     out = list(devices)
     at = {d["ip"]: i for i, d in enumerate(out)}
     for d in new:
@@ -83,11 +84,27 @@ def merge(devices: list[dict], new: list[dict], own) -> list[dict]:
         if i is None:
             at[d["ip"]] = len(out)
             out.append(d)
+        elif out[i].get("kind") == d.get("kind") and same(out[i], d) is False:
+            out[i] = {**d, **({"manual": True} if out[i].get("manual") else {})}
         elif out[i].get("kind") == d.get("kind"):
             out[i] = {**out[i], **d}                    # what was learnt earlier (its MAC) stays
         elif own(d) or not own(out[i]):
             out[i] = d
     return out
+
+
+def one_each(devices: list[dict], here, same, chosen: str | None = None) -> list[dict]:
+    """A TV on the cable and on Wi-Fi at once answers at two addresses: one line, the chosen address
+    or the one listed first. Only between addresses that have just answered (`here`), only by ids
+    (`same`), and not what the person added by hand."""
+    out: list[dict] = []
+    for d in sorted(devices, key=lambda d: d["ip"] != chosen):
+        if d["ip"] in here and not d.get("manual") and any(
+                x["ip"] in here and x.get("kind") == d.get("kind") and same(x, d) for x in out):
+            continue
+        out.append(d)
+    kept = {id(d) for d in out}
+    return [d for d in devices if id(d) in kept]
 
 
 def _kinds(said: str) -> set:

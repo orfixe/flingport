@@ -6,14 +6,15 @@
  *   { quiet: 10 }     this volume; the same key then brings the old one back
  *
  * flingport.state().can says what the chosen TV takes: a key that can do nothing there is not shown, and
- * a step that can't is passed over. Without `can` (the Mac) every key is there.
+ * a step that can't is passed over. Without `can` (the Mac) every key is there. `twice`: places of the
+ * keys the panel beside shows itself.
  */
 Module.register("MMM-FlingPortKeys", {
   defaults: {
     // Not to be changed: whoever has not set up keys of their own has these. What the card starts with
-    // today when it is added is in own.json.
+    // today when it is added is in own.json. No volume in either: the panel has its row.
     keys: [
-      { name: "MOVIE", icon: "film", steps: [{ launch: "https://www.youtube.com/" }, { volume: 25 }] },
+      { name: "MOVIE", icon: "film", steps: [{ launch: "https://www.youtube.com/" }] },
       { name: "PAUSE", icon: "play", steps: [{ key: "PLAY_PAUSE" }] },
       { name: "HOME", icon: "home", steps: [{ key: "HOME" }] }
     ]
@@ -32,18 +33,63 @@ Module.register("MMM-FlingPortKeys", {
 
   start() {
     this.tv = {};            // the last flingport.state()
-    this.before = null;      // the volume to come back to after "quiet"
+    this.kept = {};          // TV → { level, quiet, seen, of, at }: what "quiet" took it from, also after a restart
+    this.before = null;      // the level the chosen TV comes back to
     this.busy = false;
     this.again = null;       // the key that failed: the line under the keys runs it once more
     this.rows = null;
     if (!window.flingport) return;
-    const show = s => { this.tv = s || {}; this.paint(); };
+    this.wrong = "";         // "SWITCHED": another TV was chosen while the steps ran
+    const show = s => {
+      const was = this.id();
+      this.tv = s || {};
+      if (this.id() !== was && was && this.tv.tv) {      // the old TV's volume and its unfinished key are no use here
+        this.again = null;
+      }
+      this.paint();
+    };
     flingport.on("state", show);
-    flingport.state().then(show, () => {});
-    flingport.store.get("before").then(v => {
-      this.before = typeof v === "number" ? v : null;
+    flingport.state().then(show, () => {}).then(() => flingport.store.get("before")).then(v => {
+      const all = v && typeof v.tvs === "object" && v.tvs || {};
+      for (const [tv, e] of Object.entries(all))
+        if (!this.kept[tv] && e && [e.level, e.quiet, e.at].every(Number.isFinite)) this.kept[tv] = e;
       this.paint();
     }, () => {});
+  },
+
+  // the TV the page was told of: a sign of it, or its name where FlingPort gives no sign (the Mac)
+  id() {
+    const tv = this.tv.tv;
+    return tv ? String(tv.id || tv.name || "") : "";
+  },
+
+  // the same TV after a restart of FlingPort too: id() is another one then
+  lasting() {
+    const tv = this.tv.tv;
+    return tv && tv.key ? String(tv.key) : this.id();
+  },
+
+  keep(tv, entry) {
+    if (entry) this.kept[tv] = entry;
+    else delete this.kept[tv];
+    const last = Object.entries(this.kept).sort((a, b) => b[1].at - a[1].at).slice(0, 12);
+    return flingport.store.set("before", last.length ? { tvs: Object.fromEntries(last) } : null).catch(() => {});
+  },
+
+  // What "quiet" took the chosen TV from, or null. Once the TV tells a level that "quiet" didn't give it, somebody
+  // else has set it: there is nothing to go back to any more. fling_widgetplain.lowered decides the same way.
+  lowered() {
+    const tv = this.lasting(), e = this.kept[tv], v = this.tv.volume, sound = this.tv.sound || {};
+    if (!e || typeof v !== "number") return e || null;
+    const near = Math.abs(v - e.quiet) <= 100 / (sound.max || 20) + .01, age = Date.now() - e.at, fresh = age >= 0 && age < 10000;
+    const same = typeof e.seen === "number" ? Math.abs(v - e.seen) < .01 || fresh && near
+      : near || fresh && v >= e.quiet && v <= e.level + .01;                 // on its way down
+    if (!same || (e.of || null) !== (sound.of || null)) {
+      this.keep(tv, null);
+      return null;
+    }
+    if (near && e.seen !== v) this.keep(tv, { ...e, seen: v });
+    return e;
   },
 
   getDom() {
@@ -55,7 +101,6 @@ Module.register("MMM-FlingPortKeys", {
     const row = document.createElement("div");
     row.className = "fpkeys-row";
     const keys = Array.isArray(this.config.keys) ? this.config.keys.slice(0, 8) : [];
-    this.row = row;
     this.rows = keys.map(k => {
       const b = document.createElement("button"), label = document.createElement("span");
       const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -91,13 +136,17 @@ Module.register("MMM-FlingPortKeys", {
     if (this.busy) return;
     this.busy = true;
     this.again = null;
+    this.wrong = "";
     this.paint();
+    const tv = this.id();
     try {
       for (const step of Array.isArray(k.steps) ? k.steps.slice(0, 20) : []) {
+        if (this.id() !== tv) throw Object.assign(new Error("switched"), { code: "switched" });
         if (typeof step.wait === "number" || this.works(step)) await this.step(step);
       }
     } catch (e) {
-      this.again = k;
+      if (e && e.code === "switched") this.wrong = "SWITCHED";      // the rest was meant for the other TV
+      else this.again = k;
     }
     this.busy = false;
     this.paint();
@@ -109,20 +158,23 @@ Module.register("MMM-FlingPortKeys", {
     else if (typeof s.volume === "number") await flingport.volume(s.volume);
     else if (typeof s.wait === "number") await new Promise(r => setTimeout(r, Math.min(s.wait, 10000)));
     else if (typeof s.quiet === "number") {
-      if (this.before !== null) {
-        await flingport.volume(this.before);
-        this.before = null;
-      } else {
-        const was = typeof this.tv.volume === "number" ? this.tv.volume : 25;
+      const tv = this.lasting(), back = this.lowered(), was = this.tv.volume, of = (this.tv.sound || {}).of || null;
+      if (back) {
+        await flingport.volume(back.level);
+        await this.keep(tv, null);
+      } else if (typeof was !== "number") {
+        await flingport.volume(s.quiet);      // a TV that doesn't tell its level has none to go back to
+      } else if (was > s.quiet) {             // quieter than that already: it isn't made louder
         await flingport.volume(s.quiet);
-        this.before = was;
+        await this.keep(tv, { level: was, quiet: s.quiet, seen: null, of, at: Date.now() });
       }
-      await flingport.store.set("before", this.before);
     }
   },
 
   paint() {
     if (!this.rows) return;
+    const back = this.lowered();
+    this.before = back ? back.level : null;
     const s = this.tv, theme = s.theme || {}, away = !!s.tv && s.tv.online === false;
     const m = /^#([0-9a-f]{6})/i.exec(String(theme.accent || "")), n = m ? parseInt(m[1], 16) : 0x4a7dd6;
     const c = [n >> 16, n >> 8 & 255, n & 255], a = x => "rgba(" + c.join(",") + "," + x + ")";
@@ -131,13 +183,11 @@ Module.register("MMM-FlingPortKeys", {
     css.setProperty("--fpk-key", a(theme.dark === false ? .16 : .24));
     css.setProperty("--fpk-over", a(theme.dark === false ? .28 : .36));
     this.box.className = "fpkeys" + (s.motion === true ? " fpkeys-move" : "");
-    let shown = 0;
-    for (const { k, b } of this.rows) {
+    const twice = Array.isArray(s.twice) ? s.twice : [];
+    for (const [i, { k, b }] of this.rows.entries()) {
       const steps = Array.isArray(k.steps) ? k.steps : [];
-      b.hidden = steps.length > 0 && !steps.some(x => this.works(x));
-      if (!b.hidden) shown++;
+      b.hidden = twice.includes(i) || steps.length > 0 && !steps.some(x => this.works(x));
     }
-    this.row.style.setProperty("--fpk-cols", shown === 4 ? 2 : Math.min(3, Math.max(1, shown)));
     for (const { k, b, label } of this.rows) {
       const quiet = (k.steps || []).some(x => typeof x.quiet === "number") && this.before !== null;
       let name = String(k.name || "");
@@ -147,8 +197,8 @@ Module.register("MMM-FlingPortKeys", {
       b.disabled = this.busy || away;
       b.classList.toggle("fpkeys-on", quiet);
     }
-    this.say.hidden = !this.again && (!away || s.told === true);      // "Now on TV" says it already
+    this.say.hidden = !this.again && !this.wrong && (!away || s.told === true);      // "Now on TV" says it already
     this.say.disabled = !this.again;
-    this.say.textContent = this.translate(this.again ? "AGAIN" : String(s.tv && s.tv.name || "").trim() ? "AWAY" : "NO_TV");
+    this.say.textContent = this.translate(this.again ? "AGAIN" : this.wrong ? this.wrong : String(s.tv && s.tv.name || "").trim() ? "AWAY" : "NO_TV");
   }
 });

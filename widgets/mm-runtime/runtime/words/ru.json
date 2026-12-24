@@ -1,4 +1,5 @@
 {
+ "Save": "Сохранить",
  "{name} did not load. Tap to try again": "{name}: не загрузилось. Нажмите, чтобы повторить",
  "{name} stopped: {error}. Tap to start it again": "{name}: ошибка «{error}». Нажмите, чтобы запустить снова",
  "The mini app could not reach FlingPort. Tap to try again": "Мини-приложение не связалось с FlingPort. Нажмите, чтобы повторить",
@@ -11,7 +12,7 @@
  "running": "работает",
  "App names and icons. Installs Fling Agent on the TV over ADB.": "Названия и значки приложений. Ставит на ТВ Fling Agent по ADB.",
  "Connect ADB": "Подключить ADB",
- "Install Fling Agent": "Поставить Fling Agent",
+ "Install": "Установить",
  "Update Fling Agent": "Обновить Fling Agent",
  "Start": "Запустить",
  "Dimming": "Затемнение",

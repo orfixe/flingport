@@ -13,9 +13,9 @@ import fling_app as F  # noqa: E402
 
 
 def state(device, sv_state="off", paired=False, pairing="idle", connected=False, forgotten=False,
-          retrying=False, kind="androidtv"):
+          connecting=False, kind="androidtv"):
     atv = types.SimpleNamespace(connected=connected, host=(device or {}).get("ip"),
-                                forgotten=lambda ip: forgotten, retrying=lambda ip: retrying)
+                                forgotten=lambda ip: forgotten, connecting=lambda ip: connecting)
     s = types.SimpleNamespace(device=device, sv=types.SimpleNamespace(remote=types.SimpleNamespace(state=sv_state)),
                               tv_paired=paired, tv_pairing=pairing, atv=atv, ip=(device or {}).get("ip"),
                               device_kind=lambda d: kind)
@@ -37,7 +37,7 @@ class RemoteLink(unittest.TestCase):
         self.assertEqual(state(d, pairing="pin"), "need")                   # the code is on the TV
         self.assertEqual(state(d, forgotten=True), "err")                   # the TV forgot this PC
         self.assertEqual(state(d, paired=True), "off")                      # paired, session down
-        self.assertEqual(state(d, paired=True, retrying=True), "run")
+        self.assertEqual(state(d, paired=True, connecting=True), "run")
         self.assertEqual(state(d, paired=True, connected=True), "ok")
 
     def test_no_remote_no_icon(self):

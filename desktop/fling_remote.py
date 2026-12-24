@@ -17,7 +17,9 @@ theme, translation and helpers. Only safe ADB commands are used here (input keye
 monkey / am start to open an app, listing packages) — nothing that removes or resets."""
 from __future__ import annotations
 
+import json
 import math
+import os
 import re
 import subprocess
 import sys
@@ -26,10 +28,12 @@ import time
 
 from PyQt6.QtCore import QEvent, QObject, QPoint, QPointF, QRectF, QSize, Qt, QTime, QTimer
 from PyQt6.QtGui import QAction, QColor, QCursor, QFont, QFontMetrics, QGuiApplication, QIcon, QPainter, QPainterPath, QPalette, QPen, QPixmap
-from PyQt6.QtWidgets import (QAbstractButton, QApplication, QGridLayout, QHBoxLayout, QInputDialog, QLabel,
+from PyQt6.QtWidgets import (QWidgetAction, QAbstractButton, QApplication, QGridLayout, QHBoxLayout, QInputDialog, QLabel,
                              QListWidget, QMenu, QPushButton, QSizePolicy, QStackedWidget, QStyle,
                              QStyleOptionButton, QTimeEdit, QVBoxLayout, QWidget)
 
+import fling_caps as CAPS        # what this TV can do
+import fling_appid as ID          # which tiles are one app
 import fling_fastkeys as FK      # the TV's mouse over the fast-keys session
 import fling_groups as GR         # several TVs at once
 import fling_iconfit as FIT       # drawn icons optically bigger inside their boxes
@@ -48,6 +52,9 @@ K = dict(power=26, home=3, back=4, up=19, down=20, left=21, right=22, ok=23, vol
 K.update({str(d): 7 + d for d in range(10)})
 
 MAX_APPS = 15
+NAMES = "Названия и значки приложений ТВ"
+NAMES_HOW = "Читаются через ADB: FlingPort кладёт для этого маленький файл во временную папку ТВ. Fling Agent для них не нужен."
+LINK_RE = r"[A-Za-z][\w+.-]*://[\w\-./?=&%:#~+]*"         # goes through the TV's shell in quotes
 PKG_RE = re.compile(r"[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+")
 SLEEP_CHOICES = (15, 30, 45, 60, 90, 120)
 MODES = (("dpad", "Стрелки"), ("mouse", "Мышь"), ("num", "Цифры"), ("media", "Медиа"))
@@ -88,7 +95,7 @@ EN = [
      "Drag on the pad for arrows\nClick for OK\nRight-click for Back"),
     ("Канал +", "Channel +"), ("Канал −", "Channel −"), ("Источник", "Input"), ("Телегид", "Guide"),
     ("Инфо", "Info"), ("Источник сигнала (HDMI, антенна…)", "Input source (HDMI, antenna…)"),
-    ("Телепрограмма", "TV guide"), ("Сведения о передаче", "Programme info"),
+    ("Телепрограмма", "TV guide"), ("Сведения о передаче", "Programme info"), ("Настройки ТВ", "TV settings"),
     ("Настройки", "Settings"), ("Субтитры", "Subtitles"), ("Звуковая дорожка", "Audio track"),
     ("Предыдущий трек", "Previous track"), ("Следующий трек", "Next track"),
     ("Перемотка назад", "Rewind"), ("Перемотка вперёд", "Fast-forward"),
@@ -119,10 +126,11 @@ EN = [
     ("Перетащите плитку, чтобы переставить", "Drag a tile to move it"),
     ("Щелчок — открыть на ТВ, долгое нажатие — изменить", "Click: open on the TV · long press: arrange"),
     ("По умолчанию", "Default"), ("Изменить плитки", "Arrange tiles"),
-    ("Показывает названия и значки приложений ТВ.", "Shows the names and icons of the TV's apps."),
-    ("Fling Agent", "Fling Agent"),
+    ("Fling Agent", "Fling Agent"), (NAMES, "Names and icons of the TV's apps"),
+    (NAMES_HOW, "Read over ADB, by a small file put in the TV's temporary folder. Fling Agent isn't needed for it."),
     ("Добавить приложение", "Add an app"),
     ("Добавить приложения на панель", "Add apps to the panel"), ("Добавить стандартный набор", "Add the default set"),
+    ("Уже на панели: {name}", "Already on the panel: {name}"),
     ("Все приложения с ТВ уже на плитках", "Every app on the TV has a tile already"),
     # more menu, power, sleep timer
     ("Ещё: сцены, таймер сна, затемнение, включение", "More: scenes, sleep timer, dimming, power"),
@@ -170,8 +178,8 @@ EN = [
     ("Вечер кино", "Movie night"), ("Сцена «", "Scene “"), ("»: ", "”: "), ("» не найдена.", "” not found."),
     ("» запущена.", "” started."),
     ("ТВ не сообщает громкость — шаг пропущен.", "the TV doesn't report its volume — step skipped."),
-    ("ТВ «", "TV “"), ("» не найден, сцена не запущена. Нажмите «Выбрать ТВ».",
-     "” wasn't found, the scene didn't run. Click “Select TV”."),
+    ("ТВ «", "TV “"), ("» не найден, сцена не запущена. Нажмите «Найти ТВ».",
+     "” wasn't found, the scene didn't run. Click “Find a TV”."),
     ("» остановлена: выбран другой ТВ.", "” stopped: another TV was selected."),
     ("FlingPort — сцена", "FlingPort — scene"), ("Сцена", "Scene"),
     ("Сцена выполняет шаги по порядку. Запуск: «⋯» на панели или команда ",
@@ -326,9 +334,70 @@ def label_for(pkg: str) -> str:
     return tail[:1].upper() + tail[1:]
 
 
+def app_ids(tiles=()) -> ID.Ids:
+    """What decides whether two tiles are one app (fling_appid), with what this TV's `tiles` confirm."""
+    return ID.Ids(catalog(), tiles)
+
+
+def _made_names(a: dict) -> tuple:
+    """The names FlingPort itself gives this tile: any other one is the person's."""
+    link, pkg = a.get("link") or "", a.get("pkg") or ""
+    return tuple(c["name"] for c in catalog() if c["link"] == link) + ((label_for(pkg),) if pkg else ())
+
+
+def one_each(tiles) -> list[dict]:
+    """The tiles without doubles, in their order; a double gives the first what it lacked."""
+    tiles = [t for t in tiles if isinstance(t, dict)]
+    return app_ids(tiles).unique(tiles, _made_names)
+
+
+def find_app(s, app: dict) -> int | None:
+    """The place of this app's tile on the panel, None when it has none."""
+    apps = fav_apps(s)
+    return app_ids([*apps, app]).find(apps, app)
+
+
+def put_app(s, app: dict) -> tuple[int | None, bool]:
+    """Adds a tile: (its place, is it new). An app that has one keeps it, and the tile learns the ways
+    to start that `app` brought. (None, False): no room."""
+    apps = fav_apps(s)
+    ids = app_ids([*apps, app])
+    at = ids.find(apps, app)
+    if at is not None:
+        one = ids.merge(apps[at], app)                      # the tile keeps its name
+        if one != apps[at]:
+            apps[at] = one
+            set_fav_apps(s, apps)
+        return at, False
+    if len(apps) >= MAX_APPS:
+        return None, False
+    set_fav_apps(s, apps + [app])
+    return len(apps), True
+
+
 def tv_id(s) -> str:
     """Per-TV settings are kept under the TV's name: it survives a new IP from the router."""
-    return (s.device or {}).get("name") or s.ip or ""
+    return tv_key(s.conf, s.device) if s.device else s.ip or ""
+
+
+def tv_key(conf: dict, d: dict) -> str:
+    """The name; a second TV of the same name gets settings of its own, starting with the tiles it had with
+    the first. One entry for both meant that the box in one room turned up the TV in the other."""
+    import hashlib
+    name = d.get("name") or d.get("ip") or ""
+    mine = {k: d[k] for k in ("mac", "uuid") if d.get(k)}
+    if not mine:
+        return name
+    if not isinstance(conf.get("tv_owner"), dict):
+        conf["tv_owner"] = {}
+    owner = conf["tv_owner"].setdefault(name, dict(mine))
+    if not isinstance(owner, dict) or F.same_device(owner, d) is not False:
+        return name
+    key = f"{name} #{hashlib.sha256(str(sorted(mine.items())[-1]).encode()).hexdigest()[:6]}"
+    prefs = conf.get("tv_prefs")
+    if isinstance(prefs, dict) and key not in prefs and isinstance(prefs.get(name), dict) and prefs[name].get("apps"):
+        prefs[key] = {"apps": [dict(a) for a in prefs[name]["apps"] if isinstance(a, dict)]}
+    return key
 
 
 def own_link(link: str) -> bool:
@@ -349,19 +418,38 @@ def launch_way(s) -> str:
     return "remote" if s.tv_paired else "none"
 
 
+# what a TV's list may add to a usual app's name and still mean that app: "Netflix HD", "Spotify (US)", "Prime Video - UK"
+_SAME_APP = re.compile(r"[\s\-–—:|,.®™]*(?:[(\[]?(?:tv|smart ?tv|android ?tv|hd|uhd|4k|app|"
+                       r"us|usa|uk|gb|eu|de|fr|es|it|pl|ua|kz|by|ru|br|mx|in|jp|kr|ca|au|"
+                       r"music and podcasts|"                              # Spotify's own name on a Roku
+                       r"россия|казахстан|беларусь|украина|international|global)[)\]]?(?:[\s\-–—:|,.®™]+|$))*", re.I)
+
+
+def same_app(name: str, usual: str) -> bool:
+    """`name`, as a TV lists it, is the usual app and not another one of its maker ("Netflix Games")."""
+    name, usual = name.strip().casefold(), usual.casefold()
+    if not name.startswith(usual):
+        return False
+    rest = name[len(usual):]
+    if rest and rest[0].isalnum() or (usual, rest.strip()) == ("youtube", "tv"):      # YouTube TV: paid channels, an app of its own
+        return False
+    return bool(_SAME_APP.fullmatch(rest))
+
+
 def auto_tiles(way: str, own=(), seen=()) -> list[dict]:
     """The tiles nobody chose: only apps this TV is known to have. "adb": none here, AppGrid
     makes them from the TV's list. "remote": the usual apps the TV once named as the one in
     front, with a link the remote opens. "own" (`own`: the TV's (name, link) list): the usual
-    apps it lists. Nothing is known: no tiles."""
+    apps it lists, two different ones of that name: neither. Nothing is known: no tiles."""
     if way == "remote":
         return [c for c in catalog() if c["pkg"] in seen and own_link(c["link"])]
     if way != "own":
         return []
+    own = [(a["name"], a["link"]) for a in one_each({"name": n, "link": l} for n, l in own)]    # listed twice: one app
     out = []
     for c in catalog():
         word = c["name"].casefold()
-        hit = [a for a in own if a[0].casefold() == word] or [a for a in own if a[0].casefold().startswith(word)]
+        hit = [a for a in own if a[0].casefold() == word] or [a for a in own if same_app(a[0], word)]
         if len(hit) == 1:
             out.append({"name": hit[0][0], "link": hit[0][1]})
     return out
@@ -405,7 +493,8 @@ def apps_shown(s) -> bool:
 def drop_tile(s, app: dict) -> None:
     """The TV said it has no such app: its tile goes."""
     apps = saved_apps(s) or []
-    kept = [a for a in apps if (a.get("pkg") or "", a.get("link") or "") != (app.get("pkg") or "", app.get("link") or "")]
+    ids = app_ids([*apps, app])
+    kept = [a for a in apps if not ids.same(a, app)]
     if len(kept) != len(apps):
         set_fav_apps(s, kept)
 
@@ -416,9 +505,57 @@ def set_fav_apps(s, apps: list[dict] | None) -> None:
     if apps is None:
         mine.pop("apps", None)
     else:
-        mine["apps"] = [{k: v for k, v in a.items() if k in ("name", "link", "pkg") and v} for a in apps][:MAX_APPS]
+        mine["apps"] = [{k: v for k, v in a.items() if k in ("name", "link", "pkg") and v} for a in one_each(apps)][:MAX_APPS]
     F.save_conf(s.conf)
     s.changed.emit()
+
+
+def _app_lists(conf: dict) -> dict:
+    prefs = conf.get("tv_prefs")
+    return {tv: p["apps"] for tv, p in (prefs if isinstance(prefs, dict) else {}).items()
+            if isinstance(p, dict) and isinstance(p.get("apps"), list)}
+
+
+def tidy_apps(conf: dict) -> bool:
+    """Once per old profile: the doubles 1.0 let in become one tile each. The lists as they were go into
+    fling.json.apps-before beside the settings first (restore_apps); no copy, no change."""
+    change = {tv: one for tv, apps in _app_lists(conf).items() for one in [one_each(apps)] if one != apps}
+    if not change:
+        return False
+    path = F.CONF + ".apps-before"
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as f:
+            json.dump(_app_lists(conf), f, indent=1, ensure_ascii=False)
+    except FileExistsError:                                  # the oldest one is the one worth keeping
+        pass
+    except OSError as e:
+        print("fling: app tiles left as they are, no copy:", type(e).__name__, file=sys.stderr)
+        return False
+    for tv, apps in change.items():
+        conf["tv_prefs"][tv]["apps"] = apps
+    F.save_conf(conf)
+    return True
+
+
+def restore_apps(conf: dict) -> bool:
+    """The tile lists as they were before tidy_apps, for a return to FlingPort 1.0."""
+    try:
+        with open(F.CONF + ".apps-before", encoding="utf-8") as f:
+            old = json.load(f)
+    except (OSError, ValueError):
+        return False
+    for tv, apps in (old.items() if isinstance(old, dict) else ()):
+        if isinstance(apps, list):
+            conf.setdefault("tv_prefs", {}).setdefault(tv, {})["apps"] = apps
+    F.save_conf(conf)
+    return True
+
+
+def inside_link(app: dict) -> str:
+    """The link of a tile that opens something inside its app (a profile, a title); "" when it opens the app."""
+    link = app.get("link") or ""
+    return link if app.get("pkg") and "://" in link and not app_ids().is_home(app) else ""
 
 
 def adb_launch_args(app: dict) -> list[list[str]]:
@@ -427,9 +564,11 @@ def adb_launch_args(app: dict) -> list[list[str]]:
     pkg, link = app.get("pkg") or "", app.get("link") or ""
     out = []
     if PKG_RE.fullmatch(pkg):
+        if re.fullmatch(LINK_RE, inside_link(app)):          # what the tile is for, then at least its app
+            out.append(["shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", f"'{link}'", "-p", pkg])
         out.append(["shell", "monkey", "-p", pkg, "-c", "android.intent.category.LEANBACK_LAUNCHER", "1"])
         out.append(["shell", "monkey", "-p", pkg, "-c", "android.intent.category.LAUNCHER", "1"])
-    elif link and re.fullmatch(r"[A-Za-z][\w+.-]*://[\w\-./?=&%:#~+]*", link):
+    elif link and re.fullmatch(LINK_RE, link):
         out.append(["shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", f"'{link}'"])
     return out
 
@@ -447,6 +586,8 @@ def agent_launch(ip: str, app: dict) -> str | None:
         return "no-agent"
     if not F.AG.answering(F._adb_serial(ip), lk):          # frozen by the TV: ADB opens it now, not in 8 s
         return "no-agent"
+    if inside_link(app) and lk.launch(uri=link) is None:
+        return None
     if PKG_RE.fullmatch(pkg):
         return lk.launch(pkg=pkg)
     if "://" in link:
@@ -496,7 +637,8 @@ class Remote(QObject):
         self.s = state
         self.sleep_at = None             # monotonic deadline
         self.sleep_ip = None
-        self.sleep_done = None           # the TV this timer has turned off; until the next timer or "Turn on"
+        self.sleep_done = None           # the TV this timer's "off" has gone out to; until the next timer or "Turn on"
+        self._sleep_off = None           # (its address, until when): the timer is over, its "off" may still wait for the TV
         self._sleep_t = QTimer(self, singleShot=True)
         self._sleep_t.timeout.connect(self._sleep_tick)
         self._warned = False
@@ -507,6 +649,7 @@ class Remote(QObject):
         self.runner = SC.Runner(self)                        # the running scene
         self.schedule = SC.Schedule(self.runner, self.scenes)
         self._hotkeys = None
+        tidy_apps(state.conf)
         state.changed.connect(self._watch_device)
         self._vol_live = ""
         if F.P.IS_LINUX:
@@ -545,7 +688,7 @@ class Remote(QObject):
             s._set(last_error=text)
             then(text)
         if not s.ip:
-            return sorry("ТВ не выбран. Нажмите «Выбрать ТВ».")
+            return sorry("ТВ не выбран. Нажмите «Найти ТВ».")
         name = app.get("name") or label_for(app.get("pkg") or "")
         if F.SV.is_sv(s.device):                              # Samsung: its own remote knows the apps
             link = app.get("link") or app.get("pkg")
@@ -668,7 +811,7 @@ class Remote(QObject):
 
     def tv_on(self):
         s = self.s
-        self.sleep_done = None
+        self.sleep_done = self._sleep_off = None
         if F.SV.is_sv(s.device):               # a Samsung, LG, Roku, Philips, Panasonic: its own way
             if F.SV.is_miracast(s.device):
                 return False
@@ -690,10 +833,11 @@ class Remote(QObject):
             return self.wake_box() or False    # no remote, no ADB: maybe it sleeps with the network off
         return True
 
-    def tv_off(self):
+    def tv_off(self, sure=False):
+        """`sure`: from the sleep timer or a scene: only a TV that is known to be on (Hub.power_off)."""
         s = self.s
         if F.SV.is_sv(s.device):               # no Android TV remote and no ADB on these: their own key
-            if not s.sv.power_off():
+            if not (s.sv.power_off(sure=True) if sure else s.sv.power_off()):
                 s._set(last_error="Этот ТВ не выключается по сети.")
                 return False
             return True
@@ -701,7 +845,8 @@ class Remote(QObject):
             s.atv.set_power(s.ip, False)
         elif s.adb_ok():
             ip = s.ip
-            s.bg(lambda: F.adb_cmd(ip, ["shell", "input", "keyevent", "KEYCODE_SLEEP"], timeout=8))
+            s.bg(lambda: F.adb_cmd(ip, ["shell", "input", "keyevent", "KEYCODE_SLEEP"], timeout=8),
+                 lambda r, e: self.off_went(ip) if e is None and r is not None and r.returncode == 0 else None)
         else:
             s._set(last_error="ТВ не выключился: нет связи ни по пульту, ни по ADB.")
             return False
@@ -721,18 +866,21 @@ class Remote(QObject):
         if F.SV.is_sv(s.device):
             s._set(last_error=F.SV.ONLY_ANDROID)
             return
-        if not ip or not s.adb_ok():
+        import fling_widgetagent as WA                 # the "Dimming" card goes the same way
+        WA.F = WA.F or F
+        if not ip or not (s.adb_ok() or WA.may_connect(ip)):
             s._set(last_error="Для затемнения нужны Fling Agent на ТВ и ADB.")
             return
 
         def work():
-            lk = F.AG.link_for(F._ADB, F._adb_serial(ip))
-            if lk is None or not lk.has("dim"):
-                return "agent"
             try:
-                return lk.dim(level)
-            except F.AG.AgentError as e:
-                return "overlay" if "overlay" in str(e) else "agent"
+                return WA.put_dim(ip, level, lambda: s.ip == ip)
+            except WA.NoLayer:
+                return "overlay"
+            except WA.NoWay:
+                return "away"
+            except F.AG.AgentError:
+                return "agent"
 
         def done(r, e=None):
             if isinstance(r, int):
@@ -741,6 +889,8 @@ class Remote(QObject):
                 return
             elif r == "overlay":
                 s._set(last_error="ТВ не разрешил Fling Agent рисовать поверх приложений.")
+            elif r == "away":
+                s._set(last_error="ТВ не отвечает — он выключен или в другой сети.")
             else:
                 s._set(last_error="Для затемнения нужны Fling Agent на ТВ и ADB.")
         s.bg(work, done)
@@ -751,7 +901,7 @@ class Remote(QObject):
 
     def set_sleep(self, minutes: int | None, quiet=False):
         """The one sleep timer: the panel's menu, scenes, actions and the "Sleep timer" mini app all set it here."""
-        self.sleep_done = None
+        self.sleep_done = self._sleep_off = None
         if not minutes:
             was = self.sleep_at is not None
             self.sleep_at = self.sleep_ip = None
@@ -761,7 +911,10 @@ class Remote(QObject):
             self.s.changed.emit()
             return
         if not self.s.ip:                         # no TV: it would turn off one chosen later
-            self.s._set(last_error="ТВ не выбран. Нажмите «Выбрать ТВ».")
+            self.s._set(last_error="ТВ не выбран. Нажмите «Найти ТВ».")
+            return
+        if F.SV.is_sv(self.s.device) and GR.wont_say(self.s.device):     # said now, not when the person sleeps
+            self.s._set(last_error=F.SV.NT.DOESNT_SAY)
             return
         self.sleep_at = time.monotonic() + minutes * 60
         self._sleep_wall = time.time() + minutes * 60
@@ -803,11 +956,34 @@ class Remote(QObject):
             self._arm()
             self.s.changed.emit()                 # the "turns off in N min" line
             return
+        if self.sleep_ip != self.s.ip:            # another TV by now, and _watch_device hasn't heard of it yet
+            self.set_sleep(None, quiet=True)
+            F.notify_send("Таймер сна отменён: выбран другой ТВ.")
+            return
         ip, self.sleep_at, self.sleep_ip = self.sleep_ip, None, None
         F.notify_send("Выключаю ТВ по таймеру сна.")
-        if self.tv_off():
-            self.sleep_done = ip
+        self._sleep_off = ip, time.monotonic() + 40       # the link has 20 s to come back, the TV some to answer
+        if not self.tv_off(sure=True):
+            self._sleep_off = None
         self.s.changed.emit()
+
+    def _sleep_waits(self) -> str | None:
+        ip, until = self._sleep_off or (None, 0)
+        return ip if time.monotonic() < until else None
+
+    def off_went(self, ip: str | None):
+        """An "off" has really gone out to this TV. Only now is there something to say of the sleep timer: a TV
+        that doesn't let FlingPort in, doesn't answer or was off already was not turned off by it."""
+        if ip and ip == self._sleep_waits():
+            self.sleep_done, self._sleep_off = ip, None
+            self.s.changed.emit()
+
+    def not_off(self):
+        """The TV doesn't say whether it is on, so "off" wasn't sent: the sleep timer has turned nothing off."""
+        if self._sleep_waits():
+            self._sleep_off = None
+            F.notify_send(F.SV.NT.DOESNT_SAY)
+            self.s.changed.emit()
 
     def moved(self, old: str, new: str):
         """The chosen TV got a new address from the router: still the same TV."""
@@ -815,6 +991,8 @@ class Remote(QObject):
             self.sleep_ip = new
         if self.sleep_done == old:
             self.sleep_done = new
+        if self._sleep_off and self._sleep_off[0] == old:
+            self._sleep_off = new, self._sleep_off[1]
         if self._run is not None and self._run.ip == old:
             self._run.ip = new
 
@@ -895,7 +1073,9 @@ class Remote(QObject):
             return ""
         if s.remote_ready:
             return "all"
-        return "volume" if s.online.get(s.device.get("ip")) is True else ""    # Cast volume: no mute
+        if s.online.get(s.device.get("ip")) is not True:
+            return ""
+        return "all" if F.VK.mute_way(s) else "volume"
 
     def hotkey_combos(self) -> list:
         combos = []
@@ -930,7 +1110,7 @@ class Remote(QObject):
         if not F.P.IS_WIN:
             self._hotkeys = PK.PortalKeys(combos, lambda a: emit(lambda: self.hotkey(a)),
                                           lambda missing: emit(lambda: self._portal_bound(missing)),
-                                          describe=hotkey_description, after=gone)
+                                          describe=hotkey_description, after=gone, target=lambda: self.s.ip)
             self._hotkeys.start()
             return
         self._hotkeys = TvHotkeys(combos, lambda a: emit(lambda: self.hotkey(a)))
@@ -984,7 +1164,7 @@ class Remote(QObject):
                 F.ACT.steps(F, s).add(1 if action == "vol_up" else -1)    # one after another: a wheel is fast
             except F.ACT.Bad:
                 pass                                                      # a stuck key: the rest is dropped
-        elif s.remote_ready and action in K:
+        elif action in K and (s.remote_ready or action == "mute" and F.VK.mute_way(s)):
             s.tv_key(K[action])
 
 
@@ -1085,7 +1265,7 @@ SCENE_KEYS = (("home", "Домой"), ("back", "Назад"), ("ok", "OK"),
               ("up", "Вверх"), ("down", "Вниз"), ("left", "Влево"), ("right", "Вправо"),
               ("play_pause", "Пауза / Играть"), ("stop", "Стоп"), ("next", "Следующее"), ("prev", "Предыдущее"),
               ("vol_up", "Громче"), ("vol_down", "Тише"), ("mute", "Без звука"),
-              ("captions", "Субтитры"), ("info", "Сведения"), ("input", "Источник"), ("settings", "Настройки"))
+              ("captions", "Субтитры"), ("info", "Сведения"), ("input", "Источник"), ("settings", "Настройки ТВ"))
 
 
 SCENE_LINK_MAX = 2000
@@ -1173,6 +1353,12 @@ def stay(a):
     return a
 
 
+def names_answer(conf: dict, on: bool) -> None:
+    conf[F.AUI.WA.ANSWERS] = dict(F.AUI.WA.answers(conf))    # up to 1.1.0 this answer was Fling Agent's as well
+    conf["tv_helper"] = "yes" if on else "no"
+    F.save_conf(conf)
+
+
 def fill_more_menu(m: QMenu, state, panel, page="main", go=None):
     """"Ещё", one flat list at a time: a line that leads further ("Сцены ›") opens its own list in
     the same place, with "‹ Назад" on top, instead of menus over menus. `go(page)`: that list next."""
@@ -1187,7 +1373,7 @@ def fill_more_menu(m: QMenu, state, panel, page="main", go=None):
         stay(act(m, tr(text) + (": " + now if now else ""), lambda: go(page), arrow=True))
 
     if page not in ("main", "keys"):                 # "keys" is a list of the panel's "Меню": its own way back
-        stay(act(m, "‹  " + tr("Назад"), lambda: go("scenes" if page == "scene_edit" else "main")))
+        stay(act(m, "‹  " + tr("Назад"), lambda: go({"scene_edit": "scenes", "dim_hours": "dim"}.get(page, "main"))))
         m.addSeparator()
     if page == "main":
         # only what the panel doesn't show already: Power turns the TV on and off by itself, and a
@@ -1219,14 +1405,53 @@ def fill_more_menu(m: QMenu, state, panel, page="main", go=None):
         head("Выключить ТВ через")
         for mins in SLEEP_CHOICES:
             act(m, F.trf("{n} мин", n=mins), lambda n=mins: rx.set_sleep(n))
+    elif page == "dim" and _no_agent(state):
+        AUI, st = F.AUI, _no_agent(state)
+        w = QLabel()
+        words = [tr(AUI.FOR_DIM), AUI.lines()]
+        F.set_verbatim(w, "\n".join(words + ([tr(AUI.NEEDS_ADB)] if st == "noadb" else [])))
+        w.setTextFormat(Qt.TextFormat.PlainText)
+        w.setWordWrap(True)
+        w.setFont(F.font(11.5))
+        w.setFixedWidth(270)
+        w.setContentsMargins(12, 4, 12, 6)
+        w.setStyleSheet(f"color:{F.Theme.css(F.T.fg_a(0.8))};background:transparent")
+        if F.LANG == "ar":
+            w.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignAbsolute)
+        w.setFixedHeight(w.heightForWidth(270))
+        a = QWidgetAction(m)
+        a.setDefaultWidget(w)
+        a.setEnabled(False)
+        m.addAction(a)
+        go_on = act(m, tr({"noadb": "Подключить ADB", "old": AUI.UPDATE}.get(st, AUI.INSTALL)),
+                    panel.open_setup if st == "noadb" else lambda: AUI.install(state))
+        go_on.setToolTip(w.text())
     elif page == "dim":
         head("Темнее картинка, не подсветка")
+        steps = {}
         for pct in DIM_CHOICES:
             a = act(m, tr("Выкл.") if pct == 0 else f"{pct} %", lambda p=pct: rx.set_dim(p))
             a.setCheckable(True)
             a.setChecked(rx.dim_level == pct)
+            steps[pct] = a
+        if F.AUI.WA.info(state):                         # a TV the agent could be on
+            import fling_cardnative as CN
+            CN.F, CN.U = F, F.WG
+            CN.MenuHours(state, m, QWidgetAction(m), told=lambda: [a.setChecked(rx.dim_level == pct) for pct, a in steps.items()])
+    elif page == "dim_hours":
+        import fling_cardnative as CN
+        CN.MenuHours(state, m, QWidgetAction(m), opened=True)
     elif page == "keys":
         _hotkey_items(m, state, lambda: go("keys"))  # a switch: the list stays, with its new state
+
+
+def _no_agent(state) -> str:
+    """Why this TV can't be dimmed now: "missing", "old" or "noadb"; "" when it can, or isn't known yet."""
+    d = F.AUI.WA.info(state)
+    if not d or d["dims"] or d["busy"]:
+        return ""
+    st = "noadb" if d["state"] == "asking" else d["state"]
+    return st if st in ("missing", "noadb") or st == "old" and (d["code"] or 0) < F.AUI.WA.DIMS_FROM else ""
 
 
 def _hotkey_items(m: QMenu, state, after=lambda: None):
@@ -1347,8 +1572,9 @@ class SleepRow(QWidget):
             n = max(1, math.ceil(left / 60 - 0.001))         # 7200.0000001 s is 120 min, not 121
             self.text.setText(F.trf("Выключится через {n} мин", n=n), (F.trf("Выкл. через {n} мин", n=n), F.trf("{n} мин", n=n)))
         self.scene_row.setVisible(bool(scene))
-        self.row.setVisible(left is not None)
-        self.setVisible(bool(scene) or left is not None)
+        here = left is not None and not F.WG.sleep_told(self.s)      # an open card shows the same clock
+        self.row.setVisible(here)
+        self.setVisible(bool(scene) or here)
 
 
 # ---- the favourite-apps grid
@@ -1363,7 +1589,7 @@ _ICONS: dict = {}                  # (package, pixels, icons version) → QIcon
 def saved_apps(s) -> list[dict] | None:
     """The tiles the person (or FlingPort, once) chose for this TV; None: nothing chosen yet."""
     got = ((s.conf.get("tv_prefs") or {}).get(tv_id(s)) or {}).get("apps")
-    return [dict(a) for a in got] if isinstance(got, list) else None
+    return one_each(got) if isinstance(got, list) else None
 
 
 def tile_name(a: dict) -> str:
@@ -1437,9 +1663,16 @@ class Tile(QPushButton):
         self.badge.setVisible(grid.edit)
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.customContextMenuRequested.connect(lambda pos: grid._chip_menu(self.index, self.mapToGlobal(pos)))
-        self.clicked.connect(lambda: controller(grid.s).launch(app))
+        self._opened = 0.0
+        self.clicked.connect(self._open)
         self._paint()
         self._tip()
+
+    def _open(self):
+        now = time.monotonic()                   # a double click, out of habit: the app once
+        if now - self._opened > QApplication.doubleClickInterval() / 1000:
+            self._opened = now
+            controller(self.grid.s).launch(self.app)
 
     def _tip(self):
         self.setToolTip(self.name + "\n" + (tr("Перетащите плитку, чтобы переставить") if self.grid.edit
@@ -1570,27 +1803,16 @@ class AppGrid(QWidget):
         bl = QHBoxLayout(self.bar)
         bl.setContentsMargins(F.EDGE_TEXT - F.EDGE_KEY, 0, 0, 0)
         bl.setSpacing(2)
-        hint = QLabel(tr("Перетащите плитку, чтобы переставить"))
-        hint.setFont(F.font(10))
-        hint.setStyleSheet(f"color:{F.Theme.css(F.T.fg_a(0.7))};background:transparent")
+        hint = F.OneLine(10, F.T.fg_a(0.7))                    # cut in the middle of a word on a narrow panel
+        hint.setText("Перетащите плитку, чтобы переставить")
         bl.addWidget(hint, 1)
         bl.addWidget(link(tr("По умолчанию"), self._reset))
         bl.addWidget(link(tr("Готово"), lambda: self.set_edit(False), accent=True, last=True))
         self.bar.setVisible(False)
         v.addWidget(self.bar)
 
-        # the helper on the TV: asked once, nothing goes onto the TV before that
-        self.ask = QWidget()
-        al = QHBoxLayout(self.ask)
-        al.setContentsMargins(F.EDGE_TEXT - F.EDGE_KEY, 0, 0, 0)
-        al.setSpacing(2)
-        q = QLabel(tr("Fling Agent"))
-        q.setToolTip(tr("Показывает названия и значки приложений ТВ."))
-        q.setFont(F.font(10))
-        q.setStyleSheet(f"color:{F.Theme.css(F.T.fg_a(0.7))};background:transparent")
-        al.addWidget(q, 1)
-        al.addWidget(link(tr("Установить"), lambda: self._helper("yes"), accent=True))
-        al.addWidget(link(tr("Не нужно"), lambda: self._helper("no"), last=True))
+        # Fling Agent: offered once for each TV, nothing goes onto the TV before that
+        self.ask = F.AUI.Box(state, "offer")
         self.ask.setVisible(False)
         v.addWidget(self.ask)
 
@@ -1664,10 +1886,14 @@ class AppGrid(QWidget):
             for ch in self.chips:
                 ch.set_active(bool(ch.pkg) and ch.pkg == s.tv_app)
         adb = s.adb_ok()
-        ask = adb and TI.available() and not TI.asked(s.conf)
+        offers = getattr(self.panel, "offers", None)             # the pinned remote offers nothing
+        ask = offers is not None and offers.shows("agent")       # one offer at a time (fling_offers)
+        if ask:
+            self.ask.sync()
+            self.ask.fit(getattr(self.panel, "body_w", 316) - 2 * F.EDGE_KEY)
         if ask != self.ask.isVisibleTo(self):
             self.ask.setVisible(ask)
-        if adb and not ask and self.panel.isVisible():
+        if adb and self.panel.isVisible():
             self._read_tv()
             self._want_icons(apps)
 
@@ -1700,12 +1926,23 @@ class AppGrid(QWidget):
             return
         self._listed.add(ip)
         helper = TI.allowed(s.conf) and TI.available()
+        mine = [a["pkg"] for a in saved_apps(s) or () if PKG_RE.fullmatch(a.get("pkg") or "")]
+
+        def there(pkg) -> bool:
+            """Asked by itself before its tile goes: a list cut short must not take the person's tiles."""
+            r = F.adb_cmd(ip, ["shell", "pm", "path", pkg], timeout=15)
+            if (r.stdout or "").strip().startswith("package:"):
+                return True
+            if (r.stderr or "").strip() or r.returncode not in (0, 1):
+                raise OSError("no answer about a package")
+            return False
 
         def work():
             r = F.adb_cmd(ip, ["shell", "pm", "list", "packages"], timeout=15)
             installed = {l.strip()[8:] for l in (r.stdout or "").splitlines() if l.strip().startswith("package:")}
             if r.returncode != 0 or len(installed) < 10:
                 raise OSError("no package list")
+            installed |= {p for p in mine if any(q in installed or there(q) for q in (p, *FIRETV_PKGS.get(p, ())))}
             listed = []
             if helper:
                 try:
@@ -1766,10 +2003,11 @@ class AppGrid(QWidget):
                 s.changed.emit()
         s.bg(lambda: TI.fetch(F.adb_cmd, ip, need), done)
 
-    def _helper(self, answer: str):
-        self.s.conf["tv_helper"] = answer
-        F.save_conf(self.s.conf)
-        self._listed.discard(self.s.ip)                      # read the TV again, with the helper this time
+    def names_from_tv(self, on: bool):
+        """The apps' own names and icons, read on the TV (fling_tvicons): yes or no."""
+        names_answer(self.s.conf, on)
+        self._listed.clear()                                 # read the TVs again, with the helper this time
+        self._icons_asked.clear()
         self.s.changed.emit()
 
     def _tile_at(self, gpos):
@@ -1828,15 +2066,22 @@ class AppGrid(QWidget):
             set_fav_apps(self.s, apps)
 
     def _add(self, app: dict):
-        apps = fav_apps(self.s)
-        if len(apps) >= MAX_APPS:
+        at, new = put_app(self.s, app)
+        if at is None:
             self.s._set(last_error="Мест больше нет — уберите какое-нибудь приложение")
+        elif not new:
+            AppGrid._point(self, at)
+
+    def _point(self, at: int):
+        """The app has a tile: it is lit for a moment, and the panel says so."""
+        tell(F.trf("Уже на панели: {name}", name=tile_name(fav_apps(self.s)[at])))
+        tile = next((ch for ch in getattr(self, "chips", ()) if ch.index == at), None)
+        if tile is None:                                    # hidden, or not laid out yet
             return
-        if any(a.get("pkg") == app.get("pkg") for a in apps if app.get("pkg")):
-            return
-        if not app.get("pkg") and any(a.get("link") == app.get("link") for a in apps if app.get("link")):
-            return
-        set_fav_apps(self.s, apps + [app])
+        tile.mark(target=True)
+        t = QTimer(tile, singleShot=True, interval=2500)     # the tile's: gone with it
+        t.timeout.connect(tile.mark)
+        t.start()
 
     def _add_package(self):
         pkg = self._ask("Имя пакета приложения (например, org.videolan.vlc):")
@@ -1851,14 +2096,18 @@ class AppGrid(QWidget):
         """The TV's apps that have no tile yet, with their icons."""
         s, rx = self.s, controller(self.s)
         apps = fav_apps(s)
-        have = {a.get("pkg") for a in apps}
+        ids = app_ids(apps)
+        have = {ids.key(a) for a in apps}
+
+        def has(app) -> bool:
+            return ids.key(app) in have
         m = QMenu(self.window())
         full = len(apps) >= MAX_APPS
         if full:
             m.addAction(tr("Мест больше нет — уберите какое-нибудь приложение")).setEnabled(False)
             m.addSeparator()
 
-        if s.tv_app and s.tv_app not in have and s.tv_app not in _HIDDEN:
+        if s.tv_app and not has({"pkg": s.tv_app}) and s.tv_app not in _HIDDEN:
             a = act(m, tr("Открытое сейчас: ") + (TI.label(s.tv_app) or label_for(s.tv_app)),
                     lambda p=s.tv_app: self._add({"name": label_for(p), "pkg": p}))
             a.setEnabled(not full)
@@ -1866,7 +2115,10 @@ class AppGrid(QWidget):
         links = {p: l for _, l, p in F.TV_APPS}
         if s.adb_ok():
             sep = m.addSeparator()
-            m.addAction(tr("Указать пакет…"), self._add_package).setEnabled(not full)
+            m.addAction(tr("Указать пакет…"), self._add_package)    # with no room too: it may have a tile
+            if TI.available() and not TI.allowed(s.conf):
+                act(m, tr(NAMES), lambda: self.names_from_tv(True)).setToolTip(tr(NAMES_HOW))
+                m.setToolTipsVisible(True)
             shown: list = []
 
             def line(text):
@@ -1892,7 +2144,7 @@ class AppGrid(QWidget):
                 elif err or not pkgs:
                     acts = [line("Не удалось получить список")]
                 else:
-                    free = sorted((p for p in pkgs if p not in have and p not in _HIDDEN),
+                    free = sorted((p for p in dict.fromkeys(pkgs) if not has({"pkg": p}) and p not in _HIDDEN),
                                   key=lambda p: (TI.label(p) or label_for(p)).lower())
                     acts = [one(p) for p in free] or [line("Все приложения с ТВ уже на плитках")]
                 m.insertActions(sep, acts)
@@ -1908,18 +2160,15 @@ class AppGrid(QWidget):
             fill(known if known else rx.tv_apps(loaded))
         else:
             own = s.sv.tv_apps() if F.SV.is_sv(s.device) else []
-            # by what a tile opens, not by its name (a tile can be renamed): the same link, or a
-            # well-known app's tile of that name (YouTube from the usual ones is the TV's YouTube)
-            linked = {a.get("link") for a in apps if a.get("link")}
-            usual = {label_for(a["pkg"]).casefold() for a in apps if a.get("pkg")}
-            for name, link in own:                            # a Samsung: the apps it says it has
-                if link not in linked and name.casefold() not in usual:
-                    m.addAction(name, lambda n=name, l=link: self._add({"name": n, "link": l})).setEnabled(not full)
+            # by what a tile opens, not by its name: a tile can be renamed, two apps can share a title
+            for a in one_each({"name": n, "link": l} for n, l in own):      # the apps the TV says it has
+                if not has(a):
+                    m.addAction(a["name"], lambda a=a: self._add(a)).setEnabled(not full)
             way = launch_way(s)
             for c in ([] if own or way == "none" else catalog()):   # no list from the TV, no ADB: the usual ones
                 if way == "remote" and not own_link(c["link"]):
                     continue                                  # the remote can't open it
-                if c["pkg"] not in have:
+                if not has(c):
                     m.addAction(c["name"], lambda c=c: self._add(c)).setEnabled(not full)
             if (s.device or {}).get("kind") == "samsung" and not own:
                 m.addSeparator()
@@ -1927,7 +2176,7 @@ class AppGrid(QWidget):
             if not F.SV.is_sv(s.device):
                 m.addSeparator()
                 m.addAction(tr("Нужен ADB — «Подключение…»")).setEnabled(False)
-        usual = [c for c in usual_set(s) if c["pkg"] not in have]
+        usual = [c for c in usual_set(s) if not has(c)]
         if usual and not full:
             m.addSeparator()
             act(m, tr("Добавить стандартный набор") + " (" + ", ".join(c["name"] for c in usual[:2]) + "…)",
@@ -1955,13 +2204,13 @@ def _text_key(text, tip, on, w=None, h=26):
 
 def _color_key(color: str, tip: str, on):
     b = QPushButton()
-    b.setFixedSize(30, 14)
+    b.setFixedSize(40, 18)
     b.setToolTip(tip)
     b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
     b.setCursor(Qt.CursorShape.PointingHandCursor)
     c = QColor(color)
     hov = QColor(c); hov = hov.lighter(125)
-    b.setStyleSheet(f"QPushButton{{border:none;border-radius:7px;background:{c.name()}}}"
+    b.setStyleSheet(f"QPushButton{{border:none;border-radius:9px;background:{c.name()}}}"
                     f"QPushButton:hover{{background:{hov.name()}}}"
                     f"QPushButton:pressed{{background:{c.darker(125).name()}}}")
     b.clicked.connect(on)
@@ -2160,7 +2409,7 @@ class ModeStack(QWidget):
         super().__init__()
         self.s = state
         rx = controller(state)
-        key = lambda n: (lambda: rx.key(K[n]))
+        key = lambda n: F.VK.key(state, K[n]) if K[n] in F.VK.HELD else (lambda: rx.key(K[n]))
         v = QVBoxLayout(self); v.setContentsMargins(0, 0, 0, 0); v.setSpacing(0)
         # a segmented control, so it doesn't read as one more row of app chips
         self.tabs_box = QWidget()
@@ -2238,6 +2487,8 @@ class ModeStack(QWidget):
     def sync(self, bt_only=False):
         """Bluetooth-only remote: just the arrows (it knows only the basic keys)."""
         self.tabs_box.setVisible(not bt_only and not self.pinned)
+        for w, op in self._only:
+            w.setVisible(CAPS.state(self.s, op) != "no")
         if self.pinned:
             self._fit("dpad" if bt_only else self.pinned)
         if bt_only and self.mode != "dpad":
@@ -2269,12 +2520,16 @@ class ModeStack(QWidget):
         lab = F.label("CH", 10, F.T.fg_a(0.5), QFont.Weight.Bold)
         lab.setAlignment(Qt.AlignmentFlag.AlignCenter)
         ch.addStretch(1); ch.addWidget(up); ch.addWidget(lab); ch.addWidget(dn); ch.addStretch(1)
+        self._only = [(x, "channels") for x in (up, lab, dn)]        # not on a box: it has no tuner, no inputs
         g.addLayout(ch, 1, 5, 4, 1)
         for i, (title, tip, name) in enumerate((("Источник", "Источник сигнала (HDMI, антенна…)", "input"),
                                                 ("Телегид", "Телепрограмма", "guide"),
                                                 ("Инфо", "Сведения о передаче", "info"),
-                                                ("Настройки", "Настройки", "settings"))):
-            g.addWidget(_text_key(title, tip, key(name), w=96, h=30), 1 + i, 7, mid)
+                                                ("Настройки ТВ", "Настройки ТВ", "settings"))):
+            b = _text_key(title, tip, key(name), w=96, h=30)
+            g.addWidget(b, 1 + i, 7, mid)
+            if name == "input":
+                self._only.append((b, "inputs"))
         for c in (0, 8):                      # in the middle of the page, the keys 8 px apart
             g.setColumnStretch(c, 1)
         for c in (4, 6):                      # the three groups a little apart
@@ -2284,12 +2539,11 @@ class ModeStack(QWidget):
         return w
 
     def _media_page(self, key):
-        s = self.s
         w = QWidget()
         v = QVBoxLayout(w); v.setContentsMargins(12, 10, 12, 4); v.setSpacing(10)
         v.addStretch(1)                       # in the middle of the page, like the digits
         r1 = QHBoxLayout(); r1.setSpacing(10)
-        play = lambda: s.toggle_play() if s.panel == "casting" else controller(s).key(K["play_pause"])
+        play = self.s.play_pause
         r1.addStretch(1)
         for g, tip, fn, size, acc in (("prev", "Предыдущий трек", key("prev"), 30, False),
                                       ("rew", "Перемотка назад", key("rewind"), 34, False),
@@ -2504,12 +2758,7 @@ class SceneEditor(QWidget):
         m.clear()
         m.addAction(tr("Включить"), lambda: self._insert({"do": "wake"}))
         am = m.addMenu(tr("Открыть приложение"))
-        seen = set()
-        for a in fav_apps(self.s) + catalog():
-            k = a.get("pkg") or a.get("link")
-            if k in seen:
-                continue
-            seen.add(k)
+        for a in one_each(fav_apps(self.s) + catalog()):
             am.addAction(a.get("name") or label_for(a.get("pkg") or ""),
                          lambda a=a: self._insert({"do": "app", **{x: a[x] for x in ("name", "link", "pkg") if a.get(x)}}))
         m.addAction(tr("Громкость…"), self._ask_volume)

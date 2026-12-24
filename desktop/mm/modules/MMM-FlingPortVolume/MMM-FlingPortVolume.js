@@ -121,10 +121,10 @@ Module.register("MMM-FlingPortVolume", {
 				return;
 			}
 			await flingport.volume(level);
-			this.raw = { ...this.raw, volume: level };
+			this.raw = await flingport.state() || {};      // the level the TV tells; the pressed one is only a wish
 			this.dom.note.textContent = "";
 		} catch (e) {
-			this.dom.note.textContent = this.translate("FAILED");
+			this.dom.note.textContent = this.translate(e && e.code === "switched" ? "SWITCHED" : "FAILED");
 		} finally {
 			this.busy = false;
 			this.pressTv = "";
@@ -163,6 +163,7 @@ Module.register("MMM-FlingPortVolume", {
 		d.editor.hidden = !this.editing;
 		d.edit.textContent = this.translate(this.editing ? "EDIT_DONE" : "EDIT");
 		d.edit.setAttribute("aria-label", d.edit.textContent);
+		d.edit.dataset.escape = this.editing ? "1" : "";
 		d.edit.setAttribute("aria-expanded", String(this.editing));
 		for (const key of FlingPortVolume.PRESET_KEYS) {
 			d.vals[key].textContent = String(this.levels[key]);
@@ -170,27 +171,27 @@ Module.register("MMM-FlingPortVolume", {
 		}
 		// a TV that is away has no volume "now": the last one heard would be a guess
 		const there = FlingPortVolume.tvId(this.raw) !== "";
-		const cur = there ? FlingPortVolume.current(this.raw) : null;
+		const cur = there ? FlingPortVolume.sound(this.raw) : null;
 		d.current.hidden = !there;
 		d.current.classList.toggle("fpv-dim", cur === null);
 		d.current.textContent = cur === null
 			? this.translate("CURRENT_UNKNOWN")
-			: this.translate("CURRENT", { value: String(cur) });
+			: this.translate("CURRENT", { value: String(cur.level) }) + (cur.of ? " · " + cur.of : "");
 		d.bar.hidden = cur === null;
-		d.fill.style.width = (cur || 0) + "%";
+		d.fill.style.width = (cur ? 100 * cur.level / cur.max : 0) + "%";
 		const ok = FlingPortVolume.canPress(this.raw, this.busy);
 		for (const key of FlingPortVolume.PRESET_KEYS) {
 			const b = d.btns[key], level = this.levels[key];
-			d.shown[key].textContent = String(level);
+			d.shown[key].textContent = String(level) + (cur && cur.max !== 100 ? "%" : "");      // the TV counts in other steps
 			b.setAttribute("aria-label", this.translate("SET_TO", {
 				name: this.translate(key.toUpperCase()),
 				value: String(level)
 			}));
 			b.disabled = !ok;
-			b.classList.toggle("fpv-on", cur !== null && cur === level);
+			b.classList.toggle("fpv-on", FlingPortVolume.at(cur, level));
 		}
 		const gone = [this.translate("AWAY"), this.translate("NO_TV")];
-		if (!ok && !this.busy) {
+		if (!ok && !this.busy && !(there && !FlingPortVolume.settable(this.raw))) {
 			d.note.textContent = this.raw === null ? "" : gone[Number(FlingPortVolume.away(this.raw) === "none")];
 		} else if (!this.busy && gone.includes(d.note.textContent)) {
 			d.note.textContent = "";                      // the TV is back: the line about it goes

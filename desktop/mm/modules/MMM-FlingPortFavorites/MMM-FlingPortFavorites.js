@@ -25,6 +25,16 @@ Module.register("MMM-FlingPortFavorites", {
     return m ? m[1] : null;
   },
 
+  // one place on the web is one tile (fling_miniforms.link_key): "www." and the last "/" make no other
+  key(url) {
+    try {
+      const u = new URL(url);
+      return u.hostname.replace(/^www\./, "") + (u.port ? ":" + u.port : "") + u.pathname.replace(/\/$/, "") + u.search + u.hash;
+    } catch (e) {
+      return url;
+    }
+  },
+
   getDom() {
     const box = document.createElement("div");
     if (!window.flingport) {
@@ -33,8 +43,10 @@ Module.register("MMM-FlingPortFavorites", {
     }
     const grid = document.createElement("div");
     grid.className = "fpfav-grid";
+    const seen = new Set();
     const items = (Array.isArray(this.config.items) ? this.config.items : [])
-      .filter(i => i && /^https:\/\//i.test(String(i.url || ""))).slice(0, 12);
+      .filter(i => i && /^https:\/\//i.test(String(i.url || "")))
+      .filter(i => { const k = this.key(String(i.url)); return !seen.has(k) && seen.add(k); }).slice(0, 12);
     this.tiles = items.map(i => {
       const b = document.createElement("button"), label = document.createElement("span"), url = String(i.url), id = this.video(url);
       const name = String(i.name || new URL(url).hostname.replace(/^www\./, ""));

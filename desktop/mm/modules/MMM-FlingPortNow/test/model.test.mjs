@@ -37,7 +37,7 @@ test("online: only real fields", () => {
 	assert.equal(v.app, "YouTube");
 	assert.equal(v.title, "Film");
 	assert.equal(v.playing, true);
-	assert.equal(v.volume, 42);
+	assert.equal(v.volume, undefined);          // the panel's own row
 });
 
 test("online with gaps: empty, not invented", () => {
@@ -46,7 +46,7 @@ test("online with gaps: empty, not invented", () => {
 	assert.equal(v.app, "");
 	assert.equal(v.title, "");
 	assert.equal(v.playing, null);
-	assert.equal(v.volume, null);
+	assert.equal(v.volume, undefined);          // the panel's own row
 	assert.equal(M.has(v.app), false);
 	assert.equal(M.has(v.title), false);
 });
@@ -54,7 +54,7 @@ test("online with gaps: empty, not invented", () => {
 test("paused is explicit false", () => {
 	const v = M.view({ tv: { name: "A", online: true }, title: "Film", playing: false, volume: 0 });
 	assert.equal(v.playing, false);
-	assert.equal(v.volume, 0);
+	assert.equal(v.volume, undefined);          // the panel's own row
 	// the API's "playing" is always true or false: with nothing on, "paused" would be made up
 	assert.equal(M.view({ tv: { name: "A", online: true }, playing: false }).playing, null);
 });

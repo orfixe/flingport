@@ -47,14 +47,16 @@ class Held(Base):
         self.hub._on_remote("ready")              # the next "ready" sends nothing again
         self.assertEqual(self.keys(), ["KEY_UP"])
 
-    def test_order_and_text(self):
+    def test_order_and_no_typing_later(self):
+        """Text isn't kept for a field that may be another one by then, nor is the Enter after it."""
         self.samsung("error")
         self.hub.key(19)
-        self.hub.text("abc")
+        self.assertFalse(self.hub.text("abc"))    # the caller still has it and says so
         self.hub.key(66)
+        self.hub.key(67)
+        self.hub.key(20)
         self.up()
-        self.assertEqual([p.get("DataOfCmd") or p["TypeOfRemote"] for p in self.sent],
-                         ["KEY_UP", "base64", "SendInputEnd", "KEY_ENTER"])
+        self.assertEqual([p.get("DataOfCmd") or p["TypeOfRemote"] for p in self.sent], ["KEY_UP", "KEY_DOWN"])
 
     def test_too_late_is_dropped(self):
         self.samsung("off")

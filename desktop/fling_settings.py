@@ -150,13 +150,6 @@ PHRASES = [
     ("Связь с ТВ, клавиатура и громкость приставки.",
      "TV link, keyboard and the box's volume."),
     ("Управлять с клавиатуры", "Control from the keyboard"),
-    ("Fling Agent не установлен",
-     "Fling Agent isn't installed"),
-    ("Fling Agent: проверяю…", "Fling Agent: checking…"),
-    ("проверка по ADB", "ADB check"),
-    (" (вернул настройки сна)", " (put the sleep settings back)"),
-    ("мало места", "low storage"), ("мало памяти", "low memory"), ("перегрев", "overheating"),
-    ("слабый Wi‑Fi", "weak Wi‑Fi"), ("отладка выключена", "debugging off"),
     ("Только пока панель открыта; список клавиш — F1.",
      "Only while the panel is open; F1 lists the keys."),
     ("Во сне приставка остаётся в сети; расход чуть выше.",
@@ -523,6 +516,9 @@ class NetworkStats(QFrame):
         for w in (self.wall, self.wall_button):
             w.hide()
         self._wall_at = 0.0
+        self.check = button(F.tr("Проверить подключение"), self._check, primary=True)
+        layout.insertWidget(3, self.check, 0, Qt.AlignmentFlag.AlignLeft)
+        self.check.setVisible(getattr(state, "_panel_ref", None) is not None)
         layout.addWidget(self.wall)
         layout.addWidget(self.wall_button, 0, Qt.AlignmentFlag.AlignLeft)
         self.copy_button = button(F.tr("Скопировать статистику"), self.copy_stats, icon_name="copy")
@@ -532,6 +528,11 @@ class NetworkStats(QFrame):
         self.feedback = QTimer(self, interval=1800, singleShot=True)
         self.feedback.timeout.connect(lambda: self.copy_button.setText(F.tr("Скопировать статистику")))
         self._fold(False)
+
+    def _check(self):
+        panel = getattr(self.state, "_panel_ref", None)
+        if panel is not None:
+            panel.check_connection()
 
     def _fold(self, show: bool):
         self.fold.setText(F.tr("Подробности") + (" ▴" if show else " ▾"))
@@ -711,27 +712,6 @@ class Toggle(QAbstractButton):
         if self.hasFocus():
             p.setPen(QPen(T.acc_a(0.5), 1.5)); p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawRoundedRect(r, r.height() / 2, r.height() / 2)
-
-
-def agent_line(state, ip: str) -> str:
-    """Fling Agent on this TV in a few words, for the TV line in Settings → Remote:
-    "Fling Agent ✓", "Fling Agent: мало места (348 MB)", "Fling Agent не установлен"…"""
-    if not ip:
-        return ""
-    import fling_tvagent as AG
-    res = (getattr(state, "tv_health", None) or {}).get(ip)
-    if not res:
-        if not state.adb_ok():
-            return ""
-        import fling_tvicons as TI
-        return F.tr("Fling Agent не установлен") if not TI.allowed(state.conf)             else F.tr("Fling Agent: проверяю…")
-    probs = [(c, d) for c, d in res["problems"] if c not in AG.FIXABLE]
-    name = "Fling Agent" if res.get("source") == "app" else F.tr("проверка по ADB")
-    if not probs:
-        return name + " ✓" + (F.tr(" (вернул настройки сна)") if res.get("fixed") else "")
-    short = {"disk_low": "мало места", "ram_low": "мало памяти", "hot": "перегрев", "wifi_weak": "слабый Wi‑Fi",
-             "adb_off": "отладка выключена"}
-    return name + ": " + ", ".join(F.tr(short.get(c, c)) + (f" ({d})" if d else "") for c, d in probs)
 
 
 def toggle_row(title, desc, on, changed, weight=QFont.Weight.DemiBold):
@@ -1783,7 +1763,7 @@ class SettingsWindow(QWidget):
         pend = dict(self.pend)
         if not pend["amoled"]:
             pend["amoled"] = None
-        if abs(pend["ui_scale"] - 1.0) < 0.001:          # the default: nothing of ours to keep
+        if abs(pend["ui_scale"] - P.system_scale()) < 0.001:     # the default: nothing of ours to keep
             pend["ui_scale"] = None
         self._save(**pend, **extra)
         self._restart_into("appearance")
@@ -1981,7 +1961,13 @@ class SettingsWindow(QWidget):
             "Включать ТВ по сети",
             "Во сне приставка остаётся в сети; расход чуть выше.",
             self.state.conf.get("tv_keep_net", True), self._set_keep_net))
+        self.names_row = toggle_row(F.R.NAMES, F.R.NAMES_HOW, F.R.TI.allowed(self.state.conf), self._set_names)
+        self.names_hr = self._hr()
+        lay.addWidget(self.names_hr)
+        lay.addWidget(self.names_row)
         v.addWidget(box)
+        self.agent = F.AUI.Box(self.state, "place", setup=self._open_setup)      # what it is, install, update, remove
+        v.addWidget(self.agent)
         # an Android TV box plugged into a TV: the TV's own volume (fling_tvaudio)
         box, lay = card()
         h = QHBoxLayout(); h.setSpacing(12)
@@ -2013,10 +1999,10 @@ class SettingsWindow(QWidget):
                     bits.append(F.tr("ADB подключён"))
             except Exception:
                 pass
-        if dev:
-            line = agent_line(s, dev.get("ip", ""))
-            if line:
-                bits.append(line)
+        self.agent.sync()
+        self.agent.setVisible(F.AUI.WA.info(s) is not None)
+        for x in (self.names_hr, self.names_row):
+            x.setVisible(F.R.TI.available() and F.AUI.WA.TV.android(s))
         self.tv_info.setText(" · ".join(b for b in bits if b))
         self.tv_info.setVisible(bool(bits))
         tva = s.tva
@@ -2075,6 +2061,13 @@ class SettingsWindow(QWidget):
         h = self.holder
         if h is not None and hasattr(h, "open_setup"):
             h.open_setup()
+
+    def _set_names(self, on):
+        grid = getattr(self.holder, "grid_box", None)
+        if grid is not None:
+            grid.names_from_tv(on)                       # and reads them now
+        else:
+            F.R.names_answer(self.state.conf, on)
 
     def _set_keep_net(self, on):
         self.state.conf["tv_keep_net"] = bool(on)
@@ -2290,7 +2283,7 @@ class SettingsWindow(QWidget):
                                          "yt-dlp с проверкой подписи; если новая версия хуже, вернётся прежняя",
                                          conf.get("ytdlp_auto", True), up.set_ytdlp))
             up.status.connect(self._upd_status)
-            self._upd_status("found" if up.rel else ("ready" if up.ready else ""))
+            self._upd_status("downloading" if up.downloading else "found" if up.rel else ("ready" if up.ready else ""))
         v.addWidget(box)
 
         if callable(getattr(self.state, "probe_summary", None)):
@@ -2433,7 +2426,7 @@ class SettingsWindow(QWidget):
         show = bool(rel) and st in ("found", "ready", "") or st.startswith("error") and bool(rel)
         self.b_install.setVisible(show and st != "downloading")
         skipped = bool(rel) and rel["version"] == self.state.conf.get("upd_skip")
-        self.b_skip.setVisible(show and not skipped and not up.ready)
+        self.b_skip.setVisible((show or st == "downloading" and bool(rel)) and not skipped)
         if up.ready:
             self.b_install.setText(F.tr("Установить сейчас"))
         else:

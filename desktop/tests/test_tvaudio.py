@@ -63,6 +63,7 @@ class Signal:
 
 
 class FakeState:
+    volume_told = True                                       # its level is known
     def __init__(self, conf, devices, box):
         self.conf, self.devices, self.device = conf, devices, box
         self.online = {}

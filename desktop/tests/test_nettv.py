@@ -349,6 +349,7 @@ class _Tv(BaseHTTPRequestHandler):
     """A stand-in TV: answers GETs from `pages`, records every request."""
     pages: dict = {}
     refuse: set = set()
+    code = 500                                         # how it says no
     seen: list = []
 
     def log_message(self, *a):
@@ -358,7 +359,7 @@ class _Tv(BaseHTTPRequestHandler):
         body = self.rfile.read(int(self.headers.get("Content-Length") or 0)).decode("utf-8", "replace")
         type(self).seen.append((method, self.path, body, self.headers.get("SOAPACTION")))
         if any(self.path.startswith(p) for p in type(self).refuse):
-            self.send_response(500)
+            self.send_response(type(self).code)
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
@@ -506,6 +507,39 @@ class Remotes(_QtCase):
         self.assertTrue(self.pump(lambda: self.said == ["ТВ отклонил команду"]), self.said)
         self.assertEqual(r.state, "ready")               # the TV is there: it said no
 
+    def test_a_viera_that_wants_a_code_still_has_volume_and_pause(self):
+        def soaps():
+            return [a.split("#")[1].strip('"') for m, _p, _b, a in h.seen if m == "POST"]
+        h = self.tv(55000, {"/nrc/ddd.xml": "<root><manufacturer>Panasonic</manufacturer><UDN>uuid:4D454930-0000-1000</UDN></root>",
+                            "/nrc/sdd_0.xml": "<scpd>X_GetEncryptSessionId</scpd>",
+                            "/dmr/control_0": "<CurrentVolume>20</CurrentVolume><CurrentMute>0</CurrentMute>"},
+                    refuse=("/nrc/control_0",))
+        d = NT.identify("127.0.0.1")
+        self.assertEqual(d["udn"], "4d454930-0000-1000")
+        r = self.remotes["viera"]
+        r.connect_to(d)
+        self.assertTrue(self.pump(lambda: r.state == "ready"))
+        r.key(19)
+        self.assertTrue(self.pump(lambda: self.said), h.seen)
+        self.assertTrue(r.tv.get("locked"))
+        r.key(24)
+        self.assertTrue(self.pump(lambda: "SetVolume" in soaps()), soaps())
+        r.key(127)
+        self.assertTrue(self.pump(lambda: "Pause" in soaps()), soaps())
+        self.assertEqual(soaps().count("SetVolume"), 1)
+        self.assertEqual(len(self.said), 1)              # nothing more to complain of
+
+    def test_a_roku_that_takes_no_keys(self):
+        h = self.tv(8060, {"/query/device-info": ROKU_INFO}, refuse=("/keypress/Up",))
+        h.code = 403
+        r = self.remotes["roku"]
+        r.connect_to({"ip": "127.0.0.1", "kind": "roku", "name": "tv"})
+        self.assertTrue(self.pump(lambda: r.state == "ready"))
+        r.key(19)
+        self.assertTrue(self.pump(lambda: r.tv.get("limited")), h.seen)
+        r.key(20)                                        # its setting was changed
+        self.assertTrue(self.pump(lambda: "limited" not in r.tv), h.seen)
+
     def _webos_tv(self, deny=False, known_key=None, refuse=()):
         srv = QWebSocketServer("tv", QWebSocketServer.SslMode.NonSecureMode)
         self.assertTrue(srv.listen(QHostAddress("127.0.0.1"), 0))
@@ -513,7 +547,7 @@ class Remotes(_QtCase):
         self.addCleanup(tls.close)
         NT.PORTS["webos"] = (tls.port, port)            # the Qt sockets: a TLS port that closes, the open one
         LAN[3001], LAN[3000] = tls.port, port
-        log = {"main": [], "ptr": [], "socks": [], "power": {"state": "Active", "returnValue": True}}
+        log = {"main": [], "ptr": [], "socks": [], "power": {"state": "Active", "returnValue": True}, "front": {}}
 
         def incoming():
             ws = srv.nextPendingConnection()
@@ -544,6 +578,8 @@ class Remotes(_QtCase):
                     p = log["power"]                         # None: an older set, without the question
                     ws.sendTextMessage(json.dumps({"type": "response", "id": m["id"], "payload": p} if p else
                                                   {"type": "error", "id": m["id"], "error": "404 no such service or method"}))
+                elif m.get("uri") == NT.URI_FRONT:
+                    ws.sendTextMessage(json.dumps({"type": "response", "id": m["id"], "payload": log["front"]}))
                 elif m.get("uri") == NT.URI_NET:
                     ws.sendTextMessage(json.dumps({"type": "response", "id": m["id"], "payload": {"wiredInfo": {"macAddress": "AA:BB:CC:00:11:22"}}}))
                 elif m.get("uri") == NT.URI_SW:                  # only a signed manifest grants READ_UPDATE_INFO
@@ -605,12 +641,16 @@ class Remotes(_QtCase):
         self.assertTrue(self.pump(lambda: r.state == "ready", 12), self.states)
         uris = lambda: [m.get("uri") for m in log["main"]]
         for n, (power, offs) in enumerate((({"state": "Active"}, 1), ({"state": "Active Standby"}, 1),
-                                           ({"state": "Active", "processing": "Request Power Off"}, 1), (None, 2)), 1):
-            log["power"] = power
+                                           ({"state": "Active", "processing": "Request Power Off"}, 1),
+                                           (None, 1), ("app", 2), ("mute", 2)), 1):
+            # an older set hasn't got the question: one in standby shows no app; one that won't tell even that
+            log["power"] = power if isinstance(power, dict) else None
+            log["front"] = {"app": {"appId": "netflix"}, "mute": {"returnValue": False}}.get(str(power), {"appId": ""})
             self.assertTrue(r.key(223))
             self.assertTrue(self.pump(lambda: uris().count(NT.URI_POWER) == n), power)
             self.pump(lambda: False, 0.15)
             self.assertEqual(uris().count(NT.URI_OFF), offs, power)
+            self.assertEqual(self.said, [NT.DOESNT_SAY] if power == "mute" else [])
 
     def test_webos_known_key_asks_nothing(self):
         self._webos_tv(known_key="KEY0")
@@ -1564,6 +1604,18 @@ class Emulators(_QtCase):
         self.assertEqual(h.vol, 35)
         self.assertTrue(b.key(tv, {}, 24))
 
+    def test_a_key_does_not_read_the_certificate_store(self):
+        """It did, for every request: 30 ms a key here, 0.2 s on a slow PC, and the keys go one by one."""
+        import ssl
+        h = self.emulate(55000, _Viera)
+        action, body = NT.soap(NT.VIERA_NRC, "X_SendKey", X_KeyEvent="NRC_MUTE-ONOFF")
+        with unittest.mock.patch.object(ssl.SSLContext, "load_default_certs") as read:
+            NT.http("POST", "http://127.0.0.1:55000/nrc/control_0", body, 'text/xml; charset="utf-8"', {"SOAPACTION": action})
+            with self.assertRaises(OSError):                             # an https TV: its own context, unchecked
+                NT.http("GET", "https://127.0.0.1:55000/", timeout=1)
+        self.assertEqual(len(self.posts(h)), 1)
+        self.assertEqual(read.call_count, 0)
+
     def test_viera_sleep_timer_never_turns_it_on(self):
         h = self.emulate(55000, _Viera)
         r = self.remotes["viera"]
@@ -1575,6 +1627,40 @@ class Emulators(_QtCase):
             self.assertTrue(self.pump(lambda: any("GetMute" in (a or "") for *_x, a in h.seen)), h.seen)
             self.pump(lambda: False, 0.4)
             self.assertEqual(sum("NRC_POWER" in (b or "") for _m, _p, b, _a in h.seen), keys, h.standby)
+
+    def test_viera_off_is_not_sent_twice_nor_on_a_guess(self):
+        h = self.emulate(55000, _Viera)
+        NT._viera_off.clear()
+        r = self.remotes["viera"]
+        r.connect_to(NT.identify("127.0.0.1"))
+        self.assertTrue(self.pump(lambda: r.state == "ready"), self.states)
+        powers = lambda: sum("NRC_POWER" in (b or "") for _m, _p, b, _a in h.seen)
+
+        def press(code):
+            n = len(h.seen)
+            r.key(code)
+            self.assertTrue(self.pump(lambda: len(h.seen) > n))
+            self.pump(lambda: False, 0.3)
+            return powers()
+        self.assertEqual((press(223), press(223)), (1, 1))       # still answers while it goes off
+        self.assertEqual(press(26), 2)                            # the person's own key always goes
+        self.assertEqual(press(223), 3)
+        NT._viera_off.clear()
+        with unittest.mock.patch.object(NT, "viera_on", lambda ip: None):      # no media player to ask
+            r.key(223)
+            self.assertTrue(self.pump(lambda: self.said == [NT.DOESNT_SAY]), self.said)
+        self.assertEqual(powers(), 3)
+
+    def test_philips_that_has_no_word_for_on(self):
+        h = self.emulate(1925, _Philips, api=1)
+        r = self.remotes["philips"]
+        r.connect_to(NT.identify("127.0.0.1"))
+        self.assertTrue(self.pump(lambda: r.state == "ready"), self.states)
+        r.key(223)
+        self.assertTrue(self.pump(lambda: self.said == [NT.DOESNT_SAY]), self.said)
+        self.assertEqual(self.posts(h), [])
+        r.key(26)
+        self.assertTrue(self.pump(lambda: len(self.posts(h)) == 1), h.seen)
 
     def test_viera_encrypted(self):
         h = self.emulate(55000, _Viera, encrypted=True)

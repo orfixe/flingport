@@ -1,4 +1,4 @@
-"""The volume sliders: gentle clicks, louder only in steps, the box's own and "Even out"."""
+"""The volume sliders: gentle clicks, louder only in steps, the box's own."""
 import os
 import sys
 import unittest
@@ -114,9 +114,15 @@ class Asking(unittest.TestCase):
         self.assertEqual(A.tv_volume_known(s)["level"], 12)
         self.assertFalse(A.volume_asked(s))
 
+    def left_with_the_box(self, s, a):
+        """The box's volume, as the box's: never as the level of the TV that doesn't answer."""
+        self.assertIsNone(A.tv_volume_known(s))
+        self.assertFalse(A.volume_asked(s))
+        self.assertTrue(a.silent())
+        self.assertEqual(a.box_volume(), {"level": 15, "max": 15})
+
     def test_a_tv_that_failed_to_answer_leaves_the_box(self):
-        s, a = self.tva(tv=self.TV, cec={"192.0.2.10": 240}, since=1, miss=0)
-        self.assertEqual(A.tv_volume_known(s)["level"], 15)
+        self.left_with_the_box(*self.tva(tv=self.TV, cec={"192.0.2.10": 240}, since=1, miss=0))
 
     def test_everything_sets_and_reads_the_tv_not_the_box(self):
         import fling_actions as ACT
@@ -124,15 +130,14 @@ class Asking(unittest.TestCase):
         s.remote_ready = True
         a.set_level = mock.MagicMock()
         A.set_loudness(s, 40)
-        a.set_level.assert_called_once_with(40)
+        a.set_level.assert_called_once_with(40, seen=None)
         s.set_tv_volume.assert_not_called()
         self.assertEqual(ACT.level(s), (36, False))
         a.level = None
         self.assertEqual(ACT.level(s), (None, None))               # asked: not the box's 100
 
     def test_the_wait_ends(self):
-        s, a = self.tva(tv=self.TV, cec={"192.0.2.10": 240}, since=60)
-        self.assertEqual(A.tv_volume_known(s)["level"], 15)
+        self.left_with_the_box(*self.tva(tv=self.TV, cec={"192.0.2.10": 240}, since=60))
 
     def test_a_box_not_asked_yet(self):
         s, a = self.tva()
@@ -177,53 +182,14 @@ class ClosedWhileConnecting(unittest.TestCase):
         self.assertFalse(sc.busy)
 
 
-class EvenOut(unittest.TestCase):
-    def test_a_second_press_does_not_lower_the_tv_again(self):
-        st = mock.MagicMock()
-        st.tva.box_volume.return_value = {"level": 7, "max": 15}
-        st.tva.active.return_value = True
-        st.tva.want = None
-        st.tva.box_want = None
-        st.tva.volume.return_value = {"level": 30, "max": 100}
-        me = mock.MagicMock(); me.state = st
-        with mock.patch.object(A.QTimer, "singleShot"):
-            A.Panel._even_volume(me)
-            A.Panel._even_volume(me)
-        self.assertEqual([c.args[0] for c in st.tva.set_level.call_args_list], [14])   # 30 * 7 / 15
-        self.assertEqual(st.tva.box_want, 15)
-
-    def test_the_box_goes_up_only_if_it_is_still_the_chosen_one(self):
-        """The box is raised 1.5 s after the TV is lowered: another box chosen meanwhile is not
-        set to its maximum."""
-        for switched in (False, True):
-            st = mock.MagicMock()
-            st.tva.box_volume.return_value = {"level": 7, "max": 15}
-            st.tva.active.return_value = True
-            st.tva.want = None
-            st.tva.box_want = None
-            st.tva._gen = 3
-            st.tva.volume.return_value = {"level": 30, "max": 100}
-            me = mock.MagicMock(); me.state = st
-            with mock.patch.object(A.QTimer, "singleShot") as later:
-                A.Panel._even_volume(me)
-            if switched:
-                st.tva._gen = 4                      # TvAudio.switched(): another box
-            st.tva.volume.return_value = {"level": 14, "max": 100}     # the TV did go down
-            later.call_args.args[1]()
-            self.assertEqual(st.tva.set_box.called, not switched, switched)
-
-    def test_a_tv_that_does_not_go_down_leaves_the_box_alone(self):
-        st = mock.MagicMock()
-        st.tva.box_volume.return_value = {"level": 7, "max": 15}
-        st.tva.active.return_value = True
-        st.tva.want = st.tva.box_want = None
-        st.tva.volume.return_value = {"level": 30, "max": 100}
-        me = mock.MagicMock(); me.state = st
-        with mock.patch.object(A.QTimer, "singleShot") as later:
-            A.Panel._even_volume(me)
-        later.call_args.args[1]()
-        st.tva.set_box.assert_not_called()
-        self.assertIsNone(st.tva.box_want)
+class NothingRaisesTheBox(unittest.TestCase):
+    """"Even out" set the box to its top and the TV down in proportion: two scales say nothing of how loud their
+    steps are, and a level minutes old counted as the TV's. The box goes louder only by its own slider."""
+    def test_the_panel_has_no_way_to_its_top(self):
+        self.assertFalse(hasattr(A.Panel, "_even_volume"))
+        import inspect
+        calls = [ln.strip() for ln in inspect.getsource(A).splitlines() if "set_box(" in ln]
+        self.assertEqual(calls, ["self.state.tva.set_box(v)"])               # VolumeRow._send: a finger on the slider
 
 
 class AdbVolume(unittest.TestCase):

@@ -162,6 +162,15 @@ class QtView(QWebEngineView):
         else:
             self.web.runJavaScript(js, done)
 
+    def take_keys(self):
+        self.setFocus()
+
+    def give_keys(self):
+        self.window().setFocus()
+
+    def has_keys(self) -> bool:
+        return self.window().isActiveWindow()
+
     def stop(self):
         self.gone = True
         self.web.setParent(None)

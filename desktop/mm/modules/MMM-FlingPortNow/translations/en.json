@@ -4,6 +4,5 @@
   "AWAY": "The TV isn't answering — it's off or on another network.",
   "NOTHING": "Nothing is playing right now.",
   "PLAYING": "Playing",
-  "PAUSED": "Paused",
-  "VOLUME": "Volume {value}"
+  "PAUSED": "Paused"
 }

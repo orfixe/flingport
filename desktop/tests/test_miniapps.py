@@ -10,6 +10,7 @@ MINI = (
     "MMM-FlingPortChannels", "MMM-FlingPortHome", "MMM-FlingPortBack",
     "MMM-FlingPortPlay", "MMM-FlingPortVolStep", "MMM-FlingPortInfo",
     "MMM-FlingPortSource", "MMM-FlingPortSleep", "MMM-FlingPortTools", "MMM-FlingPortAgent",
+    "MMM-FlingPortDim",
 )
 TITLES = {
     "MMM-FlingPortNow": ("Сейчас на ТВ", "Now on TV"),
@@ -26,6 +27,7 @@ TITLES = {
     "MMM-FlingPortSleep": ("Таймер сна", "Sleep timer"),
     "MMM-FlingPortTools": ("Инструменты ТВ", "TV tools"),
     "MMM-FlingPortAgent": ("Fling Agent", "Fling Agent"),
+    "MMM-FlingPortDim": ("Затемнение", "Dimming"),
 }
 
 
@@ -68,7 +70,7 @@ class MiniAppsCatalog(unittest.TestCase):
 
     def test_settings_section_is_mini_apps(self):
         self.assertIn(("Мини-приложения", "Mini apps"), U.PHRASES)
-        self.assertIn(("Мини-приложений пока нет.", "No mini apps yet."), U.PHRASES)
+        self.assertIn(("Мини-приложений пока нет", "No mini apps yet"), U.PHRASES)
         self.assertIn(("Добавить мини-приложение", "Add a mini app"), U.PHRASES)
         self.assertIn(("Удалить мини-приложение «{n}» вместе с его данными?",
                        "Remove the mini app “{n}” and its data?"), U.PHRASES)
@@ -137,6 +139,7 @@ class MiniAppsPackage(unittest.TestCase):
             "MMM-FlingPortSleep": ["state", "sleep"],
             "MMM-FlingPortTools": ["tools"],
             "MMM-FlingPortAgent": ["agent"],
+            "MMM-FlingPortDim": ["dim"],
         }
         for name, perms in expect.items():
             path = os.path.join(modules_dir(), name)

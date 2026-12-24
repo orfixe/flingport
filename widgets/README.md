@@ -114,7 +114,7 @@ and a `package.json` that says what it needs. The user approves it when adding t
 
 | In `flingport` | Meaning |
 |---|---|
-| `permissions` | `state`, `keys`, `volume`, `launch`, `climate` (read), `climate.set` (change), `sleep` (the sleep timer). `tools` and `agent` are only for FlingPort's own "TV tools" and "Fling Agent" cards |
+| `permissions` | `state`, `keys`, `volume`, `launch`, `climate` (read), `climate.set` (change), `sleep` (the sleep timer). `tools`, `agent` and `dim` are only for FlingPort's own "TV tools", "Fling Agent" and "Dimming" cards |
 | `hosts` | sites it connects to, over https only. No home network addresses |
 
 The name in `Module.register` is the module's name and the name of its main file: letters, digits, `.`, `_`, `-`, up to 64.
@@ -138,7 +138,9 @@ It exists only in FlingPort, so check `if (window.flingport)`. Every call but `o
 | Call | Permission | |
 |---|---|---|
 | `flingport.state()` | `state` | `{tv: {name, online}, app, title, playing, volume, lang, theme: {dark, accent}, motion}` |
-| `(await flingport.state()).can` | `state` | What the chosen TV takes: `{keys: ["HOME", …], volume: true/false, launch: true/false/"page"}`; `"page"`: a video's page, not a site's front page. Hide what can't work. Missing with no TV, on the Mac and in older FlingPorts: then show everything |
+| `(await flingport.state()).can` | `state` | What the chosen TV takes: `{keys: ["HOME", …], volume: true/false, launch: true/false/"page"}`; `"page"`: a video's page, not a site's front page. Hide what can't work. Missing with no TV, on the Mac and in older FlingPorts: then show everything. Holds only what the module's own permissions allow |
+| `(await flingport.state()).sound` | `state` | The volume that is heard, as its own output counts it: `{level, max, muted: true/false/null, of}`; `of` names the TV behind a box. Missing when nobody tells the level: then show no number |
+| `(await flingport.state()).tv.id` | `state` | A sign of the chosen TV, another one after a restart; two TVs may share a name. A command that began for one TV is refused with the code `"switched"` once another is chosen |
 | `flingport.on("state", fn)` | `state` | `fn(state)` at each change |
 | `flingport.key("HOME")` | `keys` | a remote key, at most 20 a second |
 | `flingport.volume(25)` | `volume` | 0 to 100 |

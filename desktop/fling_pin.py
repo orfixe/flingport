@@ -106,7 +106,7 @@ class PinnedRemote(QWidget):
         self.head.setFixedHeight(HEAD_H)
         self.head.setCursor(Qt.CursorShape.SizeAllCursor)
         hl = QHBoxLayout(self.head); hl.setContentsMargins(8, 2, 4, 0); hl.setSpacing(4)
-        k = lambda n: (lambda: state.tv_key(F.KEY[n]))
+        k = lambda n: F.VK.key(state, F.KEY[n])
         self.power = F.PowerKey(size=24, on=k("power"))          # red, as on the panel
         hl.addWidget(self.power)
         hl.addStretch(1)
@@ -148,6 +148,8 @@ class PinnedRemote(QWidget):
                 b.hold = F.VK.Hold(state, b, F.KEY[name])
             b.setToolTip(tip)
             vk.addWidget(b)
+            if name == "mute":
+                self.b_mute, self._mute_tip = b, tip
             self._vkeys.append(b)
         vk.addStretch(1)
         v.addWidget(self.vol_keys)
@@ -264,6 +266,8 @@ class PinnedRemote(QWidget):
         self.vol_keys.setVisible(not tv_vol)
         if tv_vol:
             self.vol.sync()
+        else:
+            F.VK.dress(self.b_mute, s, self._mute_tip)
         self.body.setEnabled(bool(ready))
         self.power.setEnabled(bool(ready))
         self.power.setToolTip({True: "Выключить", False: "Включить"}.get(s.tv_on, "Питание")
@@ -365,13 +369,11 @@ class PinnedRemote(QWidget):
                     self.unpin()
                     return True
                 if panel._handle_key(e):
-                    self._flash(F._REMOTE_BY_QT.get(e.key()) or F._REMOTE_BY_TEXT.get((e.text() or "").lower()))
+                    self._flash(panel._lit(e.key(), e.text()))
                     return True
         return super().eventFilter(obj, e)
 
     def _flash(self, name):
-        if name == "play_pause":
-            name = "ok"
         b = self._dpad.get(name)
         if b is None or not b.isVisible():
             return

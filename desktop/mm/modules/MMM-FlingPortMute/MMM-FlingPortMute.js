@@ -75,7 +75,7 @@ Module.register("MMM-FlingPortMute", {
 			await flingport.key("MUTE");
 			this.dom.note.textContent = "";
 		} catch (e) {
-			this.dom.note.textContent = this.translate("FAILED");
+			this.dom.note.textContent = this.translate(e && e.code === "switched" ? "SWITCHED" : "FAILED");
 		} finally {
 			this.busy = false;
 			this.pressTv = "";
@@ -94,6 +94,9 @@ Module.register("MMM-FlingPortMute", {
 		d.btn.textContent = this.translate("TOGGLE");
 		const ok = FlingPortMute.canPress(this.raw, this.busy);
 		d.btn.disabled = !ok;
+		const off = ok ? FlingPortMute.muted(this.raw) : null;
+		if (off === null) d.btn.removeAttribute("aria-pressed");
+		else d.btn.setAttribute("aria-pressed", String(off));
 		const gone = [this.translate("AWAY"), this.translate("NO_TV")];
 		if (!ok && !this.busy) {
 			d.note.textContent = this.raw === null ? "" : gone[Number(FlingPortMute.away(this.raw) === "none")];

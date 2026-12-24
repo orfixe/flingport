@@ -132,7 +132,10 @@ def child(lang: str, out: str, home: str, keys_only: str | None = None) -> None:
             tops = [w for w in (p, getattr(p, "side", None)) if w is not None and w.isVisible()]
             audit(tops, where)
             side = getattr(p, "side", None)
-            if side is not None and side.isVisible() and abs(side.height() - p.height()) > 2:
+            # as tall as what is in it, up to the panel's height, at the panel's lower edge
+            if side is not None and side.isVisible() and (
+                    side.height() - p.height() > 2 or abs(side.geometry().bottom() - p.geometry().bottom()) > 2
+                    or side.height() < p.height() - 2 and side.scroll.verticalScrollBar().maximum() > 0):
                 bad.append(f"{where}: second window {side.height()} px tall beside a panel of {p.height()}")
             for mode in ("num", "media", "mouse"):
                 p.modes.set_mode(mode)

@@ -20,6 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 import fling_nettv as NT  # noqa: E402
+import fling_samsung as SV  # noqa: E402
 
 IP = "127.0.0.1"
 
@@ -379,6 +380,32 @@ class Remotes(_Case):
         self.assertTrue(self.pump(lambda: h.st.get("t") == "PLAYING"), h.calls)
         r.key(86)
         self.assertTrue(self.pump(lambda: h.st.get("t") == "STOPPED"), h.calls)
+
+    def test_a_format_the_renderer_does_not_play(self):
+        sink = "http-get:*:video/mp4:DLNA.ORG_OP=01,http-get:*:audio/mpeg:*,http-get:*:video/x-mkv:*"
+        asked = []
+
+        def http(method, url, body=None, *a, **k):
+            asked.append(url)
+            if method == "GET":
+                return (b"<root><service><serviceType>urn:schemas-upnp-org:service:ConnectionManager:1</serviceType>"
+                        b"<controlURL>/cm</controlURL></service></root>")
+            return f"<s:Body><Source></Source><Sink>{sink}</Sink></s:Body>".encode()
+
+        def no():
+            raise NT.Refused("HTTP 500")
+        loc = lambda: "http://192.0.2.7:9197/dmr"
+        with unittest.mock.patch.object(NT, "http", http):
+            self.assertEqual(NT.dlna_formats("192.0.2.7", loc()), {"video/mp4", "audio/mpeg", "video/x-mkv"})
+            self.assertEqual(NT.dlna_formats("192.0.2.8", loc()), set())        # another address isn't asked
+            with self.assertRaisesRegex(RuntimeError, "такой формат"):
+                SV._why_refused(no, "192.0.2.7", loc, "video/webm")
+            for mime in ("video/mp4", "video/x-matroska"):                       # it plays these: another reason
+                self.assertRaises(NT.Refused, SV._why_refused, no, "192.0.2.7", loc, mime)
+            asked.clear()
+            SV._why_refused(lambda: None, "192.0.2.7", loc, "video/webm")
+        self.assertEqual(asked, [])                                              # it took it: nothing is asked
+        self.assertTrue(NT.plays_format(set(), "video/webm"))
 
     def test_dlna_moved(self):
         """The description moved (a new port after a restart): the old one fails, it is looked up again."""

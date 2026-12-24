@@ -31,13 +31,14 @@ function levels (config) {
 function tvId (state) {
 	if (!state || !state.tv || typeof state.tv !== "object") return "";
 	if (state.tv.online !== true) return "";
+	if (typeof state.tv.id === "string" && state.tv.id) return state.tv.id;      // two TVs may have one name
 	const name = typeof state.tv.name === "string" ? state.tv.name.trim() : "";
 	return name || "\u2022";                      // added by its address: the API gives no name, the TV is there
 }
 
 /** May send a volume level now (online TV, not busy, level known). */
 function canPress (state, busy) {
-	if (busy) return false;
+	if (busy || !settable(state)) return false;
 	return tvId(state) !== "";
 }
 
@@ -54,6 +55,20 @@ function current (state) {
 	return (typeof v === "number" && Number.isFinite(v)) ? clamp(v) : null;
 }
 
+/** The same level as its output counts it ({level, max}: 7 of 15), for the number on the card; null when unknown. */
+function sound (state) {
+	const s = state && state.sound;
+	if (s && Number.isInteger(s.level) && s.max > 0) return { level: s.level, max: s.max, of: typeof s.of === "string" ? s.of : "" };
+	const v = current(state);
+	return v === null ? null : { level: v, max: 100, of: "" };
+}
+
+/** Is the output at this preset? 25 of 100 is step 4 of 15. */
+const at = (snd, preset) => snd !== null && Math.round(preset * snd.max / 100) === snd.level;
+
+/** Can a level be set now? A TV that takes only quieter and louder has none. */
+const settable = (state) => !(state && state.can && state.can.volume === false);
+
 /** Why no level can go now: "" - the TV is there; "off" - the chosen TV does not answer; "none" - there is no TV
  *  to name: none is chosen, or one known only by its address is silent. */
 function away (state) {
@@ -62,7 +77,7 @@ function away (state) {
 	return tv && typeof tv === "object" && typeof tv.name === "string" && tv.name.trim() ? "off" : "none";
 }
 
-const api = { PRESET_KEYS, DEFAULTS, clamp, levels, tvId, canPress, switched, away, current };
+const api = { sound, at, settable, PRESET_KEYS, DEFAULTS, clamp, levels, tvId, canPress, switched, away, current };
 if (typeof module === "object" && module.exports) module.exports = api;
 else root.FlingPortVolume = api;
 })(globalThis);

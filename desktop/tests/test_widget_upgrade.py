@@ -28,7 +28,7 @@ OLD = {"MMM-FlingportKeys": ("Быстрые кнопки", "Quick keys"), "MMM-
        "MMM-FlingportFavorites": ("Избранное для ТВ", "Favourites for the TV")}
 MINI = ["MMM-FlingPortNow", "MMM-FlingPortVolume", "MMM-FlingPortVolStep", "MMM-FlingPortMute", "MMM-FlingPortPlay",
         "MMM-FlingPortTools",
-        "MMM-FlingPortAgent",
+        "MMM-FlingPortAgent", "MMM-FlingPortDim",
         "MMM-FlingPortSource", "MMM-FlingPortChannels", "MMM-FlingPortHome", "MMM-FlingPortBack", "MMM-FlingPortInfo",
         "MMM-FlingPortSleep", "MMM-FlingPortBreak"]   # as the list has them
 
@@ -268,19 +268,18 @@ class UiUpgrade(unittest.TestCase):
                          {"entries": [{"id": "MMM-FlingPortKeys", "slot": "after:modes"}]})
         self.assertEqual(cards.places.slot_of("MMM-FlingPortKeys"), "after:modes")
         self.assertEqual(self.state.conf["widgets_min"], ["MMM-FlingPortFavorites", "Gone"])
-        self.assertTrue(cards.cards["MMM-FlingPortFavorites"].folded())
+        self.assertFalse(cards.cards["MMM-FlingPortFavorites"].folded())      # one card with "Quick keys", which is first and open
         self.assertFalse(cards.cards["MMM-FlingPortKeys"].folded())
         for lang, keys in (("ru", "Быстрые кнопки"), ("en", "Quick keys")):
             A.LANG = lang
             self.assertEqual(U.Card(cards, r).title.text(), keys)
             page = self.page(cards)
             mine = [t.title for t in page.mine.tiles]
-            self.assertEqual(mine, [keys, U.NAMES["MMM-FlingPortFavorites"][lang == "en"]])
+            self.assertEqual(mine, [keys])
             left = self.offered(page)
-            self.assertEqual(left[:len(MINI)], [U.NAMES[m][lang == "en"] for m in MINI])
             self.assertEqual(len(left), len(set(left)))
             self.assertNotIn(keys, left)                     # not a second time
-            self.assertEqual(len(left), len(W.bundled()) - 2)
+            self.assertEqual(left, [U.unit_title(n) for n in U.CG.offers(lib.records, [os.path.basename(p) for p in W.bundled()])])
         self.assertEqual([os.path.basename(p) for p in U.offered(lib)][:len(MINI)], MINI)
 
     def test_a_changed_copy_keeps_its_name_title_and_place(self):
@@ -328,6 +327,27 @@ RELEASED = {
     "MMM-FlingPortVolStep": ("1.1.0", "71b7160c7a5abc020f8356952927058fab42af15365e25eb3b288e450b6d5c7e"),
     "MMM-FlingPortVolume": ("1.1.0", "b192a07fdb6efc4c3b006a1d01c9748c31c4ef63df26d3c611318056f9673bb9"),
 }
+
+
+class QuickKeysOf100(unittest.TestCase):
+    def test_the_shipped_set_is_nobodys_own_and_a_persons_is_kept(self):
+        own = {"keys": [{"name": "Mine", "steps": [{"key": "HOME"}]}]}
+        for config, want in ((W.KEYS_100, "auto"), (own, "kept")):
+            with tempfile.TemporaryDirectory() as root:
+                name = "MMM-FlingPortKeys"
+                src = next(p for p in W.bundled() if os.path.basename(p) == name)
+                shutil.copytree(src, os.path.join(W.Library(root).folder(name)))
+                pkg = os.path.join(W.Library(root).folder(name), "package.json")
+                old = json.load(open(pkg, encoding="utf-8")); old["version"] = "1.1.0"
+                with open(pkg, "w", encoding="utf-8") as f:
+                    json.dump(old, f)
+                W.write_json(os.path.join(root, "widgets.json"), {"v": 1, "widgets": [
+                    {"v": 1, "module": name, "config": config, "enabled": True, "permissions": ["state", "keys", "volume", "launch"]}]})
+                for _ in range(2):                            # and so it is at the next start
+                    r = W.Library(root).get(name)
+                    self.assertEqual({k for k in ("auto", "kept") if r.get(k)}, {want})
+                if want == "kept":
+                    self.assertEqual(r["config"], own)
 
 
 class ChangedModules(unittest.TestCase):

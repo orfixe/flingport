@@ -107,10 +107,26 @@ class Favorites(Base):
                 self.assertEqual(self.lib.get(M.FAVORITES)["config"]["items"][1]["url"], bad)
 
     def test_twelve_at_most(self):
-        d = self.form(M.FAVORITES, {"items": [{"name": str(i), "url": "https://example.com/"} for i in range(11)]})
+        d = self.form(M.FAVORITES, {"items": [{"name": str(i), "url": f"https://example.com/{i}"} for i in range(11)]})
         d.add_.click()
         self.assertEqual(d.list.count(), 12)
         self.assertFalse(d.add_.isEnabled())
+
+    def test_one_link_is_one_tile(self):
+        """Doubles kept by an older FlingPort are one tile in the form; adding a link again leads to the first."""
+        yt = {"name": "Мой YouTube", "url": "https://www.youtube.com/", "color": "#123456"}
+        d = self.form(M.FAVORITES, {"items": [yt, {"name": "YouTube", "url": "https://youtube.com"},
+                                              {"name": "A", "url": "https://example.com/x?profile=1"},
+                                              {"name": "B", "url": "https://example.com/x?profile=2"}]})
+        self.assertEqual(self.lines(d.list), ["Мой YouTube", "A", "B"])
+        d.add_.click()
+        self.type(d.link, "youtube.com")
+        d.accept()
+        self.assertNotEqual(d.result(), QDialog.DialogCode.Accepted)
+        self.assertEqual((self.lines(d.list), d.list.currentRow()), (["Мой YouTube", "A", "B"], 0))
+        self.assertIn("Мой YouTube", d.error.text())
+        d.accept()
+        self.assertEqual([i["name"] for i in self.lib.get(M.FAVORITES)["config"]["items"]], ["Мой YouTube", "A", "B"])
 
     def test_strange_config(self):
         for items in (None, "x", 5, [1, None, {"name": 7, "url": None}], []):
@@ -204,7 +220,7 @@ class Opening(Base):
                 seen.clear()
                 with unittest.mock.patch.object(U, "SetupDialog", Json), \
                         unittest.mock.patch.object(M.ItemsDialog, "exec", lambda s: seen.append(type(s)) or answer):
-                    page.setup(name)
+                    page.setup_one(name)
                 self.assertEqual(seen, ([form] if form else []) + (["json"] if not form or answer == 2 else []))
 
 

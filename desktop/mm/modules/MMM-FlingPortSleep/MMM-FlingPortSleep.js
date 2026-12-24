@@ -66,10 +66,16 @@ Module.register("MMM-FlingPortSleep", {
 		this.ask();                      // the menu may have changed the timer meanwhile
 	},
 
+	/** The clock goes only while there is a time to count. */
 	watch (on) {
+		this.shown = on;
+		this.tick();
+	},
+
+	tick () {
 		clearInterval(this.clock);
 		this.clock = null;
-		if (on) this.clock = setInterval(() => this.pulse(), 500);
+		if (this.shown && FlingPortSleep.phase(this.timer) === "running") this.clock = setInterval(() => this.pulse(), 500);
 	},
 
 	pulse () {
@@ -96,6 +102,7 @@ Module.register("MMM-FlingPortSleep", {
 	take (t) {
 		this.host = "";
 		this.timer = FlingPortSleep.read(t);
+		this.tick();
 		this.draw();
 	},
 
@@ -179,6 +186,7 @@ Module.register("MMM-FlingPortSleep", {
 			this.failed = minutes > 0 ? "FAILED_SET" : "FAILED_CANCEL";
 		} finally {
 			this.busy = false;
+			this.tick();
 			this.draw();
 		}
 	},
@@ -199,6 +207,7 @@ Module.register("MMM-FlingPortSleep", {
 		const can = M.canSet(this.raw, this.timer, this.busy);
 		for (const m of M.PRESETS) d.presetBtns[m].disabled = !can;
 		d.custom.disabled = !can;
+		d.custom.dataset.escape = this.customOpen && can ? "1" : "";
 		d.custom.setAttribute("aria-pressed", String(this.customOpen && can));
 		d.step.hidden = !this.customOpen || !can;
 		d.stepVal.textContent = this.translate("MINUTES", { value: String(this.minutes) });
@@ -207,7 +216,7 @@ Module.register("MMM-FlingPortSleep", {
 		const fired = !running && !this.failed && M.showFired(this.raw, this.timer);
 		const gone = this.raw && this.raw.told === true ? "" : M.away(this.raw);      // "Now on TV" says it already
 		d.note.textContent = this.failed ? this.translate(this.failed)
-			: fired ? this.translate("FIRED")
+			: fired ? this.translate(M.fired(this.raw))
 				: !running && this.raw !== null && gone ? this.translate(gone === "none" ? "NO_TV" : "AWAY") : "";
 		d.root.classList.toggle("fpsl-over", fired);
 	}

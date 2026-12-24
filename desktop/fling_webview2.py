@@ -301,6 +301,20 @@ class _Color(ctypes.Structure):
     _fields_ = [("a", ctypes.c_ubyte), ("r", ctypes.c_ubyte), ("g", ctypes.c_ubyte), ("b", ctypes.c_ubyte)]
 
 
+def focus_window(hwnd: int) -> None:
+    """The keyboard back from a page (a window of the browser's) to our own window, if ours is the active one."""
+    if sys.platform == "win32":
+        ctypes.windll.user32.SetFocus(wintypes.HWND(hwnd))
+
+
+def active_window() -> int:
+    if sys.platform != "win32":
+        return 0
+    f = ctypes.windll.user32.GetForegroundWindow
+    f.restype = wintypes.HWND
+    return f() or 0
+
+
 class View:
     """One page in the window `hwnd`. `host` answers (all on the Qt thread):
          view_ready(error)            the page can be opened, or why not
@@ -459,6 +473,11 @@ class View:
         self._shown = on
         if self.ctl and not self.closed:
             self.ctl.flag("put_IsVisible", on)
+
+    def focus(self):
+        """The keyboard goes to the page, to the element it has marked as active."""
+        if self.ctl and not self.closed:
+            self.ctl.do("MoveFocus", (c_int,), 0)            # programmatic: its place stays
 
     def moved(self):
         if self.ctl and not self.closed:

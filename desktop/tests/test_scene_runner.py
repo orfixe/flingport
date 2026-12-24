@@ -134,6 +134,17 @@ class Scenes(Base):
         self.assertEqual(sorted({x for x in seen if x}), [1, 2, 3, 4])
         self.assertIsNone(self.s.last_error)
 
+    def test_the_volume_of_a_tv_that_is_away_is_not_the_boxs(self):
+        for takes_level in (True, False):
+            got = []
+            tva = A.TA.TvAudio
+            with mock.patch.object(tva, "takes", lambda t: True), mock.patch.object(tva, "active", lambda t: False), \
+                    mock.patch.object(tva, "set_level", lambda t, v, done=None: got.append(v) or takes_level):
+                was = self.a.level
+                self.start({"do": "volume", "pct": 40})
+                self.assertEqual(self.ended()["state"], "done")
+            self.assertEqual((got, self.a.level), ([40], was))
+
     def test_a_tv_that_is_on_gets_no_power_key(self):
         self.start({"do": "wake"})
         self.assertEqual(self.ended()["state"], "done")
@@ -455,6 +466,48 @@ class Groups(Scenes):
                 self.assertEqual(G.drive(s, {"ip": "192.0.2.40", "name": "x", "kind": kind}, "off"), "cant")
             self.assertEqual(G.drive(s, {"ip": "192.0.2.40", "name": "x", "kind": "roku"}, "pause"), "cant")
         self.assertEqual(sent, [])
+
+    def test_off_never_goes_to_a_tv_that_may_be_off(self):
+        s, sent = self.state(), []
+        sam = {"ip": "192.0.2.31", "name": "Samsung", "kind": "samsung"}
+        lg = {"ip": "192.0.2.30", "name": "LG", "kind": "webos"}
+        with mock.patch.object(G, "_samsung_key", lambda *a: sent.append(a[2])), \
+                mock.patch.object(G, "_webos", lambda tv, conf, work: work(lambda uri, p=None: sent.append(uri))), \
+                mock.patch.object(G.SV, "device_info", lambda ip, t=2.5: {"power": "on"}):
+            now = time.monotonic()
+            for says, at, res in ((False, now - 200, "ok"), (False, now - 100, "cant"), (True, now, "ok")):
+                with mock.patch.dict(G.SV.SAYS_POWER, {sam["ip"]: says}), mock.patch.dict(G.SV._power_at, {sam["ip"]: at}):
+                    self.assertEqual(G.drive(s, sam, "off"), res)
+            self.assertEqual(sent, ["KEY_POWER"] * 2)
+            self.assertEqual(G.drive(s, lg, "off"), "cant")
+            self.assertNotIn(NT.URI_OFF, sent)
+
+    def test_an_older_lg_is_on_when_it_shows_an_app(self):
+        for front, on in (({"appId": "netflix"}, True), ({"appId": ""}, False), (None, G.UNKNOWN)):
+            with mock.patch.object(G, "_webos", lambda tv, conf, work: work({NT.URI_FRONT: front}.get)):
+                self.assertEqual(G.awake({"ip": "192.0.2.30", "kind": "webos"}, {}), on)
+
+    def test_a_scene_and_the_timer_leave_a_tv_that_doesnt_say(self):
+        sam = {"ip": "192.0.2.31", "name": "Samsung", "kind": "samsung"}
+        s = self.state(device=dict(sam))
+        rx, sent = A.R.Remote(s), []
+        s.rx = rx
+        s.sv.samsung.state = "ready"
+        with mock.patch.dict(G.SV.SAYS_POWER, {sam["ip"]: False}), \
+                mock.patch.dict(G.SV._power_at, {sam["ip"]: time.monotonic()}), \
+                mock.patch.object(s.sv.samsung, "key", lambda *a: sent.append(a)), \
+                mock.patch.object(G.SV, "device_info", lambda ip, t=2.5: {"power": "on"}):
+            rx.set_sleep(30)
+            self.assertIsNotNone(rx.sleep_at)            # it works on this TV
+            rx.set_sleep(None, quiet=True)
+            for sends in (0, 1):
+                rx.run_scene({"name": "Night", "steps": [{"do": "off"}]})
+                self.assertTrue(spin(lambda: rx._run is None, 10))
+                self.assertEqual((rx.runner.status()["state"], len(sent)), ("done" if sends else "stopped", sends))
+                G.SV._power_at.clear()                   # three minutes later
+            s.device = {"ip": "192.0.2.32", "name": "Philips", "kind": "philips", "api": 1}
+            rx.set_sleep(30)                             # never says it: said at once, not at night
+            self.assertEqual((rx.sleep_at, s.last_error), (None, NT.DOESNT_SAY))
 
     def test_actions_for_other_programs(self):
         import fling_actions as ACT

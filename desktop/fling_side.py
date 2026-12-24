@@ -41,11 +41,11 @@ def width(panel_w: int) -> int:
 
 
 def beside(panel: QRect, av: QRect, want_h: int, top: bool, left: bool) -> QRect:
-    """Where the window stands: next to the panel on the side away from the screen's edge, as
-    wide and as tall as the panel, both edges level with it. Taller only when its cards need
-    more (then the edge by the taskbar stays level). `top`, `left`: where the taskbar is."""
+    """Where the window stands: next to the panel on the side away from the screen's edge, as wide as
+    the panel and as tall as its own cards need, the edge by the taskbar level with the panel's.
+    `top`, `left`: where the taskbar is."""
     w = width(panel.width())
-    h = max(HEAD_H, min(max(want_h, panel.height()), av.height() - 16))
+    h = max(HEAD_H, min(want_h, av.height() - 16))
     x = panel.right() + 1 + GAP if left else panel.left() - GAP - w
     y = panel.top() if top else panel.bottom() + 1 - h
     return QRect(x, max(av.top() + 8, y), w, h)
@@ -120,9 +120,11 @@ class SideWindow(QWidget):
         bl = QVBoxLayout(self.body); bl.setContentsMargins(EDGE, 0, EDGE, EDGE); bl.setSpacing(8)
         self.cast_card, self.cast_l = self._card()
         self.menu_card, self.menu_l = self._card()
-        self.widgets_l = QVBoxLayout(); self.widgets_l.setContentsMargins(0, 0, 0, 0)
-        bl.addWidget(self.cast_card)
-        bl.addLayout(self.widgets_l)
+        self.top_l, self.acts_l, self.widgets_l, self.low_l = (QVBoxLayout() for _ in range(4))
+        bl.addLayout(self.top_l)                     # what is in the way, then what plays or can be sent:
+        bl.addWidget(self.cast_card)                 # each always in its own place (fling_deck)
+        for lay in (self.acts_l, self.widgets_l, self.low_l):
+            bl.addLayout(lay)
         bl.addStretch(1)                             # a window taller than its cards: the menu by the taskbar's
         bl.addWidget(self.menu_card)                 # edge, as the panel's own last rows are
         self.scroll = QScrollArea()
@@ -155,6 +157,12 @@ class SideWindow(QWidget):
         f.setStyleSheet(f"QFrame#scard{{background:{F.Theme.css(F.T.surface1)};border-radius:{F.CARD_R}px}}")
         lay = QVBoxLayout(f); lay.setContentsMargins(0, 2, 0, 6); lay.setSpacing(0)
         return f, lay
+
+    def hold(self, p):
+        """The panel's parts that stand here, each in its place."""
+        for lay, w in ((self.top_l, p.deck.top), (self.cast_l, p.b_cast), (self.acts_l, p.deck.acts),
+                       (self.widgets_l, p.widgets), (self.low_l, p.deck.low), (self.menu_l, p.house), (self.menu_l, p.b_quick)):
+            lay.addWidget(w)
 
     def want_height(self) -> int:
         lay = self.body.layout()

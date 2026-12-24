@@ -7,7 +7,7 @@
  * Differences: one module per page, no server, no socket, no custom.css, no animate.css (fades instead).
  */
 (() => {
-const { call, on, look, view, checkContrast } = globalThis.flingportRuntime;
+const { keyboard, call, on, look, view, checkContrast } = globalThis.flingportRuntime;
 const VERSION = "2.38.0";
 const POSITION = "top_center";
 // words/<language>.json: English line → the same in that language. A line it lacks is shown in English.
@@ -324,6 +324,7 @@ async function start () {
 	await early;
 	if (known(boot.lang) !== lang) await speak(boot.lang);
 	look(boot);
+	keyboard(boot.tabs);
 	fixedHeight = Number(boot.height) || 0;
 	const name = boot.module;
 	const hour12 = lang !== "ru" && new Intl.DateTimeFormat(undefined, { hour: "numeric" }).resolvedOptions().hour12;

@@ -40,9 +40,12 @@ STEP = 5                      # points of the volume for "quieter" / "louder"
 ONE_TV_S = 20.0               # a TV that hasn't finished by then has not answered
 WAITING = 5                   # commands kept for a TV that is still busy with the last one
 CONNECT_S = 6.0
+AIM_S = 20.0                  # a level still on its way to the TV behind the box after this is not counted from
+MUTE_S = 5.0                  # that TV shows its mute by then
 URI_PAUSE = "ssap://media.controls/pause"
 
 COMMANDS = ("down", "up", "set", "mute", "unmute", "pause", "off")
+SOUND = ("down", "up", "set", "mute", "unmute")
 # result → what the person reads beside the TV's name
 WORDS = {"ok": "Готово", "busy": "…", "silent": "Не отвечает", "off": "Уже выключен", "cant": "Этого не умеет",
          "unpaired": "Не связан.", "failed": "Не получилось"}
@@ -53,6 +56,8 @@ PHRASES = [
     ("Сначала отметьте телевизоры.", "Tick the TVs first."),
     ("Уже выключен", "Already off"), ("Этого не умеет", "Can't do this"), ("Не получилось", "Didn't work"),
     ("Вернуть звук", "Unmute"),
+    ("Отправлено", "Sent"), ("Не принято: ТВ занят", "Not taken: the TV is busy"),
+    ("Отмеченные телевизоры не в сети.", "The ticked TVs are offline."),
 ]
 
 
@@ -67,7 +72,16 @@ def bind(app, remote) -> None:
 
 def ref(d: dict) -> dict:
     """What a TV is known by later, when the router has given it another address."""
-    return {k: d[k] for k in ("name", "ip", "mac", "uuid") if d.get(k)}
+    return {k: d[k] for k in ("name", "ip", "mac", "uuid", "udn") if d.get(k)}
+
+
+def same_tv(a: dict, b: dict) -> bool:
+    """One TV for sure: by its ids; one that tells none, by address, name and make together."""
+    same = F.same_device(a, b)
+    if same is not None:
+        return same
+    return a.get("ip") == b.get("ip") and a.get("name") == b.get("name") and \
+        ("kind" not in a or "kind" not in b or a["kind"] == b["kind"])
 
 
 def find_tv(devices, want: dict, current: dict | None = None) -> dict | None:
@@ -129,8 +143,13 @@ def awake(tv: dict, conf: dict):
             i = SV.device_info(ip, 2.0)
             return None if i is None else i.get("power") == "on"
         if kind == "webos":
-            p = _webos(tv, conf, lambda req: req(NT.URI_POWER))
-            return NT.webos_is_on(p) if p else UNKNOWN
+            def ask(req):
+                p = req(NT.URI_POWER)
+                if p:
+                    return NT.webos_is_on(p)
+                p = req(NT.URI_FRONT)                  # an older set: one in standby has no app on the screen
+                return bool(p.get("appId")) if p else UNKNOWN
+            return _webos(tv, conf, ask)
         if kind == "roku":
             xml = _get(f"http://{ip}:8060/query/device-info")
             mode = NT._tag(xml, "power-mode").lower()
@@ -141,6 +160,9 @@ def awake(tv: dict, conf: dict):
             except NT.Refused:                         # API 1 has no such page: it answered all the same
                 on = None
             return UNKNOWN if on is None else on
+        if kind == "viera":
+            on = NT.viera_on(ip)
+            return UNKNOWN if on is None else on and not NT.viera_going_off(ip)
         if kind == "kodi":
             NT.kodi_call(ip, int(tv.get("port") or NT.KODI_PORTS[0]), "JSONRPC.Ping", None, NT._kodi_auth(_sam(conf), ip))
             return UNKNOWN
@@ -151,6 +173,20 @@ def awake(tv: dict, conf: dict):
         return m[1] in ("Awake", "Dreaming") if m else None
     except Exception:
         return None
+
+
+def wont_say(tv: dict) -> bool:
+    """Known without asking: this TV can't tell whether it is on, and its "off" toggles."""
+    return tv.get("kind") == "philips" and tv.get("api") == 1
+
+
+def doubtful(tv: dict, on) -> bool:
+    """"Off" could turn this TV on: it doesn't say whether it is on, and all there is toggles (or, on an LG,
+    wakes it from standby). `on`: awake(). A Samsung without PowerState that answers is taken for on, except
+    while that can be its afterglow."""
+    kind = tv.get("kind")
+    return kind in ("philips", "viera", "webos") and on == UNKNOWN or \
+        kind == "samsung" and on is True and SV.afterglow(tv.get("ip"))
 
 
 def _backend(tv: dict):
@@ -195,6 +231,8 @@ def _samsung_key(tv: dict, conf: dict, name: str):
                 raise Said("silent")
         ws.send(json.dumps({"method": "ms.remote.control", "params": {
             "Cmd": "Click", "DataOfCmd": name, "Option": "false", "TypeOfRemote": "SendRemoteKey"}}))
+        if name == "KEY_POWER":
+            SV.power_sent(tv["ip"])
         time.sleep(0.3)                                # closed at once, some sets drop the key
     except (OSError, ValueError):
         raise Said("silent") from None
@@ -227,20 +265,17 @@ def _own_remote(tv: dict, conf: dict, cmd: str, level: int, hub=None):
     if on is False:
         raise Said("off")
     if cmd == "off":
+        if doubtful(tv, on):
+            raise Said("cant")                         # its key toggles, and nobody knows which way
         if kind == "samsung":
             _samsung_key(tv, conf, "KEY_POWER")
         elif kind == "webos":
             if _webos(tv, conf, lambda req: req(NT.URI_OFF)) is None:
                 raise Said("failed")
         elif kind == "viera":
-            # its only power key toggles, and in standby its remote port may still answer: the
-            # player's volume doesn't, so that is asked first
-            if _read(tv, conf) is None:
-                raise Said("cant")
             _http_key(tv, 223)
+            NT.viera_power_sent(tv["ip"], True)
         elif kind in ("roku", "philips"):
-            if kind == "philips" and on == UNKNOWN:
-                raise Said("cant")                     # "Standby" toggles, and it didn't say
             _http_key(tv, 223)
         else:
             raise Said("cant")
@@ -293,14 +328,14 @@ def _own_remote(tv: dict, conf: dict, cmd: str, level: int, hub=None):
 
 
 async def _android(r, cmd: str, level: int):
-    """`r`: a connected Android TV remote."""
+    """`r`: a connected Android TV remote. True: the TV showed that it is done."""
     if r.is_on is False:
         raise Said("off")
     if cmd == "off":
         r.send_key_command(223 if r.is_on is None else 26)      # POWER toggles: only at a TV that says "on"
         for _ in range(30):
             if not r.is_on:
-                return
+                return r.is_on is False
             await asyncio.sleep(0.2)
         raise Said("failed")
     if cmd == "pause":
@@ -314,8 +349,9 @@ async def _android(r, cmd: str, level: int):
     if cmd in ("mute", "unmute"):
         if not top:
             raise Said("cant")
-        if bool(v.get("muted")) != (cmd == "mute"):
-            r.send_key_command(164)
+        if bool(v.get("muted")) == (cmd == "mute"):
+            return True
+        r.send_key_command(164)
         return None
     if not top:                                                 # a soundbar, HDMI-CEC: keys and no level
         if cmd == "set":
@@ -327,7 +363,7 @@ async def _android(r, cmd: str, level: int):
     for _ in range(2 * top):
         now = (r.volume_info or {}).get("level")
         if now is None or now == want:
-            return None
+            return now is not None
         r.send_key_command(24 if want > now else 25)
         for _ in range(20):                                     # the next step once it has answered
             await asyncio.sleep(0.02)
@@ -355,15 +391,16 @@ def _over_remote(atv, ip: str, cmd: str, level: int):
         try:
             if live is None:
                 await asyncio.wait_for(r.async_connect(), CONNECT_S)
-            await _android(r, cmd, level)
+            done = await _android(r, cmd, level)
             if live is None:
                 await asyncio.sleep(0.3)                        # let the last key go before the goodbye
+            return done
         finally:
             if live is None:
                 r.disconnect()
     fut = asyncio.run_coroutine_threadsafe(run(), atv.loop)
     try:
-        fut.result(ONE_TV_S - 1)
+        return fut.result(ONE_TV_S - 1)
     finally:
         fut.cancel()
 
@@ -392,14 +429,16 @@ def _over_cast(ip: str, cmd: str, level: int):
     F.catt_run(["-d", ip, *args], timeout=15)
 
 
-def drive(state, tv: dict, cmd: str, level: int = 0) -> str:
-    """One command to one TV. Returns a key of WORDS, never raises."""
+def drive(state, tv: dict, cmd: str, level: int = 0, told: dict | None = None) -> str:
+    """One command to one TV. Returns a key of WORDS, never raises. `told` gets "confirmed" when the
+    TV itself showed that it is done; without it "ok" means it was told."""
     ip, conf = tv["ip"], state.conf
     try:
         if SV.is_sv(tv):
             _own_remote(tv, conf, cmd, level, state.sv)
         elif state.atv.paired(ip):
-            _over_remote(state.atv, ip, cmd, level)
+            if _over_remote(state.atv, ip, cmd, level) and told is not None:
+                told["confirmed"] = True
         elif adb_ready(ip):
             _over_adb(ip, tv, conf, cmd, level)
         elif cmd == "off" and ip in state._atv_seen():
@@ -419,7 +458,8 @@ def drive(state, tv: dict, cmd: str, level: int = 0) -> str:
 # ---------------------------------------------------------------- the group (on State)
 
 class Group(QObject):
-    """The ticked TVs and what became of the last command on each. Results come one by one."""
+    """The ticked TVs and what became of the last command on each. Results come one by one, and each
+    belongs to one command on one TV: a late one doesn't speak for the command given after it."""
     changed = pyqtSignal()
     _came = pyqtSignal(object, str)
 
@@ -427,67 +467,170 @@ class Group(QObject):
         super().__init__(state)
         self.s = state
         self.results: dict = {}                        # ip → a key of WORDS
+        self.told: dict = {}                           # ip → {"op", "state", "why"} of the last command, see status()
+        self.cancelled: dict = {}                      # ip → name: unticked while commands waited for it
         self.command = ""
+        self.why = ""                                  # why run() said False: "none" ticked | "away" | "busy"
+        self._op = 0
         self._busy: dict = {}                          # ip → the job running on it
-        self._queue: dict = {}                         # ip → [(cmd, level)]
+        self._queue: dict = {}                         # ip → [job], in the order they were given
+        self._aim: dict | None = None                  # the level the TV behind the chosen box is on its way to
+        self._hush: dict | None = None                 # the mute key it has been sent, not seen on it yet
         self._came.connect(self._on_result)
+        self._unsure: dict | None = None               # a mute key the TV never showed: not to be sent once more
+        self._look = QTimer(self, interval=250)
+        self._look.timeout.connect(self._watch)
 
     # ---- which TVs
     def choices(self) -> list[dict]:
         return [d for d in self.s.devices if not SV.is_miracast(d)]
 
+    def _saved(self) -> list[dict]:
+        saved = self.s.conf.get("tv_group")
+        return [d for d in saved if isinstance(d, dict)] if isinstance(saved, list) else []
+
+    def _find(self, want: dict) -> dict | None:
+        """Its entry in the list now, for sure: not another TV of the same name."""
+        d = find_tv(self.choices(), want)
+        return d if d is not None and same_tv(want, d) else None
+
     def tvs(self) -> list[dict]:
         out = []
-        saved = self.s.conf.get("tv_group")
-        for want in saved if isinstance(saved, list) else []:
-            d = find_tv(self.choices(), want) if isinstance(want, dict) else None
+        for want in self._saved():
+            d = self._find(want)
             if d is not None and d not in out:
                 out.append(d)
         return out
 
+    def absent(self) -> list[dict]:
+        """Ticked, and not on the list now: they stay ticked and get nothing."""
+        return [w for w in self._saved() if self._find(w) is None]
+
     def tick(self, tv: dict, on: bool):
-        kept = [d for d in self.tvs() if d["ip"] != tv["ip"]]
-        self.s.conf["tv_group"] = [ref(d) for d in (*kept, *([tv] if on else []))]
-        self.results.pop(tv["ip"], None)
+        """Only this TV's own tick changes: one that is not on the list at the moment keeps its."""
+        kept = [ref(self._find(w) or w) for w in self._saved() if not same_tv(w, tv)]
+        self.s.conf["tv_group"] = kept + ([ref(tv)] if on else [])
+        ip = tv.get("ip")
+        self.results.pop(ip, None)
+        self.told.pop(ip, None)                        # what is on its way to it can't be called back, only not shown
+        self.cancelled.pop(ip, None)
+        if not on:
+            self._drop(tv)
         F.save_conf(self.s.conf)
         self.changed.emit()
 
+    def _drop(self, tv: dict):
+        """What waited for a TV that was unticked goes nowhere, also when it is ticked again."""
+        ip = tv.get("ip")
+        jobs = self._queue.get(ip) or []
+        if jobs:
+            self._queue[ip] = []
+            self.cancelled[ip] = tv.get("name") or ip
+        for q in self._queue.values():
+            for job in q:
+                job["also"] = [d for d in job["also"] if d["ip"] != ip]
+        for job in jobs:                               # its sound was to come from a TV that is still ticked
+            for d in job["also"]:
+                self._offer(self._job(job["op"], d, job["cmd"], job["level"]))
+
     # ---- commands
     def run(self, cmd: str, level: int = 0) -> bool:
-        """False: no TV is ticked. Returns at once, the results follow."""
+        """True: some TV takes it; returns at once, the results follow. False: none does (`why`)."""
         tvs = self.tvs()
         if cmd not in COMMANDS or not tvs:
+            self.why = "away" if cmd in COMMANDS and self._saved() else "none"
             return False
-        self.command = cmd
-        self.results = {}
+        self._op += 1
+        self.command, self.results, self.told, self.cancelled = cmd, {}, {}, {}
         for tv in tvs:
-            ip = tv["ip"]
-            if ip in self._busy:                       # one at a time to a TV, in the order they were given
-                q = self._queue.setdefault(ip, [])
-                if len(q) < WAITING and not (q and q[-1][0] == "off"):
-                    q.append((cmd, level))
-                self.results[ip] = "busy"
-            else:
-                self._start(tv, cmd, level)
+            self.results[tv["ip"]] = "busy"
+            self.told[tv["ip"]] = {"op": self._op, "state": "waiting", "why": ""}
+        taken = [self._offer(self._job(self._op, tv, cmd, level, also)) for tv, also in self._once(cmd, tvs)]
+        self.why = "" if any(taken) else "busy"
         self.changed.emit()
+        return any(taken)
+
+    @staticmethod
+    def _job(op: int, tv: dict, cmd: str, level: int, also=()) -> dict:
+        return {"op": op, "ip": tv["ip"], "tv": dict(tv), "cmd": cmd, "level": level, "also": list(also)}
+
+    def _once(self, cmd: str, tvs: list[dict]) -> list[tuple[dict, list[dict]]]:
+        """Who gets it, and who hears of the result. A box and the TV it is plugged into have one
+        sound: ticked both, one volume command used to change it twice."""
+        out = [(tv, []) for tv in tvs]
+        for box in tvs if cmd in SOUND else ():
+            tv = self._behind(box, [d for d in tvs if SV.is_sv(d)])
+            if tv is None:
+                continue
+            does, hears = (box, tv) if self._by_slider(box, cmd) else (tv, box)
+            also = next((a for d, a in out if d is does), None)
+            if also is not None:
+                also.append(hears)
+                out = [(d, a) for d, a in out if d is not hears]
+        return out
+
+    def _behind(self, box: dict, tvs: list[dict]) -> dict | None:
+        """The one of `tvs` this box plays through, as far as FlingPort knows."""
+        if SV.is_sv(box) or not tvs:
+            return None
+        if box["ip"] == self.s.ip:
+            tva = self.s.tva
+            t = (tva.tv() or tva.lost()) if hasattr(tva, "tv") else None
+            if t:
+                return next((d for d in tvs if d["ip"] == t.get("ip") or F.same_device(d, t)), None)
+            if hasattr(tva, "mode") and tva.mode() == "cec":      # the box passes its keys on to the TV
+                near = {c.get("ip") for c in tva.candidates()}
+                fit = [d for d in tvs if d["ip"] in near]
+                return fit[0] if len(fit) == 1 else None
+            return None
+        prefs = self.s.conf.get("tv_prefs")
+        mine = prefs.get(R.tv_key(self.s.conf, box)) if isinstance(prefs, dict) else None
+        pref = mine.get("audio_tv") if isinstance(mine, dict) else None
+        return next((d for d in tvs if pref and pref in (d["ip"], d.get("mac"))), None)
+
+    def _by_slider(self, tv: dict, cmd: str) -> bool:
+        """The chosen TV is a box and the TV behind it is what is heard, as with the panel's slider: also
+        while that TV doesn't answer (then it is refused, the box's own volume is not turned instead)."""
+        tva = self.s.tva
+        return cmd in SOUND and tv["ip"] == self.s.ip and not SV.is_sv(tv) and \
+            bool(tva.active() or hasattr(tva, "takes") and tva.takes())
+
+    def _offer(self, job: dict) -> bool:
+        """One at a time to a TV, in the order they were given. False: refused, and said so."""
+        ip = job["ip"]
+        if ip not in self._busy:
+            self._begin(job)
+            return True
+        q = self._queue.setdefault(ip, [])
+        last = q[-1] if q else self._busy[ip]
+        if job["cmd"] == last["cmd"] == "off":         # already on its way: never a second power key
+            last["op"] = job["op"]
+            return True
+        # "off" always has a place: it is the last one, and the one not to lose
+        if (q and last["cmd"] == "off") or (len(q) >= WAITING and job["cmd"] != "off"):
+            self._tell(job, "failed", "refused", "queue")
+            return False
+        q.append(job)
         return True
 
-    def _start(self, tv: dict, cmd: str, level: int):
-        ip, s = tv["ip"], self.s
-        job = self._busy[ip] = {"ip": ip, "tv": tv, "cmd": cmd}
-        self.results[ip] = "busy"
-        if ip == s.ip and not SV.is_sv(tv) and s.tva.active() and cmd in ("set", "up", "down", "mute", "unmute"):
-            # the chosen TV is a box and the TV behind it is what is heard, as with the panel's slider
-            v = s.tva.volume()
-            if cmd in ("mute", "unmute"):
-                if bool(v["muted"]) != (cmd == "mute"):
-                    s.tva.key(164)
-            else:
-                s.tva.set_level(level if cmd == "set" else max(0, min(100, v["level"] + (STEP if cmd == "up" else -STEP))))
-            self._came.emit(job, "ok")
+    def _begin(self, job: dict):
+        if self._by_slider(job["tv"], job["cmd"]):
+            self._sound(job)
             return
+        if job["also"]:
+            # the TV behind the box was known when this was given and isn't now: the TV itself takes it
+            tv = next((d for d in job["also"] if SV.is_sv(d)), None)
+            if tv is not None and not SV.is_sv(job["tv"]):
+                rest = [d for d in job["also"] if d is not tv] + [job["tv"]]
+                self._offer(self._job(job["op"], tv, job["cmd"], job["level"], rest))
+                return
+        self._start(job)
+
+    def _start(self, job: dict):
+        s = self.s
+        self._busy[job["ip"]] = job
         QTimer.singleShot(int(ONE_TV_S * 1000), lambda: self._on_result(job, "silent"))
-        threading.Thread(target=lambda: self._came.emit(job, drive(s, dict(tv), cmd, level)),
+        threading.Thread(target=lambda: self._came.emit(job, drive(s, dict(job["tv"]), job["cmd"], job["level"], job)),
                          daemon=True, name="fling-group").start()
 
     def _on_result(self, job, res: str):
@@ -497,22 +640,160 @@ class Group(QObject):
         del self._busy[ip]
         if job["cmd"] == "off" and res == "ok" and job["tv"].get("kind") == "samsung" and SV.SAYS_POWER.get(ip) is False:
             self.s.sv._off_marked(ip)                  # it says "on" from standby: not a second power key
-        q = self._queue.get(ip) or []
-        if res in ("silent", "off", "unpaired"):
-            q.clear()                                  # what waited for it goes nowhere either
-        if q:
-            self._start(job["tv"], *q.pop(0))
-        else:
-            self.results[ip] = res
+        q = self._queue.setdefault(ip, [])
+        self._tell(job, res)
+        if res in ("silent", "off", "unpaired"):       # what waited for it goes nowhere either
+            for waited in q:
+                self._tell(waited, res)
+            q.clear()
+        while q and ip not in self._busy:
+            nxt = q.pop(0)
+            now = next((d for d in self.tvs() if d["ip"] == ip and same_tv(nxt["tv"], d)), None)
+            if now is None:                            # gone from the list, or its address is another TV's
+                self._tell(nxt, "failed", "refused", "gone")
+            else:
+                self._begin(dict(nxt, tv=dict(now)))
         self.changed.emit()
 
+    def _tell(self, job: dict, res: str, state: str = "", why: str = ""):
+        """`res` is what became of this command, on this TV and on those that share its sound."""
+        if not state:
+            state = {"ok": "confirmed" if job.get("confirmed") else "sent", "silent": "unknown", "off": "confirmed",
+                     "busy": "waiting"}.get(res, "refused")
+        for ip in (job["ip"], *(d["ip"] for d in job["also"])):
+            if self.told.get(ip, {}).get("op") == job["op"]:       # not of a command given since, nor of an unticked TV
+                self.results[ip] = res
+                self.told[ip] = {"op": job["op"], "state": state, "why": why}
+
+    # ---- the TV behind the chosen box: over the slider's own way, which answers later
+    def _heard(self) -> tuple:
+        """Whose sound it is now."""
+        tva = self.s.tva
+        return self.s.ip, ((tva.tv() if hasattr(tva, "tv") else None) or {}).get("ip")
+
+    def _sound(self, job: dict):
+        """Clicks add up: each starts from the level the one before it asked for, not from the one the TV
+        has shown so far."""
+        tva, cmd, step = self.s.tva, job["cmd"], STEP if job["cmd"] == "up" else -STEP
+        if cmd in ("mute", "unmute"):
+            self._quiet(job, cmd == "mute")
+            return
+        aim = self._aim
+        if aim and (aim["of"] != self._heard() or time.monotonic() > aim["until"]):
+            aim = None
+        self._aim = new = {"of": self._heard(), "job": job, "until": time.monotonic() + AIM_S, "level": None, "by": 0}
+
+        def done(ok):
+            if self._aim is new:
+                self._aim = None
+            if ok is not None:                         # None: a newer level, or another TV: nothing to say of this one
+                self._tell(dict(job, confirmed=True), "ok" if ok else "failed")
+                self.changed.emit()
+        going = aim["level"] if aim and aim["level"] is not None else aim and getattr(tva, "want", None)
+        if cmd == "set" or going is not None or tva.active():
+            base = 0 if cmd == "set" else going if going is not None else int(tva.volume()["level"])
+            new["level"] = max(0, min(100, job["level"] if cmd == "set" else base + step))
+            sent = tva.set_level(new["level"], done)
+        else:                                          # its level isn't known now: asked first
+            new["by"] = (aim["by"] if aim else 0) + step
+            sent = tva.change(new["by"], done)
+        if sent is False:
+            if self._aim is new:
+                self._aim = None
+            self._tell(job, "failed")
+        elif self._aim is new:                         # not answered at once
+            self._tell(job, "ok")
+
+    def _quiet(self, job: dict, want: bool):
+        """The mute key only toggles: one at a time, and the next when the TV has shown the first."""
+        tva, h = self.s.tva, self._hush
+        v = tva.volume() if tva.active() else {}
+        if h and h["of"] == self._heard():
+            if h["next"] is not None:                  # the last wish counts
+                self._tell(h["next"][0], "failed", "refused", "replaced")
+            h["next"] = None if want == h["want"] else (job, want)
+            if want == h["want"]:
+                h["job"] = job
+                self._tell(job, "ok")
+            return
+        u = self._unsure
+        if u and (u["of"] != self._heard() or bool(v.get("muted")) == u["want"] or time.monotonic() > u["until"]):
+            u = self._unsure = None
+        if v.get("muted") is None or u:                # it doesn't say: a toggle would be a guess
+            self._tell(job, "cant")
+        elif bool(v["muted"]) == want:
+            self._tell(dict(job, confirmed=True), "ok")
+        else:
+            self._hush = new = {"of": self._heard(), "want": want, "job": job, "next": None, "until": time.monotonic() + MUTE_S}
+
+            def done(ok):
+                if ok or self._hush is not new:        # it went out: _watch looks for it on the TV
+                    return
+                self._hush = None
+                for j in (new["job"], *(new["next"] or ())[:1]):
+                    self._tell(j, "failed")
+                self.changed.emit()
+            if tva.key(164, done) is False:
+                self._hush = None
+                self._tell(job, "failed")
+            else:
+                self._tell(job, "ok")
+                self._look.start()
+
+    def _watch(self):
+        """The mute key went out: does the TV show it?"""
+        tva, now, of = self.s.tva, time.monotonic(), self._heard()
+        here = bool(tva.active())
+        v = tva.volume() if here else {}
+        h = self._hush
+        if h:
+            seen = h["of"] == of and here and v.get("muted") is not None and bool(v["muted"]) == h["want"]
+            if h["of"] != of or seen or now >= h["until"]:
+                self._hush = None
+                if seen:
+                    self._tell(dict(h["job"], confirmed=True), "ok")
+                elif h["of"] == of:
+                    self._unsure = {"of": of, "want": h["want"], "until": now + 60}
+                if h["next"]:
+                    if seen:
+                        self._quiet(*h["next"])
+                    else:
+                        self._tell(h["next"][0], "cant")       # which state it is in, nobody knows
+        if not self._hush:
+            self._look.stop()
+        self.changed.emit()
+
+    def word(self, ip: str) -> str:
+        """What the person reads beside the TV."""
+        t = self.told.get(ip) or {}
+        if ip in self.cancelled:
+            return "Отменено."
+        if t.get("why") == "queue":
+            return "Не принято: ТВ занят"
+        if self.results.get(ip) == "ok" and t.get("state") == "sent":
+            return "Отправлено"
+        return WORDS.get(self.results.get(ip), "")
+
     def status(self) -> dict | None:
-        """For another program (GET /v1/status)."""
+        """For another program (GET /v1/status). "result" keeps its few words; "state" says how sure it is:
+        waiting | sent (the TV was told) | confirmed (it shows it) | refused ("why": queue, gone, replaced) |
+        unknown (no answer: it may have got it)."""
         if not self.command:
             return None
         names = {d["ip"]: d.get("name") or d["ip"] for d in self.s.devices}
-        return {"command": self.command, "busy": bool(self._busy),
-                "tvs": [{"name": names.get(ip, ip), "ip": ip, "result": r} for ip, r in self.results.items()]}
+        return {"command": self.command, "busy": bool(self._busy), "op": self._op,
+                "tvs": [{"name": names.get(ip, ip), "ip": ip, "result": r, "command": self.command,
+                         "state": (self.told.get(ip) or {}).get("state", ""), "why": (self.told.get(ip) or {}).get("why", "")}
+                        for ip, r in self.results.items()],
+                "cancelled": [{"name": n, "ip": ip} for ip, n in self.cancelled.items()],
+                "absent": [str(d.get("name") or d.get("ip") or "?") for d in self.absent()]}
+
+
+def forget(state, tv: dict) -> None:
+    """The person took this TV off the list for good."""
+    g = group(state)
+    if any(same_tv(w, tv) for w in g._saved()):
+        g.tick(tv, False)
 
 
 def group(state) -> Group:
@@ -558,8 +839,10 @@ class GroupWindow(QWidget):
         SF.open_at(F, self, 440)
 
     def refresh(self):
-        tvs = self.g.choices()
-        listed = [(d["ip"], d.get("name")) for d in tvs]
+        # ticked and not on the list now: a row of its own, or there would be no way to take it out
+        away = self.g.absent()
+        tvs = [*self.g.choices(), *away]
+        listed = [(d.get("ip"), d.get("name"), any(d is x for x in away)) for d in tvs]
         if listed != self._listed:
             self._listed = listed
             while self.rows.count():
@@ -570,19 +853,24 @@ class GroupWindow(QWidget):
             self.marks = {}
             T = F.T
             for i, d in enumerate(tvs):
-                box = SF.WrapCheck(F, d.get("name") or d["ip"], 12.5)        # the TV's name as it is
+                box = SF.WrapCheck(F, str(d.get("name") or d.get("ip") or "?"), 12.5)        # the TV's name as it is
                 box.setStyleSheet(R.check_css())
-                box.clicked.connect(lambda on, ip=d["ip"]: self._tick(ip, on))
+                gone = any(d is x for x in away)
+                box.clicked.connect(lambda on, d=dict(d), gone=gone: self.g.tick(d, on) if gone else self._tick(d["ip"], on))
                 said = F.label("", 11.5, T.fg_a(0.6))
                 self.rows.addWidget(box, i, 0)
                 self.rows.addWidget(said, i, 1, Qt.AlignmentFlag.AlignRight)
-                self.marks[d["ip"]] = (box, said)
+                if gone:
+                    box.setChecked(True)
+                    said.setText("Не в сети")
+                else:
+                    self.marks[d["ip"]] = (box, said)
             if self.isVisible():                       # another TV was found: room for its row
                 SF.open_at(F, self, self.width(), self.height())
         on = {d["ip"] for d in self.g.tvs()}
         for ip, (box, said) in self.marks.items():
             box.setChecked(ip in on)
-            said.setText(WORDS.get(self.g.results.get(ip), ""))
+            said.setText(self.g.word(ip))
 
     def _tick(self, ip: str, on: bool):
         d = next((x for x in self.g.choices() if x["ip"] == ip), None)
@@ -593,7 +881,7 @@ class GroupWindow(QWidget):
     def send(self, cmd: str):
         level = 0
         if not self.g.tvs():
-            self.msg.setText("Сначала отметьте телевизоры.")
+            self.msg.setText("Отмеченные телевизоры не в сети." if self.g.absent() else "Сначала отметьте телевизоры.")
             self.msg.show()
             SF.open_at(F, self, self.width(), self.height())      # room for the line
             return

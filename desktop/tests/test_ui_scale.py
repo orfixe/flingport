@@ -47,6 +47,25 @@ class UiScaleTest(unittest.TestCase):
                 self.assertEqual(P.ui_scale(), 1.0)
 
 
+class SystemTextSizeTest(unittest.TestCase):
+    """Windows' "Text size" (Accessibility) until a scale is chosen in FlingPort."""
+
+    def pct(self, value):
+        import types
+        reg = types.SimpleNamespace(HKEY_CURRENT_USER=0, OpenKey=mock.MagicMock(),
+                                    QueryValueEx=mock.Mock(side_effect=value) if isinstance(value, Exception)
+                                    else mock.Mock(return_value=(value, 4)))
+        return mock.patch.dict(sys.modules, {"winreg": reg}), mock.patch.object(P, "IS_WIN", True)
+
+    def test_followed_until_a_scale_is_chosen(self):
+        for value, want in ((100, 1.0), (120, 1.25), (150, 1.5), (225, 2.0), ("x", 1.0), (OSError(), 1.0)):
+            a, b = self.pct(value)
+            with self.subTest(value=value), a, b:
+                self.assertEqual(P.ui_scale({}), want)
+                self.assertEqual(P.ui_scale({"ui_scale": 1.0}), 1.0)
+                self.assertEqual(P.ui_scale({"ui_scale": 1.25}), 1.25)
+
+
 class PrepareEnvTest(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()

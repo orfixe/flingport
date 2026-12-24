@@ -1,6 +1,6 @@
 {
   "name": "mmm-flingportchannels",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "Channel up / down for the selected TV. Needs FlingPort keys.",
   "license": "MIT",
   "author": "orfixe",

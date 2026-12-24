@@ -6,10 +6,13 @@ that can do nothing on this TV is not shown, and a card with nothing to do there
 (`fits`). The TV is asked one thing, once, when ADB works: whether it is a box. The rest FlingPort knows."""
 from __future__ import annotations
 
+import hashlib
 import re
+import secrets
 import threading
 from urllib.parse import urlsplit
 
+import fling_caps
 import fling_widgets as W
 
 F = None          # the fling_app module (fling_widgetui.bind)
@@ -24,6 +27,21 @@ _MENU = ("samsung", "webos", "vizio", "vidaa", "viera")      # where "settings" 
 
 def _sv(d) -> bool:
     return F.SV.is_sv(d)
+
+
+_SALT = secrets.token_bytes(16)
+
+
+def tv_id(s) -> str:
+    """A sign of the chosen TV for the cards' pages: another one for another TV, no address in it, and
+    another every time FlingPort starts. "" when no TV is chosen."""
+    d = s.device
+    return hashlib.sha256(_SALT + f"{d.get('kind') or ''} {d.get('ip')}".encode()).hexdigest()[:16] if d else ""
+
+
+def lasting(s) -> str:
+    """A sign of the chosen TV that stays after a restart (fling_remote.tv_id): for what a card keeps of one TV."""
+    return hashlib.sha256(("card " + F.R.tv_id(s)).encode("utf-8", "replace")).hexdigest()[:16] if s.device else ""
 
 
 def adb_known(s) -> bool:
@@ -56,7 +74,8 @@ def codes(s) -> set[int]:
         return every - {F.R.K["input"]} if box(s) else every
     if s.bt_connected:
         return every & set(F.BT_NAMES)
-    return {F.R.K["play_pause"]} if s.has_media else set()   # casting only: what is cast can be paused
+    # casting only: what is cast can be paused, and the sound muted
+    return ({F.R.K["play_pause"]} if s.has_media else set()) | ({F.R.K["mute"]} if F.VK.mute_way(s) else set())
 
 
 def box(s) -> bool:
@@ -92,6 +111,46 @@ def volume(s) -> bool:
         be = F.TA.backend(d.get("kind"))
         return bool(be is not None and be.can_set and be.can_read)
     return not s.tva.keys_only()
+
+
+def _silent(s) -> bool:
+    """What is heard is a TV behind the box that tells no level now (TvAudio.silent)."""
+    fn = getattr(s.tva, "silent", None)
+    return bool(fn and fn() is True)
+
+
+def sound(s) -> dict | None:
+    """The volume that is heard, on its own scale: {"level", "max", "muted", "of": whose it is, when it isn't
+    the chosen TV's}. None: nobody tells it, and then no number is shown, least of all another output's."""
+    if not s.device or _silent(s):
+        return None
+    v = F.tv_volume_known(s)
+    if v:
+        own = _sv(s.device)
+        return {"level": v["level"], "max": v["max"], "muted": v.get("muted") if type(v.get("muted")) is bool else None,
+                "of": None if own else v.get("tv")}
+    if s.tva.keys_only() or F.volume_asked(s) or _sv(s.device) or (s.status or {}).get("volume") is None:
+        return None                       # s.volume is then the 50 FlingPort starts with
+    m = (s.status or {}).get("muted")
+    return {"level": s.volume, "max": 100, "muted": m if type(m) is bool else None, "of": None}
+
+
+def set_sound(s, pct: int, done) -> None:
+    """0–100 of the output `sound` speaks of, never of another one."""
+    tva = s.tva
+    if tva.active() or tva.direct():
+        try:
+            took = tva.set_level(pct, lambda ok: done("the TV didn't take it" if ok is False else None))
+        except TypeError:                 # a TvAudio that doesn't tell how it ended
+            took = tva.set_level(pct)
+            done(None)
+        if took is False:
+            raise W.ApiError("unavailable")
+        return
+    if tva.keys_only() or _silent(s) or getattr(tva, "takes", lambda: False)() is True:
+        raise W.ApiError("unavailable")
+    F.set_loudness(s, pct)
+    done(None)
 
 
 def opens(s):
@@ -155,16 +214,15 @@ def run_tool(s, action: str, panel, done) -> None:
     if action == "screenshot":
         s.tv_screenshot(then=done)
         return
+    if action == "reboot" or action == "settings" and s.adb_ok():
+        s.adb_action(action, done)                     # the TV's own answer
+        return
     if action == "optimize":
         F.tvtweaks().open_window(s)
     elif action == "connect":
         if panel is None:
             raise W.ApiError("unavailable")
         panel.open_setup()
-    elif action == "reboot":
-        s.adb_action("reboot")
-    elif action == "settings" and s.adb_ok():
-        s.adb_action("settings")
     else:
         s.tv_key(F.R.K[action])
     done(None)
@@ -205,23 +263,54 @@ def key_works(steps, c: dict) -> bool:
     return False
 
 
+# cards that are the remote's own keys: there when the TV takes one of them
+ONE_KEY = {"Home": ("HOME",), "Back": ("BACK",), "Info": ("INFO",), "Source": ("INPUT",), "Mute": ("MUTE",),
+           "Play": ("PLAY_PAUSE",), "VolStep": ("VOL_UP", "VOL_DOWN"), "Channels": ("CH_UP", "CH_DOWN")}
+OPS = {"Home": "remote", "Back": "remote", "Info": "remote", "Keys": "remote", "Source": "inputs", "Mute": "mute",
+       "Play": "media", "VolStep": "volstep", "Channels": "channels", "Volume": "volume", "Favorites": "apps",
+       "Sleep": "sleep"}
+
+
+def not_yet(s, name: str) -> bool:
+    """A card that isn't there now could be, once the TV is connected, answers again or has told what it is."""
+    return fling_caps.state(s, OPS.get(name.removeprefix("MMM-FlingPort"), ""), None) not in ("no", "yes")
+
+
+def helper_there(s) -> bool:
+    import fling_widgetagent as WA                     # it stands on this module
+    return (WA.info(s) or {}).get("state") in ("old", "silent", "ok")
+
+
 def fits(s, record: dict, others) -> bool:
     """Has this card anything to do on the chosen TV? Only FlingPort's own cards are ever left out;
-    `others`: the modules of the other cards that are on."""
+    `others`: the modules of the other cards that are on. What the person put together stays as it is
+    in the list: a card left out is back with the next TV that has work for it."""
     name = record["module"]
     if name == "MMM-FlingPortTools":
         return "tools" in record["permissions"] and bool(tools(s))
-    if name == "MMM-FlingPortAgent":
-        return "agent" in record["permissions"] and android(s)
-    if name not in ("MMM-FlingPortKeys", "MMM-FlingPortSleep"):
+    if name in (W.AGENT_CARD, W.DIM_CARD):
+        # one that came by itself (W.clean_record: "auto") is there with the helper, and offers no installing
+        return ("agent" if name == W.AGENT_CARD else "dim") in record["permissions"] and android(s) and \
+            (not record.get("auto") or helper_there(s))
+    kind = name.removeprefix("MMM-FlingPort")
+    if kind not in OPS:
         return True
     if not s.device:                                 # "Now on TV" says there is no TV: once is enough
         return "MMM-FlingPortNow" not in others
     if name == "MMM-FlingPortSleep":
         rx = F.R.controller(s)                       # a running timer can be cancelled; one that is over is told
         return turns_off(s) or rx.sleep_left is not None or rx.sleep_done is not None
+    c = can(s)
+    if kind in ONE_KEY:
+        return any(k in c["keys"] for k in ONE_KEY[kind])
+    if kind == "Volume":
+        return c["volume"]
+    if kind == "Favorites":
+        items = record["config"].get("items")
+        links = [{"launch": i["url"]} for i in items if isinstance(i, dict) and isinstance(i.get("url"), str)] \
+            if isinstance(items, list) else []
+        return c["launch"] is not False and (not links or key_works(links, c))
     keys = record["config"].get("keys")
     if not isinstance(keys, list):
         return True
-    c = can(s)
     return not keys or any(key_works(k.get("steps"), c) for k in keys if isinstance(k, dict))

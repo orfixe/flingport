@@ -4,10 +4,10 @@ import { createRequire } from "node:module";
 const M = createRequire(import.meta.url)("../agent-model.js");
 
 test("read: only what the card knows, whatever came", () => {
-	assert.deepEqual(M.read({ state: "ok", problems: [{ code: "hot", detail: "91 °C" }, { code: "wifi_sleeps" }, null], dim: 40, busy: "install", online: true, facts: { ramFree: 5, temp: "61", wired: true } }),
-		{ state: "ok", problems: [{ code: "hot", detail: "91 °C" }], dim: 40, busy: "install", online: true, facts: { ramFree: 5, wired: true } });
+	assert.deepEqual(M.read({ state: "ok", problems: [{ code: "hot", detail: "91 °C" }, { code: "wifi_sleeps" }, null], dim: 40, tvId: "ab", busy: "install", online: true, facts: { ramFree: 5, temp: "61", wired: true } }),
+		{ state: "ok", problems: [{ code: "hot", detail: "91 °C" }], tv: "ab", busy: "install", online: true, facts: { ramFree: 5, wired: true } });
 	for (const junk of [null, 5, "x", {}, { state: "rm", problems: "hot", dim: "20", busy: true }, { dim: 95 }])
-		assert.deepEqual(M.read(junk), { state: "checking", problems: [], dim: null, busy: "", online: true, facts: {} });
+		assert.deepEqual(M.read(junk), { state: "checking", problems: [], tv: "", busy: "", online: true, facts: {} });
 });
 
 test("one key, by the state", () => {
@@ -24,8 +24,8 @@ test("the dot", () => {
 });
 
 test("a TV asleep: what was known stays, and the only key is the way back", () => {
-	const a = M.read({ state: "ok", dim: 20, online: false });
-	assert.deepEqual([a.state, a.dim, M.action(a), M.mood(a)], ["ok", 20, "connect", "idle"]);
+	const a = M.read({ state: "ok", online: false });
+	assert.deepEqual([a.state, M.action(a), M.mood(a)], ["ok", "connect", "idle"]);
 });
 
 test("tiles: only what the TV told", () => {

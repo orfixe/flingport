@@ -72,7 +72,7 @@ def icon(p: QPainter, name: str, r: QRectF, color: QColor) -> None:
     """A line icon in `r`: the app's own, and the few that only the cards have."""
     import fling_settings as S
     p.save()
-    if name in ("film", "playpause", "dot", "drop", "flame", "flake"):
+    if name in ("film", "playpause", "dot", "drop", "flame", "flake", "restart", "bin"):
         k = r.width() / 24
         p.translate(r.topLeft()); p.scale(k, k)
         p.setPen(QPen(color, 1.9, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
@@ -83,6 +83,9 @@ def icon(p: QPainter, name: str, r: QRectF, color: QColor) -> None:
         elif name == "playpause":
             p.drawPolygon(QPolygonF([QPointF(5, 6), QPointF(13, 12), QPointF(5, 18)]))
             p.drawLine(QPointF(17, 6), QPointF(17, 18)); p.drawLine(QPointF(21, 6), QPointF(21, 18))
+        elif name == "bin":
+            p.drawLine(QPointF(3, 7), QPointF(21, 7)); p.drawLine(QPointF(9, 3), QPointF(15, 3))
+            p.drawPolyline(QPolygonF([QPointF(6, 7), QPointF(7, 21), QPointF(17, 21), QPointF(18, 7)]))
         elif name == "drop":
             path = QPainterPath(QPointF(12, 3.5))
             path.cubicTo(15, 7, 17.5, 10, 17.5, 13.5); path.cubicTo(17.5, 16.6, 15, 19, 12, 19)
@@ -93,6 +96,10 @@ def icon(p: QPainter, name: str, r: QRectF, color: QColor) -> None:
             path.cubicTo(13, 7, 17, 8.5, 17, 13); path.cubicTo(17, 15.8, 14.8, 18, 12, 18)
             path.cubicTo(9.2, 18, 7, 15.8, 7, 13); path.cubicTo(7, 11, 8, 9.5, 9, 8.5)
             path.cubicTo(9, 10.5, 10, 11.5, 11, 11.5); path.cubicTo(12.5, 9.5, 12, 6, 12, 3)
+            p.drawPath(path)
+        elif name == "restart":                    # the arrow of the card's own CSS
+            path = QPainterPath(); path.arcMoveTo(4, 4, 16, 16, 45); path.arcTo(4, 4, 16, 16, 45, 315)
+            path.moveTo(20, 3); path.lineTo(20, 7.5); path.lineTo(15.5, 7.5)
             p.drawPath(path)
         elif name == "flake":
             for x, y in ((0, 9), (7.8, 4.5), (7.8, -4.5)):
@@ -194,8 +201,8 @@ COLOUR = re.compile(r"#[0-9a-fA-F]{6}")
 def key_tile(p, r: QRectF, name: str, pic: str, chosen=False) -> None:
     """A button of "Quick keys" as its card shows it."""
     tile(p, r, chosen)
-    icon(p, KEY_ICONS.get(pic, "dot"), QRectF(r.center().x() - 11, r.top() + 9, 22, 22), F.T.on_tonal)
-    lines(p, r.adjusted(4, 33, -4, -4), name, 11, F.T.on_tonal)
+    icon(p, KEY_ICONS.get(pic, "dot"), QRectF(r.center().x() - 10, r.top() + 6, 20, 20), F.T.on_tonal)
+    lines(p, r.adjusted(3, 26, -3, -1), name, 11, F.T.on_tonal)
 
 
 def link_tile(p, r: QRectF, name: str, color: str, chosen=False) -> None:
@@ -213,9 +220,13 @@ def grid(n: int, cols: int, w: float, h: float, gap=GAP) -> list[QRectF]:
     return [QRectF(i % cols * (one + gap), i // cols * (h + gap), one, h) for i in range(n)]
 
 
-def key_cols(n: int) -> int:
-    """MMM-FlingPortKeys: three in a row, four stand two by two."""
-    return 2 if n == 4 else min(3, max(1, n))
+KEY_COLS, KEY_H = 3, 56    # MMM-FlingPortKeys: tiles of one size, a short row keeps its empty places
+
+
+def key_name(k: dict) -> str:
+    """What stands on a quick key: a name in capitals is one of the card's own words."""
+    name = str(k.get("name") or "")
+    return own_words(OWN + "Keys", F.LANG).get(name, name) if name.isupper() else name
 
 
 def _rows(n, cols, h):
@@ -251,10 +262,10 @@ def picture_height(name: str, config: dict) -> int:
     kind = _kind(name)
     if kind == "Keys":
         n = len(listed(config, "keys", 8)) or 3
-        return _rows(n, key_cols(n), 62)
+        return _rows(n, KEY_COLS, KEY_H)
     if kind == "Favorites":
         return _rows(len(listed(config, "items", 12)) or 3, 3, 46)
-    return {"Now": 66, "Volume": 94, "VolStep": 76, "Sleep": 72, "Tools": 110, "Agent": 130, "Break": 92, "About": 70, "WiFi": 84,
+    return {"Now": 46, "Volume": 94, "VolStep": 76, "Sleep": 93, "Tools": 110, "Agent": 96, "Dim": 58, "Break": 92, "About": 70, "WiFi": 84,
             "Climate": 146 if not isinstance(config, dict) or config.get("showMode") is not False else 94}.get(kind, 58)
 
 
@@ -281,42 +292,42 @@ def paint_card(p: QPainter, name: str, config: dict) -> None:
             icon(p, i, QRectF(r.center().x() - 10, r.top() + 8, 20, 20), T.on_tonal)
             number(p, QRectF(r.x(), r.top() + 30, r.width(), 20), str(level(config, n, d)), 14, T.on_tonal)
             word(p, r.center().x(), r.bottom() - 15, 32)
+    elif kind == "Browser":                            # whose tab, the clipboard
+        for r, i in zip(grid(3, 3, w, 58), ("play_on_tv", "play_on_tv", "clipboard")):
+            key(p, r, i)
     elif kind == "Now":
         r = QRectF(0, 2, 42, 42)
         tile(p, r, True)
         icon(p, "play", r.adjusted(11, 11, -11, -11), T.on_tonal)
         for y, n, a in ((6, 60, .25), (17, 140, .6), (29, 90, .25)):
             word(p, 54 + n / 2, y, n, 1.3, T.fg_a(a))
-        icon(p, "spk_wave", QRectF(0, 50, 16, 16), T.fg)
-        bar(p, QRectF(24, 55, w - 24, 6), .4)
     elif kind == "Keys":
-        got = listed(config, "keys", 8) or [{"icon": i} for i in ("film", "play", "home")]
-        n = len(got)
-        for r, k in zip(grid(n, key_cols(n), w, 62), got):
-            key(p, r, KEY_ICONS.get(k.get("icon") if isinstance(k.get("icon"), str) else "", "dot"))
+        got = listed(config, "keys", 8) or [{"icon": i, "name": n} for i, n in (("film", "MOVIE"), ("play", "PAUSE"), ("home", "HOME"))]
+        for r, k in zip(grid(len(got), KEY_COLS, w, KEY_H), got):
+            key_tile(p, r, key_name(k), k.get("icon") if isinstance(k.get("icon"), str) else "")
     elif kind == "Favorites":
         got = listed(config, "items", 12) or [{"color": c} for c in ("#c4302b", "#831010", "")]
         for r, i in zip(grid(len(got), 3, w, 46), got):
             link_tile(p, r, str(i.get("name") or ""), str(i.get("color") or ""))
     elif kind == "Sleep":
-        icon(p, "moon", QRectF(0, 0, 16, 16), T.fg_a(.7))
-        word(p, 24 + 50, 6, 100, 1.2)
-        for r, n in zip(grid(4, 4, w, 48), ("15", "30", "60", "")):
-            r = r.translated(0, 24)
-            tile(p, r)
+        for y, wide in ((0, 90), (50, 70)):                # "Sleep and screen": minutes, then how dark
+            word(p, wide / 2, y, wide, 1.0, T.fg_a(.5))
+        for i, (r, n) in enumerate(zip(grid(5, 5, w, 32), ("15", "30", "60", "90", ""))):
+            tile(p, r.translated(0, 10))
             if n:
-                number(p, r.adjusted(0, 4, 0, -14), n, 15, T.on_tonal)
+                number(p, r.translated(0, 10), n, 13, T.on_tonal)
             else:
-                icon(p, "sliders", QRectF(r.center().x() - 9, r.top() + 7, 18, 18), T.on_tonal)
-            word(p, r.center().x(), r.bottom() - 13, 22)
+                icon(p, "sliders", QRectF(r.center().x() - 8, r.top() + 18, 16, 16), T.on_tonal)
+            tile(p, r.translated(0, 60), i == 0)
+            word(p, r.center().x(), r.top() + 74, 18, .9)
     elif kind == "Tools":                              # three above two, the restart in red (its CSS)
         top, low = grid(3, 3, w, 52), [r.translated(0, 58) for r in grid(2, 2, w, 52)]
-        for r, i in zip([*top, *low], ("camera", "login", "sliders", "bolt", "power")):
+        for r, i in zip([*top, *low], ("camera", "login", "sliders", "bolt", "restart")):
             key(p, r, i, size=20)
-            if i == "power":
+            if i == "restart":
                 red = QColor("#d9483b"); red.setAlphaF(0.22)
                 tile(p, r, color=red)
-    elif kind == "Agent":                              # the dot and its name, the TV's four numbers, the dimming
+    elif kind == "Agent":                              # the dot and its name, the TV's four numbers
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor("#34a853"))
         p.drawEllipse(QRectF(0, 4, 9, 9))
         word(p, 18 + 46, 8, 92, 1.3)
@@ -333,10 +344,11 @@ def paint_card(p: QPainter, name: str, config: dict) -> None:
                 for n in range(4):
                     p.setBrush(T.fg_a(.8 if n < 3 else .3))
                     p.drawRoundedRect(QRectF(r.left() + 10 + n * 7, r.bottom() - 9 - n * 3, 4, 4 + n * 3), 1, 1)
-        for i, r in enumerate(grid(5, 5, w, 26)):
-            r = r.translated(0, 104)
+    elif kind == "Dim":                                # Off and four levels, the line about it
+        for i, r in enumerate(grid(5, 5, w, 40)):
             tile(p, r, i == 0)
             word(p, r.center().x(), r.center().y(), 20, .9)
+        word(p, 80, 51, 160, .9, T.fg_a(.35))
     elif kind == "Break":
         minutes = config.get("minutes") if isinstance(config, dict) else None
         minutes = max(1, min(180, round(minutes))) if type(minutes) in (int, float) and 0 < minutes < 1e6 else 10
@@ -517,6 +529,8 @@ class Tile(QFrame):
             if self.isRightToLeft() and e.key() in (Qt.Key.Key_Left, Qt.Key.Key_Right):
                 d = -d
             self.board.step(self.name, d)
+        elif e.isAutoRepeat():
+            return                                   # held: one card is taken, one window is opened
         elif e.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Minus):
             self.board.taken.emit(self.name)
         elif e.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
@@ -960,6 +974,8 @@ class TileList(QListWidget):
     def keyPressEvent(self, e):
         row = self.currentRow()
         if e.key() == Qt.Key.Key_Delete and row >= 0:
+            if e.isAutoRepeat():
+                return
             self.removed.emit(row)
             return
         d = {Qt.Key.Key_Up: -self.cols, Qt.Key.Key_Down: self.cols, Qt.Key.Key_Left: -1, Qt.Key.Key_Right: 1}.get(Qt.Key(e.key()))

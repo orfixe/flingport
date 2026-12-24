@@ -23,7 +23,7 @@ if LOGIN_START:                    # the login entry: the other startup programs
 P.prepare_qt_env()
 P.quiet_child_errors()        # adb / scrcpy that cannot start: an exit code, not a system error window
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 P.UA = P.user_agent(VERSION)
 
 # A helper launched by the panel needs the Cast transport but none of the UI.
@@ -74,7 +74,7 @@ from PyQt6.QtGui import (QAction, QColor, QFont, QIcon, QLinearGradient, QPainte
                          QCursor, QFontMetrics, QGuiApplication, QKeyEvent)
 from PyQt6.QtNetwork import (QLocalServer, QNetworkAccessManager,
                              QNetworkRequest)
-from PyQt6.QtWidgets import (QApplication, QGraphicsOpacityEffect, QGridLayout, QHBoxLayout, QLabel,
+from PyQt6.QtWidgets import (QDialog, QApplication, QGraphicsOpacityEffect, QGridLayout, QHBoxLayout, QLabel,
                              QLineEdit, QMenu, QPushButton, QSizePolicy,
                              QSystemTrayIcon, QVBoxLayout, QWidget, QFrame,
                              QSlider, QToolButton, QScrollArea, QStyle, QStyleOptionButton, QWidgetAction,
@@ -92,6 +92,7 @@ import fling_finder as FF              # the search for TVs, without Qt
 import fling_devices as D              # the TV chooser: a popover above «Выбрать»
 import fling_tailscale as TS           # remote access over Tailscale: tailnet TVs, keep-alive, settings page
 TS.F = sys.modules[__name__]
+import fling_ownkeys as OWN          # apps with a keyboard of their own (YouTube, Kinopoisk)
 import fling_typing as KB            # typing on the TV: what changed in the field, what the TV says of it
 import fling_tvagent as AG            # Fling Agent (app.fling.tv) on the TV: state and problems
 import fling_live_youtube as YT       # LIVE: YouTube companion when TV DRM blanks the picture
@@ -102,6 +103,7 @@ GW.F = sys.modules[__name__]
 import fling_samsung as SV           # Smart View for Samsung TVs: mirroring, remote, apps, DLNA
 import fling_cast_client as cast_client
 from fling_cast_client import _CastSockets, cast_by_card, catt_main
+import fling_caps as CAPS            # what a TV can do: one answer for the whole app
 import fling_tvaudio as TA           # the TV behind an Android TV box: its volume, not the box's
 import fling_fastkeys as FK          # ADB keys over one open scrcpy control session
 import fling_keys as KV             # the key vault: what lets FlingPort into each TV
@@ -111,14 +113,21 @@ import fling_tvinfo as TVI          # the chosen TV in "Connect TV": its facts a
 import fling_conf as CF              # fling.json damaged, held or read-only
 import fling_iconfit as FIT         # drawn icons optically bigger inside their boxes
 import fling_pin as PIN             # the pinned remote window
+import fling_trayicon as TI          # Windows: the icon by the clock
 import fling_volkeys as VK          # −, Mute, + for a TV that tells no volume level
+import fling_browsercard as BC      # the browsers' tabs, the clipboard and files, as a card of the second window
+import fling_deck as DK             # what is offered around the mini apps: the hint, "Actions", Add / Set up
 import fling_side as SIDE           # the second window: casting, widgets, the menu
 import fling_linux as LX           # Linux: compositor, KWin's blur, the taskbar, light or dark
 import fling_extgate as EXTGATE      # which browser extensions may use FlingPort
 import fling_mini as MINI           # the compact view
 import fling_notice as NT            # messages at the top of the panel
 import fling_access as ACCESS       # Tab through the panel, names for a screen reader
+import fling_agentui as AUI         # Fling Agent in words: what it is, install, update, remove
+import fling_offers as OFF         # the panel's quiet offers: one at a time, and in what order
+import fling_wifiadb as WFA         # "Wireless debugging" on the TV: asked about before it is switched on
 import fling_studio as ST           # Mini / Standard / Studio, and the Studio window
+import fling_tvapps as TAPPS         # the TV's own apps: open and pin
 import fling_actions as ACT         # what another program may bind to its keys (bridge, `fling do`)
 import fling_ytdlp as YD             # yt-dlp newer than the built-in one; plain words when a link fails
 import fling_live as LV              # LIVE picture: codec the TV encodes in hardware, scrcpy flags
@@ -127,6 +136,7 @@ import fling_climate_ui              # Home Assistant: temperature and thermosta
 import fling_widgetui as WG          # widgets: MagicMirror² modules in cards on the panel
 import fling_widgetdrag as WD        # a widget card dragged into the panel or back
 import fling_smallfit as SMALL          # small windows: rows that wrap, lists of pages as icons
+import fling_linkcheck               # «Проверить подключение»: what answers, what works, the next step
 import fling_welcome                 # first run: language, then an animated tour (skippable)
 import fling_langs
 import fling_flags
@@ -410,28 +420,39 @@ def parse_ip(text: str) -> tuple[str | None, str | None]:
 
 
 def same_device(a: dict, b: dict) -> bool | None:
-    """Are two list entries one TV? By what the TV itself says: its network card (MAC) or its
-    Cast id. True / False, or None when neither entry has the same kind of id to compare."""
-    for k in ("mac", "uuid"):
+    """Are two list entries one TV? By what the TV itself says: its network card (MAC), its Cast id,
+    its UPnP id. True / False, or None when neither entry has the same kind of id to compare.
+    One that is the same is enough: a TV on a cable shows another card than on Wi-Fi. Another UPnP id
+    alone says nothing: some programs make a new one at every start."""
+    said = {}
+    for k in ("mac", "uuid", "udn"):
         x, y = (str((d or {}).get(k) or "").lower().replace("-", ":") for d in (a, b))
         if x and y:
-            return x == y
-    return None
+            said[k] = x == y
+    return True if True in said.values() else False if {"mac", "uuid"} & said.keys() else None
+
+
+def _cards(d: dict) -> set:
+    """The network cards seen at this entry's address: the one the TV named, the one the network showed."""
+    return {str(d[k]).lower().replace("-", ":") for k in ("mac", "hw") if d.get(k)}
 
 
 def moved_device(old: dict, found: list[dict], known=()) -> dict | None:
     """The entry in `found` that is `old` under a new address (the router gave it another one), or
-    None. Its MAC or Cast id first; only without those the same name (and model), and only when one
-    TV has it: two "Samsung TV"s are not told apart by name. `known`: the addresses listed before
-    this search; a TV there is another one of the same name (its twin in the next room), not `old`."""
+    None. By its ids; a kind of TV that tells none: the same name, model and network card. Never by
+    the name alone: two TVs of one model carry the same one, and the keys would go to the wrong room.
+    (Nor by the card alone: behind a Wi-Fi repeater every TV shows the repeater's.) `known`: the
+    addresses listed before this search; a TV there is another one, not `old`."""
     if not old:
         return None
-    by_id = [d for d in found if d.get("ip") != old.get("ip") and same_device(old, d)]
+    by_id = [d for d in found if d.get("ip") != old.get("ip") and same_device(old, d)
+             and not (d.get("kind") == "dlna" and d.get("ip") in known)]      # cheap players share one UPnP id
     if len(by_id) == 1:
         return by_id[0]
     same = [d for d in found if d.get("ip") != old.get("ip") and same_device(old, d) is None
             and d.get("ip") not in known and d.get("name") == old.get("name") and d.get("kind") == old.get("kind")
-            and (not d.get("model") or not old.get("model") or d["model"] == old["model"])]
+            and (not d.get("model") or not old.get("model") or d["model"] == old["model"])
+            and _cards(old) & _cards(d)]
     return same[0] if len(same) == 1 else None
 
 
@@ -555,7 +576,7 @@ def catt_info(ip: str) -> dict:
         "elapsed": num("current_time"),
         "duration": num("duration"),
         "volume": int(round(vol * 100)) if vol is not None else None,
-        "muted": kv.get("volume_muted") == "True",
+        "muted": {"True": True, "False": False}.get(kv.get("volume_muted")),
         "title": meta.get("title") or None,
         "subtitle": meta.get("subtitle") or meta.get("artist") or kv.get("display_name"),
         "image": images[0].get("url") if images and isinstance(images[0], dict) else None,
@@ -648,7 +669,7 @@ class CastLink:
         vol = int(round(cs.volume_level * 100)) if cs and cs.volume_level is not None else None
         app = getattr(cs, "app_id", None)
         if not app or app == self.BACKDROP or (ms.player_state in ("UNKNOWN", "IDLE") and not ms.content_id):
-            return {"state": "IDLE", "volume": vol}
+            return {"state": "IDLE", "volume": vol, "muted": bool(cs and cs.volume_muted)}
         meta = ms.media_metadata or {}
         return {
             "state": (ms.player_state or "UNKNOWN").upper(),
@@ -662,6 +683,20 @@ class CastLink:
             "content_id": ms.content_id,
             "app": cs.display_name,
         }
+
+    def mute(self, ip: str, on: bool) -> None:
+        """The Cast volume off or on; its level stays. Returns once the TV says so."""
+        self.info(ip)
+        with self.lock:
+            cc = self.cc if ip == self.ip else None
+        if cc is None:
+            raise CattError("Телевизор не ответил.")
+        cc.set_volume_muted(on)
+        end = time.monotonic() + 2
+        while bool(cc.status and cc.status.volume_muted) != on:      # the next press asks what it is now
+            if time.monotonic() > end:
+                raise CattError("Телевизор не ответил.")
+            time.sleep(0.05)
 
     def youtube_screen(self, ip: str) -> str | None:
         """The screen id of the YouTube app on the TV: what the YouTube Lounge API addresses.
@@ -922,12 +957,23 @@ class ATV(QObject):
     app = pyqtSignal(object)         # str | None
     pairing = pyqtSignal(str, str)   # state, message
     error = pyqtSignal(str)
+    off_sent = pyqtSignal()          # set_power(False): the key has gone to a TV that was on
     voice = pyqtSignal(bool)
     volume = pyqtSignal(object)      # {"level", "max", "muted"} as the TV reports it | None
     volume_walked = pyqtSignal()     # set_volume's walk is over, whether it got there or not
     # the TV's open text field: {"value", "password", "want", "settled"} | None (no field, or closed)
     field = pyqtSignal(object)
-    _event = pyqtSignal(str, str, object)   # signal name, the TV it is about, arguments (see _tell)
+    own_line = pyqtSignal(object)    # a whole line for an app with a keyboard of its own (State._own_line)
+    cut = pyqtSignal()               # what was being typed ended with the link, or waited for it too long
+    link = pyqtSignal()              # a connect began or ended: the footer's sign follows it
+    _event = pyqtSignal(str, str, object)   # signal name, the TV it is about, (turn, arguments) (see _tell)
+    # Counts the TVs chosen, here and on self.loop. A -> B -> A: what the first visit to A still had to
+    # say carries an old number, though the address is the chosen one again.
+    _turn = _loop_turn = 0
+    _linking = None                  # [host] a connect is under way with
+    _pairing = _stage = _pin_task = None    # the pairing under way: its TV, starting | pin | verifying, its watch
+    CONNECT_S = 20.0                 # a TV that takes the connection and then says nothing (the library waits for ever)
+    PIN_S = 300.0                    # a code nobody types is given up: until then no other connect may run
 
     def __init__(self):
         super().__init__()
@@ -963,6 +1009,16 @@ class ATV(QObject):
         self._silent = False          # this TV doesn't answer edits with its text: count ourselves
         self._opaque = False          # it answers with something else (a masked password): the same
         self._echo = None
+        self._due = []                # (text, until when): what the TV still has to say of our own changes
+        self._proved = False          # this field has answered a change of ours with the text we expected
+        self._doubt = False           # it answers, but never with what was typed: maybe it takes no text
+        self._epoch = object()        # typed before this was renewed: not sent any more
+        self._typed = self._seen = 0  # changes made on the computer; the last of them the loop has taken
+        self._front, self._front_at = None, 0.0     # the app in front, as the TV tells, and since when
+        self._told = set()            # it, once the TV has reported a field in it since then
+        self._speak = set()           # the TVs that have reported a field: only their silence means there is none
+        self._ours = 0                # at the end of _have: letters FlingPort typed, safe to delete again
+        self._held = (None, 0.0)      # (app, until when): a line an own keyboard doesn't take waits for a field
         self._pump_task = None
         self._watch_refusals()
 
@@ -987,25 +1043,49 @@ class ATV(QObject):
     def _tell(self, name, host, *args):
         """Emit the signal `name` about `host` on the Qt thread, unless another TV is chosen by
         the time it gets there: the last TV's volume or error is not the new one's."""
-        self._event.emit(name, host or "", args)
+        turn = self._loop_turn if threading.current_thread() is self._thread else self._turn
+        self._event.emit(name, host or "", (turn, args))
 
-    def _deliver(self, name, host, args):
-        if not self._left(host):
+    def _deliver(self, name, host, what):
+        turn, args = what
+        if turn == self._turn and not self._left(host):
             getattr(self, name).emit(*args)
 
     def _give_up(self):
-        """On self.loop: a connect in progress ends now, without a verdict."""
+        """On self.loop: a connect or a pairing in progress ends now, without a verdict."""
         self._gen += 1
+        self._pairing = self._stage = None
         if self._attempt:
             self._attempt.cancel()
+        if self._pin_task:
+            self._pin_task.cancel()
+            self._pin_task = None
+
+    async def _step(self, coro, limit):
+        """One wait for the TV: no longer than `limit`, and _give_up can cut it short."""
+        t = self._attempt = asyncio.ensure_future(asyncio.wait_for(coro, limit))
+        try:
+            await t
+        finally:
+            if self._attempt is t:
+                self._attempt = None
 
     def switch(self, host):
         """Another TV was chosen (None: one without this remote). The last one's session, pairing,
         voice search and volume walk end here, also a connect still waiting for an answer."""
         self._target = host = host or ""
+        self._turn += 1
+        turn = self._turn
+        self._epoch = object()
+        self._tell("field", host, None)             # the last TV's field is not this one's
 
         async def run():
-            if self.remote is None or self.host == host:
+            self._loop_turn = turn
+            self._forget_field()
+            if self.remote is None:                 # nothing up yet, but a pairing may be on its way
+                self._give_up()
+                return
+            if self.host == host:
                 return
             self._give_up()
             if self._vol_task:
@@ -1132,7 +1212,7 @@ class ATV(QObject):
         n = type(e).__name__
         print(f"remote: {n}: {e}", flush=True)       # the details go to the log, not to the user
         if n == "InvalidAuth":
-            return ("ТВ забыл этот компьютер. Нажмите «Связать» и введите код с экрана ТВ.")
+            return ("ТВ забыл этот компьютер. Нажмите «Подключить» и введите код с экрана ТВ.")
         if n == "CannotConnect":
             return ATV.UNANSWERED
         if n == "ConnectionClosed":
@@ -1145,70 +1225,114 @@ class ATV(QObject):
 
     def start_pairing(self, host):
         async def run():
-            self._tell("pairing", host, "starting", "")
             self._give_up()                        # a connect in progress or retrying ends now
+            mine, self._pairing = self._gen, host
+            say = self._pairing_voice(host, mine)
+            say("starting")
             if KV.VAULT.error:                     # no new identity over keys that can't be read right now
-                self._tell("pairing", host, "failed", "Ключи ТВ не открываются. Откройте «Настройки → Ключи».")
+                say("failed", "Ключи ТВ не открываются. Откройте «Настройки → Ключи».")
                 return
             r = None
             try:
                 await self._who(host)
                 atv = KV.VAULT.secret("atv", host) or await self.loop.run_in_executor(None, KV.new_atv, P.CLIENT_NAME)
                 async with self._lock:             # don't swap the remote under a running connect
-                    if self._left(host):
+                    if mine != self._gen or self._left(host):
                         return
                     if self.remote:
                         self.remote.disconnect()
                     r = self.remote = self._make(host, atv)
                     self.host, self._pairing_with = host, atv
                     self.connected = False
-                await r.async_start_pairing()
+                await self._step(r.async_start_pairing(), self.CONNECT_S)
                 if r is not self.remote:            # closed meanwhile (quit, update, another TV)
                     r.disconnect()                  # the code leaves that TV's screen
                     return
-                self._tell("pairing", host, "pin", "")
+                say("pin")
+                if mine == self._gen:
+                    self._pin_task = asyncio.ensure_future(self._pin_watch(r, mine, say))
+            except asyncio.CancelledError:          # _give_up: whoever called it says what comes next
+                if r is not None:
+                    r.disconnect()
             except Exception as e:
+                if r is not None:
+                    r.disconnect()
                 if r is None or r is self.remote:   # else: cancelled; another TV chosen: _tell drops it
-                    self._tell("pairing", host, "failed", self._pair_failed(e))
+                    say("failed", self._pair_failed(e))
         asyncio.run_coroutine_threadsafe(run(), self.loop)
+
+    def _pairing_voice(self, host, mine):
+        """say(state, message) for the pairing `mine`: nothing once it was given up."""
+        def say(st, msg=""):
+            if mine != self._gen:
+                return
+            self._stage = st if st in ("starting", "pin", "verifying") else None
+            if self._stage is None:
+                self._pairing = None
+            self._tell("pairing", host, st, msg)
+        return say
+
+    async def _pin_watch(self, r, mine, say):
+        """The code is on the TV. Closed there, or nobody types it: said, and not asked for for ever."""
+        lost = getattr(getattr(r, "_pairing_message_protocol", None), "on_con_lost", None)
+        if lost is None:
+            await asyncio.sleep(self.PIN_S)
+        else:
+            await asyncio.wait((lost,), timeout=self.PIN_S)
+        if mine == self._gen and self._stage == "pin":
+            r.disconnect()
+            say("failed", self.CODE_GONE)
 
     def finish_pairing(self, pin):
         async def run():
-            # all three may be the next TV's once the TV answers
-            r, host, atv = self.remote, self.host, self._pairing_with
-            self._tell("pairing", host, "verifying", "")
+            if self._stage != "pin":               # Enter and the sixth letter, or it was cancelled: sent once
+                return
+            # all of these may be the next TV's once the TV answers
+            r, host, atv, mine = self.remote, self.host, self._pairing_with, self._gen
+            say = self._pairing_voice(host, mine)
+            say("verifying")
             try:
-                await r.async_finish_pairing(pin)
-                KV.VAULT.put("atv", {**atv, "paired": True}, host)
-                self._auth_fail.pop(host, None)
-                self._tell("pairing", host, "idle", "")
-                await self._connect(host)
-            except _Closed:
-                pass                               # closed meanwhile (quit, update): paired all the same
+                await asyncio.wait_for(r.async_finish_pairing(pin), self.CONNECT_S)
             except Exception as e:
-                if type(e).__name__ == "InvalidAuth":
-                    self._tell("pairing", host, "failed", self.WRONG_CODE)
-                else:
-                    self._tell("pairing", host, "failed", self._pair_failed(e))
+                r.disconnect()
+                say("failed", self.WRONG_CODE if type(e).__name__ == "InvalidAuth" else self._pair_failed(e))
+                return
+            KV.VAULT.put("atv", {**atv, "paired": True}, host)
+            self._auth_fail.pop(host, None)
+            if mine == self._gen:
+                say("idle")
+                self._go(self._connect(host), host)     # paired whatever comes of this: its trouble is not the pairing's
         asyncio.run_coroutine_threadsafe(run(), self.loop)
 
     def _pair_failed(self, e: Exception) -> str:
         """While pairing, a dropped connection doesn't come back by itself: the person has to press again."""
         return self.message(TimeoutError() if type(e).__name__ == "ConnectionClosed" else e)
 
-    def cancel_pairing(self):
+    def cancel_pairing(self, why=None):
+        """`why`: it broke off by itself (the computer slept), said in place of the code."""
         async def run():
-            host = self.host
+            host = self._pairing or self._target or self.host
             self._give_up()
             async with self._lock:
                 if self.remote and self.host == host:
                     self.remote.disconnect()
                     self.remote = None
                     self.connected = False
-            self._tell("pairing", host, "idle", "")
+            self._tell("pairing", host, "failed" if why else "idle", why or "")
+            if self.paired(host) and not self._left(host):      # paired anew for nothing: the old link comes back
+                self.connect(host)
         asyncio.run_coroutine_threadsafe(run(), self.loop)
 
     async def _connect(self, host):
+        mine = [host]
+        try:
+            await self._connect_now(host, mine)
+        finally:
+            if self._linking is mine:                   # however it ended: "connecting" goes from the footer
+                self._linking = None
+                self._tell("link", host)
+
+    async def _connect_now(self, host, mine):
         # One connect at a time: parallel ones (presses right after a wake-up) tore down
         # each other's half-open sessions.
         async with self._lock:
@@ -1216,11 +1340,15 @@ class ATV(QObject):
                 raise _Closed()
             if self.connected and self.host == host and self.remote:
                 return
+            if self._pairing is not None:           # it would take the connection the code belongs to
+                raise _Closed()
             if self.recently_refused(host):
                 # refused a moment ago (the startup connect and the scan's both knock): the user was
                 # told already and the mark is gone; a new pairing clears this
                 raise _Closed()
             gen = self._gen
+            self._linking = mine
+            self._tell("link", host)
             await self._who(host)
             atv = KV.VAULT.secret("atv", host)
             if gen != self._gen or self._left(host) or not atv:
@@ -1231,9 +1359,14 @@ class ATV(QObject):
                 self.remote.disconnect()
             remote = self.remote = self._make(host, atv)
             self.host = host
+            self._front, self._told, self._ours = None, set(), 0
             # callbacks from a remote we have already replaced must not touch the live state
             remote.add_is_on_updated_callback(lambda on: remote is self.remote and self._tell("power", host, on))
-            remote.add_current_app_updated_callback(lambda a: remote is self.remote and self._tell("app", host, a))
+            def app(a):
+                if remote is self.remote:
+                    self._fronted(a)
+                    self._tell("app", host, a)
+            remote.add_current_app_updated_callback(app)
             # the TV pushes its own volume whenever it changes (remote, our keys, CEC) — no polling
             remote.add_volume_info_updated_callback(
                 lambda v: remote is self.remote and self._tell("volume", host, dict(v) if v else None))
@@ -1242,8 +1375,7 @@ class ATV(QObject):
                     return
                 self.connected = ok
                 if not ok:
-                    if self._fld is not None:
-                        self._field_gone(host)
+                    self._typing_cut(host)
                     self._tell("power", host, None)
                     self._tell("app", host, None)
                     self._tell("volume", host, None)
@@ -1259,17 +1391,10 @@ class ATV(QObject):
                 remote.disconnect()
                 raise _Closed()
 
-            async def step(coro):                       # one _give_up can cut short
-                self._attempt = asyncio.ensure_future(coro)
-                try:
-                    await self._attempt
-                finally:
-                    self._attempt = None
-
             waits = (2, 4, 6) if self.paired(host) and not self.recently_refused(host) else ()
             for attempt in range(len(waits) + 1):
                 try:
-                    await step(remote.async_connect())
+                    await self._step(remote.async_connect(), self.CONNECT_S)
                 except BaseException as e:
                     self.connected = False
                     if not alive():
@@ -1283,7 +1408,7 @@ class ATV(QObject):
                     print(f"remote: {e} — retrying in {waits[attempt]} s", flush=True)
                     self._retrying = host
                     try:
-                        await step(asyncio.sleep(waits[attempt]))
+                        await self._step(asyncio.sleep(waits[attempt]), None)
                     except asyncio.CancelledError:
                         if alive():                     # the caller was cancelled, not the connect
                             raise
@@ -1308,6 +1433,7 @@ class ATV(QObject):
             # the library's own loop ends for good at the first TLS error: from there on, ours
             remote.keep_reconnecting(lambda: remote is self.remote and self._later(host, 2))
             self._tell("power", host, remote.is_on)
+            self._fronted(remote.current_app)
             self._tell("app", host, remote.current_app)
             if remote.volume_info:
                 self._tell("volume", host, dict(remote.volume_info))
@@ -1352,6 +1478,10 @@ class ATV(QObject):
         except Exception as e:
             print("remote: close:", e, flush=True)
 
+    def connecting(self, host) -> bool:
+        """A connect with this TV is under way, or waits for its next try."""
+        return bool(host) and (self._linking == [host] or self._retrying == host)
+
     def retrying(self, host) -> bool:
         return bool(host) and self._retrying == host
 
@@ -1389,11 +1519,16 @@ class ATV(QObject):
         return fut
 
     UNANSWERED = "Пульт не отвечает: ТВ выключен или в другой сети. FlingPort подключится сам."
+    CODE_GONE = "Код на ТВ закрылся. Попробуйте ещё раз."
     WRONG_CODE = "Код не подошёл. Попробуйте ещё раз: ТВ покажет новый код."
     RECONNECTING = "Пульт переподключается. Нажмите ещё раз через пару секунд."
 
     def key(self, host, code):
-        self._send(host, lambda r: r.send_key_command(code), stale=self.STALE_PRESS)
+        def send(r):
+            if code not in (24, 25, 164):          # the TV's focus or field is another one now
+                self._ours = 0
+            r.send_key_command(code)
+        self._send(host, send, stale=self.STALE_PRESS)
 
     def set_power(self, host, on: bool):
         """Turn the TV on / off. Google TV takes only POWER over this protocol and ignores the
@@ -1405,6 +1540,10 @@ class ATV(QObject):
                 r.send_key_command(224 if on else 223)
             elif bool(r.is_on) != on:
                 r.send_key_command(26)
+            else:
+                return
+            if not on:
+                self._tell("off_sent", host)
         self._send(host, send)
 
     def set_volume(self, host, target: int):
@@ -1413,10 +1552,10 @@ class ATV(QObject):
         async def steps():
             await self._connect(host)
             r = self.remote
-            stuck = 0
+            stuck, top = 0, ((r.volume_info if r else None) or {}).get("max")
             for _ in range(200):                        # never more steps than a full scale twice
                 v = r.volume_info if r and r is self.remote else None
-                if not v or v.get("level") == target:
+                if not v or v.get("level") == target or v.get("max") != top:     # another output: other steps
                     return
                 before = v["level"]
                 r.send_key_command(24 if target > before else 25)
@@ -1449,8 +1588,105 @@ class ATV(QObject):
     def launch(self, host, link):
         self._send(host, lambda r: r.send_launch_app_command(link), again=True)
 
-    def text(self, host, s):
-        self._send(host, lambda r: r.send_text(s))
+    def text(self, host, s, live=False):
+        """A whole line, at once. `live`: letters of LIVE's picture, with no Enter behind them."""
+        def send(r):
+            if self._own() is False:
+                r.send_text(s)
+                return
+
+            async def once_known():
+                own = await self._own_known()
+                if r is not self.remote or self._left(host):
+                    return
+                if own:
+                    self._tell("own_line", host, {"line": s, "pkg": self._front, "have": "", "live": live, "field": False})
+                else:
+                    r.send_text(s)
+            self._go(once_known(), host)
+        self._send(host, send, stale=self.STALE_PRESS)
+
+    # Apps with a keyboard of their own (YouTube, Kinopoisk) open no field Android knows of: both IME counters
+    # stay 0. Measured there: a-z, 0-9 and the space arrive; capitals come out small, signs as other signs,
+    # Cyrillic not at all, and nobody says so; a DEL on the empty line is Back and closes the app; the focus
+    # stands on a letter or the microphone, so Enter would press that.
+    OWN_WAIT = 1.0
+
+    def _fronted(self, app):
+        """On self.loop: the app in front, as the TV tells."""
+        if app == self._front:
+            return
+        self._front, self._front_at = app, time.monotonic()
+        fld = self._fld
+        self._told = {app} if fld is not None and fld.get("id", (app,))[0] in (app, "") else set()
+        self._ours = 0
+        if fld is None:
+            self._want, self._after = None, []          # typed for the app before
+
+    def _own(self) -> bool | None:
+        """On self.loop: the app in front has a keyboard of its own. None: too early to say."""
+        if self._fld is not None or not self._front or self._front in self._told:
+            return False
+        if self._front in OWN.KNOWN:
+            return True
+        if time.monotonic() - self._front_at < self.OWN_WAIT:
+            return None
+        return self.host in self._speak                 # else maybe it never tells: typed as ever
+
+    async def _own_known(self) -> bool:
+        while (own := self._own()) is None:
+            await asyncio.sleep(0.05)
+        return own
+
+    def own_app(self, host) -> str:
+        """The app in front on `host`, when the TV has reported no field in it; "" else. From any thread."""
+        front = self._front
+        return front if front and self.connected and host == self.host and self._fld is None \
+            and front not in self._told and (front in OWN.KNOWN or host in self._speak) else ""
+
+    def _own_type(self, want: str) -> None:
+        """Typing into an app with its own keyboard: only what arrives, only DELs for what FlingPort typed."""
+        r, have, p = self.remote, self._have, 0
+        self._held = (self._front, time.monotonic() + self.STALE_PRESS)
+        if not OWN.plain(want):
+            return                                      # the line waits for Enter, whole, on the computer
+        while p < min(len(have), len(want)) and have[p] == want[p]:
+            p += 1
+        if p == 0 and len(have) > self._ours:           # a new text after the focus moved: not a correction
+            have = self._have = ""
+            self._ours = 0
+        gone = len(have) - p
+        if gone > self._ours:
+            return
+        for _ in range(gone):
+            r.send_key_command(67)
+        if want[p:]:
+            r.send_text(want[p:])
+        self._have, self._ours = want, self._ours - gone + len(want) - p
+
+    def own_text(self, host, s):
+        """All of `s` arrives there (OWN.plain)."""
+        self._send(host, lambda r: r.send_text(s), stale=self.STALE_PRESS)
+
+    def own_done(self, line: str):
+        """The line went to the app whole: what is typed next goes after it, and nothing of it is deleted."""
+        def run():
+            self._have, self._want, self._ours = line, None, 0
+        self.loop.call_soon_threadsafe(run)
+
+    @staticmethod
+    def _no_field(ki) -> bool:
+        """A key inject that names the app and says "no field": both counters 0, no text."""
+        st = ki.text_field_status
+        return not (ki.app_info.counter or st.counter_field or st.value)
+
+    def _late_field(self, v: str) -> bool:
+        """A field reported in an app that was taken for one with its own keyboard, with a line under way: the
+        line goes on there, from what the field holds."""
+        app, until = self._held
+        self._held = (None, 0.0)
+        return app is not None and app == self._front and time.monotonic() < until and self._want is not None \
+            and v in ("", self._have)
 
     # The TV says when a text field opens (remote_ime_key_inject with text_field_status), what it
     # holds after every change, whoever made it (remote_ime_show_request), and when its keyboard
@@ -1462,7 +1698,8 @@ class ATV(QObject):
         if self._fld is None:
             return None
         return {"value": self._have, "password": self._fld.get("password", False),
-                "want": self._want, "settled": settled}
+                "want": self._want, "settled": settled, "doubt": self._doubt,
+                "n": self._seen}           # how much of what was typed here it speaks of
 
     def _pumping(self) -> bool:
         return self._pump_task is not None and not self._pump_task.done()
@@ -1470,12 +1707,35 @@ class ATV(QObject):
     def _field_gone(self, host, again=False):
         # `again`: only its keyboard went (Back): shown again on the same field, the TV says just
         # "keyboard up" (an empty batch edit with ime_counter 1), so the field is kept for that
-        self._last = (self._fld, self._have) if again and self._fld is not None else None
-        self._fld, self._have, self._want, self._after = None, "", None, []
-        self._silent = self._opaque = False
+        last = (self._fld, self._have) if again and self._fld is not None else None
+        self._forget_field()
+        self._last = last
+        self._tell("field", host, None)
+
+    def _forget_field(self):
+        self._last = self._fld = self._want = None
+        self._have, self._after, self._due, self._ours = "", [], [], 0
+        self._silent = self._opaque = self._proved = self._doubt = False
         if self._echo is not None:
             self._echo.set()
-        self._tell("field", host, None)
+
+    def _typing_cut(self, host):
+        """The link broke, or what was typed waited for it too long: it isn't sent later. What the TV
+        has of it nobody knows now, so the next text starts anew."""
+        self._epoch, self._seen = object(), self._typed
+        self._field_gone(host)
+        self._tell("cut", host)
+
+    def _heard(self, v) -> bool:
+        """The TV says its field reads `v`. True: that is news; False: it speaks of an earlier change of
+        ours (a slow TV), and has the later ones still to say."""
+        now = time.monotonic()
+        due = [t for t, until in self._due if until > now]
+        if v in due:
+            del self._due[:len(self._due) - len(due) + due.index(v) + 1]
+            return not self._due
+        self._due = []
+        return True
 
     def _field_msg(self, proto, m):
         """On self.loop: one message from a TV. Only the live session's count."""
@@ -1485,27 +1745,48 @@ class ATV(QObject):
         host = self.host
         if m.HasField("remote_ime_key_inject"):
             ki = m.remote_ime_key_inject
-            if ki.HasField("text_field_status"):
-                self._fld = {"password": KB.is_password(ki.app_info.int2)}
-                v = ki.text_field_status.value
-                # dots in place of the text: typing goes by FlingPort's own count from an empty field
-                self._have, self._silent, self._opaque = ("" if KB.masked(v) else v), False, KB.masked(v)
-                if not self._pumping():
-                    self._want = None                  # a new field: nothing of the last one is owed
+            if ki.HasField("text_field_status") and not self._no_field(ki):
+                v, was = ki.text_field_status.value, self._fld
+                fld = {"password": KB.is_password(ki.app_info.int2),
+                       "id": (ki.app_info.app_package, ki.text_field_status.label)}
+                same = was is not None and was.get("id", fld["id"]) == fld["id"] \
+                    and (v == self._have or KB.masked(v) or any(v == t for t, _ in self._due))
+                self._fld = fld
+                self._told.add(self._front)
+                self._speak.add(host)
+                late = was is None and not self._pumping() and self._late_field(v)
+                if not same:
+                    # dots in place of the text: typing goes by FlingPort's own count from an empty field
+                    if was is not None or not self._pumping() and not late:
+                        self._want, self._after = None, []     # a new field: nothing of the last one is owed
+                    if not any(v == t for t, _ in self._due):
+                        self._have = "" if KB.masked(v) else v
+                    self._silent, self._opaque, self._proved, self._doubt = False, KB.masked(v), False, False
+                    if was is not None and self._echo is not None:
+                        self._echo.set()
+                if late:
+                    self._pump_task = asyncio.ensure_future(self._pump(host))
                 self._tell("field", host, self._field_info(not self._pumping()))
             elif self._fld is not None:
                 self._field_gone(host)
         elif m.HasField("remote_ime_show_request") \
                 and m.remote_ime_show_request.HasField("remote_text_field_status"):
+            v, late = m.remote_ime_show_request.remote_text_field_status.value, False
             if self._fld is None:
+                late = not self._pumping() and self._late_field(v)
                 self._fld = {"password": False}
-            self._silent = False
-            v = m.remote_ime_show_request.remote_text_field_status.value
+                self._told.add(self._front)
+                self._speak.add(host)
             if KB.masked(v):
                 self._opaque = True
-            if not self._opaque:
+            news = self._heard(v)
+            if news:
+                self._silent = False
+            if not self._opaque and news:
                 self._have = v
-                if not self._pumping() and self._want is not None and self._want != self._have:
+                if late:
+                    self._pump_task = asyncio.ensure_future(self._pump(host))
+                elif not self._pumping() and self._want is not None and self._want != self._have:
                     self._want = None              # changed on the TV itself: its text is the one now
             if self._echo is not None:
                 self._echo.set()
@@ -1521,9 +1802,22 @@ class ATV(QObject):
     def _type_go(self, host, change):
         if self._retrying == host:
             self._tell("error", host, self.RECONNECTING)
+            self.loop.call_soon_threadsafe(self._typing_cut, host)
             return
+        epoch, asked = self._epoch, time.monotonic()
+
         async def run():
-            await self._connect(host)
+            try:
+                await self._connect(host)
+            except Exception:
+                if epoch is self._epoch and not self._left(host):
+                    self._typing_cut(host)
+                raise
+            if epoch is not self._epoch:            # the field was left, another TV chosen, the link broke
+                return
+            if time.monotonic() - asked > self.STALE_PRESS:
+                self._typing_cut(host)
+                return
             change()
             if not self._pumping():
                 self._pump_task = asyncio.ensure_future(self._pump(host))
@@ -1531,8 +1825,11 @@ class ATV(QObject):
 
     def type_to(self, host, text: str):
         """The TV's focused field is to read `text` (what the panel's type field reads now)."""
+        self._typed += 1
+        n = self._typed
+
         def change():
-            self._want = text
+            self._want, self._seen = text, n
         self._type_go(host, change)
 
     def type_key(self, host, code: int):
@@ -1542,62 +1839,99 @@ class ATV(QObject):
     def type_reset(self):
         """The type field was closed or opened anew: nothing is owed. Our own count starts from
         nothing; a field the TV reports keeps the TV's text."""
+        self._epoch = object()                      # still waiting for the link: not sent any more
+        self._typed += 1
+        n = self._typed
+
         def run():
-            self._want, self._after = None, []
+            self._want, self._after, self._seen = None, [], max(n, self._seen)
+            self._held = (None, 0.0)
             if self._fld is None:
-                self._have = ""
+                self._have, self._due, self._ours = "", [], 0
         self.loop.call_soon_threadsafe(run)
+
+    def type_left(self):
+        """The keyboard left the type field: what still waits for the link is not sent once it is up."""
+        self._epoch = object()
+        self.loop.call_soon_threadsafe(setattr, self, "_ours", 0)     # LIVE may move the TV's focus meanwhile
 
     async def _pump(self, host):
         if self._echo is None:
             self._echo = asyncio.Event()
         try:
+            await self._own_known()
+            open_, stuck = self._fld is not None, 0
             for _ in range(800):                       # far above any real text: never an endless loop
                 r, want = self.remote, self._want
+                if open_ and self._fld is None:        # the field closed under the typing
+                    break
+                open_ = self._fld is not None
                 if r is None or want is None or self._left(host) or self._have == want:
                     break
-                have = self._have
-                dels, add = KB.edit(have, want)
+                if self._own():
+                    self._own_type(want)
+                    break
+                have, until = self._have, time.monotonic() + 5
+                gone = KB.steps(have, want)
+                add = want[len(gone[-1] if gone else have):]
                 if self._silent or self._opaque:
-                    for _ in range(dels):
+                    for t in gone:
                         r.send_key_command(67)         # KEYCODE_DEL
                     if add:
                         r.send_text(add)
                     self._have = want
+                    self._due += [(t, until) for t in (*gone, want)]
                     break
                 self._echo.clear()
-                if dels:                               # all at once: one by one, each waiting for
-                    for _ in range(dels):              # the TV's answer, a long delete crawled
+                if gone:                               # all at once: one by one, each waiting for
+                    for _ in gone:                     # the TV's answer, a long delete crawled
                         r.send_key_command(67)
-                    expect = have[:len(have) - dels]
+                    expect = gone[-1]
+                    self._due += [(t, until) for t in gone]
                 else:
                     r.send_text(add)
                     expect = have + add
+                    self._due.append((expect, until))
                 heard = False
-                while True:                            # the TV answers each Del: until the last one
+                while True:                            # an answer may still be about the change before
                     try:
                         await asyncio.wait_for(self._echo.wait(), 0.4)
                     except asyncio.TimeoutError:
                         break
                     heard = True
-                    if self._fld is None or self._have == expect or not dels:
+                    if self._fld is None or self._want is None or self._opaque or (
+                            self._have == expect and not self._due):
                         break
                     self._echo.clear()
-                if not heard:
-                    self._silent, self._have = True, expect
+                if (self._fld is None and open_) or self._want is None:
                     continue
-                if self._fld is None:                  # the field closed under the typing
-                    break
-                if not dels and self._have != expect:
-                    # typed, and the TV shows something else (dots for a password): from here on
-                    # by our own count, or the same letters would be typed again and again
-                    self._opaque, self._have = True, expect
+                if not heard or self._due or self._opaque:     # nothing, or not all of it yet; dots
+                    self._silent, self._have = not self._opaque, expect
+                    continue
+                if self._have == expect:
+                    self._proved, self._doubt = self._proved or bool(expect), False
+                    continue
+                if self._have != have or self._proved:
+                    # it took it in its own way (a limit, capital letters, somebody typing on the TV too):
+                    # its text is the one now, with what was typed here since
+                    self._want = self._have + self._want[len(expect):] if not gone and self._want.startswith(expect) else self._want
+                    stuck += 1
+                    if stuck > 2 or gone and self._have == have:
+                        self._want = None
+                    continue
+                # typed, and the TV goes on saying the same: some apps never tell. From here on by
+                # our own count, or the same letters would be typed again and again
+                self._opaque, self._have, self._doubt = True, expect, True
             r = self.remote
             keys, self._after = self._after, []
-            if r is not None and not self._left(host):
-                for code in keys:
+            if self._own() is not False:               # Enter would press the letter or the microphone in focus
+                if keys and r is not None and not self._left(host):
+                    self._tell("own_line", host, {"line": self._want or "", "pkg": self._front,
+                                                  "have": self._have, "live": False, "field": True})
+            elif r is not None and not self._left(host) and not (open_ and self._fld is None):
+                for code in keys:                      # not into what the TV shows instead of the field
                     r.send_key_command(code)
-            if keys and self._fld is None:             # sent off on a TV that reports no field
+            if keys and self._fld is None and self._own() is False:      # sent off on a TV that reports no field
                 self._have, self._want = "", None
         finally:
             self._pump_task = None
@@ -1840,6 +2174,7 @@ def _adb_say(ip: str, state: str):
 
 
 def _adb_remember(ip: str, state: str):
+    WFA.forget(ip)                             # no link: the TV that answers here next may be another one
     if state == "offline":
         # A dropped link (TV asleep, Wi-Fi hiccup, another program on the same adb server)
         # usually comes back: look again soon, then less and less often — 5, 10, 20 … 120 s.
@@ -1944,11 +2279,14 @@ def _adb_do(*args, timeout: float = 6):
     """One adb command that talks to the server (connect, disconnect, devices); None: it hung or
     didn't start."""
     try:
-        return P.run([_ADB, *args], capture_output=True, text=True, timeout=timeout,
-                     encoding="utf-8", errors="replace")
+        r = P.run([_ADB, *args], capture_output=True, text=True, timeout=timeout,
+                  encoding="utf-8", errors="replace")
     except (subprocess.TimeoutExpired, OSError) as e:
         print(f"adb: {args[0]}: {type(e).__name__}", flush=True)
         return None
+    if args[0] == "connect" and (r.stdout or "").startswith("connected to"):      # anew, not "already connected to"
+        AG.forget_link(args[1])                    # what the old connection didn't reach says nothing about this one
+    return r
 
 
 def _adb_links() -> dict[str, str]:
@@ -2293,9 +2631,11 @@ class State(QObject):
         self.catt_ok = os.path.exists(CATT)
         self.tab = None
         self.browser_tab = None      # active tab reported by a browser extension (fling_bridge)
+        self.browser_tabs = {}       # the last one of each browser, by its name (fling_browsercard)
         self.panel_visible = lambda: False
         self.status = {}
         self.volume = 50
+        self._vol_at, self._vol_seen = -1e9, None        # when the TV told it; the level a slider was moved from
         # Drop any saved IPv6 entries — Cast/ADB here are IPv4-only
         ok = lambda d: isinstance(d, dict) and isinstance(d.get("ip"), str) and _is_ipv4(d["ip"])
         devs = self.conf.get("devices")
@@ -2323,6 +2663,7 @@ class State(QObject):
         self._refreshing = False
         self._scanned = bool(P.PROFILE)    # a separate profile looks for TVs only when asked
         self._vol_busy = False
+        self._vol_of = -1            # the `turn` that walk or read belongs to
         self._vol_missed = None      # the TV whose level waits for the running walk
         self._vol_timer = QTimer(singleShot=True, interval=180)
         self._vol_timer.timeout.connect(self._send_volume)
@@ -2330,6 +2671,7 @@ class State(QObject):
         self._atv_err = None         # the last error the remote session showed (cleared once it's back)
         self.tv_field = None         # the TV's open text field, as the paired remote reports it
         self.atv.field.connect(self._on_tv_field)
+        self.atv.own_line.connect(self._own_line)
         self.atv.power.connect(lambda v: (self._atv_back(), self._set(tv_on=v)))
         self.atv.app.connect(lambda v: (self._atv_back(), R.note_seen(self, v), self._set(tv_app=v)))
         self.atv.error.connect(self._on_atv_error)
@@ -2337,11 +2679,13 @@ class State(QObject):
         self.tv_volume = None        # {"level", "max", "muted"} pushed by the TV over the remote session
         self.atv.volume.connect(self._on_tv_volume)
         self.atv.volume_walked.connect(self._on_tv_volume_walked)
+        self.atv.off_sent.connect(lambda: self.sv.off_went())
         self._tv_vol_want = None
         self._tv_vol_timer = QTimer(singleShot=True, interval=150)
         self._tv_vol_timer.timeout.connect(lambda: self.ip and self._tv_vol_want is not None
                                            and self.atv.set_volume(self.ip, self._tv_vol_want))
         self.atv.pairing.connect(self._on_pairing)
+        self.atv.link.connect(self.changed.emit)
         self.yt = {}
         self._yt_link_tv = None      # the TV whose code is being linked
         self.bt = {}
@@ -2439,7 +2783,7 @@ class State(QObject):
         only saves it: `show=False`). `then`: None when it is saved, else what went wrong."""
         ip = self.ip
         if not ip:
-            self._set(last_error="ТВ не выбран. Нажмите «Выбрать ТВ».")
+            self._set(last_error="ТВ не выбран. Нажмите «Найти ТВ».")
             then(self.last_error)
             return
         tv = self.device
@@ -2514,7 +2858,7 @@ class State(QObject):
         at the start, in place of "Copying to the TV"."""
         ip, name = self.ip, os.path.basename(path)
         if not ip:
-            self._set(last_error="ТВ не выбран. Нажмите «Выбрать ТВ».")
+            self._set(last_error="ТВ не выбран. Нажмите «Найти ТВ».")
             return
         try:
             if os.path.getsize(path) > SEND_MAX:
@@ -2574,7 +2918,7 @@ class State(QObject):
         if not paths:
             return
         if not ip:
-            self._set(last_error="ТВ не выбран. Нажмите «Выбрать ТВ».")
+            self._set(last_error="ТВ не выбран. Нажмите «Найти ТВ».")
             return
         if SV.no_adb(self.device):                          # before adb is fetched for nothing
             self._say_for(ip, SV.ONLY_ANDROID, toast=True)
@@ -2664,24 +3008,31 @@ class State(QObject):
             self.changed.emit()
 
     def _agent_check(self, ip: str, install: bool = False):
-        """Fling Agent (worker thread): install / start it where the TV helper is allowed, read
+        """Fling Agent (worker thread): update / start the one that is on the TV, where the person wanted it, read
         the TV's state, tell the person about new problems (once per problem and TV per run)."""
         import fling_tvicons as TI
         try:
             adb = lambda i, a, t: adb_cmd(i, a, timeout=t)
-            allowed = TI.allowed(self.conf)
+            WA, code = AUI.WA, None
+            mine = WA.looks_after(self, ip)
             sdk = None
-            if install and allowed:
+            if install and mine:
+                code = WA.on_tv(adb, ip)
+                if code == 0 and WA.said(self, ip) == "yes":     # taken off on the TV itself: it stays off
+                    WA.keep(self, ip, "no")
+                    save_conf(self.conf)
+            if code:
                 if AG.wants_install(adb, ip):     # Play Protect may ask on the TV's screen
                     P.notify(tr("Установка Fling Agent на ТВ. Если появится окно Play Protect — подтвердите пультом."))
                 st = AG.ensure(adb, ip)
                 AG.forget_link(_adb_serial(ip))
                 print(f"agent: {ip} install {st}", flush=True)
-            res = AG.health(adb, ip, (lambda a: TI.run_agent(adb, ip, a)) if allowed and TI.available() else None)
+            res = AG.health(adb, ip, (lambda a: TI.run_agent(adb, ip, a))
+                            if TI.allowed(self.conf) and TI.available() and WA.said(self, ip) != "no" else None)
             if not res:
                 return
             sdk = res["kv"].get("sdk")
-            if install and allowed and sdk and sdk.isdigit() and int(sdk) >= 33 and res.get("source") == "app":
+            if code and sdk and sdk.isdigit() and int(sdk) >= 33 and res.get("source") == "app":
                 adb(ip, ["shell", f"pm grant {AG.PKG} android.permission.POST_NOTIFICATIONS"], 12)
             self.tv_health[ip] = res
             told = self._agent_told.setdefault(ip, set())
@@ -2706,11 +3057,12 @@ class State(QObject):
         hit = _ADB_HOST.get(ip)
         return bool(hit) and adb_usable(hit[0], ip in _ADB_HELD, _ADB_FAILS.get(ip, 0))
 
-    def adb_action(self, action: str):
-        """Everyday ADB actions once the TV is authorised."""
+    def adb_action(self, action: str, then=lambda err: None):
+        """Everyday ADB actions once the TV is authorised. `then`: None when the TV did it, else why not."""
         ip = self.ip
         if not ip:
-            self._set(last_error="ТВ не выбран. Нажмите «Выбрать ТВ».")
+            self._set(last_error="ТВ не выбран. Нажмите «Найти ТВ».")
+            then(self.last_error)
             return
         serial = _adb_serial(ip)
 
@@ -2732,10 +3084,8 @@ class State(QObject):
                 r = adb_cmd(ip, ["shell", "input", "keyevent", "KEYCODE_WAKEUP"])
                 return {"ok": r.returncode == 0, "msg": "ТВ разбужен" if r.returncode == 0 else (r.stderr or "не вышло")}
             if action == "sleep":
-                # SLEEP first; fall back to POWER if the TV ignores it
+                # never POWER after a failed SLEEP: it toggles, and SLEEP may have landed before the link fell
                 r = adb_cmd(ip, ["shell", "input", "keyevent", "KEYCODE_SLEEP"])
-                if r.returncode != 0:
-                    r = adb_cmd(ip, ["shell", "input", "keyevent", "KEYCODE_POWER"])
                 return {"ok": r.returncode == 0, "msg": "Экран выключен" if r.returncode == 0 else (r.stderr or "не вышло")}
             if action in _ADB_SCREENS:
                 # `am start` exits 0 even when no screen answers the intent: read what it says
@@ -2767,11 +3117,14 @@ class State(QObject):
         def done(r, e):
             if e or not r:
                 self._say_for(ip, f"Команда ADB не сработала: {e or 'ТВ не ответил'}")
+                then("no answer")
                 return
             if not r.get("ok"):
                 self._say_for(ip, r.get("err") or f"ADB: {r.get('msg')}")
+                then(r.get("err") or str(r.get("msg")))
                 return
             self._say_for(ip, None)
+            then(None)
             if r.get("msg"):
                 notify_send(r["msg"])
             if r.get("state") == "off" and ip == self.ip:    # not the TV chosen since: its ADB is as it was
@@ -2826,10 +3179,14 @@ class State(QObject):
         lk = AG.link_for(_ADB, _adb_serial(ip))
         if lk is None or not lk.has("sub") or lk.subs:
             return
-        lk.on_event = lambda ev: ev.get("ev") in ("fg", "media") and self.bridge.call.emit(
-            lambda: ip == self.ip and self.poll_tvm())
+        def heard(ev):
+            if ev.get("ev") == "dim":
+                self.bridge.call.emit(lambda: AUI.WA.heard(self, ip, ev.get("dim")))
+            elif ev.get("ev") in ("fg", "media"):
+                self.bridge.call.emit(lambda: ip == self.ip and self.poll_tvm())
+        lk.on_event = heard
         try:
-            lk.subscribe(("fg", "media"))
+            lk.subscribe(("fg", "media", "dim") if lk.has("ev.dim") else ("fg", "media"))
         except AG.AgentError:
             pass
 
@@ -2996,8 +3353,9 @@ class State(QObject):
                     self.status = st
                     self._yt_learn(st.get("content_id"))
                     self.media.observe(st)
-                    if st.get("volume") is not None and not self._vol_timer.isActive() and not self._vol_busy:
-                        self.volume = st["volume"]
+                    if st.get("volume") is not None and not self._vol_timer.isActive() \
+                            and not (self._vol_busy and self._vol_of == self.turn):
+                        self.volume, self._vol_at = st["volume"], time.monotonic()
             self.changed.emit()
             if not self._scanned:
                 self.scan()
@@ -3058,9 +3416,23 @@ class State(QObject):
             self._found_now.setdefault(name, {})[d["ip"]] = d
             if not self.online.get(d["ip"]):           # it has just answered
                 self.mark_online(d["ip"])
-        self.devices = FF.merge(self.devices, tvs, SV.is_sv)
+        self.devices = FF.merge(self.devices, tvs, SV.is_sv, same_device)
+        here = {ip for got in self._found_now.values() for ip in got}
+        self.devices = FF.one_each(self.devices, here, lambda a, b: a.get("kind") != "dlna" and same_device(a, b), self.ip)
+        self._learn_ids()
         self._own_remote()
         self.changed.emit()
+
+    def _learn_ids(self):
+        """The chosen TV is an entry of its own, saved long ago perhaps: what the search has just learnt
+        to know it by (a Cast id, a network card) goes there too, or a new address would lose it."""
+        d = self.device
+        now = next((x for x in self.devices if d and x["ip"] == d["ip"] and x.get("kind") == d.get("kind")), None)
+        if now is None or now is d or same_device(d, now) is False or now.get("name") != d.get("name"):
+            return
+        for k in ("mac", "uuid", "udn", "hw"):
+            if now.get(k) and not d.get(k):
+                d[k] = now[k]
 
     def _own_remote(self):
         """The chosen TV was listed as a Chromecast first and turned out to have a network remote of
@@ -3155,7 +3527,7 @@ class State(QObject):
             self.device = None
             self.select_device(now)
         self._drop(lambda x: SV.is_sv(x) and not SV.is_miracast(x) and x["ip"] not in ips, found)
-        self.devices = FF.merge(self.devices, list(self._found_now.get("cast", {}).values()), SV.is_sv)
+        self.devices = FF.merge(self.devices, list(self._found_now.get("cast", {}).values()), SV.is_sv, same_device)
 
     def _miracast_ended(self, sinks):
         self.sv.mira_seen = {m["name"]: time.monotonic() for m in sinks}
@@ -3174,6 +3546,10 @@ class State(QObject):
         if self._no_tv and all(SV.is_miracast(d) for d in self.devices):     # home is out of reach: not a neighbour's
             return
         self.select_device(min(self.devices, key=lambda d: (SV.is_miracast(d), d["name"].lower())))
+        self._auto_turn = self.turn
+
+    turn = 0                     # counts the changes of the chosen TV: a late answer knows whether it is still its turn
+    _auto_turn = -1              # the one FlingPort made by itself (_choose)
 
     def _moved_to(self, d):
         """The chosen TV answers at another address now (the router gave it a new one)."""
@@ -3183,6 +3559,9 @@ class State(QObject):
         ports = self.conf.get("adb_ports")
         if same and isinstance(ports, dict) and old in ports:      # by its own id, not by a name alone
             ports[d["ip"]] = ports.pop(old)            # its ADB goes on; the old address may be another TV's
+        macs = self.conf.get("macs")                   # so does its card: "turn on" at the old address woke this TV
+        if same and isinstance(macs, dict) and old in macs:
+            macs[d["ip"]] = macs.pop(old)
         rx = getattr(self, "rx", None)
         if rx is not None:                             # its sleep timer and scene go on
             rx.moved(old, self.ip)
@@ -3215,7 +3594,7 @@ class State(QObject):
                     "denied": "err"}.get(self.sv.remote.state, "off")
         if self.device_kind(d) == "chromecast" and not self.tv_paired:
             return None
-        if self.tv_pairing in ("starting", "verifying") or self.atv.retrying(self.ip):
+        if self.tv_pairing in ("starting", "verifying") or self.atv.connecting(self.ip):
             return "run"
         if self.tv_pairing == "pin":
             return "need"
@@ -3402,6 +3781,8 @@ class State(QObject):
                 QTimer.singleShot(0, lambda: self.check_online(force=True))
             settling = time.monotonic() - self._woke_at < WAKE_GRACE_S
             on, said, caps = probes.apply_results(self._links, r, settling)
+            for ip, answers in on.items():
+                SV.heard(ip, answers)
             d = self.device
             back = bool(d) and on.get(d["ip"]) is True and self.online.get(d["ip"]) is not True
             if d and SV.is_sv(d) and on.get(d["ip"]) is False and self.online.get(d["ip"]) is not False:
@@ -3416,7 +3797,7 @@ class State(QObject):
                 self._link_up(d)
             elif d and on.get(d["ip"]) is True and SV.is_sv(d):
                 self.sv.link_up(again=True)    # answered all along, but its remote session dropped
-            elif d and on.get(d["ip"]) is True and not self.atv.connected and not self.atv.retrying(d["ip"]) \
+            elif d and on.get(d["ip"]) is True and not self.atv.connected and not self.atv.connecting(d["ip"]) \
                     and time.monotonic() - self._relink_at > 20:
                 self._relink_at = time.monotonic()
                 self.atv.connect(d["ip"])      # the same for an Android TV: quiet, only a paired one
@@ -3461,7 +3842,12 @@ class State(QObject):
         self._wake_generation += 1
         self._woke_at = time.monotonic()
         self._links = {k: (known, 0) for k, (known, _fails) in self._links.items()}
+        if self.tv_pairing in ("starting", "pin", "verifying"):     # the TV has long closed that connection
+            self.atv.cancel_pairing(ATV.CODE_GONE)
         self.sv.link_lost()
+        self._tv_vol_timer.stop()
+        self._tv_vol_want = None
+        self.tva.slept()
         if self.tva.remote.state == "ready":
             self.tva.remote.close()
 
@@ -3485,9 +3871,12 @@ class State(QObject):
         self._vol_timer.stop()            # a level chosen for the old TV, not sent yet
         self._tv_vol_timer.stop()
         self.cast_in_flight = False       # a cast to the old TV doesn't hold up one to this TV
+        self.turn += 1
+        self.own_stop()
         self.atv.switch(None if SV.is_sv(d) else d["ip"])
         self.device = d
         self.tva.switched()
+        self._volume_unknown()
         self.status = {}
         self.tvm = {}                      # now-playing, remote state and screenshots belong to the old TV
         self.tv_on = self.tv_app = None
@@ -3521,6 +3910,7 @@ class State(QObject):
             if not ip:
                 self._set(last_error=why)
                 return None
+        asked = self.turn
 
         def work():
             if via:
@@ -3577,12 +3967,16 @@ class State(QObject):
             save_conf(self.conf)
             if self.device and self.device["ip"] == ip:
                 self.device = None
+            elif self.turn not in (asked, self._auto_turn):
+                self.changed.emit()                  # another TV was picked meanwhile: this one is on the list, no more
+                return
             self.select_device(d)
         self.bg(work, done, own=True)                  # network checks run off the UI thread
         return ip
 
     def forget_device(self, d):
         """Take a TV off the list (one that is there comes back with the next search)."""
+        R.GR.forget(self, d)                            # nor is it one of "Several TVs" any more
         self.conf["manual"] = [x for x in self.conf.get("manual", []) if x["ip"] != d["ip"]]
         self.devices = [x for x in self.devices if x["ip"] != d["ip"]]
         self.conf["devices"] = [x for x in self.devices if not SV.is_miracast(x)]
@@ -3593,7 +3987,9 @@ class State(QObject):
             self.fastkeys_stop()
             self.atv.switch(None)
             self.device = None                          # none is chosen for the person: they say which
+            self.turn += 1
             self.tva.switched()
+            self._volume_unknown()
             self.status, self.tvm = {}, {}
             self.tv_on = self.tv_app = self.tv_volume = self._tv_vol_want = None
             self.tv_pairing, self.tv_pairing_msg = "idle", ""
@@ -3614,7 +4010,7 @@ class State(QObject):
     def _catt(self, args, timeout=25, after=None, run=None):
         ip = self.ip
         if not ip:
-            self._set(last_error="ТВ не выбран. Нажмите «Выбрать ТВ».")
+            self._set(last_error="ТВ не выбран. Нажмите «Найти ТВ».")
             return
         def done(r, e):
             if ip != self.ip:                         # another TV chosen meanwhile: nothing about this one
@@ -3647,7 +4043,7 @@ class State(QObject):
             self._set(last_error="Уже отправляю…")
             return
         if not self.ip:
-            self._set(last_error="ТВ не выбран. Нажмите «Выбрать ТВ».")
+            self._set(last_error="ТВ не выбран. Нажмите «Найти ТВ».")
             return
         if TS.cast_blocked(self.device):              # a tailnet TV whose Cast port doesn't answer
             self._set(last_error=TS.cast_blocked(self.device))
@@ -3699,7 +4095,8 @@ class State(QObject):
         elif tries > 0 and self.lounge.is_linked:
             QTimer.singleShot(2000, lambda: self._yt_audio_linked(vid, cmds, tries - 1))
 
-    def cast_tab(self, notify=False):
+    def cast_tab(self, notify=False, browser=None):
+        """`browser`: that one's tab; None: of the one used last."""
         ip = self.ip
 
         def done(tab, e):
@@ -3721,7 +4118,7 @@ class State(QObject):
             self.cast(url, notify, start=start, title=tab.get("title"),
                       audio_track=yt_audio_track(m.get("audio_track"), url),
                       captions=yt_captions(m.get("captions"), url))
-        self.bg(lambda: current_tab(self.browser_tab), done)
+        self.bg(lambda: BC.tab_of(self, browser) if browser else current_tab(self.browser_tab), done)
 
     def cast_clipboard(self, notify=False):
         txt = (QApplication.clipboard().text() or P.wayland_clipboard()).strip()
@@ -3768,8 +4165,15 @@ class State(QObject):
         want = "pause" if self.is_playing else "play"
         def check():
             if self.status.get("state") == before and self.cast_stuck:
-                self._set(last_error="ТВ не ставит паузу через Chromecast. Нажмите «Связать»: пауза пойдёт с пульта.")
+                self._set(last_error="ТВ не ставит паузу через Chromecast. Нажмите «Подключить»: пауза пойдёт с пульта.")
         self._catt([want], after=lambda: QTimer.singleShot(1500, check))
+
+    def play_pause(self):
+        """The remote's own key: what is cast, else whatever the TV shows."""
+        if self.panel == "casting":
+            self.toggle_play()
+        else:
+            self.tv_key(KEY["play_pause"])
 
     def seek(self, s):
         if self.yt_live:
@@ -3803,7 +4207,27 @@ class State(QObject):
     def yt_prev(self):
         self.lounge.command("previous")
 
-    def set_volume(self, v):
+    def _volume_unknown(self):
+        """Another TV: the number, when it was heard and the slider's move belong to the last one."""
+        self.volume, self._vol_at = 50, -1e9
+        self._vol_seen = self._vol_missed = None
+
+    @property
+    def volume_told(self) -> bool:
+        """`volume` is this TV's, or on its way to it; False: nobody has said it yet, and 50 is no level."""
+        return self._vol_at != -1e9 or self._vol_timer.isActive() or self._vol_busy and self._vol_of == self.turn
+
+    def set_volume(self, v, seen=None):
+        """The Cast volume, or over ADB the TV's own. A Samsung, an LG and the like have neither: theirs is TvAudio's.
+        `seen`: the level a slider was moved from (fling_tvaudio.still_meant). None: this level, whatever it is."""
+        if SV.is_sv(self.device):
+            if self.tva.set_level(max(0, min(100, int(v))), seen=seen) is False:
+                self._set(last_error="Громкость телевизора: ТВ не ответил по сети.")
+            return
+        if not self._vol_timer.isActive() and self._vol_missed != self.ip and not (self._vol_busy and self._vol_of == self.turn):
+            self._vol_seen = seen                    # the last TV's walk may still run: this move is a new one
+        elif seen is None:
+            self._vol_seen = None
         self.volume = max(0, min(100, int(v)))
         self._vol_timer.start()
         self.changed.emit()
@@ -3811,17 +4235,22 @@ class State(QObject):
     def _send_volume(self):
         # An app started on the TV (YouTube from the TV's remote) has no Cast session to take a Cast
         # volume: with ADB, set the TV's own volume, whatever plays; Cast only without it.
-        if self.ip and not SV.is_sv(self.device) and self.adb_ok():
-            if self._vol_busy:                       # one walk at a time: two would add their keys up
-                self._vol_missed = self.ip
-                return
-            ip, v = self.ip, self.volume
-            self._vol_busy = True
+        by_adb = bool(self.ip) and not SV.is_sv(self.device) and self.adb_ok()
+        if self._vol_busy:                           # one at a time: two walks would add their keys up
+            self._vol_missed = self.ip
+            return
+        seen, self._vol_seen = self._vol_seen, None
+        if seen is not None and self.ip and time.monotonic() - self._vol_at > 1:
+            self._look_first(seen, by_adb)
+            return
+        if by_adb:
+            v, turn = self.volume, self.turn
+            ip, self._vol_busy, self._vol_of = self.ip, True, turn
 
             def done(r, e):
                 self._vol_busy = False
                 missed, self._vol_missed = self._vol_missed, None
-                if ip != self.ip:
+                if turn != self.turn:
                     if missed == self.ip:            # this TV's slider moved while the last one's walk ran
                         self._vol_timer.start()
                     return
@@ -3832,15 +4261,53 @@ class State(QObject):
                     self._catt(["volume", str(v)])
                     return
                 self.volume = round(100 * r[0] / r[1])       # what the TV really has now
+                self._vol_at = time.monotonic()
                 self.changed.emit()
             self.bg(lambda: adb_set_volume(ip, v), done)
             return
         self._catt(["volume", str(self.volume)])
+        self._vol_at = time.monotonic()
+
+    def _look_first(self, seen, by_adb):
+        """The level a slider was moved from is not from just now: the TV is asked before anything is sent."""
+        ip, turn = self.ip, self.turn
+        self._vol_busy, self._vol_of = True, turn
+
+        def read():
+            if by_adb:
+                now = adb_volume(ip)
+                return round(100 * now[0] / now[1]) if now and now[1] else None
+            return ((CAST.info(ip) if CAST.available else catt_info(ip)) or {}).get("volume")
+
+        def done(now, e):
+            self._vol_busy = False
+            missed, self._vol_missed = self._vol_missed, None
+            if turn != self.turn:
+                if missed == self.ip:
+                    self._vol_timer.start()
+                return
+            if not e and now is not None and TA.still_meant(self.volume, seen, now):
+                self._vol_at = time.monotonic()
+                self._send_volume()
+                return
+            self._vol_timer.stop()
+            self.tva.corrected += 1
+            if now is not None:
+                self.volume, self._vol_at = now, time.monotonic()
+            else:
+                self.volume = seen
+                self._set(last_error="ТВ не ответил. Попробуйте ещё раз.")
+            self.changed.emit()
+        self.bg(read, done)
 
     # TV volume (Android TV Remote): the level the TV itself reports, not the Cast app volume
     def _on_tv_volume(self, v):
         self._atv_back()
+        if self._tv_vol_want is not None and (v or {}).get("max") != (self.tv_volume or {}).get("max"):
+            self._tv_vol_want = None                    # asked for on another scale: another output plays now
+            self._tv_vol_timer.stop()
         self.tv_volume = v
+        self.tva.box_told(v)
         if v and self._tv_vol_want == v.get("level"):
             self._tv_vol_want = None
         self.changed.emit()
@@ -3853,14 +4320,53 @@ class State(QObject):
             self.changed.emit()
 
     def set_tv_volume(self, level: int):
+        """`level` on the scale tv_volume tells. Without one no number means anything: nothing is sent."""
         v = self.tv_volume
-        if not v:
+        if not v or not v.get("max"):
             return
-        self._tv_vol_want = max(0, min(int(v.get("max") or 100), int(level)))
+        self._tv_vol_want = max(0, min(int(v["max"]), int(level)))
         self._tv_vol_timer.start()                      # wait until the slider stops moving
 
     def toggle_tv_mute(self):
         self.tv_key(KEY["mute"])
+
+    _muted_box = None             # the box whose own sound a press here went to (fling_volkeys.box_muted)
+    _mute_busy, _mute_again, _mute_last = None, False, None
+
+    def _cast_mute(self):
+        """Mute without a remote: the TV is asked how it is now, then told the opposite. Its level isn't touched."""
+        ip = self.ip
+        if self._mute_busy == ip:                    # pressed again before the TV answered
+            self._mute_again = not self._mute_again
+            return
+        self._mute_busy, self._mute_again = ip, False
+        last = self._mute_last == ip                 # muted from here, for a TV that doesn't say
+
+        def work():
+            now = (CAST.info(ip) if CAST.available else catt_info(ip)).get("muted")
+            on = not (now if isinstance(now, bool) else last)
+            if CAST.available:
+                CAST.mute(ip, on)
+            else:
+                catt_run(["-d", ip, "volumemute", str(on)])
+            return on
+
+        def done(on, e):
+            if self._mute_busy != ip:                # another TV's press is on its way now
+                return
+            again, self._mute_busy, self._mute_again = self._mute_again, None, False
+            if ip != self.ip:
+                return
+            if e:
+                self._set(last_error="ТВ не ответил. Попробуйте ещё раз.")
+                return
+            self._mute_last = ip if on else None
+            if again:
+                self._cast_mute()
+                return
+            self._set(last_error=None)
+            QTimer.singleShot(400, lambda: self.refresh(with_tab=False))
+        self.bg(work, done, own=True)
 
     def wake(self):
         if SV.is_sv(self.device):
@@ -3977,13 +4483,25 @@ class State(QObject):
             self._tv_key(code)
 
     def _tv_key(self, code):
+        if code not in (24, 25, 164):
+            self.own_stop()
         if SV.is_sv(self.device):                 # Samsung: its own network remote
             self.sv.key(code)
             if code in (24, 25, 164):
                 self.tva.pressed()                # its level, read again once the key has landed
             return
-        if code in (24, 25, 164) and self.tva.key(code):   # a box on a TV FlingPort drives: the TV's volume
-            return
+        if code in (24, 25, 164):                 # a box on a TV FlingPort drives: the TV's volume
+            own = code == 164 and VK.box_muted(self)
+            if not own and self.tva.key(code):
+                return
+            if not own and self.tva.takes() is True:      # that TV is away: not the box's volume instead, unasked
+                self._set(last_error="Громкость телевизора: ТВ не ответил по сети.")
+                return
+            if code == 164:
+                self._muted_box = self.ip
+                if VK.mute_way(self) == "cast" or own and not self.remote_ready:
+                    self._cast_mute()
+                    return
         # Same path as upstream Fling: Android TV Remote / BT — not ADB keyevents
         if self.tv_paired and self.ip and self.atv.retrying(self.ip) and self.adb_ok():
             self._adb_key(code)           # the remote waits to reconnect (up to 12 s): ADB meanwhile
@@ -4002,7 +4520,9 @@ class State(QObject):
 
     def _say_unpaired(self):
         """Not paired and no other way to the TV: say once what to do."""
-        msg = "Пульт не связан. Нажмите «Связать» и введите код с экрана ТВ."
+        msg = "Пульт не связан. Нажмите «Подключить» и введите код с экрана ТВ."
+        if CAPS.state(self, "remote") == "no":     # a Chromecast: there is nothing to pair with
+            msg = SV.NO_KEY
         if self.last_error != msg:
             self._set(last_error=msg)
 
@@ -4100,17 +4620,149 @@ class State(QObject):
         return bool(ip) and not SV.is_sv(self.device) and self.tv_paired \
             and not (self.atv.retrying(ip) and self.adb_ok())
 
-    def tv_text(self, s, whole=False):
+    # -- apps with a keyboard of their own (fling_ownkeys)
+    own_changed = pyqtSignal()
+    own_said, _own_job = "", None                     # the word under the type field; the line being pressed now
+    text_went = "check"                               # the last tv_text: "sent", the TV has a field open; else unknown
+    LOOK = "Проверьте на экране ТВ."
+    OWN_NO = "У этого приложения своя клавиатура: таких букв и знаков оно с пульта не принимает."
+    OWN_WHY = {
+        "password": "На экране ТВ пароль: FlingPort его не набирает.",
+        "alike": "На экране ТВ две одинаковые клавиши: FlingPort не стал гадать.",
+        "unread": "Экранную клавиатуру этого приложения не удалось прочитать.",
+        "moved": "На ТВ открылся другой экран: набор остановлен.",
+        "still": "Клавиша на экране ТВ не нашлась стрелками: набор остановлен.",
+        "letter": "На клавиатуре ТВ нет такой буквы.",
+        "missing": "На клавиатуре ТВ нет такого знака.",
+        "stopped": "Набор остановлен."}
+
+    def own_app(self) -> str:
+        return self.atv.own_app(self.ip) if self.ip and self._atv_types() else ""
+
+    def own_hint(self, line: str) -> str:
+        """Under the type field, before Enter; "" in an app that takes text the ordinary way."""
+        pkg = self.own_app()
+        if not pkg:
+            return ""
+        if self.own_said:
+            return self.own_said
+        if self._own_link(pkg):
+            return "Enter — искать на YouTube"
+        if OWN.plain(line):
+            return self.LOOK if line else ""
+        return "Enter — набрать на клавиатуре ТВ" if self.adb_ok() else self._own_no()
+
+    def _own_link(self, pkg) -> bool:
+        return pkg == OWN.YOUTUBE or pkg in OWN.YOUTUBES and self.adb_ok()
+
+    def _own_no(self) -> str:
+        return tr_join(self.OWN_NO, " ", "Наберите их стрелками.")
+
+    def _own_say(self, ip, text, bad=False):
+        if ip != self.ip:
+            return
+        self.own_said = text
+        if bad:
+            self._set(last_error=text)
+        self.own_changed.emit()
+
+    def own_stop(self):
+        """Another key, another TV or the field closed: the line being pressed on the TV ends there."""
+        self._own_job = None
+        self.own_said = ""
+
+    def _own_line(self, info):
+        """Enter in an app with its own keyboard: a search link, or its keys on the screen; never Enter itself."""
+        line, pkg, ip = info["line"], info["pkg"], self.ip
+        if self._own_job is not None or not ip:
+            return
+        # the type field's own line: what is typed there next goes after it
+        over = self.atv.own_done if info["field"] else lambda s: None
+        if info["live"]:
+            return self._own_say(ip, "У этого приложения своя клавиатура. Введите строку в «Ввести текст» на панели "
+                                     "и нажмите Enter.", True)
+        if not line.strip():
+            return
+        if pkg == OWN.YOUTUBE:
+            self.atv.launch(ip, OWN.search_link(line))
+            over(line)
+            return self._own_say(ip, self.LOOK)
+        have = info["have"] if line.startswith(info["have"]) else ""
+        if info["have"] and not have and pkg not in OWN.YOUTUBES:       # letters there that aren't in the line any more
+            return self._own_say(ip, "Сотрите набранное на ТВ и нажмите Enter ещё раз.", True)
+        if line == have or OWN.plain(line) and not self._own_link(pkg):
+            if line != have:                              # a whole line at once, and all of it arrives
+                self.atv.own_text(ip, line[len(have):])
+            over(line)
+            return self._own_say(ip, self.LOOK)
+        if not self.adb_ok():
+            return self._own_say(ip, self._own_no(), True)
+        self._own_press(ip, pkg, line, have, over)
+
+    def _own_press(self, ip, pkg, line, have, over=lambda s: None):
+        """Over ADB, off the UI thread. `over(what is on the TV now)`."""
+        job = self._own_job = object()
+        self._own_say(ip, "Набираю на экране ТВ…")
+
+        def sh(command, timeout):
+            r = adb_cmd(ip, ["shell", command], timeout=timeout)
+            return r.returncode, r.stdout or ""
+        keys = OWN.Presser(sh, pkg, lambda: self._own_job is job and self.ip == ip)
+
+        def work():
+            if pkg in OWN.YOUTUBES:
+                args = OWN.view_args(OWN.search_link(line), pkg)
+                if pkg != OWN.YOUTUBE:                    # Kids, Music: only if their manifest takes the link
+                    q = adb_cmd(ip, ["shell", "cmd", "package", "resolve-activity", "--brief", *args[3:]], timeout=12)
+                    if pkg + "/" not in (q.stdout or ""):
+                        raise OWN.Halt("missing")
+                r = adb_cmd(ip, args, timeout=12)
+                if r.returncode != 0 or "Error" in (r.stdout or "") + (r.stderr or ""):
+                    raise OWN.Halt("missing")
+                return "check"
+            return keys.line(line[len(have):])
+
+        def done(how, e):
+            if self._own_job is not job:                  # stopped by the person, or for another TV
+                return
+            self._own_job = None
+            if e is None:
+                over(line)
+                self._own_say(ip, "Набрано без пробелов: на клавиатуре приложения пробел не нашёлся." if keys.no_space
+                              else "Набрано на ТВ." if how == "done" else self.LOOK)
+            else:
+                if keys.typed:
+                    over(have + line[len(have):][:keys.typed])
+                why = str(e) if isinstance(e, OWN.Halt) else "unread"      # an exception's text may hold the line
+                if pkg in OWN.YOUTUBES:
+                    self._own_say(ip, self._own_no(), True)
+                else:
+                    self._own_say(ip, tr_join(self.OWN_WHY[why], " ", self.LOOK if keys.typed else
+                                              "Измените строку и нажмите Enter." if why in ("letter", "missing") else
+                                              "Наберите их стрелками."), True)
+        self.bg(work, done, own=True)
+
+    def tv_text(self, s, whole=False, live=False):
         """Text into the TV's focused field. The paired remote first: it types into the TV's own
         keyboard. Over ADB alone, Latin goes as `input text`; only another alphabet needs
         FlingPort's keyboard on the TV for a moment. (`whole` is kept for callers; the way no
         longer depends on it: it used to send every text through FlingPort's keyboard.)"""
+        s = KB.clean(s)
         if not s:
-            return
+            return True
+        self.text_went = "check"
         if SV.is_sv(self.device):
-            self.sv.text(s)
+            if not self.sv.text(s):                 # said, not kept: by then another field may be open
+                self._set(last_error=tr("Текст не ушёл на ТВ: ") + tr(ATV.RECONNECTING))
+                return False
         elif self._atv_types():
-            self.atv.text(self.ip, s)
+            pkg = self.own_app()
+            if pkg and not live and not OWN.plain(s) and not self._own_link(pkg) and not self.adb_ok():
+                self._own_say(self.ip, self._own_no(), True)
+                return False
+            if self.tv_field is not None and self.atv.connected:
+                self.text_went = "sent"
+            self.atv.text(self.ip, s, live)
         elif not self.tv_paired and self.bt_connected:
             def done(r, e):
                 if r and r.get("skipped"):
@@ -4122,6 +4774,12 @@ class State(QObject):
             self.atv.text(self.ip, s)
         elif self.ip:
             self._say_unpaired()                   # a scene, a browser, a script: it vanished without a word
+            return False
+        return True
+
+    def tv_takes_text(self) -> bool:
+        """False: this TV has no way to get text from a computer (its own on-screen keyboard only)."""
+        return not SV.is_sv(self.device) or self.sv.takes_text()
 
     def tv_types_live(self) -> bool:
         """The type field goes to the TV letter by letter (else: the whole text on Enter)."""
@@ -4132,7 +4790,9 @@ class State(QObject):
         this TV now, the caller sends the text on Enter."""
         if not self._atv_types():
             return False
-        self.atv.type_to(self.ip, now)
+        self.own_said = ""
+        if self._own_job is None:                         # else the letters would mix with the keys being pressed
+            self.atv.type_to(self.ip, now)
         return True
 
     def tv_type_enter(self):
@@ -4141,6 +4801,7 @@ class State(QObject):
 
     def tv_typed_done(self):
         """The type field was closed or opened anew: the next text starts from what the TV has."""
+        self.own_stop()
         self.atv.type_reset()
 
     field_changed = pyqtSignal(object)
@@ -4151,20 +4812,38 @@ class State(QObject):
 
     def _adb_text(self, s):
         """Type over ADB while the network remote isn't paired: `input text`, which knows only
-        Latin letters, digits and signs. Any other text needs the paired remote."""
+        Latin letters, digits and signs. Any other text needs the paired remote, or an app with a
+        keyboard of its own."""
         ip = self.ip
-        if any(ord(ch) > 126 for ch in s):
-            self._set(last_error="По ADB печатаются только латиница и цифры. Свяжите пульт, чтобы вводить любой "
-                                 "текст.")
+        if self._own_job is not None:
             return
-        # `adb shell` joins its arguments into one line for the TV's sh: quote it; a space is %s
-        arg = "'" + s.replace(" ", "%s").replace("'", "'\\''") + "'"
+        latin = all(ord(ch) <= 126 for ch in s)
 
         def work():
-            r = adb_cmd(ip, ["shell", "input", "text", arg], timeout=15)
-            if r.returncode != 0:
-                raise OSError((r.stderr or r.stdout or "").strip()[:200] or "adb input text")
-        self.bg(work, lambda r, e: e and self._say_for(ip, tr("Текст не ушёл на ТВ: ") + str(e)))
+            if not OWN.plain(s):
+                r = adb_cmd(ip, ["shell", OWN.FIELD], timeout=12)
+                pkg = OWN.front(r.stdout or "").split("/")[0]
+                if pkg and OWN.no_field(r.stdout or ""):
+                    return pkg
+            if not latin:
+                return "latin"
+            for part in KB.adb_parts(s):
+                # `adb shell` joins its arguments into one line for the TV's sh: quote it; a space is %s
+                arg = "'" + part.replace(" ", "%s").replace("'", "'\\''") + "'"
+                r = adb_cmd(ip, ["shell", "input", "text", arg], timeout=15)
+                if r.returncode != 0:
+                    raise OSError((r.stderr or r.stdout or "").strip()[:200] or "adb input text")
+
+        def done(own, e):
+            if e:
+                # adb's own words can hold the command, and with it the text
+                self._say_for(ip, tr("Текст не ушёл на ТВ: ") + tr("ТВ не ответил" if isinstance(e, AdbTimeout) else "ошибка ADB"))
+            elif own == "latin":
+                self._say_for(ip, "По ADB печатаются только латиница и цифры. Свяжите пульт, чтобы вводить любой "
+                                  "текст.")
+            elif own and ip == self.ip and self._own_job is None:
+                self._own_press(ip, own, s, "")
+        self.bg(work, done)
 
     def tv_voice_toggle(self):
         if self.tv_voice:
@@ -4174,7 +4853,7 @@ class State(QObject):
 
     def start_pairing(self):
         if not self.ip:
-            self._set(last_error="ТВ не выбран. Нажмите «Выбрать ТВ».")
+            self._set(last_error="ТВ не выбран. Нажмите «Найти ТВ».")
             return
         self.atv.start_pairing(self.ip)
 
@@ -4256,6 +4935,33 @@ EN_PHRASES = [  # longest first is applied automatically
     ("По желанию", "Optional"),
     ("Код YouTube — это 12 цифр с экрана ТВ.", "The YouTube code is the 12 digits on the TV screen."),
     ("можно отправить", "castable"), ("можно попробовать", "worth a try"),
+    ("Печать на ТВ:", "Typing on:"), ("Щёлкните поле:", "Click the field:"), ("Esc — выход", "Esc to leave"),
+    ("Этот ТВ не принимает текст. Наберите его стрелками на экранной клавиатуре ТВ.",
+     "This TV takes no text. Pick the letters on its own on-screen keyboard with the arrows."),
+    ("ТВ не подтвердил ввод. Проверьте на его экране: не все приложения принимают текст.",
+     "The TV hasn't confirmed the text. Look at its screen: not every app takes it."),
+    ("Проверьте на экране ТВ.", "Check on the TV screen."),
+    ("У этого приложения своя клавиатура: таких букв и знаков оно с пульта не принимает.",
+     "This app has a keyboard of its own and takes no such letters or signs from a remote."),
+    ("Измените строку и нажмите Enter.", "Change the line and press Enter."),
+    ("Наберите их стрелками.", "Pick them with the arrows."),
+    ("На экране ТВ пароль: FlingPort его не набирает.", "The TV shows a password: FlingPort doesn't type it."),
+    ("На экране ТВ две одинаковые клавиши: FlingPort не стал гадать.", "Two keys on the TV look the same: FlingPort didn't guess."),
+    ("Экранную клавиатуру этого приложения не удалось прочитать.", "This app's on-screen keyboard can't be read."),
+    ("На ТВ открылся другой экран: набор остановлен.", "The TV moved to another screen: typing stopped."),
+    ("Клавиша на экране ТВ не нашлась стрелками: набор остановлен.", "The arrows didn't lead to the key on the TV: typing stopped."),
+    ("На клавиатуре ТВ нет такой буквы.", "The TV's keyboard has no such letter."),
+    ("На клавиатуре ТВ нет такого знака.", "The TV's keyboard has no such sign."),
+    ("Набор остановлен.", "Typing stopped."), ("Набираю на экране ТВ…", "Typing on the TV's screen…"),
+    ("Набрано на ТВ.", "Typed on the TV."), ("ошибка ADB", "an ADB error"),
+    ("Набрано без пробелов: на клавиатуре приложения пробел не нашёлся.",
+     "Typed without spaces: the app's keyboard shows no space key."),
+    ("Сотрите набранное на ТВ и нажмите Enter ещё раз.", "Clear the text on the TV and press Enter again."),
+    ("Enter — искать на YouTube", "Enter: search on YouTube"),
+    ("Enter — набрать на клавиатуре ТВ", "Enter: type it on the TV's own keyboard"),
+    ("У этого приложения своя клавиатура. Введите строку в «Ввести текст» на панели и нажмите Enter.",
+     "This app has a keyboard of its own. Use “Type text” on the panel and press Enter."),
+    ("Текст уйдёт на ТВ по Enter.", "The text goes to the TV on Enter."),
     ("Напечатать на ТВ", "Type on TV"), ("Введите текст", "Type text"),
     ("Клавиатура — печать на ТВ", "Keyboard — type on the TV"),
     ("Связать", "Pair"), ("Связать", "Pair"),
@@ -4327,8 +5033,6 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Касания", "Taps"), ("Только смотреть", "Just watch"), ("Мышь", "Mouse"), ("Курсор", "Cursor"),
     ("Щелчок — нажатие на ТВ в этой точке. Правая кнопка — «Назад», колёсико — прокрутка.",
      "A click taps the TV at that point. Right button — “Back”, wheel — scroll."),
-    ("Курсор виден на ТВ. Без Fling Agent может не совпадать с мышью.",
-     "The cursor shows on the TV. Without Fling Agent it may not match the mouse."),
     ("Авто: 1280 px · 60 к/с · 6 Мбит/с", "Auto: 1280 px · 60 fps · 6 Mbit/s"),
     ("1920 px · 30 к/с · 8 Мбит/с", "1920 px · 30 fps · 8 Mbit/s"),
     ("960 px · 60 к/с · 4 Мбит/с", "960 px · 60 fps · 4 Mbit/s"),
@@ -4448,8 +5152,8 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Отправляю…", "Casting…"), ("Пауза / Играть", "Play / Pause"), ("Пауза", "Pause"),
     ("Предыдущее видео", "Previous video"), ("Следующее видео", "Next video"), ("Пробел", "Space"),
     ("Проверьте код — он действует несколько минут.", "Check the code — it's valid for a few minutes."),
-    ("Свяжите FlingPort с ТВ один раз — заработают приложения, стрелки и ввод текста.",
-     "Pair FlingPort with the TV once to get apps, arrows and typing."),
+    ("Подключите FlingPort к ТВ один раз — заработают приложения, стрелки и ввод текста.",
+     "Connect FlingPort to the TV once to get apps, arrows and typing."),
     ("Связать с YouTube на ТВ — видеть, что играет", "Link YouTube on the TV — see what's playing"),
     ("Связать с YouTube, чтобы видеть, что играет", "Link YouTube to see what's playing"),
     ("Включить", "Turn on"),
@@ -4461,8 +5165,8 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Телевизор больше не доверяет этому компьютеру — свяжите FlingPort с ТВ заново.",
      "The TV no longer trusts this computer — pair with the TV again."),
     ("Телевизор закрыл соединение.", "The TV closed the connection."),
-    ("ТВ не ставит паузу через Chromecast. Нажмите «Связать»: пауза пойдёт с пульта.",
-     "The TV doesn't pause over Chromecast. Click “Pair” and pause goes through the remote."),
+    ("ТВ не ставит паузу через Chromecast. Нажмите «Подключить»: пауза пойдёт с пульта.",
+     "The TV doesn't pause over Chromecast. Click “Connect” and pause goes through the remote."),
     ("ТВ не ответил. Включите его и попробуйте ещё раз.",
      "The TV didn't answer. Turn it on and try again."),
     ("Телевизор не ответил.", "The TV didn't respond."),
@@ -4493,6 +5197,9 @@ EN_PHRASES = [  # longest first is applied automatically
     ("По Bluetooth можно печатать только латиницу и цифры.", "Over Bluetooth only Latin letters and digits can be typed."),
 ]
 EN_PHRASES += [   # tray icon state, the start-at-login question
+    ("Другие выходы · {name}", "Other outputs · {name}"),
+    ("{name} · звук идёт через «{avr}»", "{name} · the sound goes through “{avr}”"),
+    ("Громкость этого ТВ меняется только кнопками − и +.", "This TV's volume only changes with − and +."),
     (" · нет связи", " · not reachable"), ("ТВ на связи", "TV reachable"), ("Не отвечает", "Not responding"), ("Не проверено", "Not checked"),
     ("«{name}» на связи", "“{name}” is reachable"), ("«{name}» не отвечает", "“{name}” is not responding"),
     ("» на связи", "” is reachable"), ("» не отвечает", "” is not responding"),
@@ -4731,13 +5438,13 @@ EN_PHRASES += [   # the report for the developer (fling_report)
      "The report is saved in Downloads: %s. Attach it to an issue on GitHub."),
 ]
 EN_PHRASES += [   # plain-words errors
-    ("ТВ не выбран. Нажмите «Выбрать ТВ».", "No TV selected. Click “Select TV”."),
+    ("ТВ не выбран. Нажмите «Найти ТВ».", "No TV selected. Click “Find a TV”."),
     ("Приложение не открылось. Подключите ADB: «Подключение…» → шаг 3.",
      "The app didn't open. Connect ADB: “Connection…” → step 3."),
-    ("Пульт не связан. Нажмите «Связать» и введите код с экрана ТВ.",
-     "The remote isn't paired. Click “Pair” and enter the code from the TV screen."),
-    ("ТВ забыл этот компьютер. Нажмите «Связать» и введите код с экрана ТВ.",
-     "The TV has forgotten this computer. Click “Pair” and enter the code from the TV screen."),
+    ("Пульт не связан. Нажмите «Подключить» и введите код с экрана ТВ.",
+     "The remote isn't paired. Click “Connect” and enter the code from the TV screen."),
+    ("ТВ забыл этот компьютер. Нажмите «Подключить» и введите код с экрана ТВ.",
+     "The TV has forgotten this computer. Click “Connect” and enter the code from the TV screen."),
     ("Пульт не отвечает: ТВ выключен или в другой сети. FlingPort подключится сам.",
      "The remote isn't answering: the TV is off or on another network. FlingPort connects by itself."),
     ("Связь с ТВ прервалась. FlingPort переподключится сам.", "The connection to the TV dropped. FlingPort reconnects by itself."),
@@ -4880,9 +5587,6 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
      "On the TV: Settings → General → External Device Manager → Device Connection Manager."),
     ("Найдите Fling в списке и разрешите.", "Find Fling in the list and allow it."),
     ("Нажмите «Попробовать снова».", "Press “Try again”."),
-    ("Выровнять", "Even out"),
-    ("Приставка на максимум, телевизор тише — громкость в комнате не изменится",
-     "The box to full, the TV quieter: the room stays as loud as it is"),
     ("ТВ не отвечает — ползунок меняет громкость приставки",
      "The TV doesn't answer: the slider sets the box's volume"),
     (": пульт подключён.", ": the remote is connected."),
@@ -4904,6 +5608,7 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
     ("На ТВ: Настройки → Общие → Диспетчер внешних устройств → Диспетчер подключения устройств: разрешите Fling.",
      "On the TV: Settings → General → External Device Manager → Device Connection Manager: allow Fling."),
     ("Проверяю код…", "Checking the code…"),
+    ("Код на ТВ закрылся. Попробуйте ещё раз.", "The code on the TV has closed. Try again."),
     ("Введите код с экрана ТВ:", "Enter the code from the TV screen:"),
     ("Буквы A–F и цифры, в любой раскладке.", "Letters A–F and digits, in any keyboard layout."),
     ("Показать код заново", "Show the code again"),
@@ -4911,8 +5616,8 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
     ("Нажмите «Попробовать снова» — на ТВ появится новый код.", "Press “Try again” — the TV shows a new code."),
     ("Стрелки, приложения и ввод текста с компьютера.",
      "Arrows, apps and typing from the computer."),
-    ("Нажмите «Связать» и введите код с экрана ТВ.",
-     "Press “Pair” and enter the code from the TV screen."),
+    ("Нажмите «Подключить» и введите код с экрана ТВ.",
+     "Press “Connect” and enter the code from the TV screen."),
     ("У этого ТВ нет ADB, и он не нужен.",
      "This TV has no ADB and doesn't need it."),
     ("Установить ADB", "Install ADB"),
@@ -4968,13 +5673,16 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
     ("Системные части, на которые опираются некоторые ТВ. Только если понимаете, что делаете.",
      "System parts some TVs rely on. Only if you know what you are doing."),
     ("Источник: ", "Source: "), ("отключено FlingPort", "disabled by FlingPort"), ("уже отключено", "already off"),
+    ("Все", "Select all"), ("отключают на {n} ТВ", "disabled on {n} TVs"), ("Отключить снова", "Disable again"),
+    ("ТВ включил обратно: {names}", "The TV turned back on: {names}"),
+    ("нужно для входов HDMI", "needed for the HDMI inputs"), ("ТВ сразу включил обратно", "the TV turned it right back on"),
     ("изменено FlingPort", "changed by FlingPort"), ("уже 0,5", "already 0.5"),
     ("Анимации быстрее (×0,5)", "Faster animations (×0.5)"),
     ("Окна, переходы и анимации интерфейса в два раза короче. Сейчас: ",
      "Window, transition and UI animations take half as long. Now: "),
     (". Прежние значения FlingPort запомнит и вернёт кнопкой «Вернуть всё».",
      ". FlingPort keeps the old values and puts them back with “Restore all”."),
-    ("ТВ не выбран. Нажмите «Выбрать ТВ» в панели.", "No TV selected. Click “Select TV” in the panel."),
+    ("ТВ не выбран. Нажмите «Найти ТВ» в панели.", "No TV selected. Click “Find a TV” in the panel."),
     ("ADB не подключён. Откройте «Подключение…» → шаг 3, затем нажмите «Проверить».",
      "ADB isn't connected. Open “Connection…” → step 3, then press “Check”."),
     ("Смотрю, что установлено на ТВ…", "Looking at what's installed on the TV…"),
@@ -5015,8 +5723,8 @@ TRAY_PHRASES = [
     ("Как пользоваться…", "How to use…"),
 ]
 EN_PHRASES += GW.PHRASES + TRAY_PHRASES + KA.PHRASES + AG.PHRASES
-EN_PHRASES += KUI.PHRASES + FW.PHRASES
-EN_PHRASES += SV.PHRASES + YD.EN_PHRASES + CF.PHRASES
+EN_PHRASES += KUI.PHRASES + FW.PHRASES + WFA.PHRASES + AUI.PHRASES
+EN_PHRASES += SV.PHRASES + YD.EN_PHRASES + CF.PHRASES + fling_linkcheck.PHRASES
 _known_phrases = {ru for ru, _ in EN_PHRASES}
 EN_PHRASES += [p for p in fling_welcome.PHRASES if p[0] not in _known_phrases]
 del _known_phrases
@@ -5031,6 +5739,8 @@ TVI.bind(sys.modules[__name__])
 PIN.bind(sys.modules[__name__])
 VK.bind(sys.modules[__name__])
 SIDE.bind(sys.modules[__name__])
+DK.bind(sys.modules[__name__])
+TAPPS.bind(sys.modules[__name__])
 NT.bind(sys.modules[__name__])
 MINI.bind(sys.modules[__name__])
 EXTGATE.bind(sys.modules[__name__])
@@ -5228,7 +5938,7 @@ toggle_login = P.toggle_login
 # (themes with a live preview, About) in fling_settings.
 import fling_nowcard as NC
 import fling_themes
-NC.F = ACCESS.F = sys.modules[__name__]
+NC.F = ACCESS.F = WFA.F = OFF.F = AUI.F = sys.modules[__name__]
 import fling_explorer as EXPLORER    # Windows: the line in Explorer's menu
 import fling_smtc as SMTC            # Windows: the TV in the system's media controls
 EXPLORER.bind(sys.modules[__name__])
@@ -6300,8 +7010,12 @@ def _paint_glyph(p: QPainter, name, size, color=None, weight=1.7):
         path((s*.5, s*.16), (s*.18, s*.16), (s*.18, s*.84), (s*.5, s*.84))
         path((s*.4, c), (s*.86, c))
         path((s*.7, s*.34), (s*.86, c), (s*.7, s*.66))
-    elif name in ("play", "pause", "stop", "rew", "fwd", "prev", "next"):
+    elif name in ("play", "pause", "playpause", "stop", "rew", "fwd", "prev", "next"):
         p.setBrush(color or T.fg); p.setPen(Qt.PenStyle.NoPen)
+        if name == "playpause":                              # the key of a remote: which of the two isn't known
+            path((s*.08, s*.24), (s*.08, s*.76), (s*.48, c), close=True)
+            p.drawRoundedRect(QRectF(s*.58, s*.24, s*.12, s*.52), s*.03, s*.03)
+            p.drawRoundedRect(QRectF(s*.80, s*.24, s*.12, s*.52), s*.03, s*.03)
         if name == "play":
             path((s*.32, s*.2), (s*.32, s*.8), (s*.8, c), close=True)
         elif name == "pause":
@@ -6374,6 +7088,9 @@ def _paint_glyph(p: QPainter, name, size, color=None, weight=1.7):
     elif name == "close":                                    # ✕ drawn: the ✕ character made Windows
         p.drawLine(QPointF(s*.25, s*.25), QPointF(s*.75, s*.75))   # search every font (~150 ms)
         p.drawLine(QPointF(s*.75, s*.25), QPointF(s*.25, s*.75))
+    elif name == "plus":
+        p.drawLine(QPointF(size * .5, size * .2), QPointF(size * .5, size * .8))
+        p.drawLine(QPointF(size * .2, size * .5), QPointF(size * .8, size * .5))
     elif name == "more":                                     # ⋯
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(color or T.fg)
         for x in (.22, .5, .78):
@@ -6971,17 +7688,31 @@ class FocusRing(QObject):
         super().__init__(app)
         self.ring = None
         self.on = None
+        self.left = None                         # had it when a dialog or a menu came: gets it back after
         app.installEventFilter(self)
+
+    AWAY = (Qt.FocusReason.ActiveWindowFocusReason, Qt.FocusReason.PopupFocusReason)
 
     def eventFilter(self, o, e):
         t = e.type()
         if t == QEvent.Type.FocusIn and isinstance(o, QAbstractButton):
-            if e.reason() in self.REASONS and ringed(o):
+            if e.reason() in self.REASONS and ringed(o) or o is self.left and e.reason() in self.AWAY:
                 self.show(o)
-            elif o is not self.on or e.reason() != Qt.FocusReason.ActiveWindowFocusReason:
+            elif o is not self.on or e.reason() not in self.AWAY:
                 self.hide()
         elif t == QEvent.Type.FocusOut and o is self.on:
             self.hide()
+            self.left = o if e.reason() in self.AWAY else None
+        elif (t == QEvent.Type.KeyPress and o is self.on and e.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter)
+              and isinstance(o, QAbstractButton) and not isinstance(o.window(), QDialog)):
+            if not e.isAutoRepeat() and o.isEnabled():       # Qt's buttons answer to Space alone outside a dialog
+                if isinstance(o, QToolButton) and o.menu() is not None:
+                    o.showMenu()
+                else:
+                    o.click()
+            return True
+        elif t == QEvent.Type.KeyPress and e.key() == Qt.Key.Key_Escape and ACCESS.escape(o):
+            return True
         elif t == QEvent.Type.MouseButtonPress and self.on is not None and o is self.on:
             self.hide()
         elif t == QEvent.Type.Resize and o is self.on and self.ring is not None:
@@ -6999,7 +7730,7 @@ class FocusRing(QObject):
             self.on = self.ring = None
 
     def hide(self):
-        r, self.ring, self.on = self.ring, None, None
+        r, self.ring, self.on, self.left = self.ring, None, None, None
         if r is not None:
             try:
                 r.hide(); r.deleteLater()
@@ -7218,13 +7949,18 @@ class SlimSlider(QSlider):
             return
         self._set_from(e.position().x())
 
+    let_go = None                     # called when a drag ends
+
     def mouseReleaseEvent(self, e):
         self._drag = False
         if SlimSlider._bubble is not None:
             SlimSlider._bubble.hide()
         super().mouseReleaseEvent(e)
+        if self.let_go is not None:
+            self.let_go()
 
     def hideEvent(self, e):
+        self._drag = False                                # hidden under the finger: no release comes
         if SlimSlider._bubble is not None:
             SlimSlider._bubble.hide()
         super().hideEvent(e)
@@ -7750,6 +8486,8 @@ class KeyButton(QPushButton):
                 self.setAutoRepeatDelay(350)
                 self.setAutoRepeatInterval(110)
                 self.pressed.connect(on)
+                if isinstance(on, VK.Key):           # it tells a new press from a repeat
+                    self.released.connect(lambda: self.isDown() or on.let_go())
             else:
                 self.clicked.connect(on)
 
@@ -8045,10 +8783,11 @@ class DPadRing(QWidget):
 
     def _let_go(self):
         if self._held is not None:
-            self._held.setDown(False)
-            self._held = None
+            b, self._held = self._held, None
             self._rep.stop()
             self._delay.stop()
+            b.setDown(False)
+            b.released.emit()
 
     def mouseReleaseEvent(self, e):
         self._let_go()
@@ -8135,10 +8874,10 @@ class DPadRing(QWidget):
         p.end()
 
 
-def build_dpad(key):
+def build_dpad(key, play=None):
     """D-pad block: the ring, and under it Back and Home as wide named keys (the same
-    arrangement as the phone remote). `key(name)` returns the callback for a TV key.
-    Returns (widget, {name: button})."""
+    arrangement as the phone remote), with Pause between them where `play` is given. `key(name)`
+    returns the callback for a TV key. Returns (widget, {name: button})."""
     up = KeyButton("up", size=34, on=key("up"), repeat=True); up.setToolTip("Вверх  (↑ / W)")
     down = KeyButton("down", size=34, on=key("down"), repeat=True); down.setToolTip("Вниз  (↓ / S)")
     left = KeyButton("left", size=34, on=key("left"), repeat=True); left.setToolTip("Влево  (← / A)")
@@ -8152,11 +8891,15 @@ def build_dpad(key):
     row = QHBoxLayout(); row.setContentsMargins(0, 0, 0, 0); row.setSpacing(8)
     row.addStretch(1)
     row.addWidget(back)
+    keys = {"up": up, "down": down, "left": left, "right": right, "ok": ok, "back": back, "home": home}
+    if play is not None:
+        b = keys["play_pause"] = KeyButton("playpause", size=32, on=play)
+        b.setToolTip(tr("Пауза / Играть") + "  (P)")
+        row.addWidget(b)
     row.addWidget(home)
     row.addStretch(1)
     col.addLayout(row)
-    return w, {"up": up, "down": down, "left": left, "right": right,
-               "ok": ok, "back": back, "home": home}
+    return w, keys
 
 
 class KeyboardRow(QWidget):
@@ -8337,8 +9080,67 @@ class Chip(TonalButton):
         self.set_accent(a)
 
 
-def field(placeholder, mono=False):
-    e = QLineEdit()
+class TypeEdit(QLineEdit):
+    """The field whose text goes to the TV. Enter held down is one Enter, letters an input method is
+    still composing are not text yet, and the TV's own text comes in without moving the caret."""
+    left = pyqtSignal(bool)                         # False: the keyboard left it, True: it is back
+
+    def __init__(self):
+        super().__init__()
+        self._composing, self._later = "", None
+
+    def before(self) -> str:
+        """The text before the caret. Qt counts in UTF-16, where an emoji is two."""
+        return self.text().encode("utf-16-le", "surrogatepass")[:2 * self.cursorPosition()].decode("utf-16-le", "ignore")
+
+    def keyPressEvent(self, e):
+        if e.key() == Qt.Key.Key_Backspace and not self.hasSelectedText() and not self.isReadOnly() \
+                and not e.modifiers() & ~(Qt.KeyboardModifier.ShiftModifier | Qt.KeyboardModifier.KeypadModifier):
+            t = self.before()
+            whole = t[KB.back(t, len(t)):] if t else ""
+            if len(whole) > 1:                      # a family, a flag, a skin tone: whole, as the TV deletes it
+                n = KB.utf16(whole)
+                self.setSelection(self.cursorPosition() - n, n)
+                self.del_()
+                e.accept()
+                return
+        if e.isAutoRepeat() and e.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            e.accept()
+            return
+        super().keyPressEvent(e)
+
+    def inputMethodEvent(self, e):
+        self._composing = e.preeditString()
+        committed = bool(e.commitString())
+        if committed:
+            self._later = None                      # the TV answers this change too
+        super().inputMethodEvent(e)
+        if not self._composing and self._later is not None:
+            text, self._later = self._later, None
+            self.follow(text)
+
+    def follow(self, text: str):
+        """The TV's field reads `text`."""
+        if self._composing:
+            self._later = text
+            return
+        old, at = self.text(), self.cursorPosition()
+        if text != old:
+            self.setText(text)
+            self.setCursorPosition(KB.utf16(text) if at >= KB.utf16(old) else min(at, KB.utf16(text)))
+
+    def focusInEvent(self, e):
+        super().focusInEvent(e)
+        self.left.emit(True)
+
+    def focusOutEvent(self, e):
+        super().focusOutEvent(e)
+        if e.reason() != Qt.FocusReason.PopupFocusReason:       # its own menu
+            self.left.emit(False)
+
+
+def field(placeholder, mono=False, cls=QLineEdit):
+    e = cls()
     e.setPlaceholderText(placeholder)
     e.setFont(font(12, mono=mono))
     e.setFixedHeight(26)
@@ -8369,8 +9171,8 @@ def tv_volume_known(s: "State"):
     tva = getattr(s, "tva", None)
     if tva is not None and tva.active():
         return tva.volume()
-    if tva is not None and (tva.keys_only() or tva.asking()):
-        return None
+    if tva is not None and (tva.keys_only() or tva.asking() or tva.silent() is True):
+        return None                              # the box's own level is another output (box_volume)
     v = s.tv_volume
     return v if (s.tv_paired and v and v.get("max")) else None
 
@@ -8387,16 +9189,30 @@ def volume_asked(s: "State") -> bool:
     return not s.tv_volume if s.tv_paired else (s.status or {}).get("volume") is None
 
 
-def set_loudness(s: "State", pct: int):
-    """0–100 to whatever the panel's slider moves: the TV behind the box, the TV itself, the Cast volume."""
+def set_loudness(s: "State", pct: int, seen: int | None = None) -> bool:
+    """0–100 to whatever the panel's slider moves: the TV behind the box, the TV itself, the Cast volume.
+    False: that output takes no level now, and no other one got it instead; last_error says why.
+    `seen`: a slider was moved from there (fling_tvaudio.still_meant); None: exactly this level."""
     pct = max(0, min(100, int(pct)))
     v = tv_volume_known(s)
-    if s.tva.active() or s.tva.direct():        # its level need not be known to be set
-        s.tva.set_level(pct)
-    elif v:
+    if s.tva.active() or s.tva.direct() or s.tva.takes() is True or s.tva.keys_only() is True:
+        if s.tva.set_level(pct, seen=seen) is not False:   # its level need not be known to be set
+            return True
+        s._set(last_error="Громкость этого ТВ меняется только кнопками − и +." if s.tva.keys_only() is True
+               else "Громкость телевизора: ТВ не ответил по сети.")
+        return False
+    if v:
         s.set_tv_volume(round(pct * int(v["max"]) / 100))
     else:
-        s.set_volume(pct)
+        s.set_volume(pct, seen=seen)
+    return True
+
+
+def volume_route(s: "State") -> tuple:
+    """Which output the main slider is: ("tv", its address), ("own", …) the chosen device's, ("cast", …)."""
+    if s.tva.active():
+        return "tv", (s.tva.tv() or {}).get("ip")
+    return "own" if tv_volume_known(s) else "cast", (s.device or {}).get("ip")
 
 
 RAMP_MS = 90          # a rise in volume goes out a step per this many ms…
@@ -8431,6 +9247,8 @@ class VolumeRow(QWidget):
         self._sent, self._target = None, None
         self._ramp = QTimer(self); self._ramp.setInterval(RAMP_MS)
         self._ramp.timeout.connect(self._ramp_step)
+        self._ramp_at = 0.0
+        self.slider.let_go = self._let_go
         self.num = label("50%", 11, T.fg_a(0.75), QFont.Weight.DemiBold)
         # the interface's own font, like the words around it (it was the code font, bold, alone in
         # the panel); digits of one width where the font has them, and the label's width is fixed
@@ -8458,10 +9276,22 @@ class VolumeRow(QWidget):
             self._ramp.stop()
             self._send(v)
         elif not self._ramp.isActive():
+            self._ramp_at = time.monotonic()
             self._ramp_step()
             self._ramp.start()
 
+    def _let_go(self):
+        """The hand is off the slider: what came meanwhile is shown, unless the rise is still going out."""
+        if self._shown is not None and self._scale() != self._shown:
+            self.sync()
+
     def _ramp_step(self):
+        now = time.monotonic()
+        late, self._ramp_at = bool(self._ramp_at) and now - self._ramp_at > 3, now
+        if late:                                         # this computer slept in the middle of a rise
+            self._ramp.stop()
+            self.sync()
+            return
         if self._target is None or self._sent is None or self._sent >= self._target:
             self._ramp.stop()
             return
@@ -8472,49 +9302,54 @@ class VolumeRow(QWidget):
     def _send(self, v):
         v = max(self.slider.minimum(), min(self.slider.maximum(), int(v)))
         if self._shown is not None and self._scale() != self._shown:
-            self._ramp.stop()                            # another TV, or its level went away under the hand:
-            return                                       # 60 of 100 is not 60 on a scale of 15
-        self._sent = v
+            self._ramp.stop()                            # another TV or output, or its level went away under
+            self.sync()                                  # the hand: 60 of 100 is not 60 on a scale of 15
+            return
+        seen, self._sent = self._sent, v
         if self.kind == "box":
             self.state.tva.set_box(v)
         elif self.state.tva.active():
-            self.state.tva.set_level(v)
+            self.state.tva.set_level(v, seen=seen)
         elif tv_volume_known(self.state):
             self.state.set_tv_volume(v)
         else:
-            self.state.set_volume(v)
+            self.state.set_volume(v, seen=seen)
 
     def _scale(self):
-        """(whose volume, its top): what the numbers on the slider mean now."""
+        """(which output, chosen for which time, its top): what the numbers on the slider mean now. The time,
+        because back on the first TV after another one a finger still down holds an old number; `corrected`, because the
+        device turned out to be elsewhere than the slider was."""
         s = self.state
         tv = s.tva.box_volume() if self.kind == "box" else tv_volume_known(s)
-        return (s.device or {}).get("ip"), bool(tv), int(tv["max"]) if tv else 100
+        route = ("box", (s.device or {}).get("ip")) if self.kind == "box" else volume_route(s)
+        return route, (s.device or {}).get("ip"), getattr(s.tva, "_gen", 0), getattr(s.tva, "corrected", 0), int(tv["max"]) if tv else 100
 
     def _mute(self):
         if self.kind == "box":
             return
-        if tv_volume_known(self.state):
-            self.state.toggle_tv_mute()
+        self.state.toggle_tv_mute()                      # whatever is known of the level
 
     def sync(self):
         s = self.state
         tv = s.tva.box_volume() if self.kind == "box" else tv_volume_known(s)
         if self.kind == "box" and tv:
             top = int(tv["max"])
-            v = s.tva.box_want if s.tva.box_want is not None else int(tv["level"])
+            aim = s.tva.box_aim()
+            v = aim if aim is not None else int(tv["level"])
             muted = False
         elif tv:
             top = int(tv["max"])
             want = s.tva.want if s.tva.active() else s._tv_vol_want
             v = want if want is not None else int(tv["level"])
-            muted = bool(tv.get("muted"))
+            muted = bool(tv.get("muted")) or VK.box_muted(s)
         else:
             top, v = 100, s.volume
-            muted = (s.status or {}).get("muted") is True
+            muted = VK.told_muted(s)
         asked = self.kind != "box" and not tv and volume_asked(s) is True
+        untold = self.kind != "box" and not tv and s.volume_told is False      # it can be set, but no level is known
         self.slider.setEnabled(not asked)
-        if asked:
-            v, muted = 0, False
+        if asked or untold:
+            v = 0
         if self._ramp.isActive() or self.slider._drag:
             return                                       # under the hand: the slider leads
         self._shown = self._scale()
@@ -8525,20 +9360,21 @@ class VolumeRow(QWidget):
         if self.slider.value() != v:
             self.slider.setValue(v)
         self._updating = False
-        self.num.setText("…" if asked else self._pct_text(v))
+        self.num.setText("…" if asked or untold else self._pct_text(v))
         # crossed only when the TV says it is muted; at level 0 the speaker just has no waves
         self.icon = "spk_slash" if muted else "spk_wave" if v and not asked else "spk"
         self.ic.setIcon(glyph(self.icon, 18, T.fg_a(0.6)))
-        self.ic.setCursor(Qt.CursorShape.PointingHandCursor if tv else Qt.CursorShape.ArrowCursor)
-        self.ic.setToolTip("Звук ТВ: щёлкните, чтобы выключить / включить" if tv else "")
         if self.kind == "box":
             self.ic.setCursor(Qt.CursorShape.ArrowCursor)
             self.ic.setToolTip("")
             self.setToolTip("Громкость самой приставки (её шаги). Обычно на максимуме, а громкость "
                             "меняют на телевизоре.")
-        else:
-            self.setToolTip("Спрашиваю громкость у телевизора…" if asked
-                            else "Громкость телевизора" if tv else "Громкость трансляции")
+            self.setEnabled(bool(tv))
+            return
+        VK.dress(self.ic, s, "Звук ТВ: щёлкните, чтобы выключить / включить")
+        self.ic.setCursor(Qt.CursorShape.PointingHandCursor if self.ic.isEnabled() else Qt.CursorShape.ArrowCursor)
+        self.setToolTip("Спрашиваю громкость у телевизора…" if asked
+                        else "Громкость телевизора" if tv else "Громкость трансляции")
 
 
 class FoldLine(QPushButton):
@@ -8735,7 +9571,7 @@ class TvScreen(QObject):
         s = self.state
         ip, tv = s.ip, s.device
         if not ip:
-            self._fail("ТВ не выбран. Нажмите «Выбрать ТВ».", mode)
+            self._fail("ТВ не выбран. Нажмите «Найти ТВ».", mode)
             return
         if self.busy:
             self._asked = (mode, on_started)         # for another TV meanwhile: done() opens that one
@@ -8853,7 +9689,7 @@ class TvScreen(QObject):
                 s = "".join(pending)
                 pending.clear()
                 print(f"live: typing {len(s)} char(s) scrcpy can't inject via the TV remote", flush=True)
-                self.state.tv_text(s)
+                self.state.tv_text(s, live=True)
 
         def read():
             chunk = bytes(p.readAllStandardOutput()).decode(errors="replace")
@@ -9347,7 +10183,7 @@ class LiveWindow(QWidget):
     # -- the column: the panel's remote, and its second page
 
     def _key(self, name):
-        return lambda: self.state.tv_key(KEY[name])
+        return VK.key(self.state, KEY[name])
 
     def _page(self, gap):
         w = QWidget()
@@ -9365,6 +10201,7 @@ class LiveWindow(QWidget):
     def _remote_page(self):
         w, v = self._page(8)
         pad, self._dpad = build_dpad(self._key)
+        self._held_keys = {n: VK.Key(self.state, KEY[n]) for n in _REMOTE_REPEAT}      # the keyboard's
         pad.layout().setContentsMargins(0, 0, 0, 0)
         v.addWidget(pad)
         self.kb_switch = KeyboardRow(self._keys_on(), self._set_keys, margins=(0, 0, 0, 0), width=self.SIDE_W - 28)
@@ -9394,7 +10231,9 @@ class LiveWindow(QWidget):
         self.size_seg = group("Размер окна", ["Малый", "Средний", "Большой"], lambda i: self.set_size("SML"[i]))
         self.mouse_seg = group("Курсор на экране ТВ", ["Скрыт", "Виден"],
                                lambda i: self._set_mouse("uhid" if i else "sdk"))
-        self.mouse_seg.setToolTip("Курсор виден на ТВ. Без Fling Agent может не совпадать с мышью.")
+        self.agent_box = AUI.Box(self.state, "live", installed=self._agent_came)
+        self.agent_box.hide()
+        v.insertWidget(v.count() - 1, self.agent_box)
         self.quality_btn = self._wide("tv", "", lambda: None)
         self.quality_btn.setIcon(QIcon())
         self.quality_btn.clicked.connect(self._quality_popup)
@@ -9409,8 +10248,21 @@ class LiveWindow(QWidget):
         self._page_labels()
         self.side.setCurrentIndex(i)
 
+    def _agent_line(self):
+        """Under the cursor's switch: the exact cursor needs Fling Agent, and what that is."""
+        box = self.agent_box
+        box.sync()
+        box.fit(self.SIDE_W - 28)
+        box.setVisible(self.state.conf.get("live_mouse") == "uhid" and not self._agent_here()
+                       and (AUI.WA.info(self.state) or {}).get("state") in ("missing", "old", "silent"))
+
+    def _agent_came(self):
+        if self.isVisible() and self.state.conf.get("live_mouse") == "uhid":
+            self.restart()                               # the exact cursor joins at the start of the picture
+
     def _page_labels(self):
         c = self.state.conf
+        self._agent_line()
         self.audio_seg.select(1 if c.get("live_audio") else 0)
         self.size_seg.select(-1 if self._full else "SML".index(self._size()))
         self.mouse_seg.select(1 if c.get("live_mouse") == "uhid" else 0)
@@ -9482,7 +10334,10 @@ class LiveWindow(QWidget):
         if vk == P.RemoteKeyHook.VK_ESCAPE:
             self._escape()
             return
-        self.state.tv_key(KEY[name])
+        if name in _REMOTE_REPEAT:
+            self._held_keys[name].press(repeat)
+        else:
+            self.state.tv_key(KEY[name])
         b = self._dpad.get(name)
         if b is not None and b.isVisible():
             b.setDown(True)
@@ -9957,8 +10812,7 @@ class LiveWindow(QWidget):
         known = tv_volume_known(s) is not None or volume_asked(s)     # asked: the slider with "…"
         self.r_vol.setVisible(known)
         self.vol_keys.setVisible(not known)
-        if known:
-            self.r_vol.sync()
+        (self.r_vol if known else self.vol_keys).sync()
         if self.isVisible():                      # paired meanwhile, another TV: whose the letters are
             self._sync_keys()
             if self._protected:
@@ -10514,7 +11368,7 @@ class AdbConsole(QWidget):
                 f"{'код' if ru else 'exit'} {code}"
             self._print(f"[{what} · {time.monotonic() - started:.1f} {'с' if ru else 's'}]\n")
             self.go.setEnabled(True); self.stop_btn.setEnabled(False)
-            print("adb console:", *args, "→", code, flush=True)
+            print("adb console:", args[0], "→", code, flush=True)      # not the rest: `pair` has a code, `input text` a password
 
         p.finished.connect(finished)
         def failed(err):
@@ -10562,7 +11416,7 @@ def adb_tool(state: "State", action: str, parent=None):
     elif action == "console":
         open_adb_console(getattr(state, "_panel_ref", None) or parent or state, state)   # one console
     elif action == "reboot":
-        if ask(parent, tr("Перезагрузить телевизор?"), "Перезагрузить",
+        if ask(parent, tr("Перезагрузить телевизор?") + "\n" + TA.clean_name((state.device or {}).get("name") or ""), "Перезагрузить",
                tr("Он выключится примерно на минуту, а то, что сейчас играет, остановится.")):
             state.adb_action("reboot")
     else:
@@ -10684,13 +11538,13 @@ def _ext_script() -> str | None:
 _ext_busy = False
 
 
-def install_extension(parent=None, state=None):
+def install_extension(parent=None, state=None, browser=None):
     """Windows: load the unpacked extension into Chrome/Edge by driving the browser
     (install-extension.ps1, in the background). Anything else, or if that fails: the
     manual walk-through."""
     global _ext_busy
     d = extension_dir()
-    script, b = (_ext_script(), _chrome_exe()) if P.IS_WIN else (None, None)
+    script, b = (_ext_script(), browser and BC.exe_of(browser) or _chrome_exe()) if P.IS_WIN else (None, None)
     if not (d and script and b and state):
         _install_extension_by_hand(parent, d)
         return
@@ -10894,6 +11748,7 @@ class Panel(QWidget):
         super().__init__(None, kind | Qt.WindowType.FramelessWindowHint | Qt.WindowType.NoDropShadowWindowHint)
         self._view = None                  # a FlingPort window shown in place of the panel (present)
         self._devices = None               # the TV chooser (_picker_toggle), made on first use
+        self._tvapps = None                # the TV's apps (open_apps), the same way
         self._view_box = None
         self._view_anim = None             # sliding in or out
         self._view_closing = None          # what ends the sliding out
@@ -10946,6 +11801,7 @@ class Panel(QWidget):
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(0)
         self.body.installEventFilter(self)                 # its layout changes → the panel follows
+        ACCESS.Reach(self.body)
 
         self.corner = CornerBar(self)
         v.addWidget(self.corner)
@@ -10972,6 +11828,9 @@ class Panel(QWidget):
         self.suggest_box = padded(self.suggest_btn, EDGE_KEY, 8, EDGE_KEY, 0)
         self.suggest_box.hide()
         v.addWidget(self.suggest_box)
+        self.wifi_ask = WFA.PanelLine(self)              # "Turn on Wireless debugging on the TV?", once for each TV
+        v.addWidget(self.wifi_ask.box)
+        self.offers = OFF.Turn(self)                     # that question, Fling Agent, the extension: one at a time
         self.b_status = QWidget()                    # pairing, connecting, "not answering": its rows are built below
         v.addWidget(self.b_status)
         # shown while the laptop keyboard drives the TV (Windows keyboard hook is on),
@@ -11054,6 +11913,9 @@ class Panel(QWidget):
         self.flow_l = QVBoxLayout(self.flow); self.flow_l.setContentsMargins(0, 0, 0, 0); self.flow_l.setSpacing(0)
         v.addWidget(self.flow)
         fling_climate_ui.register(sys.modules[__name__], state, self)     # flingport.climate for the widgets
+        self.browse = b = BC.Body(state, self)      # the inside of the "Browser" card
+        self.i_cast, self.i_clip, self.i_open, self.i_ext, self.i_ext_no = b.send, b.b_clip, b.open, b.ext, b.ext_no
+        self.i_tabbox, self.i_rows, self.i_title = b.tab_box, b.send, b.title
         self.widgets = WG.Cards(state, self)        # nothing until a widget is added in Settings
         v.addWidget(self.widgets)
         self._body_l = v
@@ -11126,6 +11988,11 @@ class Panel(QWidget):
         cr.addWidget(self.c_prev); cr.addWidget(self.c_next)
         cl.addWidget(self.c_rows)
         cl.addWidget(self.yt_row)
+        # something else to the TV while this plays: the same two rows as when nothing does
+        self.c_clip = MenuRow("Отправить скопированную ссылку", icon="clipboard", on=state.cast_clipboard)
+        cl.addWidget(self.c_clip)
+        self.c_open = M.OpenRow(state, self)
+        cl.addWidget(self.c_open)
         self.c_vol = VolumeRow(state)
         cl.addWidget(self.c_vol)
         self.c_tail = QWidget()
@@ -11139,52 +12006,8 @@ class Panel(QWidget):
 
         self.idle = QWidget()
         il = QVBoxLayout(self.idle); il.setContentsMargins(0, 0, 0, 0); il.setSpacing(0)
-        self.i_art = Artwork(108, on_refresh=self._refresh_now, on_click=self._open_screen)
-        self.i_art.click_ok = state.adb_ok
-        self.i_art_box = padded(self.i_art, 12, 10, 12, 0)
-        il.addWidget(self.i_art_box)
-        self.i_title = plain(label("", 12.5, weight=QFont.Weight.DemiBold, wrap=True))
-        self.i_host = plain(label("", 11, T.fg_a(0.55)))
-        self.i_kind = label("", 11, T.green)
-        box = QWidget(); bl = QVBoxLayout(box); bl.setContentsMargins(EDGE_TEXT, 10, EDGE_TEXT - (ICON_BTN - ICON_PX) // 2, 6); bl.setSpacing(3)
-        th = QHBoxLayout(); th.setContentsMargins(0, 0, 0, 0); th.setSpacing(6)
-        th.addWidget(self.i_title, 1)
-        # always reachable: not everyone casts browser tabs (Settings → General brings it back)
-        self.i_tabs_x = IconBtn("close", "Скрыть отправку вкладок. Вернуть: Настройки → Основные",
-                                self._hide_tabs)
-        th.addWidget(self.i_tabs_x, 0, Qt.AlignmentFlag.AlignTop)
-        bl.addLayout(th)
-        self.i_host_row = QWidget()
-        hl = QHBoxLayout(self.i_host_row); hl.setContentsMargins(0, 0, 0, 0)
-        hl.setSpacing(4); hl.addWidget(self.i_host); hl.addWidget(label("·", 11, T.fg_a(0.55))); hl.addWidget(self.i_kind); hl.addStretch(1)
-        bl.addWidget(self.i_host_row)
-        il.addWidget(box)
-        self.i_tabbox = box                              # the browser tab's title and site
-        il.addWidget(M.QueueStrip(state, "idle"))        # a stopped queue, a slideshow between photos
-        self.i_rows = QWidget()
-        ir = QVBoxLayout(self.i_rows); ir.setContentsMargins(0, 0, 0, 0); ir.setSpacing(0)
-        ir.addWidget(Separator())
-        self.i_cast = MenuRow("Отправить эту вкладку", icon="play_on_tv", shortcut=SHORTCUT_LABEL,
-                              accented=True, on=state.cast_tab)
-        ir.addWidget(self.i_cast)
-        il.addWidget(self.i_rows)
-        self.i_why = label("", 11, T.fg_a(0.6), wrap=True)
-        self.i_why_box = padded(self.i_why, 14, 0, 14, 7)
-        il.addWidget(self.i_why_box)
-        # no browser extension has ever talked to FlingPort: what it is for, and both answers
-        self.i_ext = QWidget()
-        ev = QVBoxLayout(self.i_ext); ev.setContentsMargins(14, 0, 14, 8); ev.setSpacing(8)
-        ev.addWidget(label("Необязательно: только чтобы отправлять вкладки на ТВ", 11, T.fg_a(0.6), wrap=True))
-        eh = QHBoxLayout(); eh.setContentsMargins(0, 0, 0, 0); eh.setSpacing(8)
-        self.i_ext_add = small_button("Установить", lambda: install_extension(self, state))
-        self.i_ext_no = small_button("Не показывать", self._no_ext)
-        eh.addWidget(self.i_ext_add); eh.addWidget(self.i_ext_no); eh.addStretch(1)
-        ev.addLayout(eh)
-        il.addWidget(self.i_ext)
-        self.i_clip = MenuRow("Отправить скопированную ссылку", icon="clipboard", on=state.cast_clipboard)
-        il.addWidget(self.i_clip)
-        self.i_open = M.OpenRow(state, self)
-        il.addWidget(self.i_open)                        # files, folders, slideshow, recent casts
+        self.i_queue = M.QueueStrip(state, "idle")
+        il.addWidget(self.i_queue)                       # a stopped queue, a slideshow between photos
         self.i_vol_sep = Separator()
         il.addWidget(self.i_vol_sep)
         self.i_vol = VolumeRow(state)
@@ -11195,8 +12018,13 @@ class Panel(QWidget):
         v = QVBoxLayout(self.b_status); v.setContentsMargins(0, 0, 0, 0); v.setSpacing(0)
         self.sep_remote = Separator()                # apply_layout puts it between the cast card and the remote
 
-        self.r_starting = label("⏳  Связываюсь с ТВ…", 11.5, T.fg_a(0.55))
-        self.r_starting_box = padded(self.r_starting, 14, 10, 14, 10)
+        self.r_starting = label("⏳  Связываюсь с ТВ…", 11.5, T.fg_a(0.7), wrap=True)
+        stop = QWidget()
+        sr = QHBoxLayout(stop); sr.setContentsMargins(0, 0, 0, 0); sr.setSpacing(8)
+        sr.addWidget(self.r_starting, 1)
+        self.r_starting_x = small_button("Отмена", lambda: state.atv.cancel_pairing())
+        sr.addWidget(self.r_starting_x, 0, Qt.AlignmentFlag.AlignVCenter)
+        self.r_starting_box = padded(stop, 14, 6, 14, 6)
         v.addWidget(self.r_starting_box)
 
         self.r_pin = QWidget()
@@ -11208,8 +12036,8 @@ class Panel(QWidget):
         self.pin_edit.returnPressed.connect(self._pin_submit)
         self.pin_ok = small_button("Связать", self._pin_submit)
         self.pin_cancel = small_button("Отмена", lambda: state.atv.cancel_pairing())
-        self.pin_wait = label("⏳", 12)
-        row.addWidget(self.pin_edit, 1); row.addWidget(self.pin_ok); row.addWidget(self.pin_cancel); row.addWidget(self.pin_wait)
+        self.pin_wait = label("Проверяю код…", 11.5, T.fg_a(0.7))
+        row.addWidget(self.pin_edit, 1); row.addWidget(self.pin_ok); row.addWidget(self.pin_wait); row.addWidget(self.pin_cancel)
         pl.addLayout(row)
         pad = QGridLayout(); pad.setSpacing(4)
         for i, ch in enumerate("0123456789ABCDEF⌫"):
@@ -11226,14 +12054,14 @@ class Panel(QWidget):
         v.addWidget(self.r_fail_box)
         self.r_setup = QWidget()
         sl = QVBoxLayout(self.r_setup); sl.setContentsMargins(0, 0, 0, 4); sl.setSpacing(0)
-        self.r_setup_hint = padded(label("Свяжите FlingPort с ТВ один раз — заработают приложения, стрелки и ввод текста.",
+        self.r_setup_hint = padded(label("Подключите FlingPort к ТВ один раз — заработают приложения, стрелки и ввод текста.",
                                          11, T.fg_a(0.55), wrap=True), 14, 10, 14, 6)
         sl.addWidget(self.r_setup_hint)
         self.r_setup_wake = MenuRow("Включить", icon="power", on=state.wake)
         sl.addWidget(self.r_setup_wake)
         # the one thing to do here: a filled key. "Not needed" beside it is the way out, so plain words
         pair = self.r_setup_pair = TonalButton(BTN_R, "padding:0 14px;", accent=True)
-        pair.setText(" Связать")
+        pair.setText(" Подключить")
         pair.setIcon(glyph("tv_plus", 14, T.on_primary_container)); pair.setIconSize(QSize(15, 15))
         pair.setFont(font(12.5, QFont.Weight.DemiBold))
         pair.setFixedHeight(BTN_H)
@@ -11328,12 +12156,15 @@ class Panel(QWidget):
         self.grid_box = R.AppGrid(state, self)
         rl.addWidget(self.grid_box)
         self.b_modes, rl = block()
-        k = lambda n: (lambda: state.tv_key(KEY[n]))
+        self._held_keys = {n: VK.Key(state, KEY[n]) for n in _REMOTE_REPEAT}      # the keyboard's
+        k = lambda n: VK.key(state, KEY[n])
         # Round pad like a physical remote; Back · Home below its sides
         # (self._dpad: lit up for a moment when the same key comes from the laptop keyboard)
-        pad, self._dpad = build_dpad(k)
+        pad, self._dpad = build_dpad(k, play=state.play_pause)
+        self._ring = pad.findChild(DPadRing)
         # modes: Arrows (the pad) · Touchpad · Numbers · Media
         self.modes = R.ModeStack(state, pad)
+
         rl.addWidget(self.modes)              # keyboard keys: in each button's tooltip
         self.kb_switch = KeyboardRow(self._kb_capture(), self._switch_kb, now=lambda: self._KB_TEXT[self._kb_mode()][
             -1 if ST.holds(self) else 0:])    # Esc closes the panel, never the Studio window
@@ -11349,10 +12180,11 @@ class Panel(QWidget):
         self.vol_tv.hide()
         rl.addWidget(self.vol_tv)
         rl.addWidget(self.r_vol)
-        # a box on a TV that tells its level: two sliders, as on the Mac. The TV's (r_vol) under its
-        # name, the box's own (r_vol_box) under a line that folds it away (conf "box_volume"), with
-        # "Even out" to hand the volume to the TV without the room getting louder. A TV that tells
-        # no level (keys for it) or is off: the box's slider alone, and vol_note says why.
+        # One output: one slider (or − / + for one that tells no level), without a name. A box on a TV that
+        # FlingPort drives has two: the TV's, under its name, is what is heard; the box's own volume is under
+        # "Other outputs", folded until it is opened (kept for each box). A TV that is off: the box's slider
+        # alone, by name, and vol_note says why. Folding never changes a volume, and nothing sets the box to
+        # its top: how loud its steps are beside the TV's nobody can tell.
         self.r_vol_box = VolumeRow(state, "box")
         self.r_vol_box.layout().setContentsMargins(14, 8, 14, 4)
         self.r_vol_box.hide()
@@ -11360,23 +12192,14 @@ class Panel(QWidget):
         vn = QHBoxLayout(self.vol_note); vn.setContentsMargins(14, 0, 14, 4); vn.setSpacing(6)
         self.vol_note_text = label("", 10.5, T.fg_a(0.55))
         self.vol_fold = FoldLine(self._fold_box_volume)
-        self.vol_even = QToolButton()
-        self.vol_even.setText("Выровнять")
-        self.vol_even.setFont(font(10.5))
-        self.vol_even.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.vol_even.setStyleSheet(f"QToolButton{{border:none;padding:0 6px;color:{Theme.css(T.accent)};{T.link_css}"
-                                    "background:transparent}")
-        self.vol_even.setFixedWidth(QFontMetrics(self.vol_even.font()).horizontalAdvance(tr("Выровнять")) + 14)
-        Wash(self.vol_even, T.acc_a(0.12), 6)
-        self.vol_even.setToolTip("Приставка на максимум, телевизор тише — громкость в комнате не изменится")
-        self.vol_even.clicked.connect(self._even_volume)
-        vn.addWidget(self.vol_fold, 1); vn.addWidget(self.vol_note_text, 1); vn.addWidget(self.vol_even)
+        self.vol_note_text.setWordWrap(True)
+        vn.addWidget(self.vol_fold, 1); vn.addWidget(self.vol_note_text, 1)
         self.vol_note.hide()
-        rl.addWidget(self.vol_note)
-        rl.addWidget(self.r_vol_box)
         self.vol_keys = VK.row(state)
         self.vol_keys.layout().setContentsMargins(14, 6, 14, 4)
         rl.addWidget(self.vol_keys)
+        rl.addWidget(self.vol_note)
+        rl.addWidget(self.r_vol_box)
         self.b_kb, rl = block()
         # Keyboard → reveal type field (sendText over Android TV Remote, as in Damion's Fling)
         ty = QVBoxLayout(); ty.setContentsMargins(12, 4, 12, 9); ty.setSpacing(5)
@@ -11387,7 +12210,22 @@ class Panel(QWidget):
         kb_row.addWidget(self.kb_btn, 1)
         self.mic.hide()                     # TV voice search takes voice only from its own remote
         ty.addLayout(kb_row)
-        self.type_edit = field("Введите текст")
+        # who gets the letters and the way out, over the field while it is open
+        self.type_head = QWidget()
+        th = QHBoxLayout(self.type_head); th.setContentsMargins(2, 0, 2, 0); th.setSpacing(5)
+        self.type_on = label("", 10.5, T.accent)
+        self.type_name = OneLine(10.5, T.fg, plain=True)
+        self.type_out = label("Esc — выход", 10.5, T.fg_a(0.7))
+        th.addWidget(self.type_on); th.addWidget(self.type_name, 1); th.addWidget(self.type_out)
+        self.type_head.hide()
+        ty.addWidget(self.type_head)
+        self.type_edit = field("Введите текст", cls=TypeEdit)
+        self.type_edit.left.connect(self._type_focus)
+        self.type_note = label("", 10.5, T.orange, wrap=True)
+        self.type_note.hide()
+        self._type_ip = None
+        state.atv.cut.connect(self._type_cut)
+        state.own_changed.connect(self._type_say)
         self.type_edit.setToolTip("Печатается в поле ввода на телевизоре. Enter — поиск или ввод")
         self.type_edit.returnPressed.connect(self._type_submit)
         self.type_edit.textEdited.connect(self._type_live)      # typed by hand only, not clear()
@@ -11396,6 +12234,7 @@ class Panel(QWidget):
         state.field_changed.connect(self._tv_field)
         self.type_edit.hide()
         ty.addWidget(self.type_edit)
+        ty.addWidget(self.type_note)
         self.listening = label("Слушаю — нажмите микрофон ещё раз, когда закончите.", 10, T.red)
         ty.addWidget(self.listening)
         rl.addLayout(ty)
@@ -11436,7 +12275,7 @@ class Panel(QWidget):
         self.kb_mini.hide()
         v.addWidget(self.kb_mini)
         # no TV: the one thing to do, where the remote will be; as the compact view's own
-        self.switch = Pill("tv", " " + _tr("Выбрать ТВ"), lambda: self._picker_toggle())
+        self.switch = Pill("tv", " " + _tr("Найти ТВ"), lambda: self._picker_toggle())
         self.switch.set_accent(True)
         self.switch.setFont(font(12, QFont.Weight.DemiBold))
         self.switch.setFixedHeight(32)
@@ -11458,6 +12297,7 @@ class Panel(QWidget):
         self.dot.mousePressEvent = lambda e: self._picker_toggle()
         self.adb_badge = AdbBadge(18, compact=True)
         self.adb_badge.clicked.connect(self._adb_badge_click)
+        self._adb_badge_ip = state.ip               # the TV its state is about
         self.remote_badge = AdbBadge(18, compact=True, icon="remote", tips=REMOTE_TIPS)
         self.remote_badge.clicked.connect(self._remote_badge_click)
         self.ts_note = label("", 10.5, T.fg_a(0.5))   # "via Tailscale · 38 ms" for a tailnet TV
@@ -11521,19 +12361,25 @@ class Panel(QWidget):
         theme.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         quick.addWidget(theme)
         v.addWidget(self.b_quick)
-        self._body_at = [(w, v.indexOf(w)) for w in (self.widgets, self.house, self.b_quick)]
+        self.deck = DK.Deck(state, self)
+        for w in (self.deck.top, self.deck.acts):
+            v.insertWidget(v.indexOf(self.widgets), w)
+        v.insertWidget(v.indexOf(self.widgets) + 1, self.deck.low)
+        self._body_at = [(w, v.indexOf(w)) for w in (self.deck.top, self.deck.acts, self.widgets, self.deck.low, self.house, self.b_quick)]
         self.side = SIDE.SideWindow(self)
+        ACCESS.Reach(self.side.body)
 
         # App shortcuts that aren't TV-remote keys (remote keys go through eventFilter)
         for seq, fn in (("Shift+Left", lambda: self._casting_only(lambda: state.seek(-SEEK))),
                         ("Shift+Right", lambda: self._casting_only(lambda: state.seek(SEEK))),
                         ("Ctrl+Left", lambda: self._casting_only(lambda: state.seek(-SEEK))),
                         ("Ctrl+Right", lambda: self._casting_only(lambda: state.seek(SEEK))),
-                        ("Ctrl+.", state.stop), ("Ctrl+Q", QApplication.quit),
-                        ("Ctrl+Shift+C", state.cast_tab),
+                        ("Ctrl+.", lambda: self._not_typing(state.stop)), ("Ctrl+Q", QApplication.quit),
+                        ("Ctrl+Shift+C", lambda: self._not_typing(state.cast_tab)),
                         ("Escape", self._escape)):
             sc = QShortcut(QKeySequence(seq), self)
             sc.setContext(Qt.ShortcutContext.WindowShortcut)
+            sc.setAutoRepeat(False)              # held: one seek, one Stop, one cast
             sc.activated.connect(fn)
 
         # Windows: the tray popup never becomes the active window, so Qt gets no keys.
@@ -11547,6 +12393,9 @@ class Panel(QWidget):
         self.apply_layout(self.layout_now, sync=False)
         state.changed.connect(self.sync)
         state.changed.connect(self._update_keyhook)
+        # Windows tells the panel "not active" once, before the next window has the keyboard: grabbed again
+        # in between, the keys typed in Settings came here
+        QGuiApplication.instance().focusWindowChanged.connect(self._window_changed)
         self.sync()
 
     # laptop keyboard → TV (Windows hook; see RemoteKeyHook)
@@ -11567,7 +12416,7 @@ class Panel(QWidget):
 
     def _visible_field(self):
         """The text field on screen, in the panel or in its second window."""
-        tops = (self, self.side, *((self._devices,) if self._devices is not None else ()))
+        tops = (self, self.side, *(w for w in (self._devices, self._tvapps) if w is not None))
         return next((e for w in tops for e in w.findChildren(QLineEdit) if e.isVisible()), None)
 
     def _owns(self, w) -> bool:
@@ -11583,6 +12432,7 @@ class Panel(QWidget):
             # a text field just appeared (type on TV, pairing code): give it the keyboard
             QTimer.singleShot(0, lambda: P.force_foreground(int(field_.window().winId())))
         self._was_editing = editing
+        editing = editing or ACCESS.WK.typing()      # a text field on a mini app's page
         s = self.state
         mode = self._kb_mode()
         capture = mode != "off"
@@ -11594,15 +12444,13 @@ class Panel(QWidget):
             if mode == "remote":             # letters, comma and dot are text for the app behind the panel
                 h.keys -= h.TEXT
         elif s.panel == "casting":           # no remote yet: ← / → seek, Space pauses
-            h.keys = {0x25, 0x27, 0x20, 0x1B} | self._HELP_VK
+            h.keys = {0x25, 0x27, 0x20, 0x1B} | self._HELP_VK | ({0x4D} if mode == "all" and VK.mute_way(s) else set())
         else:
             h.keys = {0x1B}
         # "all keys": the keyboard belongs to the TV while the panel is open — nothing typed
         # lands in the app behind it; a key the TV has no use for shows a hint instead
         h.swallow_all = capture and mode == "all" and tv
-        aw = QApplication.activeWindow()
-        other = aw is not None and aw not in (self, self.side) and not isinstance(aw, QMenu)
-        active = self.isVisible() and not editing and not other and self._view is None
+        active = self.isVisible() and not editing and not ACCESS.elsewhere(self) and self._view is None
         if self._picking():                  # the TV chooser is up: only Esc, wherever the focus is
             h.keys, h.swallow_all, active = {0x1B}, False, self.isVisible() and not editing
         if active != h.active:
@@ -11767,10 +12615,12 @@ class Panel(QWidget):
         if not handled and not repeat and self._kb_mode() == "all":
             self._kb_unknown(vk)
         if handled:
-            name = _REMOTE_BY_QT.get(key)
-            if name == "play_pause" and self.state.panel != "casting":
-                name = "ok"
-            self._flash(name)
+            self._flash(self._lit(key, text))
+
+    def _lit(self, key, text="") -> str | None:
+        """Which of the remote's keys a key of the keyboard is: Space is OK while nothing plays."""
+        name = _REMOTE_BY_QT.get(key) or _REMOTE_BY_TEXT.get((text or "").lower())
+        return "ok" if key == Qt.Key.Key_Space and self.state.panel != "casting" else name
 
     def _flash(self, name):
         b = getattr(self, "_dpad", {}).get(name)
@@ -11780,8 +12630,11 @@ class Panel(QWidget):
         soon(b, 120, lambda: b.setDown(False))
 
     def _editing(self):
-        w = QApplication.focusWidget()
-        return isinstance(w, QLineEdit)
+        return ACCESS.typing(QApplication.focusWidget()) or ACCESS.WK.typing()
+
+    def _not_typing(self, fn):
+        if not self._editing():
+            fn()
 
     def _casting_only(self, fn):
         if self._editing():
@@ -11789,13 +12642,17 @@ class Panel(QWidget):
         if self.state.panel == "casting":
             fn()
 
-    def _remote_key(self, name: str) -> bool:
+
+    def _remote_key(self, name: str, repeat=False) -> bool:
         """Send a TV remote key if the Android TV Remote / BT session is ready."""
-        if not self.state.remote_ready:
+        if not self.state.remote_ready and not (name == "mute" and VK.mute_way(self.state)):
             return False
         code = KEY.get(name)
         if code is None:
             return False
+        if name in self._held_keys:
+            self._held_keys[name].press(repeat)
+            return True
         self.state.tv_key(code)
         return True
 
@@ -11807,7 +12664,7 @@ class Panel(QWidget):
     def _grab_keys(self):
         if P.IS_LINUX:                       # the active window gets the keys anyway; a grab would
             return                           # keep them after the user moved to another program
-        if self._keys_stay_behind():
+        if self._keys_stay_behind() or ACCESS.elsewhere(self):
             self._ungrab_keys()
             return
         if self.isVisible() and self._view is None and not self._picking() and not self._editing() \
@@ -11857,7 +12714,7 @@ class Panel(QWidget):
                 return True
             if self._handle_key(e):
                 # the panel had the focus (not the hook): light the button up all the same
-                self._flash(_REMOTE_BY_QT.get(e.key()) or _REMOTE_BY_TEXT.get((e.text() or "").lower()))
+                self._flash(self._lit(e.key(), e.text()))
                 return True
         return super().eventFilter(obj, e)
 
@@ -11910,20 +12767,22 @@ class Panel(QWidget):
             return False
 
         if name and self.state.remote_ready:
-            # Space while casting: play/pause is more useful than OK
-            if name == "play_pause" and self.state.panel == "casting":
-                self.state.toggle_play()
+            # Space while casting: play/pause is more useful than OK; nothing plays: Space = OK (select).
+            # P and the keyboard's own play key are what they say in both
+            if name == "play_pause":
+                if self.state.panel != "casting" and k == Qt.Key.Key_Space:
+                    return self._remote_key("ok")
+                self.state.play_pause()
                 return True
-            if name == "play_pause" and self.state.panel != "casting":
-                # idle + remote: Space = OK (select)
-                return self._remote_key("ok")
             if name in ("ffwd", "rewind") and self.state.panel == "casting":
                 self.state.seek(SEEK if name == "ffwd" else -SEEK)
                 return True
-            return self._remote_key(name)
+            return self._remote_key(name, e.isAutoRepeat())
 
+        if name == "mute" and VK.mute_way(self.state):
+            return self._remote_key(name)
         # No remote paired yet — keep cast transport on the arrow keys / space
-        if self.state.panel == "casting":
+        if self.state.panel == "casting" and not e.isAutoRepeat():
             if k in (Qt.Key.Key_Left, Qt.Key.Key_Comma):
                 self.state.seek(-SEEK); return True
             if k in (Qt.Key.Key_Right, Qt.Key.Key_Period):
@@ -11978,37 +12837,93 @@ class Panel(QWidget):
             self._show_type(auto=True)
         # the TV's text into the field (typed there with its own remote, or what a search put in),
         # but never over letters still on their way: only once the TV has all that was typed here
-        if info.get("settled") and info.get("want") in (None, e.text()) and e.text() != info["value"]:
-            e.setText(info["value"])
+        e.setEchoMode(e.EchoMode.Password if info.get("password") else e.EchoMode.Normal)
+        mine = info["n"] == self.state.atv._typed if "n" in info else info.get("want") in (None, e.text())
+        if info.get("settled") and mine:
+            e.follow(info["value"])
+        self._type_say()
 
     def _show_type(self, auto=False):
         self._type_auto = auto
         f = self.state.tv_field
         self.state.tv_typed_done()
         self.type_edit.setText(f["value"] if f and self.state.tv_types_live() else "")
+        self.type_edit.setEchoMode(QLineEdit.EchoMode.Password if f and f.get("password") else QLineEdit.EchoMode.Normal)
+        self._type_ip = self.state.ip
         self.type_edit.show()
+        self.type_head.show()
         self.type_edit.setFocus(Qt.FocusReason.ShortcutFocusReason)
+        self._type_say()
         self._ungrab_keys()
         self._update_keyhook()
         self.kb_btn.set_accent(True)
         QTimer.singleShot(0, self.place)
 
     def _hide_type(self):
-        self.state.tv_typed_done()                 # what is on the TV stays there
         self._type_shut = self.state.tv_field is not None     # closed by hand: not opened again for this field
-        self._type_auto = False
-        self.type_edit.clear()
-        self.type_edit.clearFocus()
-        self.type_edit.hide()
-        self.kb_btn.set_accent(False)
+        self._drop_type()
         self.setFocus(Qt.FocusReason.OtherFocusReason)
         self._grab_keys()
         self._update_keyhook()
         QTimer.singleShot(0, self.place)
 
+    def _drop_type(self):
+        self.state.tv_typed_done()                 # what is on the TV stays there
+        self._type_auto, self._type_ip = False, None
+        e = self.type_edit
+        e._later = None
+        e.clear()
+        e.clearFocus()
+        e.setEchoMode(e.EchoMode.Normal)
+        for w in (e, self.type_head, self.type_note):
+            w.hide()
+        self.kb_btn.set_accent(False)
+
+    def _type_cut(self):
+        """The link broke while typing. What the TV has of it isn't known, and it must not go twice."""
+        e = self.type_edit
+        if e.isHidden():
+            return
+        e._later = None
+        if e.text():
+            e.clear()
+            if not self.state.last_error:
+                self.state._set(last_error="Связь с ТВ прервалась. FlingPort переподключится сам.")
+
+    def _type_focus(self, here: bool):
+        if not here:
+            self.state.atv.type_left()             # letters still waiting for the link are not sent later
+        self._type_say()
+
+    def _type_say(self):
+        """Over the field: the TV that gets the letters and whether they go there now; under it, a limit."""
+        s, e = self.state, self.type_edit
+        if e.isHidden():
+            return
+        here = e.hasFocus()
+        self.type_on.setText("Печать на ТВ:" if here else "Щёлкните поле:")
+        self.type_name.setText(TA.clean_name((s.device or {}).get("name") or ""))
+        note = "" if s.tv_takes_text() else "Этот ТВ не принимает текст. Наберите его стрелками на экранной клавиатуре ТВ."
+        if not note and s.tv_field is None:
+            note = s.own_hint(e.text())
+        if not note and (s.tv_field or {}).get("doubt"):
+            note = "ТВ не подтвердил ввод. Проверьте на его экране: не все приложения принимают текст."
+        if not note and not s.tv_types_live():
+            note = "Текст уйдёт на ТВ по Enter."
+        if note != self.type_note.text() or self.type_note.isHidden() == bool(note):
+            self.type_note.setText(note)
+            self.type_note.setVisible(bool(note))
+            QTimer.singleShot(0, self.place)
+
     def _type_live(self, t):
         """Each letter goes to the TV as it is typed, when the paired remote can carry it."""
-        self.state.tv_typed(t)
+        line = KB.clean(t)
+        if line != t:                              # a pasted line break
+            at = KB.utf16(KB.clean(self.type_edit.before()))
+            self.type_edit.setText(line)
+            self.type_edit.setCursorPosition(min(at, KB.utf16(line)))
+        self.state.tv_typed(line)
+        self._type_say()
 
     def _type_submit(self):
         s = self.state
@@ -12020,15 +12935,14 @@ class Panel(QWidget):
             # from an empty field.
             s.tv_typed(t)
             s.tv_type_enter()
-            if s.tv_field is None:
+            if s.tv_field is None and not s.own_app():      # an own keyboard: the line stays, it may be needed again
                 self.type_edit.clear()
             return
-        self.type_edit.clear()
-        if t:
-            s.tv_text(t, whole=True)
+        if not t or s.tv_text(t, whole=True) is not False:      # not sent: it stays, to be sent again
+            self.type_edit.clear()
 
     def _escape(self):
-        if WD.cancel_active():
+        if WD.cancel_active() or ACCESS.WK.leave_field():
             return
         if self._picking():
             self._picker_toggle(False)
@@ -12038,6 +12952,15 @@ class Panel(QWidget):
             return
         if getattr(self, "type_edit", None) and self.type_edit.isVisible():
             self._hide_type()
+            return
+        if self.kb_help.isVisibleTo(self):     # what the keys do, first; the next Esc closes the panel
+            self._kb_help(False)
+            return
+        if self.grid_box.edit:                 # the apps are being arranged
+            self.grid_box.set_edit(False)
+            return
+        if self.state.yt_pairing == "entry":
+            self._yt_cancel()
             return
         if self.tray_missing():                # no tray to bring the panel back: Esc quits
             QApplication.quit()
@@ -12064,7 +12987,7 @@ class Panel(QWidget):
     def _refresh_now(self):
         self.state.lounge.command("get_now_playing")
         self.state.refresh()
-        for a in (self.c_art, self.i_art, self.mini.art):
+        for a in (self.c_art, self.browse.art, self.mini.art):
             a.busy = lambda: self.state._refreshing
 
     def _open_screen(self):
@@ -12108,11 +13031,29 @@ class Panel(QWidget):
             self.close_view(animate=False)
         w.show(); w.raise_(); w.activateWindow()
 
-    def _tabs_on(self) -> bool:
-        """The browser tab's lines are in the panel: not switched off in Settings, and not the
-        extension's offer the person said no to. A page that arrives shows them again."""
-        c = self.state.conf
-        return not c.get("hide_tabs") and (bool(self.state.tab) or bool(c.get("ext_seen")) or not c.get("ext_no"))
+    def check_connection(self):
+        """«Проверить подключение»: opens the window and checks the chosen TV now (fling_linkcheck)."""
+        return fling_linkcheck.open_for(sys.modules[__name__], self)
+
+    def _pair_row(self) -> tuple:
+        """(the pairing row stands in the panel, the TV forgot this PC)"""
+        # The TV forgot this PC (reset / update) while ADB still sends the keys: the remote looks
+        # fine, but apps' names, the TV's volume and voice are gone — keep "Pair" on
+        # screen (the error says to press it), without the first-time hint around it.
+        s = self.state
+        sv, ready = SV.is_sv(s.device), s.remote_ready
+        forgot = bool(ready and not s.tv_paired and not sv and s.atv.forgotten(s.ip))
+        declined = s.ip in (s.conf.get("pair_not_needed") or [])
+        # "Not needed" hides the offer, but not after the TV forgot this PC: the error says to pair
+        # no TV chosen: nothing to pair with or to turn on (the footer's "Select" is the way)
+        return (s.panel != "setup" and bool(s.device) and s.tv_pairing in ("idle", "failed") and (not ready or forgot)
+                and not s.bt_setup and not sv and (forgot or not declined)), forgot
+
+    def _yt_ask(self) -> bool:
+        """"Link YouTube" stands under what plays: the TV doesn't tell what it is."""
+        s = self.state
+        return (not (s.lounge.is_linked and s.yt_here) and s.yt_pairing == "idle" and s.status.get("app") == "YouTube"
+                and bool(s.cast_stuck or not s.status.get("title") or not s.status.get("duration")))
 
     def _no_ext(self):
         self.state.conf["ext_no"] = True
@@ -12126,7 +13067,7 @@ class Panel(QWidget):
 
     ADB_PAD = (   # (action, icon, label): the green Android's keys, same icons as Connect TV
         ("screenshot", "camera", "Снимок"), ("screen", "tv", "Экран"),
-        ("settings", "gear", "Настройки"), ("apps", "apps", "Приложения"),
+        ("settings", "gear", "Настройки ТВ"), ("apps", "apps", "Приложения"),
         ("devopts", "code", "Разработчик"), ("force_stop", "app_x", "Закрыть"),
         ("apk", "install", "APK"), ("console", "terminal", "Консоль"),
         ("tvtweaks", "bolt", "Оптимизация"), ("disconnect", "unlink", "Отключить ADB"),
@@ -12140,14 +13081,15 @@ class Panel(QWidget):
         g = QGridLayout(pad); g.setContentsMargins(3, 6, 3, 6); g.setHorizontalSpacing(2); g.setVerticalSpacing(2)
         for i, (act, ic, title) in enumerate(self.ADB_PAD):
             b = QToolButton()
-            b.setText(tr(title)); b.setToolTip(tr(title))
+            b.setText(tr(title)); b.setToolTip(tr("Закрыть приложение" if act == "force_stop" else title))
             danger = act == "reboot"
             b.setIcon(line_icon(ic, 17, T.red if danger else T.fg_a(0.8))); b.setIconSize(QSize(17, 17))
             b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
             f = font(9.5)
-            need = QFontMetrics(f).horizontalAdvance(b.text())      # 82 px a key at the small key size; Linux' fonts
-            if need > 80:                                           # are wider than Windows': a long name a bit narrower
-                f.setStretch(max(80, 100 * 80 // need))
+            for wide in range(100, 69, -3):                         # 82 px a key at the small key size; Linux' fonts are wider
+                f.setStretch(wide)                                  # than Windows', and those of some scripts don't narrow
+                if QFontMetrics(f).horizontalAdvance(b.text()) <= 80:           # as asked: measured each time
+                    break
             b.setFont(f)
             b.setFixedHeight(46)
             b.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
@@ -12354,6 +13296,8 @@ class Panel(QWidget):
 
     def _picker_toggle(self, show=None, by=None, search=True):
         """The TV chooser: a popover above "Choose", or over the window `by` that asked for it."""
+        if self._tvapps is not None and self._tvapps.isVisible():
+            self._tvapps.hide()
         w = self._devices
         if w is not None and w.isVisible():
             if show is not True:
@@ -12380,43 +13324,34 @@ class Panel(QWidget):
         self._update_keyhook()
 
     def _picking(self) -> bool:
-        return self._devices is not None and self._devices.isVisible()
+        return any(w is not None and w.isVisible() for w in (self._devices, self._tvapps))
+
+    def open_apps(self, by=None):
+        """The chosen TV's own apps (fling_tvapps) at the button that asked for them; again: away."""
+        w = self._tvapps
+        if w is None:
+            w = self._tvapps = TAPPS.AppsSheet(self)
+            w.closed.connect(self._picker_closed)
+        if w.isVisible() or time.monotonic() - w.closed_at < 0.25:     # the click that closed it lands here too
+            w.hide()
+            return
+        self._ungrab_keys()
+        w.open_by(by)
+        self._update_keyhook()
+
+    def _outputs_open(self) -> bool:
+        """"Other outputs" is unfolded: as left for this box, else as left before that was kept for each
+        ("box_volume"), else folded."""
+        s = self.state
+        mine = ((s.conf.get("tv_prefs") or {}).get(R.tv_id(s)) or {}).get("other_outputs")
+        return mine if isinstance(mine, bool) else s.conf.get("box_volume") is True
 
     def _fold_box_volume(self):
-        """The box's own slider, shown or folded away; kept."""
-        self.state.conf["box_volume"] = not self.state.conf.get("box_volume", True)
-        save_conf(self.state.conf)
+        """The box's own slider, shown or folded away; kept. No volume changes by it."""
+        s, now = self.state, not self._outputs_open()
+        s.conf.setdefault("tv_prefs", {}).setdefault(R.tv_id(s), {})["other_outputs"] = now
+        save_conf(s.conf)
         self.sync()
-
-    def _even_volume(self):
-        """The box to its top, the TV down by as much: the same loudness, one slider from now on.
-        The TV goes down first and the box up after, so the room is never louder on the way."""
-        s = self.state
-        boxv = s.tva.box_volume()
-        if not boxv or not s.tva.active() or s.tva.box_want is not None:
-            return                                  # one at a time: a second press lowered the TV again
-        lvl, top = int(boxv["level"]), int(boxv["max"]) or 15
-        if lvl >= top:
-            return
-        tv_now = s.tva.want if s.tva.want is not None else int(s.tva.volume()["level"])
-        s.tva.box_want = top                        # its slider goes at once, not after the box's next read
-        self.vol_even.hide()
-        goal = max(0, round(tv_now * lvl / top))
-        s.tva.set_level(goal)
-        gen = s.tva._gen                            # another box chosen meanwhile: not its volume
-
-        def then(left=20):
-            """The box goes up once the TV says it is quieter; a TV that won't leaves the box alone."""
-            if s.tva._gen != gen:
-                return
-            if s.tva.want is not None and left > 0:            # the TV is still on its way
-                QTimer.singleShot(400, lambda: then(left - 1))
-            elif s.tva.want is None and int(s.tva.volume()["level"]) <= goal + 2:
-                s.tva.set_box(top)
-            else:
-                s.tva.box_want = None
-                s._set(last_error="ТВ не стал тише, громкость приставки не изменена.")
-        QTimer.singleShot(1500, then)
 
     def _remote_badge_click(self):
         """Footer remote: connect again with what the TV already allowed, else the setup window."""
@@ -12545,7 +13480,7 @@ class Panel(QWidget):
         compact view both the width and the rows change, and placed in between it jumped twice."""
         if self._syncing:                               # asked for by a row on the way
             return self._sync_rows()
-        self._syncing, self._due = True, self.mini.isHidden() == MINI.on(self.state)
+        self._syncing, self._due = True, self.mini.tools.isHidden() == MINI.on(self.state)
         try:
             self._sync_rows()
         finally:
@@ -12560,13 +13495,20 @@ class Panel(QWidget):
             if self.isVisible() and self._view is None:
                 self.place()
 
+    def _strip(self) -> bool:
+        """What plays and its keys stand in the panel: the window that has them is closed, and there is no
+        remote with a Pause of its own (over a remote every film moved its keys down)."""
+        s = self.state
+        return (self._side == "closed" and s.panel == "casting" and not s.remote_ready and not ST.holds(self)
+                and "cast" not in self.layout_now["hidden"])
+
     def _mini_look(self, compact: bool):
         """The rows both views share, spaced for the one on the screen."""
         self.corner.setVisible(not compact)
         self.foot_sep.setVisible(not compact)
         for w in (self.switch, self.switch_box):        # else the name opens the list, with ▾
             w.setVisible(not compact and not ST.holds(self) and not self.state.device)
-        self.mini.setVisible(compact)
+        self.mini.setVisible(compact or self._strip())
         self.mini.tools.setVisible(compact)
         self.kb_mini.setVisible(compact and bool(self.state.device))
         self.kb_help_box.setVisible(not compact or not self.kb_help.isHidden())     # its margins, else
@@ -12590,18 +13532,21 @@ class Panel(QWidget):
         panel = s.panel
         compact = MINI.on(s)
         self._mini_look(compact)
-        self.i_open.sync()                 # with the other rows: on its own signal it left the compact view a moment late
+        self.offers.sync()                 # before the rows: whose turn it is
         self.setup.setVisible(panel == "setup")
         self._widgets_show(panel != "setup" and self._view is None)
         self.casting.setVisible(panel == "casting" and "cast" not in self.layout_now["hidden"])
-        self.idle.setVisible(panel.startswith("idle") and "cast" not in self.layout_now["hidden"])
-        url = s.tab["url"] if s.tab else None
+        idle = panel.startswith("idle") and "cast" not in self.layout_now["hidden"] and (compact or DK.sends(s))
+        if not idle:
+            self.idle.hide()
+        self.browse.sync()
 
         if panel == "casting":
             st = s.status
             art = cover_url(st)
             self.c_art_box.setVisible(not compact)       # the compact view has its own card (fling_mini)
             self.c_text.setVisible(not compact)
+            self.c_open.sync()
             if compact:
                 pass                                     # one cover loads: the one on the screen
             elif s.cast_stuck:
@@ -12621,8 +13566,7 @@ class Panel(QWidget):
             self.c_play.setText("Пауза / Играть" if s.cast_stuck else ("Пауза" if s.is_playing else "Играть"))
             self.c_vol.sync()
             linked = s.lounge.is_linked and s.yt_here
-            self.yt_row.setVisible(not linked and s.yt_pairing == "idle" and s.status.get("app") == "YouTube"
-                                   and (s.cast_stuck or not st.get("title") or not st.get("duration")))
+            self.yt_row.setVisible(self._yt_ask())
             self.yt_box.setVisible(not linked and s.yt_pairing in ("entry", "linking"))
             self.yt_row.setText("Связать с YouTube" if compact else "Связать с YouTube, чтобы видеть, что играет")
             busy = s.yt_pairing == "linking"
@@ -12630,46 +13574,15 @@ class Panel(QWidget):
             self.yt_edit.setEnabled(not busy)
             self.c_prev.setVisible(s.yt_live); self.c_next.setVisible(s.yt_live)
         elif panel.startswith("idle"):
-            yid = youtube_id(url) if url else None
-            tabs_on = self._tabs_on()
-            self.i_art_box.setVisible(bool(yid) and tabs_on and not compact)
-            self.i_art.set_url(f"https://img.youtube.com/vi/{yid}/hqdefault.jpg" if yid else None)
-            no_ext = tabs_on and not s.tab and not s.conf.get("ext_seen") and not P.IS_MAC
-            self.i_tabbox.setVisible(tabs_on and not compact)
-            page = (s.tab or {}).get("title")
-            if page:
-                set_verbatim(self.i_title, page)
-            else:
-                self.i_title.setText("Расширение браузера" if no_ext else
-                                     "Нет открытой страницы" if not s.tab else url)
-            self.i_host.setText(host_of(url))
-            kind, reason = classify(url)
-            if reason is None and SV.is_sv(s.device):
-                reason = s.sv.no_link(kind)
-            self.i_host_row.setVisible(bool(s.tab))     # no "— · No page open" under the same title
-            self.i_ext.setVisible(no_ext and not compact)
-            self.i_tabs_x.setVisible(not no_ext)            # its own button is right there
-            if reason:
-                self.i_kind.setText(reason); self.i_kind.setStyleSheet(f"color:{Theme.css(T.fg_a(0.7))}")
-            elif kind == "maybe":
-                self.i_kind.setText("можно попробовать"); self.i_kind.setStyleSheet(f"color:{Theme.css(T.fg_a(0.7))}")
-            else:
-                self.i_kind.setText("можно отправить"); self.i_kind.setStyleSheet(f"color:{Theme.css(T.green)}")
-            ok = reason is None
-            self.i_cast.setText("Отправляю…" if s.cast_in_flight else "Отправить эту вкладку")
-            self.i_cast.set_accented(ok)
-            self.i_cast.setEnabled(ok and not s.cast_in_flight)
-            # "No page open" is already the title; the extension hint covers the rest
-            why = None if reason == "Нет открытой страницы" else reason
-            self.i_why.setText(why or "")
-            self.i_why_box.setVisible(bool(why) and tabs_on and not compact)
             # the Cast volume: not on Samsung, and not beside the remote's own (one_vol below)
             cast_vol = (not s.tv_paired and not SV.is_sv(s.device)
                         and not (panel != "setup" and s.tv_pairing in ("idle", "failed") and s.remote_ready))
             cast_vol = cast_vol and bool(s.device)          # no TV: no volume to set
-            self.i_vol_sep.setVisible(cast_vol and not compact)
             self.i_vol.setVisible(cast_vol)
             self.i_vol.sync()
+            self.i_queue.sync()
+            self.i_vol_sep.setVisible(cast_vol and not compact and not self.i_queue.isHidden())
+            self.idle.setVisible(idle and (cast_vol or not self.i_queue.isHidden()))      # else nothing to say here
 
         p = s.tv_pairing
         show_remote = panel != "setup"
@@ -12684,7 +13597,7 @@ class Panel(QWidget):
             QTimer.singleShot(0, self._update_keyhook)    # the code field takes the keyboard, the strip goes
         verifying = p == "verifying"
         self.pin_edit.setEnabled(not verifying)
-        self.pin_ok.setVisible(not verifying); self.pin_cancel.setVisible(not verifying)
+        self.pin_ok.setVisible(not verifying)             # Cancel stays: nothing is locked while the TV thinks
         self.pin_wait.setVisible(verifying)
         self.pin_ok.setEnabled(len(self.pin_edit.text().strip()) == 6)
         idle_like = p in ("idle", "failed")
@@ -12699,20 +13612,13 @@ class Panel(QWidget):
                                       and s.sv.remote.state not in ("ready", "waiting", "connecting"))
             for w in (self.r_sv_setup, self.r_sv_mirror):     # under the remote already: once is enough
                 w.setVisible(self._side != "off" or compact)
-        # The TV forgot this PC (reset / update) while ADB still sends the keys: the remote looks
-        # fine, but apps' names, the TV's volume and voice are gone — keep "Pair" on
-        # screen (the error says to press it), without the first-time hint around it.
-        forgot = bool(ready and not s.tv_paired and not sv and s.atv.forgotten(s.ip))
-        declined = s.ip in (s.conf.get("pair_not_needed") or [])
-        # "Not needed" hides the offer, but not after the TV forgot this PC: the error says to pair
-        # no TV chosen: nothing to pair with or to turn on (the footer's "Select" is the way)
-        self.r_setup.setVisible(rows_on and bool(s.device) and idle_like and (not ready or forgot)
-                                and not s.bt_setup and not sv and (forgot or not declined))
+        pair_row, forgot = self._pair_row()
+        self.r_setup.setVisible(pair_row)
         pairs = bool(s.device) and s.device_kind(s.device) != "chromecast"   # a Chromecast, a speaker: nothing to pair
         self.r_setup_pair.setVisible(pairs)
         self.r_setup_no.setVisible(not forgot and pairs)
         self.r_setup_hint.setVisible(not ready and pairs and p != "failed")
-        self.r_setup_wake.setVisible(not ready)
+        self.r_setup_wake.setVisible(not ready and panel != "casting" and DK.can_wake(s))     # it sends a page: what plays would end
         self.r_bt.setVisible(rows_on and idle_like and not s.tv_paired and s.bt_setup)
         if s.bt.get("connected"):
             self.r_bt_state.setText(f"✓ Подключено: {s.bt.get('peer') or 'ТВ'}")
@@ -12725,7 +13631,9 @@ class Panel(QWidget):
         self._ctl_on = rows_on and not compact and idle_like and ready
         # the compact view keeps the volume, as Settings say ("what plays, volume and the TV"):
         # the cards drop their own volume for the remote's (one_vol below), which was hidden there
-        self._vol_on = show_remote and idle_like and ready
+        # no remote (a Chromecast, not paired): the volume is in the second window, or here while it is closed
+        cast_vol_here = self._side == "closed" and not ready and not sv and bool(s.device) and idle_like and show_remote
+        self._vol_on = show_remote and idle_like and ready or cast_vol_here
         self._show_blocks()
         # Samsung not connected yet: no remote section to set apart (it left a double separator
         # above "Mirror screen")
@@ -12742,47 +13650,55 @@ class Panel(QWidget):
         self.grid_box.setVisible(not bt_only and R.apps_shown(s))   # apps open over the network remote or ADB
         self.grid_box.sync()
         self.modes.sync(bt_only)
+        self._dpad["play_pause"].setVisible(R.CAPS.state(s, "media") != "no")
         self.r_more.setVisible(not bt_only)
         self.r_now._elide()                          # nothing on the TV: "More" still has the caption beside it
         self.r_sleep.sync()
         self.r_sleep_alone.sync()
         if not show_remote or self.r_sleep.isVisibleTo(self):
             self.r_sleep_alone.hide()
-        # the TV's slider when it tells its level, and the box's own under it (see the block above)
+        # the output that is heard first, another one under "Other outputs" (see the block above)
         asked = volume_asked(s)                    # the same row, "…" until the TV answers
-        tv_vol = tv_volume_known(s) is not None or asked
+        tv_vol = tv_volume_known(s) is not None or asked or cast_vol_here
         boxv = s.tva.box_volume()
-        both = tv_vol and s.tva.active() and boxv is not None
-        box_only = not tv_vol and boxv is not None
+        steps = not tv_vol and s.tva.mode() == "keys"               # the TV behind the box takes − / + only
+        both = boxv is not None and (tv_vol and s.tva.active() or steps)
+        box_only = not tv_vol and not steps and boxv is not None
         self.r_vol.setVisible(tv_vol)
-        unfolded = s.conf.get("box_volume", True) is not False
+        unfolded = self._outputs_open()
         self.r_vol_box.setVisible(box_only or both and unfolded)
-        note, even = "", False
-        box_lvl = s.tva.box_want if s.tva.box_want is not None else int(boxv["level"]) if boxv else 0
+        aim = s.tva.box_aim() if boxv else None
+        box_lvl = aim if aim is not None else int(boxv["level"]) if boxv else 0
+        note = ""
         if both and box_lvl < int(boxv["max"]):
-            note, even = f"Приставка: {box_lvl} из {int(boxv['max'])} — звук тише", True
-        elif box_only and s.tva.tv() is not None and s.tva.mode() == "net":
+            note = f"Приставка: {box_lvl} из {int(boxv['max'])} — звук тише"
+        elif box_only and s.tva.silent() is True:
             note = "ТВ не отвечает — ползунок меняет громкость приставки"
         self.vol_note_text.setText(note)
-        self.vol_even.setVisible(even)
         self.vol_note.setVisible(both or bool(note))
-        self.vol_tv.setVisible(both)
         self.vol_fold.setVisible(both)
         self.vol_note_text.setVisible(not both)
+        named = lambda d: re.sub(r"^\[TV\]\s*", "", (d or {}).get("name") or "").strip()     # "[TV] Samsung Q80"
+        box = named(s.device) or s.ip or ""
+        main = box if box_only else named(s.tva.tv()) or tr("Телевизор")
+        avr = s.tva.audio_system() if s.tva.mode() != "cec" else None
+        through = (avr.get("name") or "HDMI") if isinstance(avr, dict) and avr.get("active") else ""
+        self.vol_tv.setVisible(both or box_only and bool(note) or bool(through) and (tv_vol or steps or box_only))
+        self.vol_tv.setText(trf("{name} · звук идёт через «{avr}»", name=main if both or box_only else box, avr=through) if through else main)
+        self.vol_tv.setToolTip(tr("Звук идёт через «%s»: его громкость — по HDMI-CEC.") % through if through else "")
+        for row, name in ((self.r_vol, main if both else ""), (self.r_vol_box, box)):
+            row.slider.setAccessibleName(tr("Громкость") + (f": {name}" if name else ""))
         if both:
-            named = lambda d: re.sub(r"^\[TV\]\s*", "", (d or {}).get("name") or "").strip()     # "[TV] Samsung Q80"
-            self.vol_tv.setText(named(s.tva.tv()) or tr("Телевизор"))
-            box = named(s.device) or s.ip
-            self.vol_fold.show_as(box if unfolded else f"{box}: {round(100 * box_lvl / (int(boxv['max']) or 15))}%", unfolded)
+            other = trf("Другие выходы · {name}", name=box)
+            self.vol_fold.show_as(other if unfolded else f"{other}: {round(100 * box_lvl / (int(boxv['max']) or 1))}%", unfolded)
             self.vol_fold.setToolTip(note)
         self.vol_note.layout().setContentsMargins(14, 2 if both else 0, 8, 0 if both and unfolded else 4)      # its word ends at 14 too
         self.r_vol.layout().setContentsMargins(14, 1 if both else 8, 14, 4)
         self.r_vol_box.layout().setContentsMargins(14, 0 if both else 8, 14, 4)
         if box_only or both:
             self.r_vol_box.sync()
-        self.vol_keys.setVisible(not tv_vol)
-        if tv_vol:
-            self.r_vol.sync()
+        self.vol_keys.setVisible(not tv_vol and not box_only)       # beside the box's slider they moved another output
+        (self.r_vol if tv_vol else self.vol_keys).sync()
         self.kb_btn.setVisible(True)
         if bt_only:
             self.r_now.setText(f"Bluetooth-пульт · {s.bt.get('peer') or 'ТВ'}")
@@ -12792,8 +13708,10 @@ class Panel(QWidget):
             self.r_now.setVisible(True)
         elif ready and not s.tv_paired:            # keys go over ADB: the TV doesn't report its app
             self.r_now.setVisible(False)
-        if not ready and self.type_edit.isVisible():
-            self._hide_type()
+        if self.type_edit.isVisible() and not ready or \
+                not self.type_edit.isHidden() and self._type_ip not in (None, s.ip):
+            self._hide_type()                      # no way to type now, or another TV: the text was for the last one
+        self._type_say()
         self.r_fail_box.setVisible(rows_on and p == "failed")
         self.r_fail.setText(s.tv_pairing_msg)
         if p not in ("pin", "verifying") and self.pin_edit.text():
@@ -12831,20 +13749,20 @@ class Panel(QWidget):
             QTimer.singleShot(90000 if walled else max(10000, 100 * len(s.last_error)), fade)     # steps to follow, not a hint
         self._err_shown = s.last_error
 
-        if compact:
-            self.mini.sync()
+        if compact or self._strip():
+            self.mini.sync(strip=not compact)
         self.corner.sync(self._side, panel == "casting")
-        self.side.cast_card.setVisible("cast" not in self.layout_now["hidden"])
+        self.side.cast_card.setVisible(not (self.casting.isHidden() and self.idle.isHidden()))
+        self.deck.sync()
         self._quick_show()
-        self.i_clip.setVisible(not compact)
         # what plays: one row of round keys (⏮ ⏪ ⏯ ⏩ ⏭ ■ ▶TV) like the remote's, the words in the
         # tooltips — the five rows and "Cast this tab / Stop" took half the panel while YouTube plays
         self.c_rows.setVisible(False)
         self.c_tail.setVisible(False)
         tabs_on = not s.conf.get("hide_tabs")            # Settings → General → Browser tabs
-        self.i_rows.setVisible(self._tabs_on() and not compact and (bool(s.tab) or bool(s.conf.get("ext_seen")) or P.IS_MAC))
         self.c_cast.setVisible(tabs_on)
-        self.c_bar.keys[-1].setVisible(tabs_on)          # ▶TV: cast this tab instead
+        c = self.widgets.cards.get(BC.NAME)              # ▶TV: cast this tab instead; its card has the same key
+        self.c_bar.keys[-1].setVisible(tabs_on and not (c is not None and c.fit and not c.folded() and self._side != "closed"))
         self.c_bar.setVisible(not compact)
         self.c_bar_prev.setVisible(bool(s.yt_live))       # previous / next: a YouTube queue only
         self.c_bar_next.setVisible(bool(s.yt_live))
@@ -12872,6 +13790,7 @@ class Panel(QWidget):
         if self.suggest_box.isHidden() == bool(alt and s.device):
             self.suggest_box.setVisible(bool(alt and s.device))
             QTimer.singleShot(0, self.place)
+        self.wifi_ask.sync()
         ts_text = s.tailnet.footer_text()
         self.ts_note.setText(ts_text)
         self.ts_note.setToolTip(s.tailnet.footer_tip())
@@ -12885,16 +13804,34 @@ class Panel(QWidget):
         # Keep the footer Android in sync (don't restart the Connected! animation every tick)
         if getattr(self, "adb_badge", None):
             want = "ok" if s.adb_ok() else "off"
-            if self.adb_badge._state == "run" or self.adb_badge._state == "err" and want != "ok":
+            if s.ip != self._adb_badge_ip:           # another TV: the last one's refusal is not this one's
+                self._adb_badge_ip = s.ip
+                self.adb_badge.set_state(want)
+            elif self.adb_badge._state == "run" or self.adb_badge._state == "err" and want != "ok":
                 pass
             elif self.adb_badge._state != want:
                 self.adb_badge.set_state(want)
             self.adb_badge.setVisible(self.adb_badge._state in ("run", "need", "err") and not SV.is_sv(s.device))
             if want != "ok" and self.adb_pad_box.isVisible():
                 self.adb_pad_box.hide()
+        self._fade_away(bool(s.device) and s.tv_paired and s.tv_status(s.device) is False and s.tv_on is not False
+                        and not s.adb_ok())
         self._fit_foot()
         if self.isVisible():
             QTimer.singleShot(0, self.place)
+
+    def _fade_away(self, away: bool):
+        """The TV doesn't answer: its keys look it, as the cards beside them do. They still try when pressed, and
+        Power, which can wake the TV, stays bright."""
+        for w in (self.modes, self.grid_box, self.kb_btn):
+            fx = w.graphicsEffect()
+            if away and fx is None:
+                fx = QGraphicsOpacityEffect(w)
+                fx.setObjectName("away")
+                fx.setOpacity(0.45)
+                w.setGraphicsEffect(fx)
+            elif not away and fx is not None and fx.objectName() == "away":
+                w.setGraphicsEffect(None)
 
     def paintEvent(self, e):
         p = QPainter(self)
@@ -12947,9 +13884,15 @@ class Panel(QWidget):
     def _refit(self):
         self._fit_queued = False
         if self.isVisible() and self._view is None:
-            self.place()
+            self._settling = True                        # the layouts have their events: nothing to ask anew (_fit)
+            try:
+                self.place()
+            finally:
+                self._settling = False
 
+    _settling = False
     ART_H, ART_LOW = 178, 84           # the cover of what plays: 16:9, and the strip of a low screen
+    RING_LOW = .78                     # the arrows on a low screen: a quarter is still over 32 px
 
     def _fit(self, av, q=1, top=False) -> QSize:
         """The body and its scroll area at their size, and the panel's own: the body's, but never
@@ -12975,6 +13918,12 @@ class Panel(QWidget):
         # cover each time never came to rest. The layout knows a new height only after its event.
         art = getattr(self, "c_art", None)
         m = lay.contentsMargins()
+        for box in (art.parentWidget() if art is not None else None, self.kb_switch.card) \
+                if self._side == "off" and not self._settling else ():
+            while box is not None and box is not self.body:      # a height set a moment ago, its event still on the way:
+                if box.layout() is not None:                     # measured with the last one, the panel took two steps
+                    box.layout().invalidate()
+                box = box.parentWidget()
         bh = measure()
         if self._side != "off":                          # the cover is not in the body: always whole
             if art is not None and art.minimumHeight() != self.ART_H:
@@ -12985,6 +13934,19 @@ class Panel(QWidget):
             if art.minimumHeight() != want:
                 art.setFixedHeight(want)
             bh = whole - self.ART_H + want
+        # and the ring of the arrows is smaller there, or the TV's name at the foot was cut (1024×600)
+        ring, k = self._ring, LY.ring_scale(self.layout_now)
+        low = not self.modes.isHidden() and not self.b_modes.isHidden() and bh + round(ring.base * k) - ring.height() > cap
+        want = k * self.RING_LOW if low else k
+        if ring.height() != round(ring.base * want):
+            ring.set_scale(want)
+            w = ring.parentWidget()                      # now, not after their events; a page not shown sends none
+            while w is not self.body:
+                w.layout().invalidate()
+                w.updateGeometry()
+                w = w.parentWidget()
+            lay.invalidate()
+            bh = measure()
         pad = self._pad = -bh % q
         if (m.top(), m.bottom()) != ((0, pad) if top else (pad, 0)):
             lay.setContentsMargins(0, 0 if top else pad, 0, pad if top else 0)
@@ -13062,7 +14024,7 @@ class Panel(QWidget):
 
     def side_right(self) -> bool:
         """The second window stands on the panel's right: the taskbar is at the screen's left edge."""
-        scr = QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()
+        scr = self._where()
         return bool(scr) and scr.availableGeometry().left() > scr.geometry().left()
 
     def show_side(self, on: bool):
@@ -13073,6 +14035,7 @@ class Panel(QWidget):
         self._widgets_show(self._w_want)
         # the corner's button says it at once (filled while open), not at the next sync
         self.corner.sync(self._side, self.state.panel == "casting")
+        self.sync()                              # what plays moves into the panel, or back (_strip)
 
     def _widgets_show(self, want: bool):
         """Where the casting card, the widgets and the menu are: in the second window ("open"),
@@ -13094,11 +14057,8 @@ class Panel(QWidget):
             if self.widgets.cards:
                 self.widgets.stop_views()            # a web view belongs to the window it was made in
             if mode != "off":
-                self.side.cast_l.addWidget(self.b_cast)
-                self.side.widgets_l.addWidget(self.widgets)
+                self.side.hold(self)
                 self.widgets.lay.setContentsMargins(0, 0, 0, 0)     # in line with the cards around it
-                self.side.menu_l.addWidget(self.house)
-                self.side.menu_l.addWidget(self.b_quick)
             else:
                 self.widgets.lay.setContentsMargins(10, 6, 10, 6)
                 for w, at in self._body_at:          # in their order: each index counts the ones before
@@ -13144,10 +14104,22 @@ class Panel(QWidget):
         if os.environ.get("FLING_DEBUG"):
             print("place", self.geometry(), q, top, flush=True)
 
+    _scr, _asked_scr = None, None
+
+    def _where(self):
+        """The screen the panel stands on: chosen when it opens (that of the tray icon that was clicked, else the
+        one under the mouse) and kept until it closes. Asked anew for each change of state, it let the open
+        panel jump after the mouse to another monitor."""
+        if self.isVisible() and self._scr in QGuiApplication.screens():
+            return self._scr
+        self._scr = (self._asked_scr if self._asked_scr in QGuiApplication.screens() else None) \
+            or QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()
+        return self._scr
+
     def _box(self):
-        """(box, top, q): the panel's place on the screen under the mouse — its body fitted to it,
+        """(box, top, q): the panel's place on its screen (_where) — its body fitted to it,
         the second window stood beside it; the panel itself is not moved here."""
-        scr = QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()
+        scr = self._where()
         full, av = scr.geometry(), scr.availableGeometry()
         q = self._glide_step(scr.devicePixelRatio())
         top = av.top() > full.top()
@@ -13277,6 +14249,8 @@ class Panel(QWidget):
     def show_panel(self, fade=True):
         if ST.mode(self.state.conf) == "studio":
             return ST.open_window(self)
+        if not self.isVisible():
+            self.offers.opening()
         self.sync()
         h = getattr(self, "_keyhook", None)
         if h is not None:                              # the "keyboard drives the TV" line before the
@@ -13350,12 +14324,20 @@ class Panel(QWidget):
             self.activation_changed()
         super().changeEvent(e)
 
+    def _window_changed(self, w):
+        if w is not None and self.isVisible():
+            soon(self, 0, self._keys_go_there)
+
+    def _keys_go_there(self):
+        if self.isVisible() and ACCESS.elsewhere(self):
+            self._ungrab_keys()
+            self._update_keyhook()
+
     def activation_changed(self):
         """The panel or its second window became active, or stopped being."""
-        other = QApplication.activeWindow()
-        if other is not None and other not in (self, self.side) and not isinstance(other, QMenu):
+        if ACCESS.elsewhere(self):
             self._ungrab_keys()              # another FlingPort window has the keyboard
-        elif P.IS_LINUX and other is None:
+        elif P.IS_LINUX and QApplication.activeWindow() is None:
             n = getattr(self, "_opens", 0)     # another program is active; not if the panel is opened anew by then
             soon(self, 150, lambda: n == getattr(self, "_opens", 0) and self._hide_if_away())
         else:
@@ -13391,6 +14373,7 @@ class Panel(QWidget):
             self.hide()
 
     def hideEvent(self, e):
+        self.wifi_ask.closed()
         self.notice.closing()                            # not read yet: the system says it
         WD.cancel_active()
         self._watch.stop()
@@ -13415,6 +14398,9 @@ class Panel(QWidget):
         self._was_editing = False
         self.hidden_at = time.monotonic()
         self._wheel = [0.0, 0.0, 0.0]
+        if not self.type_edit.isHidden():                # closed, not on its way into another window (Studio)
+            self.state.atv.type_left()
+            soon(self, 0, lambda: self.on_screen() or self.type_edit.isHidden() or self._drop_type())
         super().hideEvent(e)
 
     # ScrollRemote.swift + ScrollNav.swift: wheel/touchpad anywhere → d-pad
@@ -13486,33 +14472,6 @@ _ADB_WON: dict[str, int] = {}       # ip → the port adb_state last got in thro
 
 WIFI_ADB_ON = ("На ТВ включена «Беспроводная отладка»: с ней ADB работает и после перезагрузки ТВ. "
                "Выключить её можно в настройках ТВ «Для разработчиков».")
-
-
-def _adb_wifi_once(ip: str, serial: str, conf: dict):
-    """Once per TV, over a working 5555: Android 11+'s Wireless debugging on, if it is off.
-    The TV accepts the same key on that TLS port without a pairing code, so FlingPort still gets in
-    after a reboot closes 5555 (adb_state finds the new port over mDNS). Only this one setting,
-    only from 0, and only once: a TV where the user switches it off again stays that way."""
-    try:
-        r = P.run([_ADB, "-s", serial, "shell", "getprop ro.build.version.sdk; settings get global adb_wifi_enabled"],
-                  capture_output=True, text=True, timeout=8, encoding="utf-8", errors="replace")
-        words = (r.stdout or "").split()
-        if r.returncode != 0 or len(words) < 2 or not words[0].isdigit():
-            return                                    # ask again next time
-        if int(words[0]) >= 30 and words[1] == "0":
-            w = P.run([_ADB, "-s", serial, "shell", "settings put global adb_wifi_enabled 1"],
-                      capture_output=True, text=True, timeout=8, encoding="utf-8", errors="replace")
-            if w.returncode != 0:
-                return
-            print(f"adb: {ip} Wireless debugging switched on (a second way in after a reboot)", flush=True)
-            P.notify(tr(WIFI_ADB_ON))                 # a setting of the TV was changed: never silently
-        with _CONF_LOCK:
-            done = conf.setdefault("adb_wifi_checked", [])
-            if ip not in done:
-                done.append(ip)
-        save_conf(conf)
-    except Exception as e:
-        print("adb wifi:", e, flush=True)
 
 
 def _port_answers(ip: str, port: int, tries: int = 1) -> bool | None:
@@ -13595,9 +14554,6 @@ def adb_state(ip: str, force: bool = False, port: int | None = None) -> str:
                 _ADB_WON[ip] = p
                 print(f"adb: {ip} answers on port {p} ({kind})", flush=True)
             _adb_good(ip)
-            if p == 5555 and ip not in (conf.get("adb_wifi_checked") or []):
-                threading.Thread(target=_adb_wifi_once, args=(ip, serial, conf), daemon=True,
-                                 name="fling-adb-wifi").start()
             return "device"
         if st == "unauthorized":                             # the TV asks: not on another port, too
             _adb_remember(ip, st)
@@ -14201,7 +15157,7 @@ class SetupWindow(QWidget):
         self._adb_phase, self._adb_msg = "idle", ""   # idle run allow code enable fail ok
         self._adb_ip = None               # the TV the ADB step works with
         self._adb_seen: set = set()       # the ports it announced when it was last tried
-        self._seen_ip = state.ip
+        self._seen_ip, self._seen_turn, self._picking = state.ip, state.turn, False
         self._adb_mode, self._adb_until, self._adb_busy = None, 0.0, False
         self._info: dict[str, dict] = {}  # ip → model, Android, screen, storage (one adb call)
         self._fit_h = None                # the height the window last fitted itself to
@@ -14251,9 +15207,14 @@ class SetupWindow(QWidget):
         self.wcode = code_field("123456", True, self.adb_pair)
         self.adb_card.slot.addWidget(self.wcode, 0, Qt.AlignmentFlag.AlignLeft)
         self.adb_card.slot.addWidget(self._manual_box())
+        self.wifi = WFA.Line(state, asks=False)          # "Wireless debugging": the question, the answer, how to change it
+        self.adb_card.slot.addWidget(self.wifi)
         self.tools = TVI.Card(self._adb_tool)            # everyday ADB commands, shown while ADB works
         self._cmds = self.tools.cmds
         v.addWidget(self.tools)
+        self.agent = AUI.Box(state, "place")    # Fling Agent: what it is, install, update, remove
+        self.agent.hide()
+        v.addWidget(self.agent)
 
         v.addStretch(1)
         area.setWidget(body)
@@ -14300,6 +15261,8 @@ class SetupWindow(QWidget):
         if SV.is_sv(self.state.device) and self.state.sv.asks_nothing():
             self.state.sv.link_up()
         self.sync()
+        if self._adb_mode is None and self._adb_phase in ("allow", "enable"):    # closed while it waited: it looks again
+            self._adb_start_watch(self._adb_phase, 120 if self._adb_phase == "allow" else 300)
         lay = self.body.layout()                         # everything is connected: the TV first, then the steps
         lay.removeWidget(self.tools)
         lay.insertWidget(lay.indexOf(self.adb_card) + 1 if self.progress.text() != tr("Всё подключено")
@@ -14343,8 +15306,8 @@ class SetupWindow(QWidget):
         if not self.isVisible():
             return
         s = self.state
-        if s.ip != self._seen_ip:                       # another TV: its ADB starts from scratch
-            self._seen_ip = s.ip
+        if s.ip != self._seen_ip or s.turn != self._seen_turn and not self._picking:
+            self._seen_ip, self._seen_turn = s.ip, s.turn      # another TV (or this one anew): its ADB starts from scratch
             self._adb_stop_watch()
             self._adb_phase, self._adb_msg = "idle", ""
             if not (self.wip.hasFocus() or self.wconn.hasFocus()):   # the manual fields follow the TV
@@ -14369,6 +15332,10 @@ class SetupWindow(QWidget):
         self.pin.setVisible(not sv and s.tv_pairing in ("pin", "verifying"))
         self.pin.setEnabled(s.tv_pairing == "pin")
         self.wcode.setVisible(adb["st"] == "need" and self._adb_phase == "code")
+        WFA.look(s)
+        changed |= self.wifi.sync()
+        changed |= self.agent.sync()
+        self.agent.setVisible(AUI.WA.info(s) is not None)
         ok = adb["st"] == "ok"
         if ok != self.tools.isVisible():
             self.tools.setVisible(ok)
@@ -14453,8 +15420,8 @@ class SetupWindow(QWidget):
                                     "Нажмите «Попробовать снова» — на ТВ появится новый код."),
                         primary=("Попробовать снова", s.start_pairing, "refresh"))
         return dict(st="off", info="Стрелки, приложения и ввод текста с компьютера.",
-                    help_lines=("Нажмите «Связать» и введите код с экрана ТВ.",),
-                    primary=("Связать", s.start_pairing, "chain"))
+                    help_lines=("Нажмите «Подключить» и введите код с экрана ТВ.",),
+                    primary=("Подключить", s.start_pairing, "chain"))
 
     # what each network remote needs, in the TV's own words (fling_nettv, fling_samsung)
     _NET_HELP = {
@@ -14688,8 +15655,11 @@ class SetupWindow(QWidget):
             if not ip or not _is_ipv4(ip):
                 self._adb_go("fail", "Сначала выберите ТВ выше или впишите IP.")
                 return None, None
-        self._seen_ip = ip                               # typed by hand: not "another TV"
-        self._use_adb_ip(ip)
+        self._seen_ip, self._picking = ip, True          # typed by hand: not "another TV"
+        try:
+            self._use_adb_ip(ip)
+        finally:
+            self._seen_turn, self._picking = self.state.turn, False
         self._adb_ip = ip
         return ip, port
 
@@ -14704,13 +15674,23 @@ class SetupWindow(QWidget):
         if not ip:
             return
         self._adb_go("run")
+        turn = self.state.turn
 
         def work():
             if fresh:
                 _adb_do("disconnect", _adb_serial(ip, port), timeout=8)
             tried = adb_mdns(0).get(ip, {})
             return adb_state(ip, force=True, port=port), adb_mdns(0).get(ip, {}), tried
-        self.state.bg(work, lambda r, e: self._adb_after(ip, *(r or ("offline", {}))))
+        self.state.bg(work, lambda r, e: self._late(ip, turn) or self._adb_after(ip, *(r or ("offline", {}))),
+                      own=True)                          # someone looks at "Connecting…": not behind another job
+
+    def _late(self, ip, turn) -> bool:
+        """The answer is for a TV chosen before: it changes nothing, and nothing waits for it."""
+        if ip == self.state.ip and turn == self.state.turn:
+            return False
+        if self._adb_phase == "run" and self._adb_ip == ip:
+            self._adb_go("idle")
+        return True
 
     def _adb_fetch(self):
         """No adb on this computer: download it from Google, then go on connecting."""
@@ -14776,7 +15756,10 @@ class SetupWindow(QWidget):
         "enable" — has debugging appeared on the network (then connect, or ask for the code)?"""
         ip, mode = self._adb_ip, self._adb_mode
         if not ip or not mode or time.monotonic() > self._adb_until or not self.isVisible():
+            over = bool(ip and mode and self.isVisible())
             self._adb_stop_watch()
+            if over:                                     # nobody answered on the TV: "FlingPort connects by itself" is over
+                self._adb_go("fail")
             return
         if self._adb_busy:
             return
@@ -14826,6 +15809,7 @@ class SetupWindow(QWidget):
         else:
             ip = self._adb_ip or self.state.ip
         self._adb_go("run")
+        turn = self.state.turn
 
         def work():
             port = typed if typed.isdigit() else adb_mdns(0).get(ip, {}).get("pairing")
@@ -14835,7 +15819,7 @@ class SetupWindow(QWidget):
             return ((r.stdout or "") + (r.stderr or "")).strip() if r else "ТВ не ответил"
 
         def done(out, e):
-            if ip != self.state.ip:                      # another TV chosen meanwhile: it isn't asked
+            if self._late(ip, turn):                     # another TV chosen meanwhile: it isn't asked
                 return
             if out and "Successfully paired" in out:
                 _MDNS["at"] = -99.0                      # the connect port appears right after pairing
@@ -14848,7 +15832,7 @@ class SetupWindow(QWidget):
                                      "введите новый.")
             else:
                 self._adb_go("fail", tr("Не вышло: ") + tr(str(out or e or "")))
-        self.state.bg(work, done)
+        self.state.bg(work, done, own=True)
 
     def _adb_tool(self, action: str):
         if action == "info":
@@ -15019,16 +16003,25 @@ class HelpShot(QWidget):
 
 
 class HelpTray(QWidget):
-    """The tray by the clock, drawn: where the icon is and what its colours say."""
+    """The tray by the clock, drawn: where the icon is and what it says."""
+    @staticmethod
+    def _pic(px, dpr, link, look):
+        """As the tray has it."""
+        pm = TI.draw(round(px * dpr), look, None, fling_themes.icon_colors(getattr(T, "icon_set", "fling"), getattr(T, "icon_accent", QColor("#3E8BFF"))))
+        pm.setDevicePixelRatio(dpr)
+        return pm
+
     def __init__(self):
         super().__init__()
         v = QVBoxLayout(self); v.setContentsMargins(0, 56, 0, 8); v.setSpacing(0)
         row = SMALL.Flow(14)                                # long names go on in the next line
         dpr = self.devicePixelRatioF()
-        for link, text in ((True, "ТВ на связи"), (False, "Не отвечает"), (None, "Не проверено")):
+        for link, look, text in ((True, "connected", "ТВ на связи"), (False, "lost", "Не отвечает"),
+                                 (None, "connecting", "Подключаюсь…"), (True, "casting", "Трансляция"),
+                                 (None, "none", "ТВ не выбран")):
             w = QWidget()
             h = QHBoxLayout(w); h.setContentsMargins(0, 0, 0, 0); h.setSpacing(5)
-            ic = QLabel(); ic.setPixmap(logo_pixmap(22, dpr=dpr, link=link, tray=True))
+            ic = QLabel(); ic.setPixmap(self._pic(22, dpr, link, look))
             h.addWidget(ic); h.addWidget(label(text, 11, T.fg_a(0.75)))
             row.addWidget(w)
         v.addLayout(row)
@@ -15052,7 +16045,7 @@ class HelpTray(QWidget):
             p.drawPixmap(QPointF(x - 15, y - 7.5), glyph(name, 15, T.fg_a(0.55)).pixmap(QSize(15, 15), dpr))
             x -= 27
         icon = QRectF(x - 20, y - 10, 20, 20)
-        p.drawPixmap(icon, logo_pixmap(20, dpr=dpr, tray=True), QRectF(0, 0, 20 * dpr, 20 * dpr))
+        p.drawPixmap(icon.topLeft(), self._pic(20, dpr, True, "connected"))
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.setPen(QPen(T.accent, 1.6))
         p.drawRoundedRect(icon.adjusted(-5, -5, 5, 5), 7, 7)
@@ -15309,17 +16302,22 @@ class Tray(QObject):
         self._asked = None                # when something was asked for with the panel closed
         self._tracks = NC.TrackWatch()
         self._casting = (False, None)     # grey until the TV has answered
-        self._icons = {}                                # (casting, link, wave) → QIcon, drawn once
+        self._pics = TI.Pictures(lambda: fling_themes.icon_colors(getattr(T, "icon_set", "fling"), getattr(T, "icon_accent", QColor("#3E8BFF"))))
+        self._look, self._shown, self._tip = "none", None, None     # fling_trayicon.LOOKS; what the shell was given last
         self._wave, self._wave_left = None, 0
         self._wave_timer = QTimer(self, interval=300)
         self._wave_timer.timeout.connect(self._wave_tick)
-        self.icon = QSystemTrayIcon(tray_icon(*self._casting, tray=True))
+        self.icon = QSystemTrayIcon()
+        self._show_icon()
         self.icon.setToolTip("FlingPort")
         self.menu = QMenu()
         self.menu.aboutToShow.connect(self.build_menu)
         self.icon.setContextMenu(self.menu)
         self.icon.activated.connect(self.activated)
         self.icon.show()
+        # the process ends without Qt's own clean-up (P.hard_exit), and an icon nobody took away can stay by the
+        # clock beside the new one after a restart or an update (Windows 11 clears it by itself)
+        QApplication.instance().aboutToQuit.connect(self.icon.hide)
         if not P.IS_LINUX:                 # no notify-send: show toasts from the tray icon
             def toast(msg, title=None, icon=None):
                 pic = QIcon(icon) if icon is not None and not isinstance(icon, QIcon) else icon   # a file or a pixmap
@@ -15342,6 +16340,7 @@ class Tray(QObject):
         self.overlay = SMTC.attach(sys.modules[__name__], state)
         self.timer = QTimer(interval=2000)
         self.timer.timeout.connect(self.poll)
+        self.timer.timeout.connect(self._show_icon)         # another scale of the taskbar: drawn anew, else nothing
         self.timer.start()
         self._bg_at = time.monotonic()                  # the first background read a minute after start
         panel.installEventFilter(self)                   # shown: back to 2 s at once
@@ -15365,7 +16364,13 @@ class Tray(QObject):
     def activated(self, reason):
         if reason in (QSystemTrayIcon.ActivationReason.Trigger,
                       QSystemTrayIcon.ActivationReason.DoubleClick):
-            self.panel.toggle()
+            # the icon's own screen: opened from the keyboard (Win+B, Enter) the mouse may be on another one
+            r = self.icon.geometry()
+            self.panel._asked_scr = QGuiApplication.screenAt(r.center()) if r.isValid() else None
+            try:
+                self.panel.toggle()
+            finally:
+                self.panel._asked_scr = None
         elif reason == QSystemTrayIcon.ActivationReason.MiddleClick:
             if self.state.panel == "casting":
                 self.state.toggle_play()
@@ -15414,20 +16419,35 @@ class Tray(QObject):
         s = self.state
         casting = s.panel == "casting"
         link = True if casting else s.tv_status(s.device) if s.device else None
-        if (casting, link) != self._casting:
-            self._casting = (casting, link)
-            self._wave_left = 2                 # the link changed: the signal runs twice
+        ip = (s.device or {}).get("ip")
+        look = TI.look(s.device, casting, link, ip in s.online and not link_unsure(*s._links.get(ip, (None, 0))),
+                       link is True and s.remote_link() == "run")
+        if (casting, link) != self._casting or look != self._look:
+            self._casting, self._look = (casting, link), look
+            self._wave, self._wave_left = None, 2                 # the link changed: the signal runs twice
             self._show_icon()
         self._wave_sync()
-        if casting:
-            title = s.status.get("title") or "Воспроизводится"
-            self.icon.setToolTip(f"FlingPort — {s.elapsed_label}  {title}")
-        elif s.device:
-            self.icon.setToolTip(f"FlingPort — {s.device['name']}" + (" · нет связи" if link is False else ""))
-        else:
-            self.icon.setToolTip("FlingPort")
+        tip = self._tip_now(look)
+        if tip != self._tip:
+            self._tip = tip
+            self.icon.setToolTip(tip)
         self._track_changed()
         self._tell()
+
+    def _tip_now(self, look) -> str:
+        """The TV's name and its state in a word or two, and the title of what plays. No clock in it: it
+        changed all the time, and Windows cuts a tooltip off after 127 characters."""
+        def cut(text, n):
+            text = " ".join(str(text or "").split())
+            return text if len(text) <= n else text[:n - 1] + "…"
+        s = self.state
+        if not s.device and look != "casting":
+            return trf("FlingPort — {state}", state=tr("ТВ не выбран"))
+        name = cut((s.device or {}).get("name"), 40)
+        state = {"casting": "Трансляция", "connecting": "Подключаюсь…", "lost": "Не отвечает"}.get(look)
+        tip = trf("FlingPort — {what}", what=" · ".join(x for x in (name, tr(state) if state else "") if x))
+        title = cut(s.status.get("title"), 50) if look == "casting" else ""
+        return trf("{tip}\n{title}", tip=tip, title=title) if title else tip
 
     def ask(self, fn):
         """Do what the tray menu or a system-wide key asks. With the panel closed its error line is
@@ -15451,18 +16471,18 @@ class Tray(QObject):
         self._asked = None
 
     def _show_icon(self):
-        key = (*self._casting, self._wave)
-        if key not in self._icons:
-            self._icons[key] = tray_icon(*key, tray=True)
-        self.icon.setIcon(self._icons[key])
+        now = (TI.small_icon_px(), self._look, self._wave, tuple(self._pics.colors()))
+        if now != self._shown:
+            self._shown = now
+            self.icon.setIcon(self._pics.icon(self._look, self._wave, None if P.IS_WIN else TI.SIZES))
 
     def _wave_wanted(self) -> bool:
-        """The signal in the logo runs while the TV is being looked for and while something is
-        cast, and twice after the link changed. Not with animations off, not on battery."""
-        casting, link = self._casting
-        if not casting and not self.state.device:
+        """The signal in the logo runs twice after the link changed, then the picture stands still: it says
+        the state by itself. Not with animations off, not on battery. Only "connecting" moves."""
+        casting, _link = self._casting
+        if self._wave_left <= 0 or not casting and not self.state.device:
             return False
-        return (casting or link is None or self._wave_left > 0) and MO.on() and not on_battery()
+        return self._look == "connecting" and MO.on() and not on_battery()
 
     def _wave_sync(self):
         if self._wave_wanted():
@@ -15474,12 +16494,12 @@ class Tray(QObject):
             self._show_icon()
 
     def _wave_tick(self):
-        if self._wave == WAVE_FRAMES - 1:       # a whole run shown: stop here, never mid-signal
+        if self._wave == TI.DOTS - 1:            # a whole run shown: stop here, never mid-signal
             self._wave_left = max(0, self._wave_left - 1)
             if not self._wave_wanted():
                 self._wave_sync()
                 return
-        self._wave = 0 if self._wave is None else (self._wave + 1) % WAVE_FRAMES
+        self._wave = 0 if self._wave is None else (self._wave + 1) % TI.DOTS
         self._show_icon()
 
     def _track_changed(self):
@@ -15524,11 +16544,12 @@ class Tray(QObject):
         keys = [("power", "Питание", s.power_key, True),
                 ("pause" if playing else "play", "Пауза" if playing else "Продолжить", pause, True),
                 ("spk_slash", "Без звука", lambda: s.tv_key(164), True)]
-        if not self._has_remote():                 # a Chromecast: only what FlingPort sent there can be paused
-            keys = keys[1:2]
+        if not self._has_remote():                 # a Chromecast: what FlingPort sent there can be paused, its sound muted
+            keys = keys[1:2] * casting + keys[2:] * bool(VK.mute_way(s))
+        why = tr(VK.mute_why(s))
         if P.IS_LINUX:                             # the desktop draws this menu itself (over D-Bus): words only,
             for _name, tip, fn, _closes in keys:   # the row of buttons was an empty line there
-                m.addAction(tr(tip), lambda f=fn: self.ask(f))
+                m.addAction(tr(tip), lambda f=fn: self.ask(f)).setEnabled(not (why and _name == "spk_slash"))
             return
         hover = QColor(ink); hover.setAlphaF(0.12)
         from PyQt6.QtWidgets import QSizePolicy as _SP
@@ -15539,6 +16560,8 @@ class Tray(QObject):
             b.setSizePolicy(_SP.Policy.Expanding, _SP.Policy.Fixed)   # the row fills the menu's width
             b.setAutoRaise(True)
             b.setToolTip(tip)
+            if name == "spk_slash":
+                VK.dress(b, s, tip)
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             b.setStyleSheet(f"QToolButton{{border:none;border-radius:6px;background:transparent}}"
                             f"QToolButton:hover{{background:{Theme.css(hover)}}}")
@@ -15566,7 +16589,7 @@ class Tray(QObject):
             if isinstance(old, (QMenu, QWidgetAction)):     # clear() leaves these two alive, more with every opening
                 old.deleteLater()
         m.clear()
-        if s.device and (self._has_remote() or s.panel == "casting"):       # the TV's keys first, as icons
+        if s.device and (self._has_remote() or s.panel == "casting" or VK.mute_way(s)):       # the TV's keys first, as icons
             self._remote_row(m)
             m.addSeparator()
         casting = s.panel == "casting"
@@ -15765,11 +16788,14 @@ def bridge_handler(state: "State", panel: "Panel"):
                 state.browser_tab = {"url": url, "title": str(body.get("title") or "")[:300],
                                      "browser": str(body.get("browser") or "Browser")[:40],
                                      "media": media, "at": time.monotonic()}
+                if len(state.browser_tabs) < 12 or state.browser_tab["browser"] in state.browser_tabs:
+                    state.browser_tabs[state.browser_tab["browser"]] = state.browser_tab
                 if panel.on_screen():
                     state.tab = state.browser_tab
                     state.changed.emit()
             return {"ok": True}
         a = body.get("action")
+        ACT.for_tv(state, body)
 
         def done():
             snap = snapshot()
@@ -15795,15 +16821,12 @@ def bridge_handler(state: "State", panel: "Panel"):
             state.seek(max(-3600, min(3600, int(body.get("seconds") or SEEK))))   # bounded: see seek()
         elif a == "stop":
             state.stop()
-        elif a == "next":
-            state.yt_next()
-        elif a == "prev":
-            state.yt_prev()
+        elif a in ("next", "prev"):                # the queue, YouTube on this TV, else its own key
+            R.controller(state).hotkey(a)
         elif a == "volume":
-            if "level" in body:
-                set_loudness(state, ACT.number(body, "level", 0, 100))
-            else:
-                state.set_volume(state.volume)
+            # without a level it used to send the last number FlingPort knew: 50 before the first answer
+            if set_loudness(state, ACT.number(body, "level", 0, 100)) is False:
+                raise ACT.Bad("refused", tr(state.last_error or ""), 409)
         elif a == "key":
             name = body.get("key")
             if name not in KEY:
@@ -15818,7 +16841,11 @@ def bridge_handler(state: "State", panel: "Panel"):
                 raise ACT.Bad("bad_param", "unknown app")
             R.controller(state).launch(app)
         elif a == "text":
-            state.tv_text(str(body.get("text") or "")[:500])
+            if state.tv_text(str(body.get("text") or "")[:500]) is False:
+                raise ACT.Bad("refused", tr(state.last_error or ""), 409)
+            snap = done()
+            return {**snap, "typed": state.text_went,           # "check": given to the TV, which doesn't confirm it
+                    "message": snap["message"] if state.text_went == "sent" else tr(state.LOOK)}
         elif a == "wake":
             state.wake()
         elif a == "select_device":

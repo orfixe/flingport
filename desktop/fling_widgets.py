@@ -28,6 +28,7 @@ import time
 import zipfile
 from urllib.parse import unquote, urlsplit
 
+import fling_cardgroups as CG
 import fling_conf as CF
 import fling_platform as P
 
@@ -37,13 +38,35 @@ MAX_STORE, MAX_CONFIG, MAX_CALL = 64 << 10, 64 << 10, 128 << 10
 MIN_H, MAX_H = 40, 400
 MAX_HOSTS = 32
 NAME_RE = re.compile(r"[A-Za-z0-9._-]{1,64}")
-PERMISSIONS = ("state", "keys", "volume", "launch", "climate", "climate.set", "sleep", "tools", "agent")
-OWN_ONLY = ("tools", "agent")      # only for a module that comes with FlingPort, file for file (genuine)
+PERMISSIONS = ("state", "keys", "volume", "launch", "climate", "climate.set", "sleep", "tools", "agent", "dim")
+OWN_ONLY = ("tools", "agent", "dim")      # only for a module that comes with FlingPort, file for file (genuine)
 TOOLS = ("screenshot", "input", "settings", "optimize", "reboot", "connect")      # all that "tools" can do
 AGENT = ("connect", "install", "start", "refresh", "clean")   # all that "agent" can do, beside dimming to one of DIMS
 DIMS = (0, 20, 40, 60, 80)
-# what a new user finds in the second window, in this order (start_set)
-START_SET = ("MMM-FlingPortNow", "MMM-FlingPortKeys", "MMM-FlingPortSleep", "MMM-FlingPortTools", "MMM-FlingPortAgent")
+# what a new user finds in the second window, in this order (start_set): what works on nearly every TV and needs
+# nothing set up. The rest is one click away in Settings.
+VOLUME_CARDS = ("MMM-FlingPortVolume", "MMM-FlingPortVolStep", "MMM-FlingPortMute")     # for a panel without its volume row
+# what "Quick keys" came with in 1.0.0: a set nobody touched gets today's, where "Quieter" gave way to "Home"
+KEYS_100 = {"keys": [{"name": "YouTube", "icon": "film", "steps": [{"launch": "https://www.youtube.com/"}]},
+                     {"name": "PAUSE", "icon": "play", "steps": [{"key": "PLAY_PAUSE"}]},
+                     {"name": "QUIET", "icon": "moon", "steps": [{"quiet": 10}]}]}
+
+
+def why(e: BaseException) -> str:
+    """An error for the log. Most say in their text what they choked on, and a card's settings may hold a
+    Wi-Fi password: of those only the kind and the place are written down."""
+    if isinstance(e, (OSError, json.JSONDecodeError)):
+        return repr(e)
+    at, tb = "", e.__traceback__
+    while tb is not None:
+        at, tb = f" {os.path.basename(tb.tb_frame.f_code.co_filename)}:{tb.tb_lineno}", tb.tb_next
+    return type(e).__name__ + at
+
+
+START_SET = ("MMM-FlingPortNow", "MMM-FlingPortKeys", "MMM-FlingPortSleep")
+SLEEP_CARD = "MMM-FlingPortSleep"
+AGENT_CARD, DIM_CARD = "MMM-FlingPortAgent", "MMM-FlingPortDim"      # one card up to 1.0.0 (Library._split_dim)
+RELEASED_100 = 1798065312.0        # when 1.0.0 was made: an empty list older than that no start set ever filled (left_empty)
 MAX_SLEEP = 600                    # minutes, as the "Sleep timer" action
 
 
@@ -460,9 +483,12 @@ def clean_record(r) -> dict | None:
     if not isinstance(r, dict) or not good_name(r.get("module")):
         return None
     h = r.get("height") if type(r.get("height")) is int else 0
-    return {"v": 1, "module": r["module"], "config": r["config"] if isinstance(r.get("config"), dict) else {},
+    # "auto": FlingPort put the card there, the person never touched it
+    # "kept": quick keys the person had made before the remote's own were left out: none of them is (fling_deck.twice)
+    return {**{k: True for k in ("auto", "kept") if r.get(k) is True}, "v": 1, "module": r["module"], "config": r["config"] if isinstance(r.get("config"), dict) else {},
             "height": 0 if h <= 0 else max(MIN_H, min(MAX_H, h)), "hosts": clean_hosts(r.get("hosts")),
-            "permissions": clean_permissions(r.get("permissions")), "enabled": r.get("enabled") is True}
+            "permissions": clean_permissions(r.get("permissions")), "enabled": r.get("enabled") is True,
+            **({"back": True} if r.get("back") is True and r.get("enabled") is not True else {})}      # fling_cardgroups.switched
 
 
 def write_json(path: str, data) -> None:
@@ -484,11 +510,28 @@ def write_json(path: str, data) -> None:
 class Library:
     """The installed widgets. Used on the Qt thread."""
 
-    def __init__(self, root: str | None = None):
+    def __init__(self, root: str | None = None, drawn=()):
         self.root = root or ROOT
+        self.drawn = tuple(drawn)                            # cards FlingPort draws itself: no package, not in "widgets"
+        self._drawn_was: dict = {}                           # name → {"on", "at"}, as the file has it
         self.listeners: list = []                            # fn(): the list or a record changed
         self.untouched = False                               # still start_set's list: the user has changed nothing
-        self.records = self._load()
+        self.damaged = self._held = False                    # the list can't be read; it was put aside, as .bad
+        self.records = self._with_drawn(self._load())
+
+    def _with_drawn(self, records: list) -> list:
+        """The cards that aren't packages, each at its place among the others; first and on until the person says
+        otherwise. An older FlingPort reads "widgets" as ever and drops this."""
+        for name in self.drawn:
+            was = self._drawn_was.get(name)
+            was = was if isinstance(was, dict) else {}
+            at = was.get("at")
+            records.insert(at if type(at) is int and 0 <= at <= len(records) else 0,
+                           clean_record({"module": name, "enabled": was.get("on") is not False}))
+        return records
+
+    def packages(self) -> list[dict]:
+        return [r for r in self.records if r["module"] not in self.drawn]
 
     @property
     def _file(self) -> str:
@@ -498,30 +541,46 @@ class Library:
         try:
             data = json.loads(CF.read_held(self._file).decode("utf-8", "surrogatepass"))   # as write_json
             rows, self.untouched = data["widgets"], data.get("start") is True
+            self._drawn_was = data["drawn"] if isinstance(data.get("drawn"), dict) else {}
+            if not isinstance(rows, list):
+                raise ValueError("no list")
         except FileNotFoundError:
+            self.damaged = os.path.lexists(self._file + ".bad")
+            return []
+        except OSError as e:                                 # held by another program: it is whole, and not ours to move
+            print("widgets.json:", why(e), flush=True)
+            self.damaged = self._held = True
             return []
         except Exception as e:
-            print("widgets.json:", repr(e), flush=True)
+            print("widgets.json:", why(e), flush=True)
+            self.damaged = True
             try:                                             # keep what can't be read
                 os.replace(self._file, self._file + ".bad")
             except OSError:
                 pass
             return []
         out, seen, renamed = [], set(), False
-        for r in map(clean_record, rows if isinstance(rows, list) else []):
+        had = {key_of(r["module"]) for r in map(clean_record, rows) if r}
+        for r in map(clean_record, rows):
             if r and self._renamed_own(r):
                 renamed = True
+            if r:
+                self._missing_own(r["module"])
+            dim = self._split_dim(r) if r and key_of(DIM_CARD) not in had else None
             if r and self._newer_own(r):
                 renamed = True
             if r and key_of(r["module"]) not in seen and os.path.isfile(
                     os.path.join(self.folder(r["module"]), r["module"] + ".js")):
                 seen.add(key_of(r["module"]))
                 out.append(r)
+                if dim:
+                    renamed = True
+                    out.append(dim)
         if renamed:
             try:                                             # not written: the next start does it again
-                write_json(self._file, {"v": 1, "widgets": out, **({"start": True} if self.untouched else {})})
+                self._write(out, start=self.untouched)
             except OSError as e:
-                print("widgets.json:", repr(e), flush=True)
+                print("widgets.json:", why(e), flush=True)
         return out
 
     def _renamed_own(self, r: dict) -> bool:
@@ -551,18 +610,63 @@ class Library:
             if pkg.name != name:
                 return False
         except (OSError, WidgetError) as e:
-            print("widgets:", r["module"], repr(e), flush=True)
+            print("widgets:", r["module"], why(e), flush=True)
             return False
         r["module"] = name
         r["permissions"] = [p for p in r["permissions"] if p in pkg.permissions]
         return True
 
-    def save(self) -> None:
-        self.untouched = False
+    def _missing_own(self, name: str) -> None:
+        """FlingPort's own card whose files are gone (a cleaner, an antivirus) gets them again: its record,
+        with the settings and the place, would be dropped otherwise."""
+        folder = self.folder(name)
+        if not name.startswith("MMM-FlingPort") or os.path.isdir(folder):
+            return
+        src = next((p for p in bundled() if os.path.basename(p) == name), None)
         try:
-            write_json(self._file, {"v": 1, "widgets": self.records})
+            if src is not None:
+                self._put(Package(read_package(src)))
+        except (OSError, WidgetError) as e:
+            print("widgets:", name, why(e), flush=True)
+
+    def _split_dim(self, r: dict) -> dict | None:
+        """Up to 1.0.0 the Fling Agent card dimmed the picture too. Whoever has that card gets the dimming
+        card beside it, once: when the old card is replaced by today's (_newer_own)."""
+        if r["module"] != AGENT_CARD or "agent" not in r["permissions"]:
+            return None
+        src = next((p for p in bundled() if os.path.basename(p) == DIM_CARD), None)
+        try:
+            if src is None or b"flingport.agent.dim" not in _read_folder(self.folder(AGENT_CARD)).get(AGENT_CARD + ".js", b""):
+                return None
+            pkg = Package(read_package(src))
+            self._put(pkg)
+        except (OSError, WidgetError) as e:
+            print("widgets:", DIM_CARD, why(e), flush=True)
+            return None
+        if self.untouched:
+            r["auto"] = True                                 # it came with the first set, unasked (fling_widgettv.fits)
+        return clean_record({"module": DIM_CARD, "permissions": pkg.permissions, "enabled": r["enabled"], "auto": True})
+
+    def _write(self, records: list, start=False) -> None:
+        """"emptied": the person took the last card off. An empty list without it is an old FlingPort's."""
+        mine = {r["module"]: {"on": r["enabled"], "at": i} for i, r in enumerate(records) if r["module"] in self.drawn}
+        records = [r for r in records if r["module"] not in self.drawn]
+        self._drawn_was = {**self._drawn_was, **mine}
+        write_json(self._file, {"v": 1, "widgets": records, **({"start": True} if start else {}),
+                                **({} if records else {"emptied": True}), **({"drawn": self._drawn_was} if self._drawn_was else {})})
+
+    def save(self) -> None:
+        self.untouched = self.damaged = False
+        if self._held:                                       # never read: a new list doesn't take its place unseen
+            self._held = False
+            try:
+                os.replace(self._file, self._file + ".bad")
+            except OSError:
+                pass
+        try:
+            self._write(self.records)
         except OSError as e:
-            print("widgets.json:", repr(e), flush=True)
+            print("widgets.json:", why(e), flush=True)
         for fn in list(self.listeners):
             fn()
 
@@ -623,11 +727,16 @@ class Library:
                 return False
             self._put(new)
         except (OSError, WidgetError) as e:
-            print("widgets:", name, repr(e), flush=True)
+            print("widgets:", name, why(e), flush=True)
             return False
         kept = [p for p in r["permissions"] if p in new.permissions]
         changed = kept != r["permissions"]
         r["permissions"] = kept
+        if r["config"] == KEYS_100:
+            r["config"], changed = bundled_start(src, "en").get("config", {}), True
+            r["auto"] = True                                 # nobody's own: it stands while it has two keys of use (fling_deck.repeats)
+        elif name == "MMM-FlingPortKeys" and r["config"].get("keys"):
+            r["kept"] = changed = True                       # a set of the person's own from an earlier FlingPort: shown whole
         print(f"widgets: {name} updated to {new.version}", flush=True)
         return changed
 
@@ -675,8 +784,9 @@ class Library:
         if not r:
             return
         new = clean_record({**r, **kw, "module": r["module"]})
-        if new is None or new == r:
+        if new is None or new == r:                  # (what follows makes it the person's own card)
             return                                   # no-op: fill() must not re-enter via save→listeners
+        new.pop("auto", None)
         self.records[self.records.index(r)] = new
         self.save()
 
@@ -688,15 +798,16 @@ class Library:
             self.save()
 
     def put_before(self, name: str, before: str | None) -> None:
-        """Right before `before`, or last without one."""
-        r = self.get(name)
-        if not r or before == name:
-            return
-        rest = [x for x in self.records if x is not r]
-        b = self.get(before) if before else None
-        at = rest.index(b) if b in rest else len(rest)
-        if rest[:at] + [r] + rest[at:] != self.records:
-            self.records = rest[:at] + [r] + rest[at:]
+        """The whole card of `name` right before the card of `before`, or last without one."""
+        self._become(CG.moved(self.records, name, before))
+
+    def switch(self, name: str, on: bool) -> None:
+        """The whole card of `name` (a module, or a group's id) off, or on again as it was."""
+        self._become(CG.switched(self.records, name, on))
+
+    def _become(self, records: list) -> None:
+        if records != self.records:
+            self.records = records
             self.save()
 
     def remove(self, name: str) -> None:
@@ -712,22 +823,51 @@ class Library:
             pass
 
 
-def start_set(root: str | None = None) -> bool:
-    """The first mini apps, for somebody who has never had a list of them. Whoever has one keeps it,
-    an empty one too: a card taken off stays off. All or nothing: a list is written only once every
-    module is there, so a start that was cut short does it again. True: they were added."""
-    lib = Library(root)
-    if lib.records or os.path.lexists(lib._file) or os.path.lexists(lib._file + ".bad"):
+def left_empty(root: str | None = None) -> bool:
+    """An empty list from the time before there was a start set (0.13.6 and older): FlingPort had nothing to
+    offer then. From 1.1.0 on a list the person emptied says so ("emptied"); 1.0.0 wrote no such mark, so
+    a list saved since 1.0.0 is taken for the person's own choice. A list that can't be read is neither."""
+    path = os.path.join(root or ROOT, "widgets.json")
+    try:
+        if os.path.getmtime(path) >= RELEASED_100:
+            return False
+        data = json.loads(CF.read_held(path).decode("utf-8", "surrogatepass"))
+        return data["widgets"] == [] and "emptied" not in data and "start" not in data
+    except Exception:
         return False
+
+
+def _start_records(lib: Library, names) -> list[dict]:
     folders = {os.path.basename(p): p for p in bundled()}
     out = []
-    for name in START_SET:
+    for name in names:
         pkg, start = Package(read_package(folders[name])), bundled_start(folders[name], "en")
         lib._put(pkg)
         out.append(clean_record({"module": name, "config": start.get("config", {}), "height": start.get("height", 0),
-                                 "permissions": pkg.permissions, "hosts": [], "enabled": True}))
-    write_json(lib._file, {"v": 1, "widgets": out, "start": True})
+                                 "permissions": pkg.permissions, "hosts": [], "enabled": True, "auto": True}))
+    return out
+
+
+def start_set(root: str | None = None) -> bool:
+    """The first mini apps, for somebody who has never had a list of them. Whoever has one keeps it,
+    one they emptied too: a card taken off stays off. All or nothing: a list is written only once every
+    module is there, so a start that was cut short does it again. True: they were added."""
+    lib = Library(root)
+    if lib.records or os.path.lexists(lib._file) and not left_empty(root) or os.path.lexists(lib._file + ".bad"):
+        return False
+    lib._write(_start_records(lib, START_SET), start=True)
     return True
+
+
+def restore_start(lib: Library) -> None:
+    """The person asks for the first set again: what is missing of it is added, what is off is switched on,
+    in front of the cards they have. Settings of a card that is still here stay."""
+    lost = _start_records(lib, [n for n in START_SET if lib.get(n) is None])
+    first = {r["module"]: r for r in lost}
+    first = [first.get(n) or {**lib.get(n), "enabled": True} for n in START_SET]
+    keys = {key_of(n) for n in START_SET}
+    lib.records = first + [r for r in lib.records if key_of(r["module"]) not in keys]
+    lib.save()
 
 
 CATALOGS = ("own.json", "catalog.json")          # FlingPort's own, then other people's
@@ -899,7 +1039,7 @@ class Store:
             except FileNotFoundError:
                 pass
             except (OSError, ValueError) as e:
-                print("widget store:", repr(e), flush=True)
+                print("widget store:", why(e), flush=True)
         return self._d
 
     def get(self, key):
@@ -920,7 +1060,7 @@ class Store:
         try:
             write_json(self.path, d)
         except OSError as e:
-            print("widget store:", repr(e), flush=True)
+            print("widget store:", why(e), flush=True)
             raise ApiError("failed") from e
         self._d = d
 
@@ -1019,11 +1159,16 @@ class Api:
          sleep() -> {until: epoch ms or None, fired} · set_sleep(minutes)  0 cancels; FlingPort's one sleep timer
          tools() -> {actions, online} · tool(action, done)  done(error or None) once
          agent() -> fling_widgetagent.info · agent_run(action, done) · agent_dim(level, done)  the same done;
-         "clean" gives done(None, {ram, disk}) the bytes freed
+         "clean" gives done(None, {ram, disk}) the bytes freed · agent_hours(change, done)  dimming by the hour,
+         kept on the TV: {} reads it again
+         tv_id() -> a sign of the chosen TV, "" for none (no address in it); a page is `told` of a TV with
+         its state, and a press meant for that one is refused ("switched") once another is chosen
     `own`: the page's files are FlingPort's own (genuine); without it nothing of OWN_ONLY is answered."""
 
     def __init__(self, record: dict, store: Store, app, clock=time.monotonic, own: bool = False):
         self.record, self.store, self.app, self.own = record, store, app, own
+        self.told: str | None = None                         # the TV the page knows of
+        self.waiting: list = []                              # answers still to come from a TV
         self.tool_calls = Rate(2, clock)
         self.keys, self.writes, self.calls = Rate(20, clock), Rate(20, clock), Rate(200, clock)
 
@@ -1031,8 +1176,33 @@ class Api:
         if permission not in self.record["permissions"] or permission in OWN_ONLY and not self.own:
             raise ApiError("denied")
 
+    def tv_id(self) -> str | None:
+        fn = getattr(self.app, "tv_id", None)
+        return fn() if fn else None
+
+    def _tell(self, data: dict) -> dict:
+        """`data` of the chosen TV, for the page: from now on its presses are for this one."""
+        self.told = self.tv_id()
+        return {**data, "tvId": self.told} if self.told else data
+
+    def _same_tv(self) -> None:
+        if self.told is not None and self.tv_id() not in (self.told, ""):      # none at all: the app says so itself
+            raise ApiError("switched")
+
+    def switched(self) -> None:
+        """Another TV is chosen: what the old one is still to answer is no news on this card."""
+        waiting, self.waiting = self.waiting, []
+        for drop in waiting:
+            drop()
+
     def call(self, method, args_json, reply) -> None:
         """reply(value, code) once; code is None when it worked."""
+        said, tell = [], reply
+
+        def reply(value, code):
+            if not said:
+                said.append(True)
+                tell(value, code)
         try:
             self.calls.take()
             if not isinstance(method, str) or not isinstance(args_json, str) or len(args_json) > MAX_CALL:
@@ -1046,8 +1216,14 @@ class Api:
             if method in CLIMATE:
                 self._climate(method, args, reply)
                 return
+            if method == "agent.hours":
+                self._hours(args, reply)
+                return
             if method in ("agent.run", "agent.dim"):
                 self._agent(method, args, reply)
+                return
+            if method == "volume":
+                self._volume(args, reply)
                 return
             if method == "tools.run":
                 self._tool(args, reply)
@@ -1059,18 +1235,32 @@ class Api:
         except ApiError as e:
             reply(None, e.code)
         except Exception as e:
-            print("widget call:", method, repr(e), flush=True)
+            print("widget call:", method, why(e), flush=True)
             reply(None, "failed")
         else:
             reply(value, None)
 
     def _boot(self, a):
         return {"module": self.record["module"], "config": self.record["config"],
-                "height": self.record["height"], **self.app.look()}
+                "height": self.record["height"], "tabs": True, **self.app.look()}
+
+    def _menu(self, a):
+        """The right button on the page: the card's own menu."""
+        self.app.menu()
+
+    def _typing(self, a):
+        """A text field of the page has the keyboard, or has it no more (then `kind`: what has it now).
+        What is typed is never told."""
+        self.app.typing(a.get("on") is True, a.get("kind"))
+
+    def _leave(self, a):
+        """Tab went past the page's last control (back: before its first)."""
+        self.app.leave(a.get("back") is True)
 
     def _state(self, a):
         self._need("state")
-        return public_state(self.app.state())
+        self.told = self.tv_id()
+        return page_state(self.record, self.app.state(), self.told)
 
     def _key(self, a):
         self._need("keys")
@@ -1078,21 +1268,24 @@ class Api:
         name = KEYS.get(name.upper().removeprefix("KEYCODE_")) if isinstance(name, str) else None
         if name is None:
             raise ApiError("bad")
+        self._same_tv()
         self.keys.take()
         self.app.key(name)
 
-    def _volume(self, a):
+    def _volume(self, a, reply):
         self._need("volume")
         v = a.get("level")
         if type(v) not in (int, float) or not math.isfinite(v):
             raise ApiError("bad")
+        self._same_tv()
         self.writes.take()
-        self.app.volume(max(0, min(100, round(v))))
+        self.app.volume(max(0, min(100, round(v))), self._once(reply))
 
     def _launch(self, a):
         self._need("launch")
         if not web_link(a.get("url")):
             raise ApiError("bad")
+        self._same_tv()
         self.writes.take()
         self.app.launch(a["url"])
 
@@ -1112,13 +1305,15 @@ class Api:
         m = a.get("minutes")
         if type(m) not in (int, float) or not math.isfinite(m) or m != int(m) or not 0 <= m <= MAX_SLEEP:
             raise ApiError("bad")
+        if m:                                                # a timer can be cancelled whatever is chosen
+            self._same_tv()
         self.writes.take()
         self.app.set_sleep(int(m))
         return sleep_data(self.app.sleep())
 
     def _tools_get(self, a):
         self._need("tools")
-        return tools_data(self.app.tools())
+        return self._tell(tools_data(self.app.tools()))
 
     def _tool(self, a, reply):
         """One of a fixed list, and only what this TV has now. Nothing of the page's goes to the TV."""
@@ -1126,37 +1321,71 @@ class Api:
         action = a.get("action")
         if not isinstance(action, str) or action not in TOOLS or set(a) != {"action"}:
             raise ApiError("bad")
+        self._same_tv()
         if action not in tools_data(self.app.tools())["actions"]:
             raise ApiError("unavailable")
         self.tool_calls.take()
         self.app.tool(action, self._once(reply))
 
-    @staticmethod
-    def _once(reply, value=None):
-        said = []
+    def _once(self, reply, value=None):
+        """The answer of a TV, once: its own, or "switched" when another TV was chosen before it came."""
+        said, tv = [], self.tv_id()
 
-        def done(error, got=None):
+        def say(v, code):
             if not said:
                 said.append(True)
-                reply(None if error else value if got is None else got, "failed" if error else None)
+                if drop in self.waiting:
+                    self.waiting.remove(drop)
+                reply(v, code)
+
+        def drop():
+            say(None, "switched")
+
+        def done(error, got=None):
+            if self.tv_id() != tv:
+                drop()
+                return
+            code = getattr(error, "code", None)
+            say(None if error else value if got is None else got,
+                None if not error else code if code in SAID else "failed")
+        self.waiting.append(drop)
         return done
 
     def _agent_get(self, a):
-        self._need("agent")
-        return agent_data(self.app.agent())
+        self._need("dim" if "dim" in self.record["permissions"] else "agent")
+        return self._tell(agent_data(self.app.agent()))
 
     def _agent(self, method, a, reply):
-        """As _tool: one of a fixed list, or one of the five steps of dimming."""
-        self._need("agent")
+        """As _tool: one of a fixed list, or one of the five steps of dimming. The dimming card may also put
+        the helper there and start it: without it there is nothing to dim with."""
         run = method == "agent.run"
         v = a.get("action" if run else "level")
+        dims = "dim" in self.record["permissions"]
+        self._need("dim" if dims and (not run or v in ("connect", "install", "start")) else "agent" if run else "dim")
         if len(a) != 1 or not (isinstance(v, str) and v in AGENT if run else type(v) is int and v in DIMS):
             raise ApiError("bad")
+        self._same_tv()
         now = self.app.agent() or {}
-        if v not in now.get("can", ()) if run else now.get("dim") is None:
+        if v not in now.get("can", ()) if run else now.get("dims") is not True:
             raise ApiError("unavailable")
         self.tool_calls.take()
         (self.app.agent_run if run else self.app.agent_dim)(v, self._once(reply, True))
+
+    def _hours(self, a, reply):
+        """Dimming by the hour, for the "Dimming" card: nothing given: the TV is asked how it is; else any of on, level,
+        from and to. The answer comes with the next "agent"."""
+        self._need("dim")
+        good = {"on": lambda v: type(v) is bool, "level": lambda v: type(v) is int and 1 <= v <= DIMS[-1],
+                "from": lambda v: type(v) is int and 0 <= v < 1440}
+        good["to"] = good["from"]
+        if not all(k in good and good[k](v) for k, v in a.items()):
+            raise ApiError("bad")
+        self._same_tv()
+        if hours_data((self.app.agent() or {}).get("hours")) is None:
+            raise ApiError("unavailable")
+        if a:
+            self.tool_calls.take()
+        self.app.agent_hours(a, self._once(reply, True))
 
     def _resize(self, a):
         h = a.get("height")
@@ -1170,7 +1399,7 @@ class Api:
         if good_host(h) and h not in self.record["hosts"]:
             self.app.blocked(h)
 
-    _METHODS = {"boot": _boot, "state": _state, "key": _key, "volume": _volume, "launch": _launch,
+    _METHODS = {"boot": _boot, "typing": _typing, "leave": _leave, "menu": _menu, "state": _state, "key": _key, "launch": _launch,
                 "store.get": _get, "store.set": _set, "resize": _resize, "blocked": _blocked,
                 "sleep.get": _sleep_get, "sleep.set": _sleep_set, "tools.get": _tools_get,
                 "agent.get": _agent_get}
@@ -1211,6 +1440,9 @@ class Api:
         self.app.later(work, done)
 
 
+SAID = ("overlay", "noway", "bad_hours")      # why a TV refused, as far as a card has words for it
+
+
 def sleep_data(s) -> dict:
     """The sleep timer as the API gives it: when the TV turns off (epoch ms) or None, and whether the
     last timer has turned it off."""
@@ -1223,21 +1455,33 @@ def sleep_data(s) -> dict:
 def tools_data(t) -> dict:
     """What the "TV tools" card may offer on the chosen TV, and whether the TV is there to do it."""
     t = t if isinstance(t, dict) else {}
-    return {"actions": [a for a in TOOLS if a in (t.get("actions") or ())], "online": t.get("online") is True}
+    name = no_address(t.get("name"))                   # a restart is asked about by name
+    return {"actions": [a for a in TOOLS if a in (t.get("actions") or ())], "online": t.get("online") is True,
+            **({"name": name} if name else {})}
 
 
 FACTS = ("ramFree", "ramTotal", "diskFree", "diskTotal", "temp", "rssi", "wired")
 AGENT_STATES = ("noadb", "asking", "checking", "missing", "old", "silent", "ok")
 
 
+def hours_data(h) -> dict | None:
+    """Dimming by the hour as the TV told it: {"on", "level", "from", "to": minutes of the TV's day, "skew": how many
+    minutes its clock is ahead, 0 for a few}; None: the agent there has no such thing."""
+    if not isinstance(h, dict) or any(type(h.get(k)) is not int for k in ("level", "from", "to")):
+        return None
+    return {"on": h.get("on") is True, **{k: h[k] for k in ("level", "from", "to")}, "skew": h["skew"] if type(h.get("skew")) is int else 0}
+
+
 def agent_data(d) -> dict:
-    """What the "Fling Agent" card is told; no addresses."""
+    """What the "Fling Agent" and "Dimming" cards are told; no addresses."""
     d = d if isinstance(d, dict) else {}
+    hours = hours_data(d.get("hours"))
     code, dim = d.get("code"), d.get("dim")
     return {"state": d.get("state") if d.get("state") in AGENT_STATES else "noadb", "code": code if type(code) is int else None,
             "problems": [{"code": str(p["code"]), "detail": no_address(p["detail"]) or ""} for p in d.get("problems") or ()],
-            "dim": dim if dim in DIMS else None, "busy": d["busy"] if d.get("busy") in ("install", "clean") else "", "online": d.get("online") is not False,
-            "facts": {k: v for k, v in (d.get("facts") or {}).items() if k in FACTS and type(v) in (int, bool)}}
+            "dim": dim if dim in DIMS else None, "dims": d.get("dims") is True, "busy": d["busy"] if d.get("busy") in ("install", "clean") else "", "online": d.get("online") is not False,
+            "facts": {k: v for k, v in (d.get("facts") or {}).items() if k in FACTS and type(v) in (int, bool)},
+            **({"hours": hours} if hours else {})}
 
 
 def sleep_moved(was: dict | None, now: dict) -> bool:
@@ -1246,6 +1490,20 @@ def sleep_moved(was: dict | None, now: dict) -> bool:
     if was is None or was["fired"] != now["fired"] or (was["until"] is None) != (now["until"] is None):
         return True
     return now["until"] is not None and abs(now["until"] - was["until"]) > 2000
+
+
+def page_state(record: dict, s: dict, tv: str | None = None) -> dict:
+    """What the page of `record` is told: keys, levels and links only where it may use them."""
+    st, may = public_state(s), record["permissions"]
+    if "can" in st:
+        c = st["can"]
+        st["can"] = {"keys": c["keys"] if "keys" in may else [], "volume": c["volume"] and "volume" in may,
+                     "launch": c["launch"] if "launch" in may else False}
+    if tv:
+        st["tv"]["id"] = tv
+        if isinstance(s.get("lasting"), str):    # the same TV after a restart: a sign too, no address
+            st["tv"]["key"] = s["lasting"]
+    return st
 
 
 def public_state(s: dict) -> dict:
@@ -1258,6 +1516,12 @@ def public_state(s: dict) -> dict:
                        "launch": "page" if can.get("launch") == "page" else can.get("launch") is True}
     if s.get("told") is True:
         more["told"] = True
+    if isinstance(s.get("twice"), list):        # places in config.keys the page doesn't show: the panel has them
+        more["twice"] = [i for i in s["twice"] if type(i) is int and 0 <= i < 8]
+    snd = s.get("sound")                      # the same volume as its output counts it, and whose it is
+    if isinstance(snd, dict) and all(type(snd.get(k)) is int for k in ("level", "max")) and 0 <= snd["level"] <= snd["max"] > 0:
+        more["sound"] = {"level": snd["level"], "max": snd["max"], "muted": snd["muted"] if type(snd.get("muted")) is bool else None,
+                         "of": no_address(snd.get("of"))}
     return {**more, "tv": {"name": no_address(tv.get("name")), "online": tv.get("online") is True},
             "app": no_address(s.get("app")), "title": no_address(s.get("title")), "playing": s.get("playing") is True,
             "volume": max(0, min(100, round(v))) if type(v) in (int, float) else None,

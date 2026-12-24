@@ -28,7 +28,8 @@ class Columns(unittest.TestCase):
                 for w in range(ST.least_width(remote), 3900, 37):
                     c = ST.columns(w, remote, apps)
                     parts = [p for col in c["cols"] for p in col]
-                    self.assertEqual(sorted(parts), sorted({"tvs", "scenes", "menu", "remote", "cast", "queue", "recent", "apps"}))
+                    self.assertEqual(sorted(parts), sorted({"tvs", "scenes", "menu", "remote", "hint", "cast", "acts",
+                                                                   "queue", "recent", "apps"}))
                     self.assertEqual(len(c["cols"]), len(c["w"]))
                     self.assertLessEqual(c["left"] + sum(c["w"]) + ST.GAP * (len(c["w"]) - 1), w)
                     self.assertEqual(c["w"][next(i for i, n in enumerate(c["cols"]) if "remote" in n)], remote)

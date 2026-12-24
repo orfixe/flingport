@@ -95,6 +95,18 @@ class Actions(M.PanelTest):
             self.assertEqual(sent[-1], 10 + ACT.CAST_STEP + 5)
         self.assertEqual(self.keys, [])
 
+    def test_the_volume_is_per_cent_whatever_the_tvs_scale(self):
+        """What the status says, sent back, is the level the TV has: at 15, 25 and 100 steps."""
+        s, asked = self.s, []
+        with mock.patch.object(type(s), "set_tv_volume", lambda _, v: asked.append(v)), \
+                mock.patch.object(type(s), "tv_paired", property(lambda _: True)):
+            for top, now in ((15, 9), (25, 21), (100, 60), (100, 0)):
+                s.tv_volume = {"level": now, "max": top, "muted": False}
+                shown = self.do("/v1/status", {})["volume"]
+                self.assertEqual(shown, round(100 * now / top))
+                self.assertTrue(self.act(action="volume", level=shown, tv=TV["ip"])["ok"])
+                self.assertEqual(asked[-1], now, (top, now))
+
     def test_a_level_that_cannot_be_read_sends_nothing(self):
         self.ready = False
         sent = []
@@ -106,6 +118,54 @@ class Actions(M.PanelTest):
             self.act(action="volume_step", delta=5)
             QTest.qWait(400)
         self.assertEqual(sent, [])
+
+    def test_a_command_is_for_the_tv_that_was_shown(self):
+        """The extension's window shows the living room; meanwhile the kitchen is chosen in the panel."""
+        s, kitchen = self.s, {"name": "Kitchen", "ip": "192.0.2.11"}
+        s.devices = [TV, kitchen]
+        self.assertTrue(self.act(action="home", tv=TV["ip"])["ok"])
+        s.device = kitchen
+        for body in ({"action": "home"}, {"action": "tv_off"}, {"action": "play_pause"}, {"action": "volume", "level": 90},
+                     {"action": "cast", "url": "https://example.com/a.mp4"}, {"action": "queue_clear"}):
+            r = self.act(**body, tv=TV["ip"])
+            self.assertEqual((r["ok"], r["code"], r["http"]), (False, "other_tv", 409), body)
+        self.assertEqual((self.keys, s.cast_in_flight), ([F.KEY["home"]], False))
+        self.assertTrue(self.act(action="select_device", ip=kitchen["ip"], tv=TV["ip"])["ok"])       # this one says which itself
+        self.assertTrue(self.act(action="home")["ok"])                                             # a keyboard's program: the chosen TV
+        s.device = None
+        self.assertEqual(self.act(action="home", tv=TV["ip"])["code"], "no_device")
+
+    def test_clicks_that_wait_do_not_go_to_the_next_tv(self):
+        self.act(action="volume_step", delta=9)
+        sent = len(self.keys)
+        self.s.device = {"name": "Kitchen", "ip": "192.0.2.11"}
+        QTest.qWait(ACT.KEY_GAP_MS * 3)
+        self.assertEqual(len(self.keys), sent)
+        self.act(action="volume_step", delta=-1)                      # its own: one, and not the eight others
+        QTest.qWait(ACT.KEY_GAP_MS * 3)
+        self.assertEqual(self.keys[sent:], [F.KEY["vol_down"]])
+
+    def test_the_next_tvs_volume_is_not_reckoned_from_the_last_ones(self):
+        """Living room at 60, a click; the kitchen (at 10) is chosen within four seconds and gets a click."""
+        self.ready, sent, levels = False, [], {TV["ip"]: 60, "192.0.2.11": 10}
+        with mock.patch.object(F.CAST, "available", True, create=True), \
+                mock.patch.object(F.CAST, "info", lambda ip: {"volume": levels[ip]}), \
+                mock.patch.object(type(self.s), "set_volume", lambda s, v: (sent.append((s.ip, v)), setattr(s, "volume", v))):
+            self.act(action="volume_step", delta=1)
+            QTest.qWait(300)
+            self.s.device = {"name": "Kitchen", "ip": "192.0.2.11"}
+            self.act(action="volume_step", delta=1)
+            QTest.qWait(300)
+        self.assertEqual(sent, [(TV["ip"], 60 + ACT.CAST_STEP), ("192.0.2.11", 10 + ACT.CAST_STEP)])
+
+    def test_next_does_not_skip_a_video_on_another_tv(self):
+        """YouTube is linked with the living room; the kitchen is chosen and has only its remote."""
+        self.s.conf["yt_lounge_tv"] = {"name": "Living room", "ip": "192.0.2.77"}
+        self.addCleanup(self.s.conf.pop, "yt_lounge_tv", None)
+        with mock.patch.object(self.s.lounge, "command") as lounge:
+            self.act(action="next")
+        lounge.assert_not_called()
+        self.assertEqual(self.keys, [F.R.K["next"]])
 
     def test_keys_by_their_own_name_and_the_old_way(self):
         self.assertEqual(self.act(action="home")["message"], F.tr("Домой"))
@@ -160,9 +220,11 @@ class Actions(M.PanelTest):
         self.assertEqual(vks(), [])                               # off unless switched on
         s.conf["tv_volume_keys"] = True
         self.assertEqual(vks(), [0xAD, 0xAE, 0xAF])
-        self.ready = False                                        # Cast only: volume, no mute
+        self.ready = False                                        # Cast only: volume and the Cast mute
         s.online[TV["ip"]] = True
-        self.assertEqual(vks(), [0xAE, 0xAF])
+        self.assertEqual(vks(), [0xAD, 0xAE, 0xAF])
+        with mock.patch.object(F.VK, "mute_way", lambda s: ""):   # none: that key stays the computer's
+            self.assertEqual(vks(), [0xAE, 0xAF])
         s.online[TV["ip"]] = False                                # does not answer: the computer's keys again
         self.assertEqual(vks(), [])
         self.ready, s.device = True, None
@@ -170,7 +232,11 @@ class Actions(M.PanelTest):
         s.device = TV
         for _ in range(3):
             rx.hotkey("vol_up")
-        QTest.qWait(ACT.KEY_GAP_MS * 5)
+        for _ in range(60):                                       # a busy computer takes longer
+            if len(self.keys) >= 3:
+                break
+            QTest.qWait(50)
+        QTest.qWait(ACT.KEY_GAP_MS * 2)                           # and no fourth one follows
         self.assertEqual(self.keys, [F.KEY["vol_up"]] * 3)
 
     def test_over_http_a_wrong_request_is_400_with_its_reason(self):

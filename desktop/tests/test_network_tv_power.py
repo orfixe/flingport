@@ -282,6 +282,41 @@ class SamsungSoftStandby(unittest.TestCase):
         SV.device_info(SAMSUNG["ip"])
         self.assertIs(SV.SAYS_POWER[SAMSUNG["ip"]], True)
 
+    def test_the_sleep_timer_and_a_scene_dont_guess(self):
+        ip = SAMSUNG["ip"]
+
+        def off(answer=self.QUIET):
+            self.answer, said = answer, []
+            h, keys, _ = self.hub()
+            h._say = said.append
+            self.assertTrue(SV.Hub.power_off(h, sure=True))
+            self.assertEqual(said, [] if keys or answer is None else [SV.NT.DOESNT_SAY])
+            return len(keys)
+        with unittest.mock.patch.dict(SV._power_at, clear=True), unittest.mock.patch.dict(SV._back_at, clear=True):
+            self.addCleanup(SV._silent.clear)
+            self.assertEqual((off(), off(None)), (1, 0))     # it answers: off, once; silent: nothing
+            SV.power_sent(ip)                                # the panel, a group, a card: any power key
+            self.clock += 179
+            self.assertEqual((off(), off(self.TELLS)), (0, 1))
+            self.clock += 2
+            self.assertEqual(off(), 1)
+            SV.heard(ip, True)                               # answered all along
+            self.assertEqual(off(), 1)
+            SV.heard(ip, False)
+            SV.heard(ip, None)
+            SV.heard(ip, True)                               # silent and back
+            SV.heard(ip, True)
+            self.assertEqual(off(), 0)
+            self.clock += 181
+            self.assertEqual(off(), 1)
+
+    def test_every_power_key_is_remembered(self):
+        r = types.SimpleNamespace(tv={"ip": SAMSUNG["ip"]}, _send=lambda m: self.sends)
+        with unittest.mock.patch.dict(SV._power_at, clear=True):
+            for self.sends, code, known in ((False, "KEY_POWER", False), (True, "KEY_MUTE", False), (True, "KEY_POWER", True)):
+                SV.SamsungRemote.key(r, code)
+                self.assertEqual(SAMSUNG["ip"] in SV._power_at, known, code)
+
     def test_a_second_off_sends_no_second_key(self):
         h, keys, _ = self.hub()
         self.assertTrue(SV.Hub.power_off(h))

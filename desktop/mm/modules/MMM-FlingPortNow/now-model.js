@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /*
  * MMM-FlingPortNow without a page: what to show from flingport.state().
- * Never invents app, title, pause or volume — missing fields stay empty.
+ * Never invents app, title or pause — missing fields stay empty.
  * test/model.test.mjs runs it in Node.
  */
 (function (root) {
@@ -21,8 +21,7 @@ function view (state) {
 		name: str(tv.name),
 		app: str(state.app),
 		title: str(state.title),
-		playing: state.playing === true ? true : (state.playing === false && str(state.title) !== "") ? false : null,
-		volume: num(state.volume)
+		playing: state.playing === true ? true : (state.playing === false && str(state.title) !== "") ? false : null
 	};
 }
 
@@ -32,20 +31,12 @@ function str (v) {
 	return t;
 }
 
-function num (v) {
-	return typeNum(v) ? Math.max(0, Math.min(100, Math.round(v))) : null;
-}
-
-function typeNum (v) {
-	return (typeof v === "number" || typeof v === "bigint") && Number.isFinite(Number(v));
-}
-
 /** True when a line has a real value to show (not "no data"). */
 function has (v) {
 	return v !== null && v !== undefined && v !== "";
 }
 
-const api = { view, has, str, num };
+const api = { view, has, str };
 if (typeof module === "object" && module.exports) module.exports = api;
 else root.FlingPortNow = api;
 })(globalThis);

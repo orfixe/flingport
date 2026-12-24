@@ -26,6 +26,13 @@ class Packaging(unittest.TestCase):
                 body = text(*script).replace("tv_adb_howto{,_en}.webp", "tv_adb_howto.webp tv_adb_howto_en.webp")
                 self.assertRegex(body, rf"(?m)^[^#\n]*{re.escape(name)}", (script, name))
 
+    def test_the_guard_has_its_name_before_it_is_listed(self):
+        """Task Manager showed a bare "fling-guard.exe". Stamped after the signed list was made, it would
+        differ from the list, and FlingPort would refuse to start."""
+        body = text("windows", "build.ps1")
+        at = [body.index(x) for x in ("'fling-guard.exe') $Out -Force", "'guard_info.py')", "manifest $Out $Ver", "'fling-sign.exe') sign")]
+        self.assertEqual(at, sorted(at))
+
     def test_pyinstaller_finds_every_module(self):
         """It follows import lines from fling_app.py; what is imported by name only has to be listed."""
         mods = {os.path.basename(f)[:-3] for f in glob.glob(os.path.join(DESKTOP, "*.py"))}

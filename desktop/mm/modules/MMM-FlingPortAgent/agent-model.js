@@ -8,7 +8,6 @@
 
 const STATES = ["checking", "asking", "noadb", "missing", "old", "silent", "ok"];
 const PROBLEMS = ["hot", "disk_low", "ram_low", "wifi_weak"];      // the rest FlingPort and the agent see to themselves
-const LEVELS = [0, 20, 40, 60, 80];
 const ACTION = { noadb: "connect", asking: "connect", missing: "install", old: "install", silent: "start" };
 
 const FACTS = ["ramFree", "ramTotal", "diskFree", "diskTotal", "temp", "rssi"];
@@ -25,7 +24,7 @@ function read (data) {
 	return {
 		state: STATES.includes(d.state) ? d.state : "checking",
 		problems,
-		dim: typeof d.dim === "number" && d.dim >= 0 && d.dim <= 80 ? d.dim : null,
+		tv: typeof d.tvId === "string" ? d.tvId : "",
 		busy: d.busy === "install" || d.busy === "clean" ? d.busy : "",
 		facts,
 		online: d.online !== false
@@ -84,7 +83,7 @@ const action = (a) => a.online || a.state === "checking" ? ACTION[a.state] || ""
 /** The colour of the dot: good is green (running), bad red (not running or not there), warn orange; idle grey: not known now. */
 const mood = (a) => !a.online ? "idle" : a.state === "ok" ? a.problems.length ? "warn" : "good" : a.state === "old" ? "warn" : a.state === "silent" || a.state === "missing" ? "bad" : "idle";
 
-const api = { LEVELS, read, action, mood, can, tiles, left, freed, amount, detail };
+const api = { read, action, mood, can, tiles, left, freed, amount, detail };
 if (typeof module === "object" && module.exports) module.exports = api;
 else root.FlingPortAgent = api;
 })(globalThis);

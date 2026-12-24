@@ -17,7 +17,7 @@ HELP = {
   [
    "С чего начать",
    "• FlingPort работает в трее у часов. Наберите `fling` в терминале или откройте его из меню приложений.\n"
-   "• Точка на значке показывает связь: зелёная — ТВ на связи, красная — ТВ не отвечает, без точки — ещё не проверено. Пока идёт трансляция, значок движется.\n"
+   "• Значок показывает состояние ТВ: зелёная точка — на связи, три точки — подключается, ▶ — идёт трансляция, крестик — не отвечает, пустой экран — ТВ не выбран.\n"
    "• Щелчок по значку — панель. Правый щелчок — меню: сверху три быстрые кнопки (питание ТВ, пауза, без звука), ниже отправка видео, файлы и настройки.\n"
    "• [tabs] «Пульт» и «● LIVE»: пульт или экран ТВ на компьютере.\n"
    "• [remote] Пульт: стрелки, OK, громкость.\n"
@@ -31,7 +31,7 @@ HELP = {
   [
    "Подключить телевизор",
    "• «Подключение…» — три шага. У каждого видно состояние: «Готово», «Идёт…», «Ждёт вас» (написано, что нажать на ТВ) или «Не вышло» (кнопка повторит).\n"
-   "• [step1] Телевизор в сети. FlingPort сам ищет Android TV, Google TV, Chromecast, Samsung, LG, Roku и другие. Не нашёлся — «Выбрать ТВ» → «+» (адрес — в настройках сети ТВ).\n"
+   "• [step1] Телевизор в сети. FlingPort сам ищет Android TV, Google TV, Chromecast, Samsung, LG, Roku и другие. Не нашёлся — «Найти ТВ» → «+» (адрес — в настройках сети ТВ).\n"
    "• [step2] Пульт. ТВ покажет код из 6 знаков — наберите его. Samsung и LG вместо кода спрашивают разрешение на своём экране.\n"
    "• [step3] Отладка (ADB) — для Android TV. Даёт настоящее «что играет», LIVE, снимки экрана, установку приложений и Fling Agent. На ТВ: Настройки → Система → Об устройстве → 7 раз нажмите «Сборка», затем в «Для разработчиков» включите «Отладка по USB». Когда ТВ спросит — «Разрешить», лучше с галочкой «Всегда»."
   ],
@@ -62,12 +62,10 @@ HELP = {
   ],
   [
    "Fling Agent на телевизоре",
-   "• [agent] Приложение FlingPort на ТВ (app.fling.tv). Устанавливается из панели: строка «Fling Agent» под приложениями → «Установить». "
-   "Если Play Protect на ТВ попросит подтвердить — нажмите «Установить».\n"
-   "• Держит ТВ на связи во сне и возвращает нужные настройки, если прошивка их сбросит.\n"
-   "• Следит за местом, памятью, нагревом, Wi‑Fi и отладкой. Проблема — уведомление на ТВ; то же видно "
-   "в FlingPort: «Настройки → Пульт».\n"
-   "• Рисует точный курсор в LIVE и замеряет отклик."
+   "• [agent] Затемняет экран ТВ, держит его на связи во сне и предупреждает о неполадках.\n"
+   "• Пульт работает и без него. Меньше 110 КБ, без интернета, можно удалить.\n"
+   "• Установить, обновить или удалить: «Подключение…» или «Настройки → Пульт». Нужна отладка (ADB). "
+   "Если Play Protect на ТВ попросит подтвердить — нажмите «Установить»."
   ],
   [
    "Приставка в телевизоре",
@@ -107,8 +105,8 @@ HELP = {
   ],
   [
    "Если что-то не так",
-   "• ТВ не находится — компьютер и ТВ в одной сети? Иначе «Выбрать ТВ» → «+».\n"
-   "• Пульт не слушается — «Связать» ещё раз; код на экране ТВ.\n"
+   "• ТВ не находится — компьютер и ТВ в одной сети? Иначе «Найти ТВ» → «+».\n"
+   "• Пульт не слушается — «Подключить» ещё раз; код на экране ТВ.\n"
    "• Нет LIVE, снимков, «что играет» — не включена отладка (шаг 3) или ТВ её не разрешил.\n"
    "• YouTube, Netflix и др. в LIVE: видео чёрное (DRM) — так задумано; меню видно, пульт работает. Тот же ролик YouTube в окне LIVE показывает только FlingPort для Windows.\n"
    "• «Отчёт для разработчика…» в меню значка собирает всё нужное в один файл.\n"
@@ -119,7 +117,7 @@ HELP = {
   [
    "Getting started",
    "• FlingPort runs in the tray by the clock. Type `fling` in a terminal or open it from the app menu.\n"
-   "• The dot on the icon shows the link: green — the TV is reachable, red — it isn't responding, no dot — not checked yet. While something is cast, the icon moves.\n"
+   "• The icon shows the TV's state: a green dot — reachable, three dots — connecting, ▶ — casting, a cross — not responding, an empty screen — no TV is chosen.\n"
    "• Click the icon for the panel. Right-click for the menu: three quick keys on top (TV power, pause, mute), then casting, files and settings.\n"
    "• [tabs] “Remote” and “● LIVE”: the remote, or the TV's screen on the computer.\n"
    "• [remote] The remote: arrows, OK, volume.\n"
@@ -133,7 +131,7 @@ HELP = {
   [
    "Connect your TV",
    "• “Connection…” has three steps, each showing where it stands: “Done”, “Working…”, “Needs you” (it says what to press on the TV) or “Failed” (its button tries again).\n"
-   "• [step1] The TV on the network. FlingPort finds Android TV, Google TV, Chromecast, Samsung, LG, Roku and others. Not found? “Select TV” → “+” (the address is in the TV's network settings).\n"
+   "• [step1] The TV on the network. FlingPort finds Android TV, Google TV, Chromecast, Samsung, LG, Roku and others. Not found? “Find a TV” → “+” (the address is in the TV's network settings).\n"
    "• [step2] The remote. The TV shows a 6-character code — type it. Samsung and LG ask for permission on their own screen instead.\n"
    "• [step3] Debugging (ADB), for Android TV. It brings the real “now playing”, LIVE, screenshots, app installs and Fling Agent. On the TV: Settings → System → About → press “Build” 7 times, then turn on “USB debugging” in Developer options. When the TV asks, “Allow”, ideally with “Always”."
   ],
@@ -164,12 +162,10 @@ HELP = {
   ],
   [
    "Fling Agent",
-   "• [agent] The FlingPort app on the TV (app.fling.tv). Installed from the panel: the “Fling Agent” row under "
-   "the apps → “Install”. Play Protect on the TV may ask to confirm — press “Install”.\n"
-   "• Keeps the TV reachable while it sleeps and puts the needed settings back if the firmware resets them.\n"
-   "• Watches storage, memory, heat, Wi‑Fi and debugging. A problem means a notification on the TV; "
-   "FlingPort shows the same in “Settings → Remote”.\n"
-   "• Draws the exact cursor in LIVE and measures the response time."
+   "• [agent] Dims the TV's screen, keeps it reachable while it sleeps and warns about problems.\n"
+   "• The remote works without it. Under 110 KB, no internet access, can be removed.\n"
+   "• Install, update or remove it in “Connection…” or “Settings → Remote”. It needs debugging (ADB). "
+   "Play Protect on the TV may ask to confirm — press “Install”."
   ],
   [
    "A box in a TV",
@@ -209,8 +205,8 @@ HELP = {
   ],
   [
    "If something's wrong",
-   "• TV not found — are the computer and the TV on the same network? Otherwise “Select TV” → “+”.\n"
-   "• The remote doesn't respond — “Pair” again; the code is on the TV's screen.\n"
+   "• TV not found — are the computer and the TV on the same network? Otherwise “Find a TV” → “+”.\n"
+   "• The remote doesn't respond — “Connect” again; the code is on the TV's screen.\n"
    "• No LIVE, screenshots or “now playing” — debugging is off (step 3) or the TV didn't allow it.\n"
    "• YouTube, Netflix etc. in LIVE: the video is black (DRM), as intended; menus show and the remote works. Only FlingPort for Windows shows the same YouTube video in the LIVE window.\n"
    "• “Report for the developer…” in the icon menu puts everything needed in one file.\n"
@@ -237,7 +233,7 @@ WINDOWS = {
   "С чего начать":
    "• FlingPort работает в трее у часов. Откройте его из меню Пуск или наберите `fling` в PowerShell.\n"
    "• Значка не видно — нажмите стрелку ^ у часов и перетащите его на панель задач.\n"
-   "• Точка на значке показывает связь: зелёная — ТВ на связи, красная — ТВ не отвечает, без точки — ещё не проверено. Пока идёт трансляция, значок движется.\n"
+   "• Значок показывает состояние ТВ: зелёная точка — на связи, три точки — подключается, ▶ — идёт трансляция, крестик — не отвечает, пустой экран — ТВ не выбран.\n"
    "• Щелчок по значку — панель. Правый щелчок — меню: сверху три быстрые кнопки (питание ТВ, пауза, без звука), ниже отправка видео, файлы и настройки.\n"
    "• [tabs] «Пульт» и «● LIVE»: пульт или экран ТВ на компьютере.\n"
    "• [remote] Пульт: стрелки, OK, громкость.\n"
@@ -256,8 +252,8 @@ WINDOWS = {
   "Bluetooth-пульт": None,
   "Если что-то не так":
    "• ТВ не находится — компьютер и ТВ в одной сети? При первом запуске Windows спросит про брандмауэр — "
-   "разрешите FlingPort в частной сети. Иначе «Выбрать ТВ» → «+».\n"
-   "• Пульт не слушается — «Связать» ещё раз; код на экране ТВ.\n"
+   "разрешите FlingPort в частной сети. Иначе «Найти ТВ» → «+».\n"
+   "• Пульт не слушается — «Подключить» ещё раз; код на экране ТВ.\n"
    "• Нет LIVE, снимков, «что играет» — не включена отладка (шаг 3) или ТВ её не разрешил.\n"
    "• «Отправить эту вкладку» серая — нет расширения или в его окошке не горит зелёная точка.\n"
    "• Микрофон молчит — Параметры → Конфиденциальность и защита → Микрофон → разрешите классическим "
@@ -281,7 +277,7 @@ WINDOWS = {
   "Getting started":
    "• FlingPort runs in the tray by the clock. Open it from the Start menu or type `fling` in PowerShell.\n"
    "• Can't see the icon? Click the ^ arrow by the clock and drag it onto the taskbar.\n"
-   "• The dot on the icon shows the link: green — the TV is reachable, red — it isn't responding, no dot — not checked yet. While something is cast, the icon moves.\n"
+   "• The icon shows the TV's state: a green dot — reachable, three dots — connecting, ▶ — casting, a cross — not responding, an empty screen — no TV is chosen.\n"
    "• Click the icon for the panel. Right-click for the menu: three quick keys on top (TV power, pause, mute), then casting, files and settings.\n"
    "• [tabs] “Remote” and “● LIVE”: the remote, or the TV's screen on the computer.\n"
    "• [remote] The remote: arrows, OK, volume.\n"
@@ -300,8 +296,8 @@ WINDOWS = {
   "Bluetooth remote": None,
   "If something's wrong":
    "• TV not found — are the computer and the TV on the same network? On first start Windows asks about "
-   "the firewall — allow FlingPort on private networks. Otherwise “Select TV” → “+”.\n"
-   "• The remote doesn't respond — “Pair” again; the code is on the TV's screen.\n"
+   "the firewall — allow FlingPort on private networks. Otherwise “Find a TV” → “+”.\n"
+   "• The remote doesn't respond — “Connect” again; the code is on the TV's screen.\n"
    "• No LIVE, screenshots or “now playing” — debugging is off (step 3) or the TV didn't allow it.\n"
    "• “Cast this tab” greyed out — no extension, or its popup doesn't show a green dot.\n"
    "• Mic silent — Settings → Privacy & security → Microphone → allow desktop apps.\n"

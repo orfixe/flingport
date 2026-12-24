@@ -10,6 +10,7 @@
 function tvId (state) {
 	if (!state || !state.tv || typeof state.tv !== "object") return "";
 	if (state.tv.online !== true) return "";
+	if (typeof state.tv.id === "string" && state.tv.id) return state.tv.id;      // two TVs may have one name
 	const name = typeof state.tv.name === "string" ? state.tv.name.trim() : "";
 	return name || "\u2022";
 }

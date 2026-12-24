@@ -60,6 +60,8 @@
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9h4l5-4v14l-5-4H4zM16.5 9.5l5 5M21.5 9.5l-5 5'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
+.fpm-btn[aria-pressed="true"]::after { opacity: 0.46 }
+
 .fpm-btn:hover:not(:disabled)::after { opacity: 0.32 }
 
 .fpm-btn:focus-visible { outline: 2px solid var(--color-accent, #4a7dd6) }

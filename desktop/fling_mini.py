@@ -231,8 +231,8 @@ class Mini(QWidget):
             b.set_accent(acc)
             h.addWidget(b, 1)
             return b
-        self.pick = word("tv", "Выбрать ТВ", lambda: panel._picker_toggle(), True)
-        self.pick.setText(" Select TV" if F.LANG != "ru" else " Выбрать ТВ")
+        self.pick = word("tv", "Найти ТВ", lambda: panel._picker_toggle(), True)
+        self.pick.setText(" Find a TV" if F.LANG != "ru" else " Найти ТВ")
         self.file = word("folder", "Файл на ТВ", self._pick_file, True)      # no page to send
         self.file.setToolTip("Выбрать видео, музыку или фото")
         self.send = word("play_on_tv", "Вкладку на ТВ", panel.state.cast_tab, True)
@@ -256,8 +256,9 @@ class Mini(QWidget):
         """The key that sends the browser's tab, in its tooltip."""
         self.send.setToolTip("Отправить эту вкладку" + (f"  ({shortcut})" if shortcut else ""))
 
-    def sync(self):
-        """Only while the compact view is on the screen (Panel.sync)."""
+    def sync(self, strip=False):
+        """Only while the compact view is on the screen (Panel.sync), or, `strip`, in the full view of a TV
+        without a remote: what plays with its own keys."""
         s, p = self.state, self.panel
         size = p.layout_now["keys"]
         k = SCALE[size]
@@ -270,7 +271,7 @@ class Mini(QWidget):
             self._sync_idle(k)
         self.cast.setVisible(plays)
         self.idle.setVisible(cast_on and not plays)
-        self.keys.sync(plays, p._vol_on, bool(s.yt_live), s.is_playing, k)
+        self.keys.sync(plays, p._vol_on and not strip, bool(s.yt_live), s.is_playing, k)
         self.keys_box.setVisible(plays or p._vol_on)
 
     def _sync_cast(self):

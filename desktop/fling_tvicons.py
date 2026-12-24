@@ -10,7 +10,8 @@ as scrcpy-server is — and run with app_process: it asks the TV's PackageManage
 
 Icons are kept in FlingPort's data folder (tv-icons/<package>.png), names beside them
 (names.json), so the tiles show them later without ADB. Nothing goes onto the TV unasked:
-the helper runs only once the person said yes (conf "tv_helper": "yes" | "no").
+the helper runs only once the person said yes (conf "tv_helper": "yes" | "no"): in the "+" menu of the
+app tiles or in Settings. It is not Fling Agent, whose own answers are kept apart (fling_widgetagent).
 
 Everything that talks to the TV here blocks: call it off the UI thread.
 """
@@ -57,10 +58,6 @@ def available() -> bool:
 
 def allowed(conf: dict) -> bool:
     return conf.get("tv_helper") == "yes"
-
-
-def asked(conf: dict) -> bool:
-    return conf.get("tv_helper") in ("yes", "no")
 
 
 def _names() -> dict[str, str]:

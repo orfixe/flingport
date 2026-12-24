@@ -207,6 +207,7 @@ def fetch_verified(rel: dict) -> str:
             os.remove(p)
     _download(urls["SHA256SUMS.txt"], sums)
     _download(urls["SHA256SUMS.txt.minisig"], sig)
+    before = os.path.exists(setup)                # bytes of an earlier try: the download goes on after them
     last = None
     for name in remote:                           # the new name, then the old one
         try:
@@ -214,11 +215,12 @@ def fetch_verified(rel: dict) -> str:
             _download(urls[name], setup)
             break
         except OSError as e:
-            last = e
-            if os.path.exists(setup):
-                os.remove(setup)
+            last = e                              # what came stays: the next try goes on after it
     else:
         raise last
+    if before and _sha256(setup) != want:         # they may be damaged: once more from nothing
+        os.remove(setup)
+        _download(urls[name], setup)
     if _sha256(setup) != want:
         os.remove(setup)
         raise OSError(f"{setup_name}: the checksum doesn't match the signed list (download damaged or replaced)")
@@ -302,6 +304,8 @@ class Updater(QObject):
         self.rel = None                 # the newest release seen, if newer
         self.ready = None               # a verified setup waiting for FlingPort to be idle
         self._busy = False
+        self.downloading = False
+        self._now = self._drop = False  # pressed during the download: install at once / skip this version
         self._tick = QTimer(self)
         self._tick.timeout.connect(self._maybe)
         self._idle = QTimer(self)
@@ -407,14 +411,19 @@ class Updater(QObject):
             self.conf["upd_skip"] = self.rel["version"]
             self._save()
             self.ready = None
+            self._drop = True
             self._idle.stop()
 
     def download(self, rel=None, now=False):
         """Download + verify in the background; then install when idle (now=True: at once)."""
         rel = rel or self.rel
+        if now and self.downloading:
+            self._now, self._drop = True, False
+            self.status.emit("downloading")
         if not rel or self._busy:
             return
-        self._busy = True
+        self._busy = self.downloading = True
+        self._now, self._drop = now, False
         self.status.emit("downloading")
         call = self.state.bridge.call.emit
 
@@ -423,11 +432,14 @@ class Updater(QObject):
                 path, err = fetch_verified(rel), None
             except Exception as e:
                 path, err = None, str(e)
-            call(lambda: self._downloaded(rel, path, err, now))
+            call(lambda: self._downloaded(rel, path, err))
         threading.Thread(target=work, daemon=True, name="fling-update-download").start()
 
-    def _downloaded(self, rel, path, err, now):
-        self._busy = False
+    def _downloaded(self, rel, path, err):
+        self._busy = self.downloading = False
+        if self._drop:                           # skipped meanwhile
+            self.status.emit("found")
+            return
         F = self.F
         if err:
             print("update: download failed:", err, flush=True)
@@ -436,7 +448,7 @@ class Updater(QObject):
             return
         self.ready = (rel["version"], path)
         self.status.emit("ready")
-        if now:
+        if self._now:
             self.install()
         else:
             self._idle.start(60_000)

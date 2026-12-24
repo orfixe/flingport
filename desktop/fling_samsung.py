@@ -62,7 +62,7 @@ WS_PORT_TLS, WS_PORT = 8002, 8001
 DLNA_PORT = 9197
 CHANNEL = "/api/v2/channels/samsung.remote.control"
 LINK_RETRY_S = 30     # the TV answers but its remote is down: one reconnect at most this often (Hub.link_up)
-HELD_S = 4.0          # a key / text pressed while the remote's link was down goes once it is back this soon
+HELD_S = 4.0          # a key pressed while the remote's link was down goes once it is back this soon
 
 BROWSER_APP = "org.tizen.browser"
 
@@ -74,6 +74,7 @@ REFUSED = "ТВ отклонил команду"
 # 95 s after the key, nothing by 136 s. To FlingPort it looked on. For this long after FlingPort's
 # own "off" such a TV counts as off (Hub.off_lately).
 OFF_WINDOW_S = 120
+AFTERGLOW_S = 180
 SAYS_POWER: dict[str, bool] = {}    # address → its description tells PowerState (device_info)
 NO_ANSWER = "ТВ не отвечает — он выключен или в другой сети."
 VPN_IN_THE_WAY = "VPN не пускает в домашнюю сеть. Разрешите в нём доступ к локальной сети."     # fling_devices' text
@@ -182,6 +183,33 @@ _SSDP_ST = ("urn:samsung.com:device:RemoteControlReceiver:1",
             "urn:schemas-upnp-org:device:MediaRenderer:1")
 
 
+_power_at: dict[str, float] = {}    # address → when FlingPort last sent its power key, any way
+_back_at: dict[str, float] = {}     # address → when it answered again after a silence
+_silent: set[str] = set()
+
+
+def power_sent(ip: str):
+    _power_at[ip] = time.monotonic()
+
+
+def heard(ip: str, answers: bool | None):
+    """What the regular check (State.check_online) found: a TV that goes off is silent for some seconds, then
+    answers again from its standby."""
+    if answers is False:
+        _silent.add(ip)
+    elif answers and ip in _silent:
+        _silent.discard(ip)
+        _back_at[ip] = time.monotonic()
+
+
+def afterglow(ip: str) -> bool:
+    """A TV without PowerState answers, but perhaps from its standby: FlingPort sent its power key, or it came
+    back from a silence, less than AFTERGLOW_S ago. "Off" is a toggle there: nobody who isn't looking sends it.
+    What can't be seen: that somebody has just turned it off with its own remote."""
+    now = time.monotonic()
+    return SAYS_POWER.get(ip) is False and any(now - at.get(ip, -1e9) < AFTERGLOW_S for at in (_power_at, _back_at))
+
+
 def device_info(ip: str, timeout: float = 2.5) -> dict | None:
     """The TV's own description from http://TV:8001/api/v2/ — None if it isn't a Tizen TV."""
     try:
@@ -235,7 +263,10 @@ def look(ip: str, hints: str = "", location: str = "", faked=None) -> dict | Non
     def samsung():
         info = device_info(ip)
         return info and dict(info, kind="samsung")
-    return NT.identify(ip, hints, location, faked, more={"samsung": samsung})
+    d = NT.identify(ip, hints, location, faked, more={"samsung": samsung})
+    if d and not d.get("mac") and (hw := KA.neighbour_mac(ip)):
+        d["hw"] = hw                                    # the card seen at its address: fling_app.moved_device
+    return d
 
 
 def discover(timeout: float = 3.0) -> list[dict]:
@@ -770,8 +801,11 @@ class SamsungRemote(QObject):
         return True
 
     def key(self, code: str, cmd: str = "Click") -> bool:
-        return self._send({"method": "ms.remote.control", "params": {
+        ok = self._send({"method": "ms.remote.control", "params": {
             "Cmd": cmd, "DataOfCmd": code, "Option": "false", "TypeOfRemote": "SendRemoteKey"}})
+        if ok and code == "KEY_POWER" and self.tv:
+            power_sent(self.tv["ip"])
+        return ok
 
     def text(self, s: str) -> bool:
         ok = self._send({"method": "ms.remote.control", "params": {
@@ -847,6 +881,17 @@ def _didl(url: str, title: str, mime: str) -> str:
             f'<upnp:class>{cls}</upnp:class>'
             f'<res protocolInfo="http-get:*:{mime}:{_DLNA_FEATURES}">{html.escape(url)}</res>'
             '</item></DIDL-Lite>')
+
+
+def _why_refused(play, ip: str, location, mime: str):
+    """play(); a TV that said no is asked what it plays, so that the person reads "can't play this format"
+    and not a number. Its own list is not asked before: some play more than they tell."""
+    try:
+        return play()
+    except (NT.Refused, urllib.error.HTTPError):
+        if not NT.plays_format(NT.dlna_formats(ip, location()), mime):
+            raise RuntimeError("ТВ не воспроизводит такой формат") from None
+        raise
 
 
 PLAY_WAIT = 6          # seconds a TV may go on saying "not yet" (UPnP error 701)
@@ -1098,6 +1143,7 @@ class Hub(QObject):
         for r in self.net.values():
             r.state_changed.connect(lambda st, r=r: self._on_net(r, st))
             r.said.connect(self._say)
+            r.off_sent.connect(self.off_went)
         self.samsung.state_changed.connect(self._on_remote)
         self.samsung.apps_changed.connect(self._on_apps)
         self.samsung.said.connect(self._say)
@@ -1123,6 +1169,12 @@ class Hub(QObject):
     def _say(self, text):
         self._msg = F.tr(text) if text else None
         self.state._set(last_error=self._msg)
+        if text == NT.DOESNT_SAY:
+            F.R.controller(self.state).not_off()
+
+    def off_went(self):
+        """An "off" has gone out to the chosen TV: the sleep timer may say so (Remote.off_went)."""
+        F.R.controller(self.state).off_went((self.device or {}).get("ip"))
 
     def _clear(self):
         if self._msg and self.state.last_error == self._msg:
@@ -1375,26 +1427,29 @@ class Hub(QObject):
         elif int(code) == 85:
             self._pause_next = not self._pause_next
 
-    def text(self, s: str):
+    def takes_text(self) -> bool:
+        r = self._net()
+        return r is None or r.takes_text
+
+    def text(self, s: str) -> bool:
+        """False: the link is down. The text is not kept for later (by then another field may be open);
+        the caller still has it."""
         self._quiet = False
         r = self._net()
-        if r is not None:
-            if s and not r.text(s):
-                self._hold("text", s)
-                self._reconnect()
-            return
-        if s and not self.samsung.text(s):
-            self._hold("text", s)
-            self._reconnect()
+        if not s or (self.samsung if r is None else r).text(s):
+            return True
+        self._reconnect()
+        return False
 
     def _hold(self, what: str, value):
-        """A key, a text, an app or a page the remote couldn't send: its link was down (the TV dropped it in
+        """A key, an app or a page the remote couldn't send: its link was down (the TV dropped it in
         standby, Wi-Fi blinked). The press starts the reconnect and goes once the link is back,
         if that is within HELD_S: it used to start the reconnect and vanish, so the first press
         after every drop did nothing. Power never waits: a toggle that lands late turns the TV
-        back on (or off)."""
+        back on (or off). Nor do Enter, Backspace and Esc of typing: the text they belong to isn't kept
+        either (see text), and alone they would press something on the TV."""
         d = self.device
-        if not d or (what == "key" and int(value) in (26, 223, 224)):
+        if not d or (what == "key" and int(value) in (26, 223, 224, 66, 67, 111)):
             return
         self._held = (self._held + [(d["ip"], what, value, time.monotonic())])[-8:]
 
@@ -1411,8 +1466,6 @@ class Hub(QObject):
                 self.launch(value)
             elif what == "cast":
                 self.cast_url(value)
-            else:
-                self.text(value)
 
     def no_link(self, kind: str) -> str | None:
         """Why this TV can't take the open tab, before it is sent; None when it can (or may).
@@ -1617,10 +1670,12 @@ class Hub(QObject):
             self.bridge.run(lambda: device_info(ip, 1.5), done)
         poll()
 
-    def power_off(self) -> bool:
+    def power_off(self, sure: bool = False) -> bool:
         """Turn the TV off — the sleep timer, a scene's step, the "⋯" menu. Never turns on a TV
         that already sleeps: the discrete key where the TV has one, and a Samsung (its power key
-        toggles) is asked first whether it is in standby. False: this TV can't be turned off."""
+        toggles) is asked first whether it is in standby. False: this TV can't be turned off.
+        `sure`: nobody is looking (the sleep timer, a scene): a Samsung that may be answering from its
+        standby (afterglow) is left alone, and it is said."""
         d = self.device
         if not d or is_miracast(d):
             return False
@@ -1643,7 +1698,8 @@ class Hub(QObject):
         if Hub.off_lately(self, d["ip"]):
             # FlingPort has just turned it off, and it can't say that it is: a second key would
             # turn it on. Asked again when the time is up — an answer then is a TV that is on
-            self._off_again.add(d["ip"])
+            if not sure:
+                self._off_again.add(d["ip"])
             self._on_when_ready = None
             return True
         if self._off_busy:
@@ -1656,9 +1712,15 @@ class Hub(QObject):
             # guess would turn a sleeping TV on
             if not isinstance(info, dict) or info.get("power") != "on" or (self.device or {}).get("ip") != d["ip"]:
                 return
+            if sure and afterglow(d["ip"]):
+                self._say(NT.DOESNT_SAY)
+                return
             if self.samsung.state == "ready":
-                if self.samsung.key("KEY_POWER") and SAYS_POWER.get(d["ip"]) is False:
-                    Hub._off_marked(self, d["ip"])
+                if self.samsung.key("KEY_POWER"):
+                    if SAYS_POWER.get(d["ip"]) is False:
+                        Hub._off_marked(self, d["ip"])
+                    if isinstance(self, Hub):
+                        self.off_went()
             else:                                     # it is on, the link dropped: off once it is back
                 self._off_when_ready = (d["ip"], time.monotonic() + 20)
                 if self.samsung.state in ("off", "error"):
@@ -1729,7 +1791,9 @@ class Hub(QObject):
     def _play_net(self, r, url, title, mime):
         """A file or a stream in the TV's own player (LG, Roku, Panasonic)."""
         self._say(_t("Отправляю на ТВ: {title}", title=title))
-        ip = (self.device or {}).get("ip")
+        tv = self.device or {}
+        ip = tv.get("ip")
+        loc = tv.get("location") if r.kind == "dlna" else f"http://{ip}:55000/dmr/ddd.xml" if r.kind == "viera" else ""
 
         def done(res):
             if (self.device or {}).get("ip") != ip:        # another TV chosen meanwhile
@@ -1741,7 +1805,7 @@ class Hub(QObject):
         if r.kind == "webos":                              # over its open socket: on this thread
             done(_safe(lambda: r.play(url, title, mime)))
         else:
-            self.bridge.run(lambda: r.play(url, title, mime), done)
+            self.bridge.run(lambda: _why_refused(lambda: r.play(url, title, mime), ip, lambda: tv.get("location") or loc, mime), done)
 
     def _dlna(self, url, title, mime):
         d = self.device
@@ -1753,13 +1817,14 @@ class Hub(QObject):
             if not control:
                 raise RuntimeError(F.tr("ТВ не поддерживает DLNA или он выключен."))
             d["dlna"] = control
-            play_url(control, url, title, mime)
+            _why_refused(lambda: play_url(control, url, title, mime), d["ip"],
+                         lambda: loc or f"http://{d['ip']}:{DLNA_PORT}/dmr", mime)
 
         def done(res):
             if (self.device or {}).get("ip") != d["ip"]:   # another TV chosen meanwhile
                 return
             if isinstance(res, Exception):
-                self._say(_t("ТВ не принял файл: {err}", err=res))
+                self._say(_t("ТВ не принял файл: {err}", err=F.tr(str(res))))
             else:
                 self._clear()
         self.bridge.run(work, done)
@@ -1779,7 +1844,11 @@ class Hub(QObject):
             self._say(_t("Подключаюсь к {name}…", name=name))
 
             def picked(res):
-                if res == "notfound":
+                if (self.device or {}).get("ip") != d.get("ip"):       # another TV was chosen meanwhile
+                    return
+                if res in ("picked", "already"):       # Windows took over: "Connecting…" is not left standing
+                    self._clear()
+                else:
                     self._say(_t("В окне «Трансляция» выберите {name}. Если ТВ спросит разрешение — "
                                  "нажмите «Разрешить» пультом.", name=name))
             self.bridge.run(lambda: cast_pick(name), picked)

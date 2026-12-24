@@ -1,7 +1,7 @@
 {
   "name": "mmm-flingportagent",
-  "version": "1.0.0",
-  "description": "Fling Agent on the TV: its state, installing, starting, dimming. Works only as it comes with FlingPort.",
+  "version": "1.1.0",
+  "description": "Fling Agent on the TV: its state, installing, starting. Works only as it comes with FlingPort.",
   "license": "MIT",
   "author": "orfixe",
   "private": true,

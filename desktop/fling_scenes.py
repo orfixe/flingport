@@ -41,8 +41,8 @@ PHRASES = [
     ("Сцена «{name}» не найдена.", "Scene “{name}” not found."),
     ("Сцена «{name}» остановлена на шаге {n} ({step}): {why}", "Scene “{name}” stopped at step {n} ({step}): {why}"),
     ("Сцена «{name}» не запущена в {time}: {why}", "Scene “{name}” didn't start at {time}: {why}"),
-    ("ТВ «{name}» не найден, сцена не запущена. Нажмите «Выбрать ТВ».",
-     "TV “{name}” wasn't found, the scene didn't run. Click “Select TV”."),
+    ("ТВ «{name}» не найден, сцена не запущена. Нажмите «Найти ТВ».",
+     "TV “{name}” wasn't found, the scene didn't run. Click “Find a TV”."),
     ("Сцена «{name}»: шаг {n} из {total}", "Scene “{name}”: step {n} of {total}"),
     ("выбран другой ТВ.", "another TV was selected."),
     ("остановлена вами.", "you stopped it."),
@@ -110,10 +110,10 @@ class Runner(QObject):
         if want:
             tv = G.find_tv(s.devices, dict(sc.get("tv_ref") or {}, name=want), s.device)
             if tv is None:
-                self._say(F.trf("ТВ «{name}» не найден, сцена не запущена. Нажмите «Выбрать ТВ».", name=want))
+                self._say(F.trf("ТВ «{name}» не найден, сцена не запущена. Нажмите «Найти ТВ».", name=want))
                 return False
         if tv is None:
-            self._say(F.tr("ТВ не выбран. Нажмите «Выбрать ТВ»."))
+            self._say(F.tr("ТВ не выбран. Нажмите «Найти ТВ»."))
             return False
         if self.run is not None:
             self.stop("запущена другая сцена.")
@@ -335,7 +335,13 @@ class Runner(QObject):
     def _do_off(self, _st):
         s = self.s
         self._quiet()
-        if self.rx.tv_off() is False:
+        if F.SV.is_sv(s.device) and not s.sv.off_lately(s.ip):
+            on = yield from self._ask(lambda d=s.device: G.awake(d, s.conf))
+            if on is False:
+                return                             # off already
+            if G.doubtful(s.device, on):
+                raise Stop(F.SV.NT.DOESNT_SAY)
+        if self.rx.tv_off(sure=True) is False:
             raise Stop(self._heard() or "Этот ТВ не выключается по сети.")
         yield 1.0
         while not F.SV.is_sv(s.device) and s.tv_paired and s.tv_on is True:
@@ -377,9 +383,14 @@ class Runner(QObject):
         end = time.monotonic() + 6
         while F.tv_volume_known(s) is None and time.monotonic() < end and (s.tv_paired or s.tva.active()):
             yield 0.25
+        if s.tva.takes() is True and not s.tva.active():     # the TV behind the box is away: not the box's volume instead
+            if s.tva.set_level(pct) is False:
+                self._note("Громкость телевизора: ТВ не ответил по сети.")
+            yield 1.0
+            return
         v = F.tv_volume_known(s)
         if not v:
-            if s.tv_paired or s.tva.keys_only():
+            if s.tv_paired or s.tva.keys_only() or s.tva.takes():   # the TV behind the box: not the box's own volume
                 self._note("ТВ не сообщает громкость — шаг пропущен.")
             else:                                  # a Chromecast or a TV over ADB: State knows the way
                 self._quiet()
@@ -479,7 +490,10 @@ class Runner(QObject):
             yield min(left, 5)
 
     def _do_sleep(self, st):
+        self._quiet()
         self.rx.set_sleep(R.step_num(st, "min", 30, 1, 1440))
+        if self.rx.sleep_at is None:
+            raise Stop(self._heard() or F.SV.NT.DOESNT_SAY)
         yield 0.2
 
 

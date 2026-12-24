@@ -21,6 +21,11 @@ class WayBack(unittest.TestCase):
     def test_the_link_broke_at_the_last_question(self):
         self.assertEqual(W.stayed_on(self.RES, self.tv(said=False)), [])
 
+    def test_what_was_never_sent_needs_no_way_back(self):
+        res = [*self.RES, W.Result("d.unsent", False, "", sent=False), W.Result("e.earlier", False, "", sent=False)]
+        for tv in (self.tv(error="device offline"), self.tv(said=False)):
+            self.assertEqual(W.stayed_on(res, tv, ["e.earlier"]), ["d.unsent"])
+
     def test_the_question_that_failed_is_noticed(self):
         class R:
             stdout, stderr = "", ""

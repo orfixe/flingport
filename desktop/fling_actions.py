@@ -24,7 +24,7 @@ import fling_samsung as SV
 
 PROTOCOL = 2
 FEATURES = ["actions", "volume_step", "keys_as_actions", "scene", "dim", "sleep_timer", "tv_power",
-            "toggle_panel", "cast_tab", "scene_stop", "tv_group"]
+            "toggle_panel", "cast_tab", "scene_stop", "tv_group", "for_tv"]
 
 MAX_DELTA = 10          # clicks in one request
 MAX_PENDING = 30        # clicks waiting to be sent as keys, each way
@@ -79,6 +79,8 @@ NOTABLE = {"power", "tv_on", "tv_off", "group_off"}
 # these don't need a chosen TV: the ticked ones, the scene's own
 NO_TV = {"open_panel", "toggle_panel", "cast_tab", "scene", "scene_stop"} | {
     a[0] for a in SIMPLE + NUMBERS if a[0].startswith("group_")}
+# …nor do these of the bridge's own (fling_app.bridge_handler, fling_browser)
+TV_FREE = {"select_device", "rescan", "refresh", "open_setup", "recent_clear", "notify_track"}
 TV_KEYS = {"rewind", "ffwd", "mute", "up", "down", "left", "right", "ok", "back", "home", "settings", "power"}
 IDS = {a[0] for a in SIMPLE} | {a[0] for a in NUMBERS} | {"launch", "scene"}
 TITLE = {a[0]: (a[2], a[3]) for a in SIMPLE + NUMBERS}
@@ -109,6 +111,18 @@ def need_tv(state, keys=False):
         raise Bad("unavailable", "the TV does not take keys now: it is off, away or not paired", 409)
 
 
+def for_tv(state, body: dict):
+    """"tv": the address of the TV the other program showed when its button was pressed. Another one may have
+    been chosen since, in the panel or in another window: then nothing is done, rather than to the wrong TV."""
+    tv = body.get("tv")
+    if not tv or body.get("action") in NO_TV | TV_FREE:
+        return
+    if not state.device:
+        raise Bad("no_device", "no TV is chosen in FlingPort", 409)
+    if tv != state.device.get("ip"):
+        raise Bad("other_tv", "another TV is chosen in FlingPort now", 409)
+
+
 def number(body: dict, name: str, lo: int, hi: int) -> int:
     v = body.get(name)
     if isinstance(v, str) and v.strip().lstrip("+-").isdigit():
@@ -128,9 +142,18 @@ class Nudge(QObject):
     def __init__(self, F, state):
         super().__init__(state)
         self.F, self.s, self.pending, self.busy, self.fresh_at = F, state, 0, False, 0.0
+        self.turn = 0
+        self.ip = self.reading = None                     # the TV all this is about; the read under way
 
     def add(self, points: int):
         s, now = self.s, time.monotonic()
+        turn = getattr(s, "turn", 0)
+        if s.ip != self.ip or turn != self.turn:          # another TV, or back on it: neither its level nor its clicks
+            self.ip, self.turn, self.pending, self.busy, self.fresh_at = s.ip, turn, 0, False, 0.0
+            self.reading = None
+        if SV.is_sv(s.device) or s.tva.takes() is True:   # what is heard is not the Cast volume
+            self._heard(points)
+            return
         if now - self.fresh_at < FRESH_S and not self.busy:
             self.fresh_at = now
             s.set_volume(s.volume + points)
@@ -139,20 +162,37 @@ class Nudge(QObject):
         if self.busy:
             return
         self.busy, ip, F = True, s.ip, self.F
+        this = self.reading = object()
 
         def read():
             st = F.CAST.info(ip) if F.CAST.available else F.catt_info(ip)
             return (st or {}).get("volume")
 
         def done(v, e):
+            if this is not self.reading:                  # a TV chosen since has its own read
+                return
             self.busy = False
             points, self.pending = self.pending, 0
-            if e or v is None or ip != s.ip:
+            if e or v is None or ip != s.ip or turn != getattr(s, "turn", 0):
                 return                                    # not known: better silent than loud
-            self.fresh_at = time.monotonic()
+            self.fresh_at = s._vol_at = time.monotonic()
             s.volume = int(v)
             s.set_volume(s.volume + points)
         s.bg(read, done)
+
+    def _heard(self, points: int):
+        """The same for the TV itself, or the one behind the box: TvAudio reads its level first."""
+        tva = self.s.tva
+        # still being read: this click and those before it; on its way already: from where it goes
+        self.pending = total = points if tva.want is not None else self.pending + points
+        this = self.reading = object()
+
+        def done(_ok):
+            if this is self.reading:
+                self.pending = 0
+        if tva.change(total, done) is False:
+            self.pending = 0
+            self.s._set(last_error="Громкость телевизора: ТВ не ответил по сети.")
 
 
 def nudge(F, state) -> Nudge:
@@ -168,6 +208,7 @@ class Steps(QObject):
     def __init__(self, F, state):
         super().__init__(state)
         self.F, self.s, self.keys, self.pending, self.seen = F, state, F.KEY, 0, []
+        self.ip = None                              # the TV the waiting clicks were made for
         self.t = QTimer(self)
         self.t.setInterval(KEY_GAP_MS)
         self.t.timeout.connect(self._tick)
@@ -182,13 +223,15 @@ class Steps(QObject):
         if not s.remote_ready:                      # no keys to this TV: the Cast volume (as the hotkeys)
             nudge(self.F, s).add(CAST_STEP * n)
             return
+        if s.ip != self.ip:
+            self.ip, self.pending = s.ip, 0
         self.pending = max(-MAX_PENDING, min(MAX_PENDING, self.pending + n))
         if not self.t.isActive():
             self._tick()
             self.t.start()
 
     def _tick(self):
-        if not self.pending or not self.s.remote_ready:
+        if not self.pending or not self.s.remote_ready or self.s.ip != self.ip:
             self.pending = 0
             self.t.stop()
             return
@@ -212,7 +255,7 @@ def level(state) -> tuple:
         if tva.active() is True:
             v = tva.volume()
             return v["level"], bool(v["muted"])
-        if tva.asking() is True:
+        if tva.asking() is True or tva.silent() is True:     # not the box's own level in its place
             return None, None
     tv = state.tv_volume
     if state.remote_ready or sv:
@@ -221,7 +264,9 @@ def level(state) -> tuple:
         return None, None
     muted = (state.status or {}).get("muted")
     n = getattr(state, "_nudge", None)
-    if n is not None and n.busy:                    # being read from the TV: not known yet
+    if n is not None and n.busy and n.ip == state.ip:        # being read from the TV: not known yet
+        return None, None
+    if getattr(state, "volume_told", True) is False:         # this TV hasn't said it: the number is nobody's
         return None, None
     return state.volume, (bool(muted) if muted is not None else None)
 
@@ -258,7 +303,7 @@ def run(F, state, panel, body: dict) -> bool:
     ctl = lambda: F.R.controller(state)                       # noqa: E731
     if a in IDS and a not in NO_TV:
         if a in TV_KEYS and a != "power":
-            need_tv(state, keys=True)
+            need_tv(state, keys=a != "mute" or not F.VK.mute_way(state))
         elif a in ("volume_step", "vol_up", "vol_down", "volume"):
             need_tv(state)
         elif not state.device:
@@ -285,7 +330,10 @@ def run(F, state, panel, body: dict) -> bool:
     elif isinstance(a, str) and a in IDS and a.startswith("group_"):
         cmd = a[len("group_"):]
         level = number(body, "level", 0, 100) if cmd == "volume" else 0
-        if not F.R.GR.group(state).run("set" if cmd == "volume" else cmd, level):
+        g = F.R.GR.group(state)
+        if not g.run("set" if cmd == "volume" else cmd, level):
+            if g.why == "busy":
+                raise Bad("group_busy", "the TVs are still busy with the commands before this one", 409)
             raise Bad("no_group", "no TVs are ticked in “Several TVs…”", 409)
     elif a == "dim":
         ctl().set_dim(number(body, "level", 0, 100))

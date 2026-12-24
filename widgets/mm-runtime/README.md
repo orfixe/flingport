@@ -54,6 +54,14 @@ Windows and Linux.
 
 `state` may have `can`, `{keys, volume, launch}`: what the chosen TV takes, and `told: true` when another card says already
 that the TV is away. Without `can` every key is shown.
+`sound`, `{level, max, muted, of}`, is the volume as its output counts it; no `sound` and no `volume`: no number is shown.
+`tv.id` tells two TVs of one name apart. After another TV is chosen, `key`, `volume`, `launch`, `sleep.set`, `tools.run`
+and `agent.*` meant for the last one reject with `"switched"`, and so do its answers still on their way.
+`agent.dim` needs `dim` (the "Dimming" card), which may also run `connect`, `install` and `start`.
+`agent.hours` needs `dim` too: `{}` asks the TV again, any of `{on, level, from, to}` changes dimming by the hour, which Fling
+Agent 10 keeps on the TV. `from` and `to` are minutes of the TV's day. How it is comes with `agent`: `hours`, `{on, level, from,
+to, skew}`, `skew` the minutes its clock is ahead (0: under four); no `hours`: the agent there can't, show nothing. Refused:
+`"overlay"`, `"noway"`, `"bad_hours"` (`from` equals `to`).
 
 `boot` and `resize` need no permission. An unknown method rejects. Modules can call the bridge directly, so every check is native.
 

@@ -563,8 +563,8 @@ PHRASES = [
     ("Tailscale на компьютере не подключён. Подключите его — шлюз включится сам.",
      "Tailscale isn't connected on this computer. Connect it and the gateway starts by itself."),
     ("Отметьте телевизоры ниже.", "Tick the TVs below."),
-    ("ТВ нет. Добавьте его: «Выбрать ТВ» → «+».",
-     "No TVs. Add one: “Select TV” → “+”."),
+    ("ТВ нет. Добавьте его: «Найти ТВ» → «+».",
+     "No TVs. Add one: “Find a TV” → “+”."),
     ("Разрешить в брандмауэре", "Allow in the firewall"),
     ("Брандмауэр Windows: правило есть", "Windows Firewall: the rule is in place"),
     ("Правило откроет только порты ТВ и только для адресов Tailscale (100.64.0.0/10). Нужны права администратора.",
@@ -1178,7 +1178,7 @@ def mode_section(win, v):
         tv_rows.clear()
         devs = [d for d in state.devices if not _is_tailnet_dev(d) and d.get("kind") != "miracast"]
         if not devs:
-            tv_lay.addWidget(S.note("ТВ нет. Добавьте его: «Выбрать ТВ» → «+»."))
+            tv_lay.addWidget(S.note("ТВ нет. Добавьте его: «Найти ТВ» → «+»."))
         chosen = set(state.gateway.tvs())
         for d in devs:
             row = QWidget(); h = QHBoxLayout(row); h.setContentsMargins(0, 0, 0, 0); h.setSpacing(8)

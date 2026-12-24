@@ -124,7 +124,8 @@ const tools = {
 const agent = {
 	get: () => call("agent.get"),
 	run: (action) => call("agent.run", { action }),
-	dim: (level) => call("agent.dim", { level })
+	dim: (level) => call("agent.dim", { level }),
+	hours: (change) => call("agent.hours", { ...change })
 };
 globalThis.flingport = Object.freeze({
 	state: () => call("state"),
@@ -153,6 +154,127 @@ globalThis.MMSocket = function MMSocket (moduleName) {
 	};
 };
 
-globalThis.flingportRuntime = Object.freeze({ call, on, look, view, checkContrast });
+// ---- the keyboard ----------------------------------------------------------------------------
+/*
+ * FlingPort walks the page's controls with Tab (__flingportTab), because its panel keeps the keyboard: the
+ * control it stands on has the class "flingport-focus". When the page has the keyboard itself (a click, a
+ * text field), Tab is the browser's until the last control, and then FlingPort is told to go on ("leave"):
+ * no card is a trap. A held Enter presses once. What is typed is never passed on, only that it is ("typing").
+ */
+const FOCUSABLE = "a[href],button,input,select,textarea,summary,[tabindex],[contenteditable]";
+const NOT_TYPED = /^(?:button|checkbox|color|file|image|radio|range|reset|submit)$/i;
+const stops = () => [...document.querySelectorAll(FOCUSABLE)].filter((el) => !el.disabled && el.tabIndex >= 0 &&
+	el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden" && !el.closest("[inert]"));
+const kindOf = (el) => {
+	if (!el || !el.tagName) return "";
+	if (el.isContentEditable || el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && !NOT_TYPED.test(el.type))) return "text";
+	return el.tagName === "SELECT" || (el.tagName === "INPUT" && el.type === "range") ? "range" : "button";
+};
+let marked = null, place = 0, leaves = false, typing = false;
+const here = () => {                                  // where Tab goes on from: the browser's own place, without ours
+	const el = marked && marked.isConnected ? marked : document.activeElement;
+	return el && el !== document.body ? el : null;
+};
+const mark = (el) => {
+	if (marked) marked.classList.remove("flingport-focus");
+	marked = el;
+	if (el) el.classList.add("flingport-focus");
+};
+
+/** One step. enter: from outside, to the first control (back: the last); off: FlingPort has left. */
+globalThis.__flingportTab = (back, enter, off) => {
+	const was = here(), all = off ? [] : stops();
+	mark(null);
+	let i = all.indexOf(was);
+	if (enter) i = back ? all.length : -1;
+	else if (i < 0) i = back ? place : place - 1;        // it was redrawn or went away: on from its place
+	i += back ? -1 : 1;
+	if (off || i < 0 || i >= all.length) {
+		if (was && was.blur) was.blur();
+		return "";
+	}
+	place = i;
+	mark(all[i]);
+	all[i].focus();
+	return kindOf(all[i]);
+};
+
+/** The module has moved the focus itself ("Restart the TV?" → "Cancel"): the mark goes along. */
+const follow = () => {
+	const el = document.activeElement;
+	if (marked && el !== marked && stops().includes(el)) mark(el);
+};
+
+/** Enter (or Space) on the control Tab stands on; an arrow moves a slider or a list. */
+globalThis.__flingportPress = (key) => {
+	const el = here();
+	if (!el || el.disabled) return false;
+	if (key === "Enter") {
+		el.click();
+		follow();
+		return true;
+	}
+	if (kindOf(el) !== "range") return false;
+	const up = key === "ArrowRight" || key === "ArrowUp";
+	if (el.tagName === "SELECT") {
+		const n = key === "Home" ? 0 : key === "End" ? el.options.length - 1 : el.selectedIndex + (key === "ArrowDown" || key === "ArrowRight" ? 1 : -1);
+		if (n < 0 || n >= el.options.length) return true;
+		el.selectedIndex = n;
+	} else if (key === "Home") el.value = el.min;
+	else if (key === "End") el.value = el.max;
+	else if (up) el.stepUp();
+	else el.stepDown();
+	el.dispatchEvent(new Event("input", { bubbles: true }));
+	el.dispatchEvent(new Event("change", { bubbles: true }));
+	return true;
+};
+
+/** Esc: true when the page had something open. The key that closes it says so: data-escape="1". */
+globalThis.__flingportEscape = () => {
+	const el = stops().find((x) => x.dataset.escape === "1");
+	if (!el) return false;
+	if (marked) mark(el);
+	el.focus();
+	el.click();
+	follow();
+	return true;
+};
+
+addEventListener("keydown", (e) => {
+	if (e.repeat && (e.key === "Enter" || e.key === " ") && kindOf(e.target) !== "text") {
+		e.preventDefault();
+		e.stopImmediatePropagation();
+	}
+}, true);
+addEventListener("keydown", (e) => {
+	if (!leaves || e.defaultPrevented || e.key !== "Tab" || e.ctrlKey || e.altKey || e.metaKey) return;
+	const all = stops(), i = all.indexOf(document.activeElement);
+	if (all.length && (e.shiftKey ? i !== 0 : i !== all.length - 1)) return;
+	e.preventDefault();
+	call("leave", { back: e.shiftKey }).catch(() => {});
+});
+addEventListener("contextmenu", (e) => {               // one menu for every card: FlingPort's
+	if (!leaves) return;
+	e.preventDefault();
+	call("menu").catch(() => {});
+}, true);
+addEventListener("pointerdown", () => mark(null), true);
+addEventListener("focusin", (e) => {                   // the browser's own Tab, out of a text field
+	if (marked && e.target !== marked && document.hasFocus()) mark(e.target);
+}, true);
+const typed = () => {
+	const now = document.hasFocus() && kindOf(document.activeElement) === "text";
+	if (now === typing || !leaves) return;
+	typing = now;
+	call("typing", { on: now, kind: kindOf(here()) }).catch(() => {});
+};
+for (const name of ["focusin", "focusout", "focus", "blur"]) addEventListener(name, () => setTimeout(typed, 0), true);
+/** boot() said that FlingPort takes "leave" and "typing"; one that doesn't (the Mac) leaves the keys to the browser. */
+const keyboard = (on) => {
+	leaves = on === true;
+	typed();
+};
+
+globalThis.flingportRuntime = Object.freeze({ keyboard, call, on, look, view, checkContrast });
 paint();
 })();

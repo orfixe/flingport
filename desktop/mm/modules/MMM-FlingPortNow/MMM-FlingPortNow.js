@@ -2,7 +2,7 @@
 /* global Module, FlingPortNow */
 /*
  * «Сейчас на ТВ» / Now on TV — real status from flingport.state() only.
- * No network; never invents app, title, pause or volume.
+ * No network; never invents app, title or pause. The volume is the panel's own row, not here.
  */
 Module.register("MMM-FlingPortNow", {
 	defaults: {},
@@ -55,17 +55,13 @@ Module.register("MMM-FlingPortNow", {
 		d.title = make("div", "title");
 		d.app = make("span", "app");
 		d.play = make("span", "play");
-		d.fill = make("div", "fill");
-		d.num = make("span", "num");
-		d.vol = make("div", "vol", {}, make("div", "bar", {}, d.fill), d.num);
-		d.vol.setAttribute("role", "img");
 		d.row = make("div", "row", {}, d.app, d.play);
 		d.note = make("div", "note");
 		d.note.setAttribute("role", "status");
 		d.pic = make("div", "pic");
 		d.pic.setAttribute("aria-hidden", "true");
 		d.top = make("div", "top", {}, d.pic, make("div", "text", {}, d.tv, d.title, d.row, d.note));
-		d.root = make("div", "card", {}, d.top, d.vol);
+		d.root = make("div", "card", {}, d.top);
 		d.root.setAttribute("aria-live", "polite");
 		this.draw();
 	},
@@ -74,7 +70,6 @@ Module.register("MMM-FlingPortNow", {
 		const d = this.dom;
 		const look = (name, on) => d.root.classList.toggle("fpn-" + name, on);
 		for (const name of ["on", "paused", "away"]) look(name, false);
-		d.vol.hidden = true;
 		d.pic.hidden = false;
 		if (!window.flingport) {
 			d.tv.hidden = d.title.hidden = d.row.hidden = d.pic.hidden = true;
@@ -110,10 +105,6 @@ Module.register("MMM-FlingPortNow", {
 		// a line the TV says nothing about is left out: "unknown" is no news
 		d.play.hidden = v.playing === null;
 		d.play.textContent = v.playing === null ? "" : this.translate(v.playing ? "PLAYING" : "PAUSED");
-		d.vol.hidden = v.volume === null;
-		d.num.textContent = v.volume === null ? "" : String(v.volume);
-		d.fill.style.width = (v.volume || 0) + "%";
-		d.vol.setAttribute("aria-label", v.volume === null ? "" : this.translate("VOLUME", { value: String(v.volume) }));
 		d.row.hidden = d.app.hidden && d.play.hidden;
 		look("on", v.playing === true);
 		look("paused", v.playing === false);

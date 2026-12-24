@@ -27,7 +27,7 @@ import fling_welcome as W  # noqa: E402
 sys.stdout.reconfigure(errors="replace")          # FlingPort's log lines, on a console that has no "→"
 F, D, P, APP = M.F, M.D, M.P, M.APP
 TV = {"name": "Living room", "ip": "192.0.2.20", "kind": "androidtv"}
-NO_TV = "ТВ не выбран. Нажмите «Выбрать ТВ»."
+NO_TV = "ТВ не выбран. Нажмите «Найти ТВ»."
 
 
 def setUpModule():

@@ -11,6 +11,7 @@
 function tvId (state) {
 	if (!state || !state.tv || typeof state.tv !== "object") return "";
 	if (state.tv.online !== true) return "";
+	if (typeof state.tv.id === "string" && state.tv.id) return state.tv.id;      // two TVs may have one name
 	const name = typeof state.tv.name === "string" ? state.tv.name.trim() : "";
 	return name || "\u2022";
 }
@@ -34,7 +35,10 @@ function away (state) {
 	return tv && typeof tv === "object" && typeof tv.name === "string" && tv.name.trim() ? "off" : "none";
 }
 
-const api = { tvId, canPress, switched, away };
+/** Is the sound off? null: the TV doesn't say, and nothing is claimed. */
+const muted = (state) => state && state.sound && typeof state.sound.muted === "boolean" ? state.sound.muted : null;
+
+const api = { muted, tvId, canPress, switched, away };
 if (typeof module === "object" && module.exports) module.exports = api;
 else root.FlingPortMute = api;
 })(globalThis);

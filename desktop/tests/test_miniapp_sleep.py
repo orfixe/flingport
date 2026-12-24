@@ -19,6 +19,7 @@ from PyQt6.QtWidgets import QApplication, QWidget  # noqa: E402
 
 APP = QApplication.instance() or QApplication([])
 import fling_app as A  # noqa: E402
+import fling_cardgroups as CG  # noqa: E402
 import fling_widgets as W  # noqa: E402
 import fling_widgetui as U  # noqa: E402
 
@@ -35,6 +36,21 @@ def spin(cond, timeout=4.0):
             return True
         time.sleep(0.005)
     return False
+
+
+def as_pages(test) -> None:
+    """These modules as pages of their own, the way a third-party card and FlingPort for Mac have them: the bridge is the
+    same. The cards the app draws itself are test_cardnative's."""
+    p = unittest.mock.patch.dict(CG.GROUPS, {k: g._replace(native=False) for k, g in CG.GROUPS.items()})
+    p.start()
+    test.addCleanup(p.stop)
+
+
+def setUpModule():
+    """The texts looked for here are the Russian ones, whatever this computer speaks."""
+    p = unittest.mock.patch.object(A, "LANG", "ru")
+    p.start()
+    unittest.addModuleCleanup(p.stop)
 
 
 class FakeApp:
@@ -162,9 +178,10 @@ class OneTimer(unittest.TestCase):
         self.state.device = dict(TV_A)
         self.rx = A.R.controller(self.state)
         self.off = []
-        self.rx.tv_off = lambda: self.off.append(self.state.ip) or True
+        self.rx.tv_off = lambda sure=False: (self.off.append(self.state.ip), self.rx.off_went(self.state.ip)) and True
         self.addCleanup(self.rx.set_sleep, None, True)
         self.lib = W.Library(tempfile.mkdtemp(prefix="fling-test-"))
+        as_pages(self)
         self.cards = U.Cards(self.state, None, self.lib, FakeEngine(self.lib))
         self.addCleanup(self.drop)
         self.n = 0
@@ -262,13 +279,27 @@ class OneTimer(unittest.TestCase):
         self.ask(c, "sleep.set", {"minutes": 15})             # a new timer: the old news is gone
         self.assertFalse(self.ask(c, "sleep.get")[0]["fired"])
 
+    def test_the_timer_turns_off_no_other_tv(self):
+        """Another TV became the chosen one and nobody has said "changed" yet; and one chosen in the usual way."""
+        self.rx.set_sleep(1, quiet=True)
+        self.rx.sleep_at = time.monotonic() - 1
+        self.state.device = dict(TV_B)
+        self.rx._sleep_tick()
+        self.assertEqual((self.off, self.rx.sleep_left), ([], None))
+        self.assertTrue(any("отменён" in str(m) for m in self.told))
+        self.rx.set_sleep(1, quiet=True)
+        self.state.select_device(dict(TV_A))
+        self.assertTrue(spin(lambda: self.rx.sleep_left is None))
+        self.assertEqual(self.off, [])
+
     def test_a_tv_that_did_not_turn_off_is_not_called_off(self):
         c = self.card()
-        self.rx.tv_off = lambda: False
-        self.ask(c, "sleep.set", {"minutes": 1})
-        self.rx.sleep_at = time.monotonic() - 1
-        self.rx._sleep_tick()
-        self.assertEqual(self.ask(c, "sleep.get"), ({"until": None, "fired": False}, None))
+        for sent in (False, True):                            # it can't; and it can, but the TV never took it
+            self.rx.tv_off = lambda sure=False: sent
+            self.ask(c, "sleep.set", {"minutes": 1})
+            self.rx.sleep_at = time.monotonic() - 1
+            self.rx._sleep_tick()
+            self.assertEqual(self.ask(c, "sleep.get"), ({"until": None, "fired": False}, None))
 
     def test_turned_on_again_or_another_tv_it_is_no_longer_off_by_the_timer(self):
         c = self.card()

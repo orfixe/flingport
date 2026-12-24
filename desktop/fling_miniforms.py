@@ -81,6 +81,9 @@ class ItemsDialog(U._Dialog):
         self.fill(0)
 
     # --- what a form has of its own
+    def twin(self, i: int) -> int | None:
+        """The tile before this one that is the same thing."""
+
     def build(self) -> None:
         """The fields of one item, into self.form."""
 
@@ -204,6 +207,15 @@ class ItemsDialog(U._Dialog):
                 self.error.show()
                 self.grow()
                 return
+            first = self.twin(i)
+            if first is not None:                     # the one that is there already is shown instead
+                name = self.text_of(self.items[first])
+                del self.items[i]
+                self.fill(first)
+                self.error.setText(U.F.tr("Уже есть: {n}").replace("{n}", name))
+                self.error.show()
+                self.grow()
+                return
         new = [self.saved(i) for i in self.items if not self.blank(i)]
         if new != self._was:                          # untouched: the module's own defaults stay its own
             self.library.update(self.record["module"], config={**self.record["config"], self.FIELD: new})
@@ -244,6 +256,17 @@ def clean_link(text: str) -> str:
     return url if W.web_link(url) else ""
 
 
+def link_key(url: str):
+    """Equal for two links that open one place: "www." and the last "/" make no other. A link into an app
+    (a video, a profile) is compared whole, its parameters too."""
+    u = QUrl(clean_link(url))
+    if not u.isValid() or not u.host():
+        return None
+    port = f":{u.port()}" if u.port() not in (-1, 443) else ""
+    return (u.host().lower().removeprefix("www.") + port, u.path(QUrl.ComponentFormattingOption.FullyEncoded).removesuffix("/"),
+            u.query(QUrl.ComponentFormattingOption.FullyEncoded), u.fragment(QUrl.ComponentFormattingOption.FullyEncoded))
+
+
 class FavoritesDialog(ItemsDialog):
     FIELD, MOST = "items", 12                          # MMM-FlingPortFavorites shows the first twelve
     HINT, ADD = "Ссылки, которые открываются на ТВ одним нажатием. До 12.", "Добавить ссылку"
@@ -251,6 +274,7 @@ class FavoritesDialog(ItemsDialog):
 
     def build(self):
         F = U.F
+        self.items = [x for i, x in enumerate(self.items) if self.twin(i) is None]      # doubles an older FlingPort kept
         self.link = self.first = self.field("Ссылка", 2048)
         self.link.setPlaceholderText("https://")
         self.name = self.field("Название", 60)
@@ -310,6 +334,10 @@ class FavoritesDialog(ItemsDialog):
 
     def wrong(self, item):
         return "" if clean_link(str(item.get("url") or "")) else "Ссылка должна начинаться с https://."
+
+    def twin(self, i):
+        k = link_key(str(self.items[i].get("url") or ""))
+        return next((j for j in range(i) if k and link_key(str(self.items[j].get("url") or "")) == k), None)
 
     def saved(self, item):
         out = {**item, "url": clean_link(str(item["url"]))}
@@ -433,7 +461,7 @@ class KeysDialog(ItemsDialog):
         MC.key_tile(p, r, self.text_of(item), icon if isinstance(icon, str) else "", chosen)
 
     def cols(self):
-        return MC.key_cols(len(self.items))
+        return MC.KEY_COLS
 
     def _draw_step(self, p, r, i, chosen):
         F = U.F
@@ -577,10 +605,16 @@ class BreakNotice:
         r = self.cards.library.get(BREAK)
         return W.Store(self.cards.library.store_file(r["module"])) if r and r["enabled"] else None
 
+    @staticmethod
+    def _on_screen(cards) -> bool:
+        """The card is there to say it itself: open, not folded, with its page."""
+        c = cards.cards.get(BREAK)
+        return cards.open and c is not None and (c.view is not None or c.native and c.fit and not c.folded())
+
     def arm(self) -> None:
-        """The panel has closed, or the time has come: speak, or wait for the end."""
+        """The panel has closed, the card was folded, or the time has come: speak, or wait for the end."""
         self.timer.stop()
-        store = None if any(c.open for c in U.ALL) else self._store()
+        store = None if any(self._on_screen(c) for c in U.ALL) else self._store()
         saved = store.get("break") if store else None
         if not isinstance(saved, dict) or saved.get("phase") != "running" or type(saved.get("endsAt")) not in (int, float):
             return

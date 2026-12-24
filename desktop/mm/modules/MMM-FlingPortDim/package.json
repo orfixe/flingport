@@ -1,0 +1,16 @@
+{
+  "name": "mmm-flingportdim",
+  "version": "1.0.0",
+  "description": "Dims the TV's picture through Fling Agent. Works only as it comes with FlingPort.",
+  "license": "MIT",
+  "author": "orfixe",
+  "private": true,
+  "main": "MMM-FlingPortDim.js",
+  "scripts": {
+    "test": "node --test test/model.test.mjs"
+  },
+  "flingport": {
+    "permissions": ["dim"],
+    "hosts": []
+  }
+}

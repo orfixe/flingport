@@ -34,12 +34,21 @@ TV_B = {"ip": "192.0.2.20", "name": "Bedroom", "model": "Demo B"}
 
 class RemoteThreads(unittest.TestCase):
     def test_close_releases_threads(self):
+        # A worker of an earlier test's loop may still be ending when this starts (loop.close() doesn't wait
+        # for it): that one going away is no leak. One that this test starts and that stays is.
         before = set(threading.enumerate())
         for _ in range(5):
             remote = A.ATV()
+            work = asyncio.run_coroutine_threadsafe(self.worker(remote.loop), remote.loop)
+            self.assertNotIn(work.result(5), before)          # the loop had a worker thread of its own too
             remote.close()
             self.assertTrue(remote.loop.is_closed())
-        self.assertEqual(set(threading.enumerate()), before)
+            self.assertFalse(remote._thread.is_alive())
+        self.assertTrue(spin(lambda: not set(threading.enumerate()) - before, 5), set(threading.enumerate()) - before)
+
+    @staticmethod
+    async def worker(loop):
+        return await loop.run_in_executor(None, threading.current_thread)
 
 class InvalidAuth(Exception):
     """By name, as fling_app tells androidtvremote2's apart."""
@@ -273,6 +282,105 @@ class Volume(Base):
             self.assertEqual(sent, [(TV_A["ip"], 30), (TV_B["ip"], 40)])
             spin(lambda: not s._vol_busy, 1)
 
+    def test_nothing_of_the_last_tvs_slider_is_the_next_ones(self):
+        for leave in (lambda s: s.select_device(dict(TV_B)), lambda s: s.forget_device(s.device)):
+            s = self.state()
+            s.volume, s._vol_at, s._vol_seen, s._vol_missed = 83, time.monotonic(), 80, TV_A["ip"]
+            s.tva._read_at = s.tva._set_at = time.monotonic()
+            leave(s)
+            self.assertNotEqual(s.volume, 83)
+            self.assertEqual((s._vol_seen, s._vol_missed), (None, None))
+            self.assertGreater(time.monotonic() - s._vol_at, 60)      # not "heard just now": it is asked before a slider moves it
+            self.assertEqual((s.tva._read_at, s.tva._set_at), (0.0, 0.0))
+
+    def test_no_number_is_shown_before_this_tv_has_told_one(self):
+        A.T = A.T or A.Theme(APP, {"theme": "dark"})
+        s = self.state()
+        s.volume, s._vol_at, s.status = 83, time.monotonic(), {"volume": 83, "state": "PLAYING"}
+        rows = [A.VolumeRow(s), A.VolumeRow(s)]                       # the panel's and the small view's
+        for r in rows:
+            r.sync()
+            self.assertEqual((r.num.text(), r._sent), ("83%", 83))
+        s.select_device(dict(TV_B))
+        s.tva._new_at -= 60                                           # it was asked, and says nothing
+        for r in rows:
+            r.sync()
+            self.assertEqual((r.num.text(), r.icon), ("…", "spk"))
+            self.assertNotEqual(r._sent, 83)
+        self.assertEqual(A.ACT.level(s), (None, None))                # another program, the wheel
+        s.status, s.volume, s._vol_at = {"volume": 20}, 20, time.monotonic()
+        rows[0].sync()
+        self.assertEqual((rows[0].num.text(), A.ACT.level(s)[0]), ("20%", 20))
+
+    def test_a_rise_on_its_way_ends_with_the_tv(self):
+        A.T = A.T or A.Theme(APP, {"theme": "dark"})
+        s = self.state()
+        s.volume, s._vol_at, s.status = 20, time.monotonic(), {"volume": 20}
+        r = A.VolumeRow(s)
+        r.sync()
+        r.slider._drag = True
+        r.slider.setValue(80)
+        self.assertTrue(r._ramp.isActive())
+        s.select_device(dict(TV_B))
+        sent = []
+        s.set_volume = lambda v, seen=None: sent.append(v)
+        r.slider.setValue(70)                                         # the finger is still down
+        r._ramp_step()
+        r.slider.setValue(5)
+        self.assertEqual((sent, r._ramp.isActive()), ([], False))
+
+    def test_the_next_tvs_own_start_of_a_drag_counts(self):
+        """The last TV's walk still runs when this one's slider moves: it is asked first, from this slider's level."""
+        s = self.state()
+        s.adb_ok = lambda: True
+        sent, asked = [], []
+
+        def adb_set(ip, v):
+            sent.append((ip, v))
+            time.sleep(0.4 if ip == TV_A["ip"] else 0)
+            return v, 100
+        with mock.patch.object(A, "adb_set_volume", adb_set), \
+                mock.patch.object(A, "adb_volume", lambda ip: asked.append(ip) or (10, 100)):
+            s.set_volume(30)
+            self.assertTrue(spin(lambda: sent))
+            s.select_device(dict(TV_B))
+            s.set_volume(64, seen=60)                                 # it is at 10: 64 isn't what the hand meant
+            self.assertTrue(spin(lambda: asked, 2), sent)
+            spin(lambda: False, 0.4)
+        self.assertEqual((sent, asked), ([(TV_A["ip"], 30)], [TV_B["ip"]]))
+
+    def test_there_and_back_the_first_walk_is_an_old_one(self):
+        s = self.state()
+        s.adb_ok = lambda: True
+        sent = []
+
+        def adb_set(ip, v):
+            sent.append((ip, v))
+            time.sleep(0.4)
+            return v, 100
+        with mock.patch.object(A, "adb_set_volume", adb_set):
+            s.set_volume(30)
+            self.assertTrue(spin(lambda: sent))
+            s.set_volume(35)                                          # waits for the walk
+            spin(lambda: False, 0.25)
+            s.select_device(dict(TV_B))
+            s.select_device(dict(TV_A))
+            spin(lambda: False, 0.8)
+        self.assertEqual(sent, [(TV_A["ip"], 30)])
+
+    def test_a_click_after_there_and_back_reads_the_level(self):
+        s = self.state()
+        n, got = A.ACT.nudge(A, s), []
+        s.set_volume = got.append
+        with mock.patch.object(A.CAST, "available", True), mock.patch.object(A.CAST, "info", lambda ip: {"volume": 12}):
+            n.add(5)
+            self.assertTrue(spin(lambda: got))
+            s.select_device(dict(TV_B))
+            s.select_device(dict(TV_A))
+            n.add(5)
+            self.assertTrue(spin(lambda: len(got) > 1))
+        self.assertEqual(got, [17, 17])
+
     def test_the_boxs_own_level(self):
         s = self.state()
         s.tva.box_level, s.tva.box_max, s.tva._box_at = 4, 15, time.monotonic()
@@ -469,10 +577,11 @@ class Late(Base):
         s = self.state()
         s.adb_ok = lambda: True
         rx = R.controller(s)
-        lk = types.SimpleNamespace(has=lambda f: True, dim=lambda level: level)
+        on = [0]                                             # the agent keeps the level and tells it when asked
+        lk = types.SimpleNamespace(has=lambda f: True, dim=lambda level=None: on.append(level) or level if level is not None else on[-1])
         with mock.patch.object(A.AG, "link_for", lambda *a: lk):
             rx.set_dim(40)
-            self.assertTrue(spin(lambda: rx.dim_level == 40, 1))
+            self.assertTrue(spin(lambda: rx.dim_level == 40, 3))
         s.select_device(dict(TV_B))
         self.assertEqual(rx.dim_level, 0)
 
@@ -481,7 +590,7 @@ class ScenesAndTimer(Base):
     def rx(self, s):
         rx = R.controller(s)
         self.did = []
-        rx.tv_off = lambda: self.did.append(("off", s.ip)) or True
+        rx.tv_off = lambda sure=False: self.did.append(("off", s.ip)) or True
         s.tv_key = lambda code: self.did.append((code, s.ip))
         return rx
 
@@ -530,10 +639,12 @@ class ScenesAndTimer(Base):
         self.assertIsNone(rx.sleep_left)
 
     def test_the_timer_follows_the_tv_to_a_new_address(self):
-        s = self.state()
+        mine = dict(TV_A, uuid="a")
+        s = self.state(device=dict(mine))
+        s.devices = [dict(mine), dict(TV_B)]
         rx = self.rx(s)
         rx.set_sleep(30)
-        moved = dict(TV_A, ip="192.0.2.77")
+        moved = dict(mine, ip="192.0.2.77")
         with mock.patch.object(A.CAST, "available", True), \
                 mock.patch.object(A, "cast_scan", lambda known, **k: [moved, dict(TV_B)]), \
                 mock.patch.object(SV, "miracast_sinks", lambda stop=None: []), \
@@ -542,6 +653,61 @@ class ScenesAndTimer(Base):
             self.assertTrue(spin(lambda: s.ip == "192.0.2.77"))
         self.assertIsNotNone(rx.sleep_left)
         self.assertEqual(rx.sleep_ip, "192.0.2.77")
+
+
+class Forgotten(Base):
+    def test_a_tv_taken_off_the_list_leaves_the_group_too(self):
+        s = self.state()
+        s.conf["tv_group"] = [R.GR.ref(TV_A), R.GR.ref(TV_B)]
+        s.forget_device(dict(TV_B))
+        self.assertEqual([d["ip"] for d in s.conf["tv_group"]], [TV_A["ip"]])
+        self.assertNotIn(TV_B["ip"], [d["ip"] for d in s.devices])
+
+
+class WhoseVolume(Base):
+    """State.set_volume and the clicks behind it (the slider, a wheel, the hotkeys, another program): a Samsung, an LG
+    and the like have a volume of their own; the Cast one is another output, on an LG with Cast built in too."""
+    LG = {"ip": "192.0.2.30", "name": "LG", "kind": "webos"}
+
+    def make(self, tv, takes=True):
+        s = self.state(device=dict(tv))
+        got, cast = [], []
+        for name, fake in (("set_level", lambda v, done=None, seen=None: got.append(v) or takes),
+                           ("change", lambda v, done=None: got.append(("by", v)) or takes)):
+            p = mock.patch.object(s.tva, name, fake); p.start(); self.addCleanup(p.stop)
+        s._catt = lambda args, **k: cast.append(args)
+        return s, got, cast
+
+    def test_a_level_goes_to_the_tv_not_to_cast(self):
+        for kind in ("samsung", "webos", "philips", "viera", "dlna"):
+            s, got, cast = self.make(dict(self.LG, kind=kind))
+            s.set_volume(30)
+            spin(lambda: False, 0.3)
+            self.assertEqual((got, cast), ([30], []), kind)
+
+    def test_a_refusal_is_said_and_nothing_else_is_turned(self):
+        s, got, cast = self.make(self.LG, takes=False)
+        s.set_volume(30)
+        spin(lambda: False, 0.3)
+        self.assertEqual(cast, [])
+        self.assertIn("Громкость телевизора", s.last_error)
+
+    def test_a_chromecast_keeps_its_cast_volume(self):
+        s, got, cast = self.make(TV_A)
+        s.set_volume(30)
+        self.assertTrue(spin(lambda: cast))
+        self.assertEqual((got, cast), ([], [["volume", "30"]]))
+
+    def test_clicks_with_the_remote_down(self):
+        s, got, cast = self.make(self.LG)
+        with mock.patch.object(A.CAST, "available", True), mock.patch.object(A.CAST, "info", lambda ip: {"volume": 50}):
+            n = A.ACT.nudge(A, s)
+            n.add(5)
+            n.add(5)                                     # the level is still being read
+            s.tva.want = 60                              # it was 50, and the TV is on its way
+            n.add(5)
+            spin(lambda: False, 0.4)
+        self.assertEqual((got, cast), ([("by", 5), ("by", 10), ("by", 5)], []))
 
 
 class DamagedSettings(Base):

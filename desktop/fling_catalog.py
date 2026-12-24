@@ -1277,8 +1277,8 @@ EN_PHRASES = [
     ("Последняя версия {v}", "Latest version {v}"),
     (" для {abi}", " for {abi}"),
     ("Не удалось узнать версию: ", "Couldn't check the version: "),
-    ("ТВ не выбран. Нажмите «Выбрать ТВ», чтобы ставить приложения.",
-     "No TV selected. Click “Select TV” to install apps."),
+    ("ТВ не выбран. Нажмите «Найти ТВ», чтобы ставить приложения.",
+     "No TV selected. Click “Find a TV” to install apps."),
     ("{name}: ADB не подключён. Приложения на ТВ устанавливаются через ADB.",
      "{name}: ADB isn't connected. TV apps are installed over ADB."),
     ("{name}: проверяю ADB…", "{name}: checking ADB…"),
@@ -1582,7 +1582,7 @@ class CatalogPage(QWidget):
         self._rev = -1
         self._seen: set = set()
         self._probing = False
-        self._connecting = False
+        self._connecting = None                # the TV being connected
         self._probed_ip = None
         v = QVBoxLayout(self); v.setContentsMargins(18, 6, 18, 16); v.setSpacing(10)
         self.again = F.small_button("Обновить", lambda: self.refresh(fresh=True))
@@ -1650,6 +1650,8 @@ class CatalogPage(QWidget):
         tv = self.tv
 
         def probed(info):
+            if tv.ip != self._probed_ip:       # another TV was chosen meanwhile
+                return
             self._probing = False
             if isinstance(info, TvInfo):
                 self.tv = info
@@ -1676,20 +1678,20 @@ class CatalogPage(QWidget):
             return
         if not s or not s.ip:
             return
-        self._connecting = True
+        ip = self._connecting = s.ip
         self.connect_btn.setEnabled(False)
         self.connect_btn.setText(_tr("Подключаю…"))
-        ip = s.ip
 
         def done(_r):
-            self._connecting = False
+            if self._connecting == ip:
+                self._connecting = None
             self.refresh()
         self.background(lambda: K._F.adb_state(ip, force=True), done)
 
     def render_all(self):
         F, tv = K._F, self.tv
         if not tv.ip:
-            text = _tr("ТВ не выбран. Нажмите «Выбрать ТВ», чтобы ставить приложения.")
+            text = _tr("ТВ не выбран. Нажмите «Найти ТВ», чтобы ставить приложения.")
         elif not tv.adb:
             text = _tr("{name}: ADB не подключён. Приложения на ТВ устанавливаются через ADB.").format(name=tv.name)
         elif self._probing:
@@ -1705,9 +1707,9 @@ class CatalogPage(QWidget):
                 text += " · " + _tr(tv.error)
         self.tv_text.setText(F.typo_ru(text))
         self.connect_btn.setVisible(not tv.adb)
-        if not self._connecting:
+        if not tv.ip or self._connecting != tv.ip:
             self.connect_btn.setEnabled(True)
-            self.connect_btn.setText(_tr("Подключить ADB" if tv.ip else "Выбрать ТВ"))
+            self.connect_btn.setText(_tr("Подключить ADB" if tv.ip else "Найти ТВ"))
         for k, c in self.cards.items():
             c.render(tv, self.rel.get(k), self.err.get(k, ""), self._probing)
         self._rev = K.REVISION[0]

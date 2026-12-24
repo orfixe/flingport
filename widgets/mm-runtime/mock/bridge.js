@@ -79,6 +79,7 @@
 			facts: ["ok", "old"].includes(q.get("agent") ?? "ok") && !flag("nofacts", false) ? { ramFree: 612e6, ramTotal: 2.05e9, diskFree: Number(q.get("disk") ?? 3.4e9), diskTotal: 8e9, temp: Number(q.get("temp") ?? 58), ...(flag("wired", false) ? { wired: true } : { rssi: -61 }) } : {}, online: !away }),
 		"agent.run": ({ action }) => (need("agent"), action === "clean" ? { ram: 312e6, disk: 148e6 } : true),
 		"agent.dim": () => need("agent"),
+		"agent.hours": () => need("agent"),
 		"sleep.get": () => (need("sleep"), napNow()),
 		"sleep.set": ({ minutes }) => {
 			need("sleep");

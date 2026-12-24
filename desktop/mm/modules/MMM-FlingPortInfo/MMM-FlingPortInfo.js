@@ -75,7 +75,7 @@ Module.register("MMM-FlingPortInfo", {
 			await flingport.key("INFO");
 			this.dom.note.textContent = "";
 		} catch (e) {
-			this.dom.note.textContent = this.translate("FAILED");
+			this.dom.note.textContent = this.translate(e && e.code === "switched" ? "SWITCHED" : "FAILED");
 		} finally {
 			this.busy = false;
 			this.pressTv = "";

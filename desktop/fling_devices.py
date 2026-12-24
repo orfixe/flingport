@@ -530,7 +530,11 @@ class DevicePicker(QWidget):
         if d.get("via"):
             return F.TS.net_name(d)
         k = self.state.device_kind(d)
-        return TYPES.get(k) or F.SV.NT.KINDS.get(k, "")
+        what = TYPES.get(k) or F.SV.NT.KINDS.get(k, "")
+        # two of one name: the address tells them apart, or a click goes to the wrong room
+        if not d["ip"].startswith("wfd:") and sum(x.get("name") == d.get("name") for x in self.state.devices) > 1:
+            return " · ".join(x for x in (what, d["ip"]) if x)
+        return what
 
     def _sync_rows(self):
         """The rows follow the list: one per address, changed in place. A TV found while the window

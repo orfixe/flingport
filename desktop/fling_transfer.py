@@ -193,7 +193,7 @@ def _panel(c: dict) -> dict:
 
 def _apps(got) -> list | None:
     import fling_remote as R
-    return [a for a in map(_app, got) if a][:R.MAX_APPS] if isinstance(got, list) else None
+    return R.one_each(a for a in map(_app, got) if a)[:R.MAX_APPS] if isinstance(got, list) else None
 
 
 def _lst(v) -> list:

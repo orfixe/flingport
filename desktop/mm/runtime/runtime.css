@@ -105,6 +105,9 @@ sup { font-size: 50%; line-height: 50% }
   scroll-behavior: auto !important;
 }
 
+/* Where the keyboard stands, in every module */
+.flingport-focus { outline: 2px solid var(--color-accent) !important; outline-offset: -2px !important }
+
 #flingport-error {
   display: block;
   width: 100%;

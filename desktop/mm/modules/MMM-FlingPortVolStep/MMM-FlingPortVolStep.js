@@ -86,7 +86,7 @@ Module.register("MMM-FlingPortVolStep", {
 			this.raw = again || {};
 			this.dom.note.textContent = "";
 		} catch (e) {
-			this.dom.note.textContent = this.translate("FAILED");
+			this.dom.note.textContent = this.translate(e && e.code === "switched" ? "SWITCHED" : "FAILED");
 		} finally {
 			this.busy = false;
 			this.pressTv = "";
@@ -104,14 +104,14 @@ Module.register("MMM-FlingPortVolStep", {
 		}
 		d.row.hidden = false;
 		// a TV that is away has no volume "now": the last one heard would be a guess
-		const v = FlingPortVolStep.level(this.raw);
+		const v = FlingPortVolStep.sound(this.raw);
 		d.cur.hidden = d.now.hidden = FlingPortVolStep.tvId(this.raw) === "";
 		d.bar.hidden = v === null;
-		d.fill.style.width = (v || 0) + "%";
+		d.fill.style.width = (v ? 100 * v.level / v.max : 0) + "%";
 		d.cur.classList.toggle("fpvs-dim", v === null);
 		d.cur.textContent = v === null
 			? this.translate("UNKNOWN")
-			: this.translate("NOW", { value: String(v) });
+			: this.translate("NOW", { value: String(v.level) }) + (v.of ? " · " + v.of : "");
 		const ok = FlingPortVolStep.canPress(this.raw, this.busy);
 		d.up.disabled = d.down.disabled = !ok;
 		const gone = [this.translate("AWAY"), this.translate("NO_TV")];

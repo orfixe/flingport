@@ -114,7 +114,7 @@ Module.register("MMM-Hello", {
 
 | В `flingport` | Значение |
 |---|---|
-| `permissions` | `state` (состояние ТВ), `keys` (кнопки пульта), `volume` (громкость), `launch` (открыть ссылку), `climate` (температура), `climate.set` (менять её), `sleep` (таймер сна). `tools` и `agent` — только для карточек «Инструменты ТВ» и «Fling Agent» из самого FlingPort |
+| `permissions` | `state` (состояние ТВ), `keys` (кнопки пульта), `volume` (громкость), `launch` (открыть ссылку), `climate` (температура), `climate.set` (менять её), `sleep` (таймер сна). `tools`, `agent` и `dim` — только для карточек «Инструменты ТВ», «Fling Agent» и «Затемнение» из самого FlingPort |
 | `hosts` | сайты, к которым он подключается, только по https. Адреса домашней сети нельзя |
 
 Имя в `Module.register` — это имя модуля и его главного файла: латинские буквы, цифры, `.`, `_`, `-`, до 64 знаков.
@@ -138,7 +138,9 @@ Module.register("MMM-Hello", {
 | Вызов | Разрешение | |
 |---|---|---|
 | `flingport.state()` | `state` | `{tv: {name, online}, app, title, playing, volume, lang, theme: {dark, accent}, motion}` |
-| `(await flingport.state()).can` | `state` | Что умеет выбранный ТВ: `{keys: ["HOME", …], volume: true/false, launch: true/false/"page"}`; `"page"` — страницу видео, но не главную страницу сайта. Прячьте то, что не сработает. Без ТВ, на Mac и в старых FlingPort поля нет: тогда показывайте всё |
+| `(await flingport.state()).can` | `state` | Что умеет выбранный ТВ: `{keys: ["HOME", …], volume: true/false, launch: true/false/"page"}`; `"page"` — страницу видео, но не главную страницу сайта. Прячьте то, что не сработает. Без ТВ, на Mac и в старых FlingPort поля нет: тогда показывайте всё. Внутри только то, на что у модуля есть разрешение |
+| `(await flingport.state()).sound` | `state` | Громкость, которую слышно, в делениях самого выхода: `{level, max, muted: true/false/null, of}`; `of` — имя ТВ за приставкой. Поля нет, если уровень неизвестен: тогда не показывайте число |
+| `(await flingport.state()).tv.id` | `state` | Метка выбранного ТВ, после перезапуска другая; имена у двух ТВ могут совпасть. Команда, начатая для одного ТВ, после выбора другого отклоняется с кодом `"switched"` |
 | `flingport.on("state", fn)` | `state` | `fn(state)` при каждом изменении |
 | `flingport.key("HOME")` | `keys` | кнопка пульта, не больше 20 в секунду |
 | `flingport.volume(25)` | `volume` | от 0 до 100 |

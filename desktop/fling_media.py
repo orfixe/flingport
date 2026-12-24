@@ -812,7 +812,7 @@ class Media(QObject):
                 s._set(last_error="Нечего отправить")
             return
         if not s.ip:
-            s._set(last_error="ТВ не выбран. Нажмите «Выбрать ТВ».")
+            s._set(last_error="ТВ не выбран. Нажмите «Найти ТВ».")
             return
         if r["apk"]:
             s.tv_install_apk(r["apk"])
@@ -1353,7 +1353,7 @@ class Media(QObject):
             return
         ip = s.ip
         if not ip:
-            s._set(last_error="ТВ не выбран. Нажмите «Выбрать ТВ».")
+            s._set(last_error="ТВ не выбран. Нажмите «Найти ТВ».")
             return
         self._halt()
         gen = self.gen
@@ -1936,7 +1936,7 @@ class OpenRow(QWidget):
 
     def __init__(self, state, panel):
         super().__init__()
-        self.state, self.panel = state, panel
+        self.state, self.panel, self.twice = state, panel, False
         lay = QHBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         self.row = F.MenuRow("Файл на ТВ", on=self._menu)
@@ -1946,8 +1946,14 @@ class OpenRow(QWidget):
         state.changed.connect(self.sync)
         self.sync()
 
+    def beside(self, twice: bool):
+        """Another row like this one is on the screen."""
+        if twice != self.twice:
+            self.twice = twice
+            self.sync()
+
     def sync(self):
-        want = not self.state.conf.get("compact") and self.state.panel != "setup"
+        want = not self.state.conf.get("compact") and self.state.panel != "setup" and not self.twice
         if want and self.isWindow():   # not in the panel yet: showing it now would flash a window
             return
         self.setVisible(want)

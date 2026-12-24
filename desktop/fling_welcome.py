@@ -51,7 +51,7 @@ STEPS = {
                  "Нажмите «Меню»: тема, язык, вид панели, справка."),
 }
 PIN_TEXT = "Введите в панели код с экрана ТВ."
-ACTIONS = {"tv": "Выбрать ТВ", "pair": "Связать"}
+ACTIONS = {"tv": "Найти ТВ", "pair": "Подключить"}
 HEADS = {"tv": "Телевизор", "pair": "Пульт"}
 TOUR = ("remote", "side", "settings")
 
@@ -69,7 +69,7 @@ PHRASES = [
      "This button opens the second window: tabs, files and mini apps."),
     ("Нажмите «Меню»: тема, язык, вид панели, справка.", "Click “Menu”: theme, language, layout, the guide."),
     ("Введите в панели код с экрана ТВ.", "Enter the code from the TV screen in the panel."),
-    ("Выбрать ТВ", "Select TV"), ("Позже", "Later"), ("Далее", "Next"), ("Телевизор", "TV"), ("Пульт", "Remote"),
+    ("Найти ТВ", "Find a TV"), ("Позже", "Later"), ("Далее", "Next"), ("Телевизор", "TV"), ("Пульт", "Remote"),
     ("Готово", "Done"), ("Пропустить", "Skip"), ("Пропустить знакомство", "Skip the tour"),
     ("Пройти знакомство снова", "Take the tour again"),
 ]
@@ -476,8 +476,9 @@ class Welcome(QWidget):
 
 def needed(conf: dict) -> bool:
     """First run: not done yet on this computer and no TV remembered — whoever updates from an older
-    FlingPort (TVs in fling.json, or the old welcome seen) is not asked again."""
-    if conf.get("first_run_done") or conf.get("welcome_done"):
+    FlingPort (TVs in fling.json, or the old welcome seen) is not asked again, nor who has taken
+    every TV off the list since ("pick_tv")."""
+    if conf.get("first_run_done") or conf.get("welcome_done") or conf.get("pick_tv"):
         return False
     return not conf.get("device") and not conf.get("devices")
 
@@ -819,9 +820,14 @@ class Coach(QWidget):
         if self.ended:
             return
         key = self.step
-        if key == "tv" and self.state.device:
+        if key == "pair" and not self.state.device:       # the TV was taken off the list: choose one first
+            if "tv" not in self.plan:
+                self.plan.insert(self.i, "tv")
+            self.i = self.plan.index("tv")
+            self.show_step(animate=False)
+        elif key == "tv" and self.state.device:
             self.panel._picker_toggle(False)       # chosen: the chooser goes
-            QTimer.singleShot(F.WINDOW_MS + 100, self._after_tv)
+            QTimer.singleShot(F.WINDOW_MS + 100 if F.motion() else 0, self._after_tv)
         elif key == "pair":
             if self.state.tv_paired:
                 self.go_next()
@@ -829,7 +835,7 @@ class Coach(QWidget):
                 self.show_step(animate=False)
 
     def _after_tv(self):
-        if not self.ended and self.step == "tv":
+        if not self.ended and self.step == "tv" and self.state.device:
             self.go_next()
 
     def end(self, how: str):

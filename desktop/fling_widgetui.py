@@ -20,16 +20,22 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from PyQt6.QtCore import QObject, Qt, QTimer, QUrl, pyqtSignal
+from PyQt6 import sip
+from PyQt6.QtCore import QEvent, QObject, Qt, QTimer, QUrl, pyqtSignal
 from PyQt6.QtGui import QDesktopServices, QFont
 from PyQt6.QtWidgets import (QDialog, QFileDialog, QFrame, QHBoxLayout, QLineEdit, QMenu, QMessageBox,
                              QPlainTextEdit, QSpinBox, QVBoxLayout, QWidget)
 
+import fling_browsercard as BC
+import fling_cardgroups as CG
+import fling_cardmenu as CM
+import fling_deck as DK
 import fling_i18n_packs
 import fling_minicards as MC
 import fling_platform as P
 import fling_webview2 as WV2
 import fling_widgetdrag as WD
+import fling_widgetkeys as WK
 import fling_widgetplaces as WP
 import fling_widgetnet as NET
 import fling_widgets as W
@@ -51,7 +57,8 @@ NAMES = {"MMM-FlingPortKeys": ("Быстрые кнопки", "Quick keys"),
          "MMM-FlingPortVolStep": ("Громкость ±", "Volume ±"), "MMM-FlingPortInfo": ("Инфо", "Info"),
          "MMM-FlingPortSource": ("Источник", "Input"), "MMM-FlingPortSleep": ("Таймер сна", "Sleep timer"),
          "MMM-FlingPortTools": ("Инструменты ТВ", "TV tools"),
-         "MMM-FlingPortAgent": ("Fling Agent", "Fling Agent")}
+         "MMM-FlingPortAgent": ("Fling Agent", "Fling Agent"), "MMM-FlingPortBrowser": ("Браузер", "Browser"),
+         "MMM-FlingPortDim": ("Затемнение", "Dimming")}
 PERMISSION_TEXT = {
     "state": "Видеть, что играет на ТВ, его название и громкость",
     "keys": "Нажимать кнопки пульта",
@@ -61,12 +68,14 @@ PERMISSION_TEXT = {
     "climate.set": "Менять температуру на термостате",
     "sleep": "Выключать ТВ по таймеру",
     "tools": "Делать снимок экрана ТВ, открывать его входы, настройки и оптимизацию, перезагружать его",
-    "agent": "Ставить и запускать Fling Agent на ТВ, видеть его сообщения, очищать память и кэш и затемнять картинку",
+    "agent": "Устанавливать и запускать Fling Agent на ТВ, видеть его сообщения, очищать память и кэш",
+    "dim": "Затемнять картинку ТВ и устанавливать для этого Fling Agent",
 }
 MODULES_URL = "https://modules.magicmirror.builders/"
 GUIDE_URL = "https://github.com/orfixe/flingport/blob/main/docs/widgets-guide{}.md"
 RELEASES_URL = P.PROJECT_URL + "/releases"
 RUNTIME_URL = "https://go.microsoft.com/fwlink/p/?LinkId=2124703"      # Microsoft's small WebView2 installer
+KEYS, ABOUT = "MMM-FlingPortKeys", "MMM-FlingPortAbout"
 KEEP_MS = 120_000                     # the pages stay loaded this long after the panel closed
 PING_MS, HUNG_PINGS = 5000, 3         # no answer to three pings in a row: the page hangs
 
@@ -79,10 +88,20 @@ PHRASES = [
     (PERMISSION_TEXT["sleep"], "Turn the TV off on a timer"),
     ("Не для выбранного ТВ: {n}", "Not for the chosen TV: {n}"),
     (PERMISSION_TEXT["tools"], "Take a screenshot of the TV, open its inputs, settings and optimisation, restart it"),
-    (PERMISSION_TEXT["agent"], "Install and start Fling Agent on the TV, see what it reports, clear memory and cache, and dim the picture"),
+    (PERMISSION_TEXT["agent"], "Install and start Fling Agent on the TV, see what it reports, clear memory and cache"),
+    (PERMISSION_TEXT["dim"], "Dim the TV's picture and install Fling Agent for that"),
+    ("Уже есть в пульте: {n}", "Already on the remote: {n}"),
+    ("Что показать в карточке", "What the card shows"),
+    ("Выключит ТВ по таймеру, затемнит картинку, напомнит о перерыве.", "Turns the TV off on a timer, dims the picture, reminds of a break."),
+    ("Память, место и сеть ТВ, снимок экрана, настройки, перезагрузка.", "The TV's memory, storage and network, a screenshot, settings, a restart."),
+    ("После подключения ТВ: {n}", "Once the TV is connected: {n}"),
+    ("Вернуть стартовый набор", "Restore the starting set"),
+    ("Список мини-приложений не прочитался. Копия сохранена.", "The list of mini apps could not be read. A copy is kept."),
+    ("Показать QR-код", "Show the QR code"), ("Уже есть: {n}", "Already here: {n}"),
     ("Модули MagicMirror² (zip или папка) во втором окне. FlingPort с проектом не связан.",
      "MagicMirror² modules (zip or folder) in the second window. Not affiliated with the project."),
-    ("Мини-приложений пока нет.", "No mini apps yet."),
+    ("Мини-приложений пока нет", "No mini apps yet"),
+    ("Все мини-приложения выключены", "All mini apps are turned off"),
     ("Встроенные мини-приложения и модули MagicMirror² (zip или папка) — во втором окне панели.",
      "Built-in mini apps and MagicMirror² modules (zip or folder) — in the panel's second window."),
     ("FlingPort с проектом MagicMirror не связан; свои модули можно добавить ниже.",
@@ -104,7 +123,7 @@ PHRASES = [
     ("Настройки мини-приложения (JSON)", "Mini app settings (JSON)"),
     ("Вставить исходные настройки", "Insert the module's defaults"),
     ("Высота карточки", "Card height"), ("по содержимому", "fits the content"),
-    ("Настроить…", "Set up…"), ("Выключить мини-приложение", "Turn the mini app off"), ("Свернуть мини-приложение", "Collapse the mini app"), ("Развернуть мини-приложение", "Expand the mini app"), ("Загрузить мини-приложение заново", "Reload the mini app"),
+    ("Настроить…", "Set up…"), 
     ("Хочет подключиться к {h}: разрешить", "Wants to connect to {h}: Allow"),
     ("Удалить мини-приложение «{n}» вместе с его данными?", "Remove the mini app “{n}” and its data?"),
     ("Мини-приложение загружается…", "The mini app is loading…"), ("Запустить снова", "Start again"),
@@ -160,7 +179,10 @@ def bind(mod) -> None:
     global F
     if F is not None:
         return
-    F = MC.F = TV.F = WA.F = mod
+    F = MC.F = TV.F = WA.F = WK.F = mod
+    WK.U = sys.modules[__name__]
+    BC.bind(mod)
+    CM.bind(mod, WK.U)
     import fling_miniforms                            # it stands on this module, so not at the top
     mod.EN_PHRASES.extend(PHRASES + fling_miniforms.PHRASES)
     mod.EN_PHRASES.sort(key=lambda kv: -len(kv[0]))
@@ -205,6 +227,27 @@ def desc_of(name: str) -> str:
     """One line about a bundled module, "" for any other."""
     d = catalog_entry(name).get("desc")
     return in_language(d["ru"], d["en"]) if isinstance(d, dict) and all(isinstance(d.get(k), str) for k in ("ru", "en")) else ""
+
+
+def unit_title(name: str) -> str:
+    """The heading of the card `name` is in: its group's (fling_cardgroups), or its own."""
+    g = CG.GROUPS.get(name if name in CG.GROUPS else CG.of(name))
+    return in_language(*g.title) if g else title_of(name)
+
+
+def unit_desc(name: str) -> str:
+    """One line about what "Add" brings: a group's id, or a module."""
+    if name == "night":
+        return F.tr("Выключит ТВ по таймеру, затемнит картинку, напомнит о перерыве.")
+    if name == "tv":
+        return F.tr("Память, место и сеть ТВ, снимок экрана, настройки, перезагрузка.")
+    return desc_of(CG.GROUPS[name].base[0] if name in CG.GROUPS else name)
+
+
+def spare(cards, name: str) -> bool:
+    """A volume card while the panel shows its own volume row: a plain double. The card itself, if there is
+    one, is never taken off the list."""
+    return name in W.VOLUME_CARDS and cards is not None and cards.repeats(name)
 
 
 def offered(library) -> list[str]:
@@ -538,6 +581,18 @@ class WebView2Widget(QWidget):
         if self.view is not None:
             self.view.show(False)
 
+    def take_keys(self):
+        """The page gets the keyboard itself: for a text field."""
+        if self.view is not None and not self.gone:
+            self.view.focus()
+
+    def give_keys(self):
+        WV2.focus_window(int(self.window().winId()))
+
+    def has_keys(self) -> bool:
+        """The page can only have the keyboard while its window is the active one."""
+        return WV2.active_window() == int(self.window().winId())
+
 
 class QtEngine(Engine):
     """Linux: PyQt6-WebEngine. Its scheme and switches must be set before QApplication exists
@@ -573,13 +628,13 @@ class QtEngine(Engine):
 def first_cards(root: str | None = None, argv=None) -> bool:
     """The first mini apps (fling_widgets.start_set), when FlingPort itself starts and the system can show
     them. Without a web view nothing is added and nothing is said: nobody asked for these cards. The next
-    start looks again."""
+    start looks again. A list an old FlingPort left empty counts as none (fling_widgets.left_empty)."""
     argv = sys.argv[1:] if argv is None else argv
     if P.IS_MAC or argv and argv[0] not in ("show", "toggle", "tray", "background"):
         return False                                  # `fling volume +2`, the installer's --make-icon…
     lib = os.path.join(root or W.ROOT, "widgets.json")
     try:
-        if os.path.lexists(lib) or not engine_here():
+        if os.path.lexists(lib) and not W.left_empty(root) or not engine_here():
             return False
         return W.start_set(root)
     except Exception as e:                            # a full disk, a missing file: FlingPort starts all the same
@@ -721,6 +776,18 @@ class AppLink:
     def __init__(self, state, card):
         self.s, self.card = state, card
 
+    def tv_id(self) -> str:
+        return TV.tv_id(self.s)
+
+    def typing(self, on: bool, kind=None):
+        self.card.page_typing(on, kind)
+
+    def leave(self, back: bool):
+        self.card.leave(back)
+
+    def menu(self):
+        self.card.cards.state.bridge.call.emit(lambda: CM.from_page(self.card))      # not inside the page's own call
+
     def look(self) -> dict:
         theme = {"dark": bool(F.T.dark), "accent": F.T.accent.name()}
         if not F.T.dark:
@@ -731,31 +798,32 @@ class AppLink:
         s = self.s
         st = s.status or {}
         known = s.has_media and not s.cast_stuck
-        vol = F.tv_volume_known(s)
-        return {"tv": {"name": F.TA.clean_name(s.device["name"]) if s.device else None,
+        cards, name = self.card.cards, self.card.record["module"]
+        vol, twice = TV.sound(s), cards.twice(self.card.record)
+        if name == DK.NOW and "VOLUME" in cards.on_remote():        # the panel's own volume row is right there
+            vol = None
+        return {**({"twice": twice} if twice else {}), **({"lasting": TV.lasting(s)} if name == DK.KEYS and s.device else {}),
+                "tv": {"name": F.TA.clean_name(s.device["name"]) if s.device else None,
                        "online": tv_online(s)},
                 "app": F.app_name(s.tv_app) or st.get("app"), "title": st.get("title") if known else None,
                 "playing": bool(s.is_playing),
-                "volume": 100 * vol["level"] / vol["max"] if vol
-                # a Samsung & co that told no level: s.volume is then the 50 FlingPort starts with, not the TV's
-                else s.volume if s.device and not F.volume_asked(s) and not F.SV.is_sv(s.device) else None,
+                "volume": 100 * vol["level"] / vol["max"] if vol else None, "sound": vol,
                 "can": TV.can(s), "told": self.card.cards.away_told(self.card),
                 **self.look()}
 
     def key(self, name):
         s = self.s
-        if not s_ready(s):
+        if not s_ready(s) and not (name == "mute" and F.VK.mute_way(s)):
             if name != "play_pause" or not s.device or F.SV.is_sv(s.device) or not s.has_media:
                 raise W.ApiError("unavailable")
             s.toggle_play()                           # a Chromecast has no remote: what is cast is paused
             return
         s.tv_key(F.R.K[name])
 
-    def volume(self, v):
-        s = self.s
-        if not s.device:
+    def volume(self, v, done=lambda err: None):
+        if not self.s.device:
             raise W.ApiError("unavailable")
-        F.set_loudness(s, v)
+        TV.set_sound(self.s, v, done)
 
     def launch(self, url):
         s = self.s
@@ -782,7 +850,8 @@ class AppLink:
         F.R.controller(self.s).set_sleep(minutes or None, quiet=True)    # the card says it itself
 
     def tools(self) -> dict:
-        return {"actions": TV.tools(self.s), "online": tv_online(self.s)}
+        d = self.s.device
+        return {"actions": TV.tools(self.s), "online": tv_online(self.s), "name": F.TA.clean_name(d["name"]) if d else None}
 
     def tool(self, action: str, done):
         TV.run_tool(self.s, action, self.card.cards.panel, done)
@@ -796,6 +865,9 @@ class AppLink:
 
     def agent_dim(self, level: int, done):
         WA.dim(self.s, level, done)
+
+    def agent_hours(self, change: dict, done):
+        WA.hours(self.s, change, done)
 
     def resize(self, h):
         self.card.set_height(h)
@@ -844,31 +916,28 @@ def s_ready(s) -> bool:
 # ---------------------------------------------------------------- a card
 
 class Card(QFrame):
-    """One widget: its name, a ⋯ menu, and the page (or what is wrong and the button that fixes it)."""
+    """One widget: its name, a ⋯ menu, and the page (or what is wrong and the button that fixes it).
+    `inside`: it stands in the card of its group (GroupCard), under that one's name."""
 
-    def __init__(self, cards: "Cards", record: dict):
+    def __init__(self, cards: "Cards", record: dict, inside=False):
         super().__init__()
         T = F.T
-        self.cards, self.record = cards, record
-        self.view = None
+        self.cards, self.record, self.inside = cards, record, inside
+        self.native = record["module"] in cards.library.drawn    # FlingPort's own widget inside, no page
+        self.view = self.body = None
         self.api = None
         self.blocked: list[str] = []
         self.fit = True                               # it has something to do on the chosen TV (refit)
-        self.problem = None                           # why there is no page: "open" | "crash" | "hung" | "engine"
+        self.problem = None                           # why there is no page: "open" | "crash" | "hung" | "engine" | "setup" | "covered"
+        self.uncovered = False                        # the person asked to see the guests' QR code; until the panel closes
         self._pings = 0
-        self.setObjectName("wcard")
-        # the runtime's own background (mm-runtime, flingport.js): the page and its frame are one card
-        self.setStyleSheet(f"QFrame#wcard{{background:{card_bg()};border-radius:{F.CARD_R}px}}")
-        v = QVBoxLayout(self); v.setContentsMargins(8, 4, 8, 8); v.setSpacing(2)
-        head = QHBoxLayout(); head.setContentsMargins(4, 0, 0, 0); head.setSpacing(4)
-        self.title = F.OneLine(10.5, T.fg_a(0.6), QFont.Weight.DemiBold)
-        self.title.setText(title_of(record["module"]))
-        head.addWidget(self.title, 1)
-        self.grip = WD.make_grip(self)
-        head.addWidget(self.grip)
-        self.more = F.IconBtn("more", "", self._menu)
-        head.addWidget(self.more)
-        v.addLayout(head)
+        self.there = False                            # the page has come
+        self.typing = False                           # a text field on the page has the keyboard
+        self.walking, self.stop_kind = None, ""       # Tab inside the page (fling_widgetkeys)
+        if inside:
+            v = QVBoxLayout(self); v.setContentsMargins(0, 0, 0, 0); v.setSpacing(2)
+        else:
+            v = card_frame(self, record["module"])
         self.box = QVBoxLayout(); self.box.setContentsMargins(0, 0, 0, 0)
         v.addLayout(self.box)
         self.say = QWidget()
@@ -879,35 +948,74 @@ class Card(QFrame):
         sl.addWidget(self.say_btn, 0, Qt.AlignmentFlag.AlignLeft)
         self.say.hide()
         v.addWidget(self.say)
+        self.plain = QWidget()                        # without a web view: the card's keys as ordinary buttons
+        self.plain.setLayout(F.SMALL.Flow(6))
+        self.plain.layout().setContentsMargins(4, 0, 4, 4)
+        self.plain.hide()
+        v.addWidget(self.plain)
+        self._plain_names = None
         self._fix_fn = None
         self._paint_more()
 
     def start(self):
-        """Load the page, or say what is missing."""
-        if self.view is not None or not self.fit or self.problem in ("crash", "hung", "open"):
+        """Load the page, or say what is missing. Folded, a card is its name and nothing runs."""
+        if self.view is not None or not self.fit or self.folded() or self.problem in ("crash", "hung", "open"):
+            return
+        if self.native:
+            if self.body is None:
+                self.body = self.cards.panel.browse
+                self.box.addWidget(self.body)
+                self.body.show()
             return
         wrong = self.cards.engine_problem()
         if wrong:
             self.problem = "engine"
-            self._say(*wrong)
+            if self.cards.first_there() is self:      # one reason, one line: the other cards needn't repeat it
+                self._say(*wrong)
+            else:
+                self.say.hide()
+            self._plain_keys()
             return
+        self.plain.hide()
         ask = setup_invite(self.record)
         if ask:                                       # nothing true to show yet: ask, in the card's place
             self.problem = "setup"
             self._say(*ask, lambda: self.cards.open_setup(self.record["module"]))
+            return
+        if is_wifi(self.record["module"]) and not self.uncovered:      # a password isn't for whoever passes by
+            self.problem = "covered"
+            self._say("Гости наводят камеру телефона на QR-код и подключаются к Wi-Fi.", "Показать QR-код", self.uncover)
             return
         self.problem = None
         self.say.hide()
         lib = self.cards.library
         self.api = W.Api(self.record, W.Store(lib.store_file(self.record["module"])), AppLink(self.cards.state, self),
                          own=self._own(lib))
-        self._pings, self._there = 0, False
+        self._pings, self.there = 0, False
         self._look = self._state = self._climate = self._sleep = self._tools = self._agent = None
         self.view = self.cards.engine.make_view(Page(self, self.record, lib.folder(self.record["module"])))
         self.view.setFixedHeight(self.record["height"] or 80)
         self.box.addWidget(self.view)
-        self.view.setVisible(not self.folded())
         self.view.start()
+
+    def uncover(self):
+        self.uncovered = True
+        self.start()
+
+    def cover(self):
+        if self.uncovered:
+            self.uncovered = False
+            self.stop()
+
+    def _plain_keys(self):
+        """No web view: what this card does, as far as plain buttons can (fling_widgetplain)."""
+        import fling_widgetplain as WP2
+        got = WP2.buttons(self)
+        names = [n for n, _ in got]
+        if names != self._plain_names:
+            self._plain_names = names
+            WP2.fill(self, got)
+        self.plain.setVisible(bool(names))
 
     def _own(self, lib) -> bool:
         """Only looked at for a card that has such a permission: the files are read for it."""
@@ -921,18 +1029,40 @@ class Card(QFrame):
     def refit(self) -> bool:
         """Is the card there on the chosen TV (fling_widgettv.fits)? True when that has changed."""
         cards = self.cards
-        fit = TV.fits(cards.state, self.record, [n for n in cards.cards if n != self.record["module"]])
+        name = self.record["module"]
+        fit = TV.fits(cards.state, cards.trimmed(self.record), [n for n in cards.cards if n != name]) and not self._twice() \
+            and not cards.covers(name) and (name != ABOUT or cards.state.has_media)      # nothing plays: nothing to tell about
         if fit == self.fit:
             return False
         self.fit = fit
         self.setVisible(fit)
         if not fit:
             self.stop()
-        elif cards.open:
+        elif cards.open or self.native:
             self.start()
         return True
 
+    def _twice(self) -> bool:
+        """What plays has a card of its own there, with its keys: "Now on TV" that nobody asked for steps aside."""
+        cards, p = self.cards, self.cards.panel
+        return bool(self.record["module"] == "MMM-FlingPortNow" and (self.record.get("auto") or cards.library.untouched)
+                    and isinstance(getattr(p, "layout_now", None), dict) and "cast" not in p.layout_now.get("hidden", ())
+                    and cards.state.panel == "casting")
+
     def stop(self):
+        self.set_typing(False)
+        self.walking, self.stop_kind = None, ""
+        self.there = False
+        if self.body is not None:                     # the panel's: kept for the next time
+            body, self.body = self.body, None
+            if DK.gone(body):
+                pass
+            elif DK.gone(body.panel):
+                body.deleteLater()
+            else:
+                self.box.removeWidget(body)
+                body.hide()
+                body.setParent(body.panel)
         view, self.view, self.api = self.view, None, None
         if view is not None:
             view.stop()
@@ -967,12 +1097,52 @@ class Card(QFrame):
 
     def loaded(self, ok: bool):
         """The page has come, or can't. Later failures are navigations we refused: the page is still there."""
-        self._there = self._there or ok
-        if not self._there:
+        self.there = self.there or ok
+        if not self.there:
             F.soon(self, 0, lambda: self.failed("open"))
 
     def escape(self):
-        self.cards.escape()
+        """Esc while the page itself has the keyboard: what is open on it closes, then a field is left,
+        and otherwise the panel closes, as anywhere on it."""
+        def on():
+            if self.typing:
+                self.set_typing(False)
+                self.back_to_panel()
+            else:
+                self.cards.escape()
+        if self.view is not None:
+            WK.escape(self, on)
+        else:
+            self.cards.escape()
+
+    def set_typing(self, on: bool):
+        if on != self.typing:
+            self.typing = on
+            if on and self.view is not None:
+                WK.stand(self.view)                   # and Tab goes on from this field
+            p = self.cards.panel
+            if p is not None and hasattr(p, "_update_keyhook"):
+                (p._ungrab_keys if on else p._grab_keys)()
+                p._update_keyhook()
+
+    def page_typing(self, on: bool, kind=None):
+        """The page says so. One that hasn't the keyboard can't take it from the TV by saying it."""
+        if self.view is not None and (not on or self.view.has_keys()):
+            self.set_typing(on)
+            self.stop_kind = kind if kind in ("text", "range", "button") else ""
+
+    def back_to_panel(self):
+        """The keyboard is the panel's again."""
+        if self.view is not None:
+            self.view.give_keys()
+
+    def leave(self, back: bool):
+        view, p = self.view, self.cards.panel
+        if view is None or p is None or not view.has_keys():
+            return
+        self.set_typing(False)
+        self.back_to_panel()
+        F.ACCESS.go(p, back, view)
 
     # --- the page talks
     def message(self, msg):
@@ -1001,15 +1171,21 @@ class Card(QFrame):
 
     def push(self):
         """What changed since the last time: the theme for everyone, the TV for who may see it."""
+        if self.problem == "engine" and self.fit and not self.folded():
+            self._plain_keys()
         if self.view is None or self.api is None:
             return
+        tv = self.api.tv_id()
+        if self.api.told is not None and tv != self.api.told:
+            self.api.switched()
+        self.api.told = tv
         look = self.api.app.look()
         if look != self._look:
             if self._look is not None:
                 self.tell("theme", look)
             self._look = look
         if "state" in self.record["permissions"]:
-            st = W.public_state(self.api.app.state())
+            st = W.page_state(self.record, self.api.app.state(), tv)
             if st != self._state:
                 self._state = st
                 self.tell("state", st)
@@ -1019,12 +1195,12 @@ class Card(QFrame):
                 self._sleep = sl
                 self.tell("sleep", sl)
         if "tools" in self.record["permissions"] and self.api.own:
-            tl = W.tools_data(self.api.app.tools())
+            tl = self.api._tell(W.tools_data(self.api.app.tools()))
             if tl != self._tools:
                 self._tools = tl
                 self.tell("tools", tl)
-        if "agent" in self.record["permissions"] and self.api.own:
-            ag = W.agent_data(self.api.app.agent())
+        if ("agent" in self.record["permissions"] or "dim" in self.record["permissions"]) and self.api.own:
+            ag = self.api._tell(W.agent_data(self.api.app.agent()))
             if ag != self._agent:
                 self._agent = ag
                 self.tell("agent", ag)
@@ -1059,62 +1235,144 @@ class Card(QFrame):
             self._paint_more()
 
     def _paint_more(self):
+        if self.inside:
+            return
         T = F.T
         want = bool(self.blocked)
         self.more.set_icon("more", T.accent if want else None, T.acc_a(0.16) if want else None)
-        self.more.setToolTip(F.tr("Хочет подключиться к {h}: разрешить").replace("{h}", self.blocked[0]) if want else "")
+        self.more.setToolTip(F.tr("Хочет подключиться к {h}: разрешить").replace("{h}", self.blocked[0]) if want else F.tr("Ещё"))
 
     def menu(self) -> QMenu:
-        m = QMenu(self)
-        name, lib = self.record["module"], self.cards.library
-        for h in self.blocked:
-            m.addAction(F.tr("Хочет подключиться к {h}: разрешить").replace("{h}", h),
-                        lambda h=h: lib.update(name, hosts=[*self.record["hosts"], h]))
-        if self.blocked:
-            m.addSeparator()
-        m.addAction("Развернуть мини-приложение" if self.folded() else "Свернуть мини-приложение", self.fold)
-        m.addAction("Загрузить мини-приложение заново", self.restart)
-        m.addAction("Настроить…", lambda: self.cards.open_setup(name))
-        m.addAction("Выключить мини-приложение", lambda: lib.update(name, enabled=False))
-        m.addSeparator()
-        c = self.cards
-        if c.in_panel(name):
-            m.addAction("Вернуть во второе окно", lambda: c.to_side(name))
-        elif c.panel is not None:
-            m.addAction("Перенести в панель", lambda: c.to_panel(name, "bottom"))
-        for text, d in (("Выше", -1), ("Ниже", 1)):
-            a = m.addAction(text, lambda d=d: c.step(name, d))
-            a.setEnabled(c.can_step(name, d))
-        return m
+        return unit_menu(self)
 
     def _menu(self):
-        self.menu().exec(self.more.mapToGlobal(self.more.rect().bottomLeft()))
+        CM.show(self)
+
+    def contextMenuEvent(self, e):
+        if self.inside:                               # the group's card has the menu
+            e.ignore()
+            return
+        CM.show(self, e.globalPos())
+        e.accept()
 
     # --- folded to its title
-    def _conf(self) -> dict:
-        return getattr(self.cards.state, "conf", None) or {}
-
     def folded(self) -> bool:
-        return self.record["module"] in self._conf().get("widgets_min", ())
+        return self.cards.folded(self.record["module"])
 
     def fold(self):
-        conf, name = self._conf(), self.record["module"]
-        was = [n for n in conf.get("widgets_min", ()) if n != name]
-        conf["widgets_min"] = was if self.folded() else [*was, name]
-        F.save_conf(conf)
-        if self.view is not None:
-            self.view.setVisible(not self.folded())
+        self.cards.fold(self.record["module"])
+
+    def after_fold(self):
+        if self.folded():                             # nothing runs behind a name; what a card keeps is in its store
+            self.stop()
+            self.say.hide()
+            self.plain.hide()
+        elif self.cards.open or self.native:
+            if self.problem in ("crash", "hung", "open"):
+                self.problem = None
+            self.start()
+
+
+def card_frame(card, name: str) -> QVBoxLayout:
+    """A card's ground and its one heading: the name, the grip, ⋯. What follows goes into the layout given back."""
+    T = F.T
+    card.setObjectName("wcard")
+    # the runtime's own background (mm-runtime, flingport.js): the page and its frame are one card
+    card.setStyleSheet(f"QFrame#wcard{{background:{card_bg()};border-radius:{F.CARD_R}px}}")
+    v = QVBoxLayout(card); v.setContentsMargins(8, 4, 8, 8); v.setSpacing(2)
+    head = QHBoxLayout(); head.setContentsMargins(4, 0, 0, 0); head.setSpacing(4)
+    card.title = F.OneLine(10.5, T.fg_a(0.6), QFont.Weight.DemiBold)
+    if F.LANG == "ar":                                # as every line in a card: also a name in Latin letters
+        card.title.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignAbsolute | Qt.AlignmentFlag.AlignVCenter)
+    card.title.setText(unit_title(name))
+    head.addWidget(card.title, 1)
+    card.grip = WD.make_grip(card)
+    head.addWidget(card.grip)
+    card.more = F.IconBtn("more", "", card._menu)
+    head.addWidget(card.more)
+    v.addLayout(head)
+    return v
+
+
+class GroupCard(QFrame):
+    """Modules that belong together (fling_cardgroups) in one card: one heading, one place, one fold. The parts are
+    Cards without a frame of their own, or drawn by the app (fling_cardnative)."""
+    view, problem, blocked = None, None, ()
+
+    def __init__(self, cards: "Cards", gid: str):
+        super().__init__()
+        self.cards, self.gid, self.record, self.parts, self.fit = cards, gid, None, [], True
+        v = card_frame(self, gid)
+        self.body = QWidget()
+        self.box = QVBoxLayout(self.body); self.box.setContentsMargins(4, 2, 4, 2); self.box.setSpacing(12)
+        v.addWidget(self.body); v.addStretch(1)       # spare height stays at the bottom, not in the parts
+
+    def set_parts(self, lead: dict, parts: list):
+        self.record = lead
+        if parts != self.parts:
+            for i, p in enumerate(parts):
+                self.box.insertWidget(i, p)
+                p.setVisible(p.fit)
+            self.parts = parts
+        self.body.setVisible(not self.folded())
+
+    @property
+    def native(self) -> bool:
+        """No page in it: nothing to load again."""
+        return all(p.native for p in self.parts)
+
+    def refit(self) -> bool:
+        changed = any([p.refit() for p in self.parts])
+        fit = any(p.fit for p in self.parts)
+        if fit != self.fit:
+            self.fit, changed = fit, True
+            self.setVisible(fit)
+        return changed
+
+    def folded(self) -> bool:
+        return self.cards.folded(self.record["module"])
+
+    def fold(self):
+        self.cards.fold(self.record["module"])
+
+    def restart(self):
+        for p in self.parts:
+            p.restart()
+
+    def menu(self) -> QMenu:
+        return unit_menu(self)
+
+    def _menu(self):
+        CM.show(self)
+
+    def contextMenuEvent(self, e):
+        CM.show(self, e.globalPos())
+        e.accept()
+
+
+def unit_menu(card) -> QMenu:
+    """The menu of a card (a Card or a GroupCard): fling_cardmenu."""
+    m = QMenu(card)
+    CM.fill(card, m)
+    return m
 
 
 class Cards(QWidget):
-    """The widgets' place on the panel. Empty and free of cost until the first one is added."""
+    """The widgets' place on the panel. Empty and free of cost until the first one is added. `cards` has every
+    module that is on, by its name; `units` what stands on the screen, by the name whose place it has: a card of
+    one module, or of a group (fling_cardgroups)."""
+    deck = None                  # fling_deck: what the window around the cards says already
 
     def __init__(self, state, panel=None, library=None, engine=None):
-        super().__init__()
+        super().__init__(panel if isinstance(panel, QWidget) else None)
         self.state, self.panel = state, panel
-        self.library = library or W.Library()
+        self.library = library or W.Library(drawn=(BC.NAME,) if hasattr(panel, "browse") else ())
         self.engine = engine                          # made with the first card
         self.cards: dict[str, Card] = {}
+        self.units: dict[str, Card | GroupCard] = {}
+        self._groups: dict[str, GroupCard] = {}
+        self._leads: dict[str, str] = {}              # group → whose place it had
+        self._dim = W.clean_record({"module": W.DIM_CARD, "enabled": True, "auto": True, "permissions": ["dim"]})
         self.places = WP.Places.load(getattr(state, "conf", None) or {})
         self.open = False
         self.lay = QVBoxLayout(self); self.lay.setContentsMargins(10, 6, 10, 6); self.lay.setSpacing(6)
@@ -1157,6 +1415,14 @@ class Cards(QWidget):
             self._recheck()
         return text, button, go
 
+    def first_there(self):
+        """The first card there is to see: it speaks for all of them."""
+        return next((p for u in self.units.values() for p in self.parts(u) if not p.native and p.fit and not p.folded()), None)
+
+    def restore_start(self) -> None:
+        """The first set again (Settings, the second window): fling_widgets.restore_start."""
+        W.restore_start(self.library)
+
     def _recheck(self):
         for c in self.cards.values():
             if c.problem == "engine":
@@ -1188,22 +1454,89 @@ class Cards(QWidget):
                 conf["widgets_min"] = folds
             self._store()
 
+    @staticmethod
+    def parts(unit) -> list:
+        return unit.parts if isinstance(unit, GroupCard) else [unit]
+
+    def lead(self, name: str) -> str:
+        """The name whose place, order and fold the card of `name` has."""
+        return CG.lead(self.library.records, name) or name
+
+    def _drop(self, c):
+        WD.card_gone(c)
+        c.hide()
+        c.setParent(None)
+        c.deleteLater()
+
+    def _follow_leads(self, units) -> None:
+        """The first of a group was turned off, or another one moved before it: the card stays where it is. And a place
+        in the panel under another part's name (1.0.0, where each was a card of its own) is the whole card's."""
+        for lead, rs in units:
+            mine = [e for e in self.places.entries if e["id"] in {r["module"] for r in rs}] if CG.of(lead) else []
+            if mine and [e["id"] for e in mine] != [lead] and self._leads.get(CG.of(lead), lead) == lead:
+                keep = next((e for e in mine if e["id"] == lead), mine[0])
+                self.places = WP.Places([{**e, "id": lead} if e is keep else e for e in self.places.entries
+                                         if e is keep or e not in mine])
+                self._store()
+        leads = {CG.of(n): n for n, _ in units if CG.of(n)}
+        was, self._leads = self._leads, {**self._leads, **leads}
+        moved = [(was[g], n) for g, n in leads.items() if g in was and was[g] != n]
+        conf = getattr(self.state, "conf", None)
+        for old, new in moved:
+            slot = old in self.places
+            rest = [e for e in self.places.entries if e["id"] != new]
+            self.places = WP.Places([{**e, "id": new} if e["id"] == old else e for e in rest] if slot else rest)
+            if isinstance(conf, dict):
+                folds = [n for n in conf.get("widgets_min", ()) if n != new]
+                conf["widgets_min"] = [new if n == old else n for n in folds]
+        if moved and isinstance(conf, dict):
+            self._store()
+
     def sync(self):
+        import fling_cardnative as CN
+        CN.F, CN.U = F, sys.modules[__name__]
         self._follow_names()
+        units = CG.units(self.library.records)
+        self._follow_leads(units)
         on = {r["module"]: r for r in self.library.records if r["enabled"]}
-        for name in [n for n in self.cards if n not in on or on[n] is not self.cards[n].record]:
+        plan = []                                     # (lead, its group's id if a GroupCard holds it, [records from the top])
+        for lead, rs in units:
+            g = CG.GROUPS.get(CG.of(lead))
+            if g is not None:
+                if W.SLEEP_CARD in on and g.id == "night" and g.native and self.library.get(W.DIM_CARD) is None:
+                    rs = [*rs, self._dim]             # the starting set has no record of it, 1.0.0's neither
+                rs = sorted(rs, key=lambda r: g.modules.index(r["module"]))
+            plan.append((lead, g.id if g is not None and (g.native or len(rs) > 1) else None, rs))
+        want = {r["module"]: (r, gid) for _, gid, rs in plan for r in rs}
+        for name in [n for n, c in self.cards.items()
+                     if n not in want or want[n][0] is not c.record or bool(want[n][1]) != c.inside]:
             c = self.cards.pop(name)                  # gone, off, or changed: changed ones start afresh
-            WD.card_gone(c)
             c.stop()
-            self.lay.removeWidget(c)
-            c.hide()
-            c.deleteLater()
-        for name, r in on.items():
+            self._drop(c)
+        for name, (r, gid) in want.items():
             if name not in self.cards:
-                self.cards[name] = Card(self, r)
-        for c in self.cards.values():
+                native = gid is not None and CG.GROUPS[gid].native
+                self.cards[name] = CN.PARTS[name](self, r) if native else Card(self, r, inside=gid is not None)
+                self.cards[name].setParent(self)      # shown without a parent it would be a window for a moment
+        self.units = {}
+        for lead, gid, rs in plan:
+            if gid is None:
+                self.units[lead] = self.cards[lead]
+                continue
+            g = self._groups.get(gid)
+            if g is None:
+                g = self._groups[gid] = GroupCard(self, gid)
+                g.setParent(self)
+            g.set_parts(on[lead], [self.cards[r["module"]] for r in rs])
+            self.units[lead] = g
+        for gid in [g for g, c in self._groups.items() if c not in self.units.values()]:
+            self._drop(self._groups.pop(gid))
+        for c in self.units.values():
             c.refit()
             c.setVisible(c.fit)
+        for n in self.library.drawn:
+            if n in self.cards:
+                self.cards[n].start()
         if self.places.keep_only(on) and isinstance(getattr(self.state, "conf", None), dict):
             self._store()
         self.place()
@@ -1212,7 +1545,7 @@ class Cards(QWidget):
                 c.start()
         self._eval()
         self._providers()
-        if not on and self.engine is not None:
+        if self.engine is not None and all(c.native for c in self.cards.values()):
             self.engine.idle()
         self.break_notice.arm()                       # FlingPort started again, or the card was added or removed
 
@@ -1230,32 +1563,80 @@ class Cards(QWidget):
         return getattr(self.panel, "slot_hosts", None) or {}
 
     def in_panel(self, name: str) -> bool:
-        return bool(self._hosts()) and name in self.places
+        return bool(self._hosts()) and self.lead(name) in self.places
 
     def side_names(self) -> list[str]:
-        return [r["module"] for r in self.library.records if r["module"] in self.cards and not self.in_panel(r["module"])]
+        return [n for n in self.units if not self.in_panel(n)]
+
+    # --- folded to its heading
+    def folded(self, name: str) -> bool:
+        return self.lead(name) in (getattr(self.state, "conf", None) or {}).get("widgets_min", ())
+
+    def fold(self, name: str) -> None:
+        name = self.lead(name)
+        conf = self.state.conf
+        was = [n for n in conf.get("widgets_min", ()) if n != name]
+        conf["widgets_min"] = was if self.folded(name) else [*was, name]
+        F.save_conf(conf)
+        unit = self.units[name]
+        if isinstance(unit, GroupCard):
+            unit.body.setVisible(not unit.folded())
+        for p in self.parts(unit):
+            p.after_fold()
+        if self.deck is not None:
+            self.panel.sync()                         # what an open card says, the panel needn't (sleep_told)
+        self.break_notice.arm()                       # a break that runs under a fold is told as with the panel closed
+
+    # --- no key twice (fling_cardgroups): all pages of the remote count, so no card comes and goes with its tabs
+    def on_remote(self) -> set:
+        p = self.panel
+        return DK.beside(p) if isinstance(getattr(p, "layout_now", None), dict) and hasattr(p, "grid_box") else set()
+
+    def twice(self, record: dict) -> list[int]:
+        """Places of the quick keys that the remote has."""
+        return DK.twice(record, self.on_remote())
+
+    def trimmed(self, record: dict) -> dict:
+        """The record without them: what is left decides whether the card is there."""
+        out = self.twice(record)
+        return {**record, "config": {**record["config"], "keys": [k for i, k in enumerate(DK.keys_of(record)) if i not in out]}} \
+            if out else record
+
+    def repeats(self, name: str) -> bool:
+        """Would the card only repeat what the panel has?"""
+        r = self.library.get(name) or {"module": name, "config": {}}
+        return DK.repeats(self.state, r, self.on_remote())
+
+    def covers(self, name: str) -> bool:
+        """The window around the cards says or does it already."""
+        return self.repeats(name) or bool(self.deck and self.deck.covered(name))
 
     def _side_shown(self) -> bool:
         """Something to see in the second window: a card that is off this TV takes no room. FlingPort's own
         first set stays in that window: under the small remote it would be in the way of who never asked."""
-        if self.library.untouched and getattr(self.panel, "_side", "") == "off":
+        if self.deck is None and self.library.untouched and getattr(self.panel, "_side", "") == "off" \
+                and getattr(self.panel, "studio", False) is not True:         # there they have a column of their own
             return False
-        return any(self.cards[n].fit for n in self.side_names())
+        return any(self.units[n].fit for n in self.side_names())
 
     def refit(self):
         """Another TV, or the same one with ADB on: the cards that have something to do there."""
-        if WD.active():
+        if WD.active() or DK.gone(self.panel):
             return
-        if any([c.refit() for c in list(self.cards.values())]):
+        if any([c.refit() for c in list(self.units.values())]):
             self.setVisible(bool(self.want and self._side_shown()))
             for h in self._hosts().values():
                 h.refresh(self.want)
             self._eval()
+            if self.open:
+                self._recheck()                       # another card may be the first now
 
     def away_told(self, card) -> bool:
         """"Now on TV" says already that the TV is away: the other cards needn't."""
+        if self.deck and self.deck.telling == "away":
+            return True
         now = self.cards.get("MMM-FlingPortNow")
-        return bool(now is not None and now is not card and not now.folded() and now.problem is None)
+        return bool(now is not None and now is not card and now.fit and not now.folded() and now.problem is None)
 
     def _on_screen(self) -> set:
         return self.panel.slots_on_screen() if self._hosts() else set()
@@ -1268,30 +1649,35 @@ class Cards(QWidget):
         moves = []
         if hosts:
             for slot, ids in self.places.shown(self._on_screen()).items():
-                for i, name in enumerate(n for n in ids if n in self.cards):
-                    moves.append((self.cards[name], hosts[slot].lay, i))
+                for i, name in enumerate(n for n in ids if n in self.units):
+                    moves.append((self.units[name], hosts[slot].lay, i))
         for i, name in enumerate(self.side_names()):
-            moves.append((self.cards[name], self.lay, i))
+            moves.append((self.units[name], self.lay, i))
         for c, lay, i in moves:
             if lay.indexOf(c) == i:
                 continue
             was = c.window()
             lay.insertWidget(i, c)
             c.setVisible(c.fit)
-            if c.window() is not was and c.view is not None:
-                c.stop()
-                if self.open:
-                    c.start()
+            for p in self.parts(c) if c.window() is not was else ():
+                if p.view is not None:
+                    p.stop()
+                    if self.open:
+                        p.start()
         self.setVisible(bool(self.want and self._side_shown()))
         for h in hosts.values():
             h.refresh(self.want)
+        self.changed()                                # the panel may have another row now: _twice, covers
 
     def _store(self):
         self.places.save(self.state.conf)
         F.save_conf(self.state.conf)
 
     def to_panel(self, name: str, slot: str = "bottom", before: str | None = None, place=True):
-        self.places.place(name, slot, before)
+        name = self.lead(name)
+        for r in CG.members(self.library.records, name, on=False):
+            self.places.remove(r["module"])           # what stood apart in 1.0.0 is one card now
+        self.places.place(name, slot, self.lead(before) if before else None)
         self._store()
         if place:
             self.place()
@@ -1299,7 +1685,9 @@ class Cards(QWidget):
 
     def to_side(self, name: str, before: str | None = None, last=False, place=True):
         """Back to the second window: before `before` there (or `last`), else where it was."""
-        self.places.remove(name)
+        name = self.lead(name)
+        for r in CG.members(self.library.records, name, on=False):
+            self.places.remove(r["module"])
         self._store()
         if before is not None or last:
             self.library.put_before(name, before)       # its listeners place the cards
@@ -1316,15 +1704,17 @@ class Cards(QWidget):
         return rest[j] if j < len(rest) else ""
 
     def can_step(self, name: str, d: int) -> bool:
+        name = self.lead(name)
         if self.in_panel(name):
             trial = WP.Places(self.places.entries)
-            return trial.step(name, d, self._on_screen(), set(self.cards))
+            return trial.step(name, d, self._on_screen(), set(self.units))
         return self._side_step(name, d) is not None
 
     def step(self, name: str, d: int):
         """⋯ → Up / Down."""
+        name = self.lead(name)
         if self.in_panel(name):
-            if self.places.step(name, d, self._on_screen(), set(self.cards)):
+            if self.places.step(name, d, self._on_screen(), set(self.units)):
                 self._store()
                 self.place()
             return
@@ -1335,7 +1725,7 @@ class Cards(QWidget):
     def _eval(self):
         """The pages run while the cards are on screen: in the second window, or in the panel."""
         p = self.panel
-        on = self.isVisible() or bool(p is not None and p.isVisible() and any(self.in_panel(n) for n in self.cards))
+        on = self.isVisible() or bool(p is not None and p.isVisible() and any(self.in_panel(n) for n in self.units))
         if on and not self.open:
             self._opened()
         elif not on and self.open:
@@ -1357,13 +1747,13 @@ class Cards(QWidget):
 
     def _opened(self):
         self.open = True
-        self.break_notice.stop()                      # the card says it
         self._rest.stop()
         self._ping.start()
         for c in self.cards.values():
             c._pings = 0
             c.start()
             c.tell("visible", {"visible": True})
+        self.break_notice.arm()                       # the card says it, when it is there to
         self.push()
         self._providers()
 
@@ -1373,6 +1763,7 @@ class Cards(QWidget):
         self._rest.start()
         for c in self.cards.values():
             c.tell("visible", {"visible": False})
+            c.cover()
         self._providers()
         self.break_notice.arm()
 
@@ -1423,14 +1814,27 @@ class Cards(QWidget):
         if self.panel is not None:
             self.panel._escape()
 
-    def open_setup(self, name):
+    def settings_page(self):
+        """Settings → Mini apps, opened."""
         F.open_settings(self.panel, "widgets")
-        page = getattr(getattr(self.panel, "_settings", None), "pages", {}).get("widgets")
+        return getattr(getattr(self.panel, "_settings", None), "pages", {}).get("widgets")
+
+    def open_setup(self, name):
+        if name in self.library.drawn:                # its switch is with the browser's: Settings → General
+            F.open_settings(self.panel, "general")
+            return
+        page = self.settings_page()
         if page is not None:
             page.setup(name)
 
 
 ALL: list[Cards] = []
+
+
+def sleep_told(state) -> bool:
+    """An open card shows the sleep timer's clock: the panel's line needn't."""
+    p = next((c.cards[W.SLEEP_CARD] for c in ALL if not sip.isdeleted(c) and c.state is state and W.SLEEP_CARD in c.cards), None)
+    return p is not None and p.native and p.isVisible()
 
 
 def provider_changed(namespace: str) -> None:
@@ -1489,7 +1893,17 @@ class _Dialog(QDialog):
 
     def exec(self):
         self.fit()
-        return super().exec()
+        app = F.QApplication.instance()
+        app.installEventFilter(self)
+        try:
+            return super().exec()
+        finally:
+            app.removeEventFilter(self)
+
+    def eventFilter(self, o, e):
+        """Enter held since the button that opened this window must not close it with "Save"."""
+        return bool(e.type() == QEvent.Type.KeyPress and e.isAutoRepeat() and e.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter)
+                    and isinstance(o, QWidget) and self.isAncestorOf(o) and not isinstance(o, QPlainTextEdit))
 
     def fit(self):
         """As high as its page, within the screen."""
@@ -1513,6 +1927,35 @@ class _Dialog(QDialog):
             out[key] = _check((names or {}).get(key, key), on)
             self.body.addWidget(out[key])
         return out
+
+
+class GroupDialog(_Dialog):
+    """A card of several modules: a tick for each, and the settings of each. `asked`: whose settings to open next."""
+
+    def __init__(self, library: W.Library, gid: str, parent=None):
+        super().__init__(parent, unit_title(gid), "Сохранить")
+        import fling_settings as S
+        self.asked = None
+        self.body.addWidget(S.section("Что показать в карточке"))
+        self.boxes = {}
+        for m in CG.GROUPS[gid].modules:
+            r = library.get(m)
+            on = r["enabled"] if r else m == W.DIM_CARD and gid == "night"       # it comes with the timer (Cards.sync)
+            row = QHBoxLayout(); row.setSpacing(8)
+            self.boxes[m] = b = _check(title_of(m), on)
+            row.addWidget(b, 1)
+            if r and (not CG.GROUPS[gid].native or setup_fields(m, {})):      # a drawn card has no height and no JSON
+                set_ = S.button("Настроить…", lambda _=False, m=m: self._ask(m))
+                set_.setAccessibleName(f"{F.tr('Настроить…')} {title_of(m)}")
+                row.addWidget(set_)
+            self.body.addLayout(row)
+
+    def _ask(self, m: str):
+        self.asked = m
+        self.accept()
+
+    def ticked(self) -> dict:
+        return {m: b.isChecked() for m, b in self.boxes.items()}
 
 
 class AddDialog(_Dialog):
@@ -1902,7 +2345,7 @@ class WidgetsPage(QWidget):
     def __init__(self, state, cards: Cards | None):
         super().__init__()
         import fling_settings as S
-        self.S, self.state = S, state
+        self.S, self.state, self.cards = S, state, cards
         self.library = cards.library if cards is not None else W.Library()
         v = QVBoxLayout(self); v.setContentsMargins(*F.PAGE_MARGINS); v.setSpacing(F.PAGE_SPACING)
         v.addWidget(S.heading("Мини-приложения"))
@@ -1910,14 +2353,23 @@ class WidgetsPage(QWidget):
         v.addWidget(S.section("На панели"))
         self.mine = MC.Board()
         self.mine.ordered.connect(self._order)
-        self.mine.taken.connect(lambda m: QTimer.singleShot(0, lambda: self.library.update(m, enabled=False)))
+        self.mine.taken.connect(lambda m: QTimer.singleShot(0, lambda: self.library.switch(m, False)))
         self.mine.opened.connect(self.setup)
         v.addWidget(self.mine)
-        self.none = S.note("Мини-приложений пока нет.")
+        self.none = S.note("Мини-приложений пока нет")
         v.addWidget(self.none)
+        self.again = S.button("Вернуть стартовый набор", lambda: QTimer.singleShot(0, lambda: W.restore_start(self.library)))
+        self.again_what = quiet_line(", ".join(unit_title(n) for n in W.START_SET))
+        v.addWidget(self.again, 0, Qt.AlignmentFlag.AlignLeft)
+        v.addWidget(self.again_what)
         self.elsewhere = S.note("")                    # on, and nothing to do on the chosen TV: why it isn't seen
         v.addWidget(self.elsewhere)
-        state.changed.connect(self._say_elsewhere)
+        self.later = S.note("")                        # on, and waiting for the TV to be connected
+        v.addWidget(self.later)
+        self.beside = S.note("")                       # on, and the panel has the same keys (Cards.repeats)
+        v.addWidget(self.beside)
+        self._twice: list[str] = []
+        state.changed.connect(self._changed)
         self.more_title = S.section("Добавить")
         v.addWidget(self.more_title)
         self.more = MC.Shelf()
@@ -1941,41 +2393,72 @@ class WidgetsPage(QWidget):
 
     def fill(self):
         lib = self.library
-        on = [r for r in lib.records if r["enabled"]]
-        self.mine.fill([(r["module"], title_of(r["module"]), r["config"]) for r in on],
+        on = CG.units(lib.records)                     # one tile for one card (fling_cardgroups)
+        self.mine.fill([(n, unit_title(n), rs[0]["config"]) for n, rs in on],
                        {"setup": "Настроить…", "minus": "Убрать", "drag": "Перетащите плитку, чтобы переставить"})
         self.mine.setVisible(bool(on))
+        self.none.setText("Список мини-приложений не прочитался. Копия сохранена." if lib.damaged else
+                          "Все мини-приложения выключены" if lib.packages() else "Мини-приложений пока нет")
         self.none.setVisible(not on)
+        for w in (self.again, self.again_what):
+            w.setVisible(all(n in lib.drawn for n, _ in on))
         self._say_elsewhere()
-        tiles = []
-        for r in lib.records:                          # added once and off now: its settings wait for it
-            if not r["enabled"]:
-                m = r["module"]
-                tiles.append(MC.AddTile(m, title_of(m), desc_of(m), r["config"],
-                                        lambda m=m: QTimer.singleShot(0, lambda: lib.update(m, enabled=True)),
-                                        lambda m=m: self._remove(m)))
-        for path in offered(lib):
-            m = os.path.basename(path)
-            start = W.bundled_start(path, "en" if F.LANG != "ru" else "ru")
-            tiles.append(MC.AddTile(m, title_of(m), desc_of(m), start.get("config", {}),
-                                    lambda p=path: QTimer.singleShot(0, lambda: self.add_included(p))))
+        tiles, self._twice, self._spare = [], self._repeats(), self._spares()
+        paths = {os.path.basename(p): p for p in W.bundled()}
+        have = {W.key_of(r["module"]) for r in lib.records}
+        names = CG.offers(lib.records, [m for m in paths if W.key_of(m) not in have or CG.of(m)])
+        names += [n for n in (CG.of(m) or m for m in self._twice) if n not in names]      # on, and nothing of it shows
+        for n in names:
+            m = CG.GROUPS[n].base[0] if n in CG.GROUPS else n
+            if m in W.VOLUME_CARDS and spare(self.cards, m):
+                continue
+            r = lib.get(m)                             # added once and off now: its settings wait for it
+            config = r["config"] if r else W.bundled_start(paths[m], "en" if F.LANG != "ru" else "ru").get("config", {})
+            old = any(not x["enabled"] for x in CG.members(lib.records, n, on=False)) and m not in self._twice
+            tiles.append(MC.AddTile(m, unit_title(n), unit_desc(n), config,
+                                    lambda n=n: QTimer.singleShot(0, lambda: self.add_unit(n)),
+                                    (lambda n=n: self._remove(n)) if old and m not in lib.drawn else None))
         self.more.fill(tiles)
         self.more_title.setVisible(bool(tiles)); self.more.setVisible(bool(tiles))
 
+    def _repeats(self) -> list[str]:
+        """Modules that are on and only repeat what the panel has."""
+        return [r["module"] for r in self.library.records if CG.shown(r) and self.cards is not None and self.cards.repeats(r["module"])]
+
+    def _spares(self) -> list[str]:
+        return [*self._repeats(), *(m for m in W.VOLUME_CARDS if spare(self.cards, m))]
+
+    def _changed(self):
+        """The TV, or the panel's volume row, may have come or gone."""
+        if self._spare != self._spares():
+            self.fill()
+        else:
+            self._say_elsewhere()
+
+    def showEvent(self, e):                            # the panel may have been arranged on another page meanwhile
+        super().showEvent(e)
+        self._changed()
+
     def _say_elsewhere(self):
-        on = [r for r in self.library.records if r["enabled"]]
-        off = [title_of(r["module"]) for r in on
-               if not TV.fits(self.state, r, [o["module"] for o in on if o is not r])] if self.state.device else []
-        text = F.tr("Не для выбранного ТВ: {n}").replace("{n}", ", ".join(off)) if off else ""
-        if text != self.elsewhere.text():
-            self.elsewhere.setText(text)
-        self.elsewhere.setVisible(bool(off))
+        twice, on = self._repeats(), [r for r in self.library.records if CG.shown(r)]
+        fits = lambda r: TV.fits(self.state, {**r, "auto": False}, [o["module"] for o in on if o is not r])
+        off = [n for n, rs in CG.units(on) if not any(r["module"] in twice or fits(r) for r in rs)] if self.state.device else []
+        same = [n for n, rs in CG.units(on) if all(r["module"] in twice for r in rs)]
+        later = [m for m in off if TV.not_yet(self.state, m)]
+        for lab, line, names in ((self.elsewhere, "Не для выбранного ТВ: {n}", [m for m in off if m not in later]),
+                                 (self.later, "После подключения ТВ: {n}", later),
+                                 (self.beside, "Уже есть в пульте: {n}", same)):
+            text = F.tr(line).replace("{n}", ", ".join(map(unit_title, names))) if names else ""
+            if text != lab.text():
+                lab.setText(text)
+            lab.setVisible(bool(names))
 
     def _order(self, name: str, before: str) -> None:
         """Dropped before another card, or last: among those that are on; the others keep their places."""
         if not before:
-            on = [r["module"] for r in self.library.records if r["enabled"] and r["module"] != name]
-            names = [r["module"] for r in self.library.records if r["module"] != name]
+            mine = {r["module"] for r in CG.members(self.library.records, name, on=False)}
+            names = [r["module"] for r in self.library.records if r["module"] not in mine]
+            on = [r["module"] for r in self.library.records if CG.shown(r) and r["module"] not in mine]
             i = names.index(on[-1]) + 1 if on else len(names)
             before = names[i] if i < len(names) else ""
         self.library.put_before(name, before or None)
@@ -2006,6 +2489,33 @@ class WidgetsPage(QWidget):
             self._refuse(str(e))
             return None
 
+    def add_unit(self, n: str):
+        """"Add" in the list: a module, or a group's id with what it comes with. One that is on and has nothing to
+        show, since the remote has it all, asks what else it should do."""
+        lib = self.library
+        if n not in CG.GROUPS:
+            r = lib.get(n)
+            if r is None:
+                self.add_included(next(p for p in W.bundled() if os.path.basename(p) == n))
+            else:
+                lib.switch(n, True)
+            return
+        if CG.lead(lib.records, n) is None:
+            known, lack = CG.members(lib.records, n, on=False), CG.missing(lib.records, n)
+            if known:
+                lib.switch(n, True)
+            if not known or n == "tv":
+                self._install([m for m in lack if m != W.DIM_CARD])      # dimming comes with the timer
+        name = CG.GROUPS[n].base[0]
+        if self.cards is not None and self.cards.repeats(name):
+            self.setup_one(name)
+
+    def _install(self, names: list):
+        for n in names:
+            for p in W.bundled():
+                if os.path.basename(p) == n:
+                    self._add_own(p) or self.add(p)
+
     def add_included(self, path: str):
         """"Add" in the list. One that can show nothing before it is set up (Wi-Fi for guests) asks right away."""
         r = self._add_own(path) or self.add(path)
@@ -2015,13 +2525,8 @@ class WidgetsPage(QWidget):
     def _add_own(self, path: str) -> dict | None:
         """FlingPort's own card that needs no site: nothing to ask about, it is FlingPort itself that
         would press the keys. One with sites, and any other module, asks first (add)."""
-        name = os.path.basename(path)
-        start = W.bundled_start(path, "en" if F.LANG != "ru" else "ru")
-        if not name.startswith(MC.OWN) or not start or start.get("hosts") or self.library.get(name) is not None:
-            return None
         try:
-            pkg = W.Package(W.read_package(path))
-            return self.library.install(pkg, list(pkg.permissions), [], start)
+            return CM.install(self.library, path)
         except W.WidgetError as e:
             self._refuse(str(e))
             return None
@@ -2038,6 +2543,36 @@ class WidgetsPage(QWidget):
             QTimer.singleShot(0, self._pick_zip)
 
     def setup(self, name: str):
+        if name in self.library.drawn and self.cards is not None:
+            self.cards.open_setup(name)
+            return
+        gid = CG.of(name)
+        if gid is None:
+            self.setup_one(name)
+            return
+        dlg = GroupDialog(self.library, gid, self.window())
+        if dlg.exec() != QDialog.DialogCode.Accepted:
+            return
+        self.set_group(dlg.ticked())
+        if dlg.asked:
+            self.setup_one(dlg.asked)
+
+    def set_group(self, want: dict):
+        """{module: shown}. A module without a record gets one only when that says something new."""
+        lib = self.library
+        gid = CG.of(next(iter(want), ""))
+        if gid and not any(want.values()):
+            if CG.lead(lib.records, gid) is not None:
+                lib.switch(gid, False)                 # nothing is left of it: hidden, and "Add" brings back what was on
+            return
+        for m, on in want.items():
+            if lib.get(m) is None and on != (m == W.DIM_CARD):
+                self._install([m])
+            r = lib.get(m)
+            if r is not None and r["enabled"] != on:
+                lib.update(m, enabled=on)
+
+    def setup_one(self, name: str):
         r = self.library.get(name)
         import fling_miniforms
         form = WifiDialog if is_wifi(name) else fling_miniforms.form_for(name)
@@ -2048,6 +2583,7 @@ class WidgetsPage(QWidget):
             SetupDialog(self.library, r, self.window()).exec()
 
     def _remove(self, name: str):
-        q = F.tr("Удалить мини-приложение «{n}» вместе с его данными?").replace("{n}", title_of(name))
+        q = F.tr("Удалить мини-приложение «{n}» вместе с его данными?").replace("{n}", unit_title(name))
         if F.ask(self.window(), q, "Удалить"):
-            self.library.remove(name)
+            for r in CG.members(self.library.records, name, on=False):
+                self.library.remove(r["module"])

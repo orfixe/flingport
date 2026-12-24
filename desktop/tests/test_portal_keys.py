@@ -4,6 +4,7 @@ fake session bus: no real D-Bus here."""
 import os
 import sys
 import threading
+import types
 import unittest
 from unittest import mock
 
@@ -13,6 +14,7 @@ from PyQt6.QtWidgets import QMenu  # noqa: E402
 from PyQt6.QtTest import QTest  # noqa: E402
 
 import fling_portalkeys as PK  # noqa: E402
+import fling_remote as R  # noqa: E402
 
 F = M.F
 P = F.P
@@ -179,6 +181,27 @@ class PortalKeysTest(unittest.TestCase):
         self.act("Deactivated", "key-vol_up")
         self.assertEqual(self.bus.run_timers(), 0)
         self.assertEqual(self.pressed, ["vol_up"] * 3)
+
+    def test_a_held_key_stops_when_another_tv_is_chosen(self):
+        self.bind()
+        tv = ["192.0.2.20"]
+        self.k._target = lambda: tv[0]
+        self.act("Activated", "key-vol_up")
+        self.bus.run_timers()
+        tv[0] = "192.0.2.21"
+        self.assertEqual(self.bus.run_timers(), 1)
+        self.assertEqual(self.bus.run_timers(), 0)
+        self.assertEqual(self.pressed, ["vol_up"] * 2)
+
+    def test_no_key_that_types_is_ever_bound(self):
+        """Letters, digits, and Space, Enter, Backspace or arrows without Ctrl+Alt+Shift stay with the program one is in."""
+        rc = types.SimpleNamespace(s=types.SimpleNamespace(conf=dict.fromkeys(("tv_hotkeys", "tv_media_keys", "tv_volume_keys"), True)),
+                                   volume_keys_live=lambda: "all")
+        with mock.patch.object(R.F.P, "IS_WIN", False):
+            combos = R.Remote.hotkey_combos(rc)
+        self.assertEqual(len(combos), 18)
+        for i, trigger, *_ in PK.shortcuts(combos, str):
+            self.assertTrue(trigger.startswith(("CTRL+ALT+SHIFT+", "XF86Audio")), trigger)
 
     def test_a_lost_release_never_leaves_a_key_stuck(self):
         self.bind()
@@ -357,10 +380,14 @@ class LinuxRemoteTest(M.Base):
             self.rx.hotkey("sys:vol_up")                                  # no TV takes them: the computer's
             self.rx.hotkey("sys:mute")
             self.assertEqual([c.args for c in F.R.system_volume.call_args_list], [("vol_up",), ("mute",)])
-            self.s.online[TV["ip"]] = True                                # Cast only: volume, not mute
+            self.s.online[TV["ip"]] = True                                # Cast only: volume and the Cast mute
             self.rx.hotkey("sys:vol_down")
             nudge.return_value.add.assert_called_once_with(-5)
-            self.rx.hotkey("sys:mute")
+            with mock.patch.object(type(self.s), "_cast_mute") as cast:
+                self.rx.hotkey("sys:mute")
+                cast.assert_called_once_with()
+                with mock.patch.object(F.VK, "mute_way", lambda s: ""):   # none: the computer's
+                    self.rx.hotkey("sys:mute")
             self.assertEqual(F.R.system_volume.call_args_list[-1].args, ("mute",))
             ready[0] = True
             self.rx.hotkey("sys:vol_up")

@@ -219,6 +219,21 @@ class Report(unittest.TestCase):
         self.assertIn("1", str(got["history"]))                  # how many: that explains problems
         self.assertIn("2", str(got["positions"]))
 
+    def test_the_youtube_link(self):
+        conf = {"yt_lounge": {"version": 1, "screenId": "s3cretscreen", "deviceId": "d3vice", "refreshToken": "r3fresh"},
+                "yt_lounge_tv": {"name": "TV", "ip": "192.0.2.20"}}
+        got = json.dumps(REP._clean_obj(conf))
+        for bad in ("s3cretscreen", "d3vice", "r3fresh"):
+            self.assertNotIn(bad, got)
+        self.assertIn("192.0.2.20", got)
+
+    def test_what_was_typed_into_the_adb_console(self):
+        got = json.dumps(REP._clean_obj({"adb_history": ["pair 192.0.2.20:37000 482913", "shell input text hunter22"]}))
+        self.assertNotIn("482913", got)
+        self.assertNotIn("hunter22", got)
+        log = "a\nadb console: pair 192.0.2.20:37000 482913 → 0\nadb console: shell input text hunter22 → 0\nb\n"
+        self.assertEqual(REP.clean(log), "a\nadb console: pair → 0\nadb console: shell → 0\nb\n")
+
     def test_the_user_name_in_any_spelling(self):
         for home in ("C:\\Users\\Jane Roe", "C:\\Users\\jr", "/home/jane"):
             user = re.split(r"[\\/]", home)[-1]

@@ -4,8 +4,8 @@ import { createRequire } from "node:module";
 const M = createRequire(import.meta.url)("../tools-model.js");
 
 test("read: only known actions, in the card's order, whatever came", () => {
-	assert.deepEqual(M.read({ actions: ["reboot", "rm -rf", "screenshot"], online: true }), { actions: ["screenshot", "reboot"], online: true });
-	for (const junk of [null, 5, "x", {}, { actions: "reboot", online: 1 }]) assert.deepEqual(M.read(junk), { actions: [], online: false });
+	assert.deepEqual(M.read({ actions: ["reboot", "rm -rf", "screenshot"], online: true, name: " Den ", tvId: "ab" }), { actions: ["screenshot", "reboot"], online: true, name: "Den", tv: "ab" });
+	for (const junk of [null, 5, "x", {}, { actions: "reboot", online: 1 }]) assert.deepEqual(M.read(junk), { actions: [], online: false, name: "", tv: "" });
 });
 
 test("tiles fill their rows", () => {

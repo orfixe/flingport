@@ -26,7 +26,7 @@ class VersionCodes(unittest.TestCase):
 
     def test_agent(self):
         code = manifest_code("tvagent")
-        self.assertEqual(code, 9)
+        self.assertEqual(code, 10)
         self.assertEqual(AG.VERSION_CODE, code)
         java = read("android", "src", "app", "fling", "TvAgent.java")
         self.assertEqual(int(re.search(r"int VERSION_CODE = (\d+);", java)[1]), code)

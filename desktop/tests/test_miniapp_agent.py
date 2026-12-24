@@ -73,9 +73,10 @@ class Agent(unittest.TestCase):
         self.tv, self.later, self.saved, self.setup = Tv(), [], [], []
         self.adb, self.said = True, None
         rx = Rx()
-        F = types.SimpleNamespace(AG=AG, _ADB="adb", _adb_serial=lambda ip: ip + ":5555", _adb_cached=lambda ip: self.said,
-                                  adb_cmd=self.tv.adb, save_conf=self.saved.append, R=types.SimpleNamespace(controller=lambda s: rx))
-        self.s = types.SimpleNamespace(ip=IP, conf={}, tv_health={}, adb_ok=lambda: self.adb,
+        F = types.SimpleNamespace(_ADB_OFF=set(), _ADB_HOST={}, _ADB_HELD=set(), live_conf=lambda: self.s.conf,
+                                  _adb_alive=lambda serial: self.adb, AG=AG, _ADB="adb", _adb_serial=lambda ip: ip + ":5555", _adb_cached=lambda ip: self.said,
+                                  adb_cmd=self.tv.adb, save_conf=self.saved.append, R=types.SimpleNamespace(controller=lambda s: rx, tv_key=lambda c, d: d["name"]))
+        self.s = types.SimpleNamespace(ip=IP, device={"name": "Living room", "ip": IP}, devices=[], conf={}, tv_health={}, adb_ok=lambda: self.adb,
                                        changed=types.SimpleNamespace(emit=lambda: None),
                                        bg=lambda fn, done, own=False: self.later.append((fn, done)))
         self.kind = True
@@ -154,7 +155,57 @@ class Agent(unittest.TestCase):
             self.run_("install")                                          # one at a time
         self.work()
         self.assertEqual((got, WA.info(self.s)["state"], WA.info(self.s)["busy"]), ([None], "ok", ""))
-        self.assertEqual((self.s.conf["tv_helper"], len(self.saved)), ("yes", 1))
+        self.assertEqual((self.s.conf, len(self.saved)), ({"tv_agent": {"Living room": "yes"}}, 2))     # this TV, and not the icons
+
+    def test_a_tv_that_does_not_take_it_is_not_asked_by_itself(self):
+        self.tv.takes = False
+        self.info()
+        self.assertTrue(WA.offer_due(self.s))
+        self.run_("install"); self.work()
+        self.assertEqual((WA.said(self.s, IP), WA.offer_due(self.s), WA.looks_after(self.s, IP)), ("tried", False, False))
+
+    def test_the_answers_of_before(self):
+        """1.0.0's one answer: a yes looks after the agents there are; a no was about words that didn't say what it is."""
+        for word, kept in (("yes", True), ("no", False), (None, False)):
+            for code, offered in ((0, True), (AG.VERSION_CODE, False)):
+                self.s.conf = {"tv_helper": word} if word else {}
+                before = dict(self.s.conf)
+                WA._KNOWN.clear(); WA._NEXT.clear(); self.tv.code = code
+                self.info()
+                self.assertEqual((WA.offer_due(self.s), WA.looks_after(self.s, IP)), (offered, kept), (word, code))
+                self.assertEqual((self.s.conf, self.saved, [a for a in self.tv.did if a.startswith("install")]), (before, [], []))
+                WA.keep(self.s, IP, "no")
+                self.assertEqual((WA.offer_due(self.s), self.s.conf.get("tv_helper")), (False, word))      # 1.0.0 reads its own
+        self.tv.code = 0; WA._KNOWN.clear(); WA._NEXT.clear()
+        self.s.conf = {"tv_helper": "yes", "tv_agent": {}}                                   # only the icons were allowed
+        self.assertFalse(WA.looks_after(self.s, IP))
+        WA.keep(self.s, IP, "no")
+        self.assertEqual((WA.offer_due(self.s), self.s.conf["tv_helper"]), (False, "yes"))
+        self.s.device, self.s.ip = {"name": "Bedroom", "ip": "192.0.2.10"}, "192.0.2.10"      # another TV: asked of its own
+        self.info()
+        self.assertTrue(WA.offer_due(self.s))
+
+    def test_taken_off(self):
+        self.info(); self.run_("install"); self.work()
+        self.tv.level, got = 40, []
+        real = self.tv.adb
+
+        def adb(ip, args, timeout=20):
+            if args[0] == "uninstall" and self.tv.takes:
+                self.assertEqual(self.tv.level, 0)                                            # the picture isn't left dark
+                self.tv.code, self.tv.alive = 0, False
+            return real(ip, args, timeout)
+        WA.F.adb_cmd = adb
+        self.tv.takes = False
+        WA.remove(self.s, got.append); self.work()
+        self.assertEqual((got, WA.said(self.s, IP)), (["failed"], "yes"))
+        self.tv.takes = True
+        WA.remove(self.s, got.append)
+        with self.assertRaises(W.ApiError):
+            WA.remove(self.s, got.append)
+        self.work()
+        self.assertEqual((got[1:], WA.info(self.s)["state"], WA.said(self.s, IP), WA.offer_due(self.s)), ([None], "missing", "no", False))
+        self.assertEqual({a for a in self.tv.did if a.startswith("uninstall")}, {"uninstall app.fling.tv"})
 
     def test_the_link_waits_for_the_agent_to_wake(self):
         self.tv.code, self.tv.alive, self.tv.level = AG.VERSION_CODE, True, 0
@@ -210,6 +261,52 @@ class Agent(unittest.TestCase):
         self.work()
         self.assertEqual((got, self.tv.level, WA.info(self.s)["dim"]), ([None], 60, 60))
 
+    def dim_(self, level):
+        got = []
+        WA.dim(self.s, level, got.append)
+        self.work()
+        return got[0]
+
+    def test_dimming_mends_a_stale_link_and_a_right_the_tv_took_back(self):
+        self.tv.code, self.tv.alive, self.tv.level = AG.VERSION_CODE, True, 0
+        self.info()
+        real, gone = self.tv.link, []
+
+        class Dead:                                                      # the TV restarted: the old connection is no good
+            has = staticmethod(lambda f: True)
+
+            def dim(self, level=None):
+                raise AG.AgentError("no answer")
+        with mock.patch.object(AG, "link_for", lambda *a: real() if gone else Dead()), mock.patch.object(AG, "forget_link", gone.append):
+            self.assertIsNone(self.dim_(40))
+        self.assertEqual((self.tv.level, len(gone)), (40, 1))
+
+        may, lvl = [False], [0]                                          # "draw over apps" is off until it is given again
+
+        def adb(ip, args, timeout=20):
+            may[0] = may[0] or "SYSTEM_ALERT_WINDOW allow" in " ".join(args)
+            return subprocess.CompletedProcess(args, 0, "", "")
+
+        def dim(level=None):
+            if level and not may[0]:
+                raise AG.AgentError("overlay")
+            lvl[0] = lvl[0] if level is None else level
+            return lvl[0]
+        lk = types.SimpleNamespace(has=lambda f: True, dim=dim)
+        with mock.patch.object(AG, "link_for", lambda *a: lk), mock.patch.object(WA.F, "adb_cmd", adb):
+            self.assertIsNone(self.dim_(60))
+        self.assertEqual(lvl, [60])
+
+    def test_a_layer_that_did_not_stay_is_not_called_dimmed(self):
+        self.tv.code, self.tv.alive, self.tv.level = AG.VERSION_CODE, True, 0
+        self.info()
+        lk = types.SimpleNamespace(has=lambda f: True, dim=lambda level=None: level or 0)      # answers 60, then there is no layer
+        with mock.patch.object(AG, "link_for", lambda *a: lk):
+            e = self.dim_(60)
+            self.assertEqual(e.code, "overlay")
+            self.assertIsNone(self.dim_(0))                              # off needs no layer
+        self.assertEqual(WA.info(self.s)["dim"], 0)
+
 
 class Numbers(unittest.TestCase):
     def test_only_whole_numbers(self):
@@ -254,30 +351,37 @@ class Bridge(unittest.TestCase):
                 did.append(level)
                 done("no")
         rec = W.clean_record({"module": "MMM-FlingPortAgent", "permissions": ["agent"], "enabled": True})
+        dim = W.clean_record({"module": "MMM-FlingPortDim", "permissions": ["dim"], "enabled": True})
         store = W.Store(os.path.join(tempfile.mkdtemp(prefix="fling-test-"), "s.json"))
         no = W.Api(rec, store, Link(), lambda: 0.0)
-        for m, a in (("agent.get", {}), ("agent.run", {"action": "install"}), ("agent.dim", {"level": 0})):
-            self.assertEqual(self.ask(no, m, a), (None, "denied"))
+        for r in (rec, dim):
+            no = W.Api(r, store, Link(), lambda: 0.0)
+            for m, a in (("agent.get", {}), ("agent.run", {"action": "install"}), ("agent.dim", {"level": 0})):
+                self.assertEqual(self.ask(no, m, a), (None, "denied"))
+        api, dims = (W.Api(r, store, Link(), lambda: 0.0, own=True) for r in (rec, dim))
+        self.assertEqual(self.ask(api, "agent.dim", {"level": 0})[1], "denied")            # two tools, two cards
+        self.assertEqual(self.ask(dims, "agent.run", {"action": "clean"})[1], "denied")
         api = W.Api(rec, store, Link(), lambda: 0.0, own=True)
         d = self.ask(api, "agent.get")[0]
-        self.assertEqual(set(d), {"state", "code", "problems", "dim", "busy", "online", "facts"})
+        self.assertEqual(set(d), {"state", "code", "problems", "dim", "dims", "busy", "online", "facts"})
         self.assertEqual(d["facts"], {"ramFree": 5, "wired": True})
         self.assertNotIn(IP, json.dumps(d))
         for bad in ({"action": "shell"}, {"action": ["install"]}, {}, {"action": "install", "cmd": "id"}):
             self.assertEqual(self.ask(api, "agent.run", bad)[1], "bad")
         for bad in (10, 100, "20", True, False, 20.0, None):
-            self.assertEqual(self.ask(api, "agent.dim", {"level": bad})[1], "bad", bad)
+            self.assertEqual(self.ask(dims, "agent.dim", {"level": bad})[1], "bad", bad)
         self.assertEqual(self.ask(api, "agent.run", {"action": "start"})[1], "unavailable")
-        self.assertEqual(self.ask(api, "agent.dim", {"level": 20})[1], "unavailable")
+        self.assertEqual(self.ask(dims, "agent.dim", {"level": 20})[1], "unavailable")
         self.assertEqual(did, [])
         self.assertEqual(self.ask(api, "agent.run", {"action": "install"}), (True, None))
-        Link.now = {**Link.now, "dim": 0, "can": ("clean",)}
+        Link.now = {**Link.now, "dim": None, "dims": True, "can": ("clean",)}
         api2 = W.Api(rec, store, Link(), lambda: 9.0, own=True)
         self.assertEqual(self.ask(api2, "agent.run", {"action": "clean"}), ({"ram": 1, "disk": 2}, None))
         did.pop()
-        self.assertEqual(self.ask(api, "agent.dim", {"level": 20}), (None, "failed"))
-        self.assertEqual(self.ask(api, "agent.dim", {"level": 40})[1], "rate")
-        self.assertEqual(did, ["install", 20])
+        self.assertEqual(self.ask(dims, "agent.dim", {"level": 20}), (None, "failed"))
+        self.ask(dims, "agent.dim", {"level": 20})
+        self.assertEqual(self.ask(dims, "agent.dim", {"level": 40})[1], "rate")
+        self.assertEqual(did, ["install", 20, 20])
 
 
 if __name__ == "__main__":

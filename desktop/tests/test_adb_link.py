@@ -76,7 +76,7 @@ class WithAdb(Base):
             p = mock.patch.dict(d, clear=True)
             p.start()
             self.addCleanup(p.stop)
-        self.conf = {"adb_ports": {IP: 5555}, "adb_wifi_checked": [IP]}
+        self.conf = {"adb_ports": {IP: 5555}}
         for target, name, value in (
                 (A, "_ADB_HELD", set()), (A, "_ADB_OFF", set()), (A, "_ADB_UP", []), (A.P, "run", self.adb.run),
                 (A.P, "adb_available", lambda *a: True), (A, "adb_mdns", lambda *a: self.mdns),
@@ -119,21 +119,6 @@ class Link(WithAdb):
         s = self.up()
         self.adb.links[s] = "offline"
         self.assertEqual(A.adb_state(IP, force=True), "device")
-
-    def test_wireless_debugging_is_not_switched_on_silently(self):
-        for was, code, notices in (("0", 0, 1), ("1", 0, 0), ("0", 1, 0)):      # off; already on; the TV refused
-            conf, said = {}, []
-
-            def run(cmd, **kw):
-                put = "settings put" in cmd[-1]
-                return subprocess.CompletedProcess(cmd, code if put else 0, "" if put else f"34\n{was}\n", "")
-            with mock.patch.object(A.P, "run", run), mock.patch.object(A.P, "notify", said.append), \
-                    mock.patch.object(A, "save_conf", lambda c: None), mock.patch.object(A, "LANG", "en"):
-                A._adb_wifi_once(IP, f"{IP}:5555", conf)
-            self.assertEqual(len(said), notices)
-            self.assertEqual(conf.get("adb_wifi_checked"), None if code else [IP])
-            for text in said:
-                self.assertNotRegex(text, "[а-яё]")
 
     def test_a_busy_tv_keeps_its_link(self):
         s = self.up()
@@ -256,7 +241,7 @@ class Link(WithAdb):
     def test_disconnected_stays_disconnected(self):
         s = self.state(adb_ports={IP: 5555})
         serial = self.up()
-        s.bg = lambda fn, done=None: done(fn(), None)
+        s.bg = lambda fn, done=None, own=False: done(fn(), None)
         s.adb_action("disconnect")
         A._ADB_HOST[IP] = ("offline", 0.0)                  # its wait is over
         s.poll_tvm()
@@ -270,7 +255,7 @@ class Link(WithAdb):
     def test_a_command_mends_the_link_first(self):
         s = self.state()
         self.adb.dead.add(self.up())
-        s.bg = lambda fn, done=None: done(fn(), None)
+        s.bg = lambda fn, done=None, own=False: done(fn(), None)
         s.adb_action("home")
         self.assertIsNone(s.last_error)
         self.open, self.closed = set(), None
@@ -313,7 +298,7 @@ class Link(WithAdb):
         self.open = set()
         s = self.state()
         s.online[IP] = False
-        s.bg = lambda fn, done=None: done(fn(), None)
+        s.bg = lambda fn, done=None, own=False: done(fn(), None)
         s.atv.set_power = lambda ip, on: power.append((ip, on))
         power = []
 
@@ -332,7 +317,7 @@ class Window(WithAdb):
     def setUp(self):
         super().setUp()
         self.s = self.state()
-        self.s.bg = lambda fn, done=None: done(fn(), None)
+        self.s.bg = lambda fn, done=None, own=False: done(fn(), None)
         self.s.poll_tvm = lambda: None
         self.w = w = types.SimpleNamespace(
             state=self.s, _adb_ip=IP, _adb_mode=None, _adb_until=time.monotonic() + 60, _adb_busy=False,
@@ -343,7 +328,7 @@ class Window(WithAdb):
         w._adb_ask_code = lambda: w.phase.append("code")
         w._adb_start_watch = lambda mode, sec: setattr(w, "_adb_mode", mode)
         w._adb_stop_watch = lambda: setattr(w, "_adb_mode", None)
-        for name in ("adb_connect", "_adb_after", "_adb_tick", "adb_pair", "_adb_ask_again"):
+        for name in ("adb_connect", "_adb_after", "_adb_tick", "adb_pair", "_adb_ask_again", "_late"):
             setattr(w, name, types.MethodType(getattr(A.SetupWindow, name), w))
 
     def test_an_unpaired_port_is_tried_once(self):
@@ -433,7 +418,7 @@ class Slept(Base):
 
     def test_a_computer_that_slept_does_not_blame_the_tv(self):
         s = self.state()
-        s.bg = lambda fn, done=None: done(fn(), None)
+        s.bg = lambda fn, done=None, own=False: done(fn(), None)
         mono, wall, ans = [1000.0], [5000.0], [True]
         clock = types.SimpleNamespace(monotonic=lambda: mono[0], time=lambda: wall[0])
 

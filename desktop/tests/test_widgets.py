@@ -204,6 +204,13 @@ class FakeApp:
     def look(self):
         return {"lang": "en", "theme": {}, "motion": True}
 
+    def tv_id(self):
+        return ""
+
+    def volume(self, level, done):
+        self.did.append(("volume", level))
+        done(None)
+
     def later(self, fn, done):
         try:
             done(fn(), None)

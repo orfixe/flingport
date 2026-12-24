@@ -8,6 +8,8 @@ import types
 import unittest
 from unittest import mock
 
+from PyQt6.QtWidgets import QToolButton
+
 sys.path.insert(0, os.path.dirname(__file__))
 from test_tv_switch import APP, TV_A, Base, spin  # noqa: E402
 
@@ -23,6 +25,8 @@ class Tv:
     """`cut`: the connection is gone after this many changes, the last one made but not answered; `refuse`: says no."""
     def __init__(self):
         self.anim, self.off, self.up, self.cut, self.refuse, self.changes = dict(SLOW), set(), True, None, False, 0
+        self.gone = False                                        # the link breaks at the question before the first change
+        self.forgets, self.dump, self.opens = False, "", ""      # turns apps straight back on; `dumpsys package`; who opens the inputs
 
     def ready(self, ip):
         return None if self.up else "ADB: offline"
@@ -42,7 +46,7 @@ class Tv:
             elif a[1] == "delete":
                 self.anim[a[3]] = "null"
             else:
-                (self.off.add if a[1] == "disable-user" else self.off.discard)(a[-1])
+                (self.off.add if a[1] == "disable-user" and not self.forgets else self.off.discard)(a[-1])
                 out = "new state: " + ("disabled-user" if a[1] == "disable-user" else "enabled")
             self.changes += 1
             if self.changes == self.cut:
@@ -51,6 +55,13 @@ class Tv:
             return said(out)
         if a[:3] == ["pm", "list", "packages"]:
             return said("".join(f"package:{p}\n" for p in (sorted(self.off) if "-d" in a else APPS)))
+        if a[:2] == ["dumpsys", "package"] and self.gone:
+            self.up = False
+            return said("error: device offline", 1)
+        if a[:2] == ["dumpsys", "package"]:
+            return said(f"Packages:\n  Package [{a[2]}] (1a2b):\n" + self.dump if self.dump is not None else "")
+        if a == [W._OPENS]:
+            return said(self.opens)
         if a == [W._PROBE]:
             return said("maker=Demo\nmodel=Box\nserial=ABC123\n" + "".join(f"{k}={v}\n" for k, v in self.anim.items()))
         return said()
@@ -110,6 +121,15 @@ class LinkLost(Base):
         self.assertEqual(self.saved()[1], SLOW)
         self.back()
 
+    def test_the_link_breaks_before_anything_is_sent(self):
+        """Nothing was switched off, so later nothing "was turned back on by the TV"."""
+        self.tv.gone = True
+        self.disable(app=True)
+        self.assertEqual((self.tv.off, self.saved()[0]), (set(), []))
+        self.tv.up, self.tv.gone = True, False
+        self.look()
+        self.assertIsNone(self.w.again_btn)
+
     def test_the_second_try_finds_no_tv(self):
         self.tv.cut = 1
         self.disable(app=True)
@@ -133,6 +153,58 @@ class LinkLost(Base):
         self.tv.up = False
         self.disable(app=True, anim=True)
         self.assertEqual(self.saved(), ([], {}))
+
+    def test_an_update_turned_it_back_on(self):
+        """One button, one question, and it is off again: only that app, whatever else is ticked."""
+        self.disable(app=True)
+        self.assertIsNone(self.w.again_btn)
+        self.tv.off.clear()                                  # the firmware update
+        self.look()
+        self.assertTrue(self.w.again_btn.isEnabled())
+        self.w.anim_box.setChecked(True)
+        self.w.again_btn.click()
+        self.wait()
+        self.assertEqual((self.tv.off, self.tv.anim, self.saved()), ({AD}, SLOW, ([AD], {})))
+        self.assertIsNone(self.w.again_btn)
+        self.back()
+
+    def test_all_ticks_the_safe_group_only(self):
+        """Ticks what is safe and still on, a second press unticks it; the TV hears nothing of it."""
+        more = mock.patch.object(sys.modules[__name__], "APPS", [*APPS, "com.google.android.feedback"])
+        more.start(); self.addCleanup(more.stop)
+        self.look()
+        every = next(b for b in self.w.findChildren(QToolButton) if b.text() == W._tr("Все"))
+        boxes = {p: row[0] for p, row in self.w._rows.items()}
+        safe = {o.pkg for o in self.w.det.offers if o.tweak.risk == W.SAFE}
+        self.assertTrue(safe and safe < set(boxes), (safe, set(boxes)))
+        every.click()
+        self.assertEqual({p for p, b in boxes.items() if b.isChecked()}, safe)
+        every.click()
+        self.assertEqual({p for p, b in boxes.items() if b.isChecked()}, set())
+        self.assertEqual(self.tv.changes, 0)
+
+    def test_a_tv_that_turns_it_straight_back_on(self):
+        self.tv.forgets = True
+        self.disable(app=True)
+        self.assertIn(AD, self.w.summary.text())             # said as a failure, not "disabled: 1 of 1"
+        self.assertEqual(self.saved(), ([], {}))
+        self.assertIsNone(self.w.again_btn)                  # and no nagging about it
+
+    def test_an_app_the_hdmi_inputs_need(self):
+        self.tv.dump = "    requested permissions:\n      android.permission.TV_INPUT_HARDWARE\n    install permissions:\n"
+        self.disable(app=True)
+        self.assertEqual((self.tv.off, self.tv.changes, self.saved()), (set(), 0, ([], {})))
+
+    def test_no_word_on_what_the_app_is_needed_for(self):
+        self.tv.dump = None
+        self.disable(app=True)
+        self.assertEqual((self.tv.off, self.tv.changes, self.saved()), (set(), 0, ([], {})))
+        self.assertIn(W._tr("ТВ не ответил. Попробуйте ещё раз."), self.w._rows[AD][1].text() + self.w.summary.text())
+
+    def test_who_opens_the_inputs_is_not_offered(self):
+        self.tv.opens = f"  {AD}/.TvActivity\n"
+        self.look()
+        self.assertNotIn(AD, self.w._rows)
 
     def test_an_old_tv_that_refuses_to_restore(self):
         """Its adb gives no exit code: only the words tell."""

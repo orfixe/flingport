@@ -296,10 +296,58 @@ class StateSearch(Base):
 
     def test_a_tv_that_is_off_stays_and_one_that_moved_is_listed_once(self):
         s = self.state()
-        s.devices += [tv(80, name="Attic"), tv(81, "roku", name="Hall"), tv(82, "roku", name="Porch")]
-        self.scan(s, cast=[TV_A, tv(90, name="Attic")], net=[tv(91, "roku", name="Porch")])
+        attic, porch = {"name": "Attic", "uuid": "a"}, {"name": "Porch", "mac": "02:00:00:00:00:01"}
+        s.devices += [tv(80, **attic), tv(81, "roku", name="Hall"), tv(82, "roku", **porch)]
+        self.scan(s, cast=[TV_A, tv(90, **attic)], net=[tv(91, "roku", **porch)])
         self.assertTrue(spin(lambda: not s.scanning))
         self.assertEqual(sorted(self.ips(s)), sorted([TV_A["ip"], TV_B["ip"], "192.0.2.81", "192.0.2.90", "192.0.2.91"]))
+
+    def test_the_same_name_alone_is_not_the_same_tv(self):
+        s = self.state(device=tv(82, "roku", name="Porch"))
+        s.devices = [tv(82, "roku", name="Porch")]
+        self.scan(s, net=[tv(91, "roku", name="Porch")])
+        self.assertTrue(spin(lambda: not s.scanning))
+        self.assertEqual((s.ip, self.ips(s)), ("192.0.2.82", ["192.0.2.82", "192.0.2.91"]))
+
+    def test_a_tv_that_tells_no_id_is_known_by_name_and_card(self):
+        old = tv(82, "viera", name="Den", hw="02:00:00:00:00:07")
+        for hw, ip in (("02-00-00-00-00-07", "192.0.2.91"), ("02:00:00:00:00:08", "192.0.2.82")):
+            s = self.state(device=dict(old))
+            s.devices = [dict(old)]
+            self.scan(s, net=[tv(91, "viera", name="Den", hw=hw)])
+            self.assertTrue(spin(lambda: not s.scanning))
+            self.assertEqual(s.ip, ip)
+
+    def test_a_tv_on_the_cable_and_on_wifi_is_one_line(self):
+        s = self.state(device=tv(82, name="Den", uuid="d"))
+        s.devices = [tv(82, name="Den", uuid="d")]
+        self.scan(s, cast=[tv(60, name="Den", uuid="d"), tv(82, name="Den", uuid="d"), tv(83, name="Den", uuid="e")])
+        self.assertTrue(spin(lambda: not s.scanning))
+        self.assertEqual((s.ip, sorted(self.ips(s))), ("192.0.2.82", ["192.0.2.82", "192.0.2.83"]))
+
+    def test_another_tv_at_an_address_takes_nothing_over(self):
+        old = tv(82, "roku", name="Den", mac="02:00:00:00:00:01", limited=True)
+        got = A.FF.merge([old], [tv(82, "roku", name="Kid", mac="02:00:00:00:00:02")], SV.is_sv, A.same_device)
+        self.assertEqual(got, [tv(82, "roku", name="Kid", mac="02:00:00:00:00:02")])
+
+    def test_the_chosen_tv_learns_its_id(self):
+        s = self.state()
+        s.device = tv(82, name="Den")
+        s.devices = [tv(82, name="Den", uuid="d")]
+        s._learn_ids()
+        self.assertEqual(s.device["uuid"], "d")
+        s.device = tv(82, name="Another")
+        s._learn_ids()
+        self.assertNotIn("uuid", s.device)
+
+    def test_ids(self):
+        same = A.same_device
+        a, b = "02:00:00:00:00:01", "02:00:00:00:00:02"
+        self.assertTrue(same({"mac": a, "udn": "x"}, {"mac": b, "udn": "x"}))      # cable and Wi-Fi
+        self.assertIs(same({"mac": a}, {"mac": b}), False)
+        self.assertIsNone(same({"udn": "x"}, {"udn": "y"}))
+        self.assertIsNone(same({"mac": a}, {"uuid": "u"}))
+        self.assertIsNone(same({"name": "TV"}, {"name": "TV"}))
 
     def test_the_first_tv_is_chosen_once_all_answered(self):
         s = self.state(device=None)
@@ -407,6 +455,15 @@ class Window(Base):
         QTest.mouseRelease(row, Qt.MouseButton.LeftButton, pos=QPoint(20, 20))
         self.assertEqual(s.ip, TV_B["ip"])
         self.assertFalse(w.isVisible())
+
+    def test_two_of_one_name_show_their_address(self):
+        s = self.state()
+        s.devices = [tv(3, "webos", name="LG"), tv(4, "webos", name="LG"), tv(5, "webos", name="Den")]
+        w = self.window(s)
+        said = {ip: r.kind.text() for ip, r in w._rows.items()}
+        self.assertIn("192.0.2.3", said["192.0.2.3"])
+        self.assertIn("192.0.2.4", said["192.0.2.4"])
+        self.assertNotIn("192.0.2.5", said["192.0.2.5"])
 
     def test_what_the_line_says(self):
         s = self.state()

@@ -2,9 +2,12 @@
 # Copyright (c) 2026 orfixe and the Fling port contributors
 """After an update: was it installed, and what happens if it was not."""
 import hashlib
+import http.server
+import json
 import os
 import sys
 import tempfile
+import threading
 import types
 import unittest
 from unittest import mock
@@ -131,6 +134,144 @@ class Verified(unittest.TestCase):
     def test_a_version_that_is_a_path(self):
         self.rel["version"] = "..\\..\\x"
         self.refused()
+
+
+class FakeGitHub(unittest.TestCase):
+    """The whole download against a release server on this computer: real connections, cut and damaged ones.
+    Only the signature is a stand-in (Verified checks what it is for)."""
+    V = "1.1.0"
+
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.dir = d.name
+        self.setup = bytes(range(256)) * 4096                  # 1 MB
+        self.asked, self.cut, self.damage = [], [], False      # cut: how many bytes each next answer has before it breaks
+        me = self
+
+        class Answer(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                name = self.path.rsplit("/", 1)[1]
+                if name == "latest":
+                    body = json.dumps({"tag_name": f"v{me.V}", "html_url": me.web, "assets": [
+                        {"name": n, "browser_download_url": f"{me.web}/{n}"} for n in
+                        ("SHA256SUMS.txt", "SHA256SUMS.txt.minisig", f"Flingport-Setup-{me.V}.exe")]}).encode()
+                elif name.endswith(".exe"):
+                    me.asked.append(self.headers.get("Range"))
+                    body = me.setup[::-1] if me.damage else me.setup
+                else:
+                    body = b"sig" if name.endswith("sig") else \
+                        f"{hashlib.sha256(me.setup).hexdigest()}  Flingport-Setup-{me.V}.exe\n".encode()
+                start = int((self.headers.get("Range") or "bytes=0-")[6:-1])
+                if start >= len(body):
+                    self.send_response(416)
+                    self.send_header("Content-Length", "0")
+                    return self.end_headers()
+                body = body[start:]
+                self.send_response(206 if start else 200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body[:me.cut.pop(0)] if name.endswith(".exe") and me.cut else body)
+
+            def log_message(self, *a):
+                pass
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Answer)
+        self.web = f"http://127.0.0.1:{srv.server_port}"
+        threading.Thread(target=srv.serve_forever, args=(0.02,), daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        for target, name, value in (
+                (U, "DIR", self.dir), (U, "API", self.web + "/latest"), (U.time, "sleep", lambda s: None),
+                (U, "_guard", lambda: "fling-guard"),
+                (U.subprocess, "run", lambda *a, **k: types.SimpleNamespace(
+                    returncode=0, stdout=f"trusted comment: fling-release version={self.V}\n", stderr=""))):
+            p = mock.patch.object(target, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def whole(self, path):
+        with open(path, "rb") as f:
+            self.assertEqual(f.read(), self.setup)
+
+    def test_a_cut_download_goes_on_where_it_stopped(self):
+        self.cut = [300_000, 0, 200_000]
+        self.whole(U.fetch_verified(U.latest()))
+        self.assertEqual(self.asked, [None, "bytes=300000-", "bytes=300000-", "bytes=500000-"])
+
+    def test_what_a_bad_line_brought_is_kept_for_the_next_press(self):
+        self.cut = [100_000] * 6
+        with self.assertRaises(OSError):
+            U.fetch_verified(U.latest())
+        self.asked.clear()
+        self.whole(U.fetch_verified(U.latest()))
+        self.assertEqual(self.asked, ["bytes=600000-"])
+
+    def test_a_damaged_beginning_is_not_kept_for_ever(self):
+        """The bytes from before (a power cut leaves zeros) don't fit the rest: once more, from nothing."""
+        with open(os.path.join(self.dir, f"Fling-Setup-{self.V}.exe"), "wb") as f:
+            f.write(bytes(500_000))
+        self.whole(U.fetch_verified(U.latest()))
+        self.assertEqual(self.asked, ["bytes=500000-", None])
+
+    def test_a_damaged_file_is_never_kept(self):
+        self.damage = True
+        with self.assertRaises(OSError):
+            U.fetch_verified(U.latest())
+        self.assertEqual([f for f in os.listdir(self.dir) if f.endswith(".exe")], [])
+        self.assertEqual(len(self.asked), 1)
+
+    def test_downloaded_already(self):
+        U.fetch_verified(U.latest())
+        self.whole(U.fetch_verified(U.latest()))
+        self.assertEqual(self.asked, [None, f"bytes={len(self.setup)}-"])
+
+
+class Pressed(unittest.TestCase):
+    """The person's own buttons while a download is under way."""
+
+    def make(self, **conf):
+        self.said, self.installed, self.shown = [], [], []
+        calls = self.calls = []
+        F = types.SimpleNamespace(VERSION="1.0.0", tr=lambda s: s, save_conf=lambda c: None)
+        state = types.SimpleNamespace(conf=conf, bridge=types.SimpleNamespace(call=types.SimpleNamespace(emit=calls.append)),
+                                      panel_visible=lambda: False, screen=types.SimpleNamespace(running=lambda: False))
+        u = U.Updater(F, state, self.said.append, lambda: None)
+        u.rel = {"version": "1.1.0"}
+        u.install = lambda: self.installed.append(u.ready[0])
+        u.status.connect(self.shown.append)
+        p = mock.patch.object(U.threading, "Thread", lambda target, **k: types.SimpleNamespace(start=target))
+        q = mock.patch.object(U, "fetch_verified", lambda rel: "setup.exe")
+        for x in (p, q):
+            x.start()
+            self.addCleanup(x.stop)
+        return u
+
+    def test_install_pressed_while_it_downloads_by_itself(self):
+        u = self.make()
+        u.download()
+        self.assertTrue(u.downloading)
+        u.state.panel_visible = lambda: True                    # Settings is open: it would wait for the panel
+        u.download(now=True)
+        self.calls[0]()
+        self.assertEqual((len(self.calls), self.installed, u.downloading), (1, ["1.1.0"], False))
+
+    def test_skipped_while_it_downloads(self):
+        for now in (False, True):
+            u = self.make()
+            u.download(now=now)
+            u.skip()
+            self.calls[0]()
+            self.assertEqual((self.installed, u.ready), ([], None))
+
+    def test_a_failed_download_can_be_pressed_again(self):
+        u = self.make()
+        with mock.patch.object(U, "fetch_verified", side_effect=OSError("cut off")):
+            u.download(now=True)
+        self.calls.pop()()
+        self.assertTrue(self.shown[-1].startswith("error:"))
+        u.download(now=True)
+        self.calls.pop()()
+        self.assertEqual(self.installed, ["1.1.0"])
 
 
 class WhenToInstall(LastInstall):

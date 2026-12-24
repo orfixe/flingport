@@ -50,6 +50,11 @@ Module.register("MMM-FlingPortTools", {
 	take (t) {
 		const was = this.tools;
 		this.tools = FlingPortTools.read(t);
+		if (was.tv !== this.tools.tv) {                                     // the question and the note were about the other TV
+			this.asking = false;
+			this.note = "";
+			this.busy = "";
+		}
 		if (!this.tools.online || !this.tools.actions.includes("reboot")) this.asking = false;
 		if (was.online && !this.tools.online && this.note !== "REBOOTING") this.note = "";
 		if (!was.online && this.tools.online) this.note = "";
@@ -79,8 +84,9 @@ Module.register("MMM-FlingPortTools", {
 		d.more = make("div", "more", {}, make("div", "why", { textContent: this.translate("WHY_CONNECT") }), d.connect);
 		d.yes = key("reboot", () => this.run("reboot"));
 		d.no = key("cancel", () => this.sure(false));
+		d.no.dataset.escape = "1";
 		d.sure = make("div", "sure", { role: "group" },
-			make("div", "title", { textContent: this.translate("SURE") }), make("div", "why", { textContent: this.translate("SURE_MORE") }),
+			d.which = make("div", "title", { textContent: this.translate("SURE") }), make("div", "why", { textContent: this.translate("SURE_MORE") }),
 			make("div", "grid", {}, d.no, d.yes));
 		d.sure.setAttribute("aria-label", this.translate("SURE"));
 		for (const b of [d.no, d.yes]) b.style.gridColumn = "span 3";
@@ -100,17 +106,17 @@ Module.register("MMM-FlingPortTools", {
 
 	async run (action) {
 		if (!FlingPortTools.canPress(this.tools, action, this.busy)) return;
-		this.busy = action;
+		const mine = this.busy = { action };                     // this very press
 		this.asking = false;
 		this.note = "";
 		this.draw();
 		try {
 			await flingport.tools.run(action);
-			if (action === "reboot") this.note = "REBOOTING";
+			if (action === "reboot" && this.busy === mine) this.note = "REBOOTING";
 		} catch (e) {
-			this.note = "FAILED";                    // the panel beside says why
+			if (this.busy === mine) this.note = e && e.code === "switched" ? "SWITCHED" : "FAILED";                    // the panel beside says why
 		}
-		this.busy = "";
+		if (this.busy === mine) this.busy = "";
 		this.draw();
 	},
 
@@ -127,13 +133,14 @@ Module.register("MMM-FlingPortTools", {
 			b.hidden = !t;
 			if (t) b.style.gridColumn = "span " + t.span;
 			b.disabled = !M.canPress(this.tools, a, this.busy);
-			b.classList.toggle("fptl-busy", this.busy === a);
+			b.classList.toggle("fptl-busy", Boolean(this.busy) && this.busy.action === a);
 		}
 		d.grid.classList.toggle("fptl-odd", tiles.length % 2 === 1);
 		d.grid.hidden = this.asking || !tiles.length;
 		d.more.hidden = this.asking || !this.tools.actions.includes("connect");
 		d.connect.disabled = !M.canPress(this.tools, "connect", this.busy);
 		d.sure.hidden = !this.asking;
+		d.which.textContent = this.translate("SURE") + (this.tools.name ? " " + this.tools.name : "");
 		d.note.textContent = this.note ? this.translate(this.note) : "";
 	}
 });

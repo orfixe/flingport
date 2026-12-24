@@ -124,7 +124,7 @@ class RemoteOnlyMode(unittest.TestCase):
         for mode in ("off", "all"):
             f = SimpleNamespace(_picking=lambda: False, _view=None, _editing=lambda: False, _kb_mode=lambda: mode,
                                 state=SimpleNamespace(remote_ready=True, panel="idle"),
-                                _remote_key=lambda name: sent.append((mode, name)) or True, layout_now={})
+                                _remote_key=lambda name, repeat=False: sent.append((mode, name)) or True, layout_now={})
             ev = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Up, Qt.KeyboardModifier.NoModifier, "", False)
             from unittest import mock
             with mock.patch.object(A.R, "digit_key", lambda p, k: False):

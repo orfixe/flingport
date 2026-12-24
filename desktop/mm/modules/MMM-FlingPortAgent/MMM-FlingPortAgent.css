@@ -4,6 +4,7 @@
 .MMM-FlingPortAgent .fpag-card, .MMM-FlingPortAgent .fpag-card * { unicode-bidi: plaintext }
 
 .MMM-FlingPortAgent .fpag-card {
+  position: relative;
   text-align: start;
   font-size: 13px;
   line-height: 1.3;
@@ -12,7 +13,7 @@
 
 .MMM-FlingPortAgent [hidden] { display: none !important }
 
-.fpag-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px }
+.fpag-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; padding-inline-end: 32px }
 .fpag-title { font-size: 15px; font-weight: 500; color: var(--color-text-bright) }
 .fpag-state { color: var(--color-text-dimmed) }
 
@@ -66,15 +67,13 @@
 .fpag-key:focus-visible { outline: 2px solid var(--color-accent, #4a7dd6); outline-offset: -2px }
 .fpag-key:disabled { opacity: 0.45; cursor: default }
 
-.fpag-dim { margin-top: 10px }
-.fpag-label { margin-bottom: 5px; color: var(--color-text-dimmed) }
-.fpag-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px }
-
 .fpag-note { margin-top: 8px; color: var(--color-text-dimmed) }
 .fpag-note:empty { display: none }
 
 .fpag-again {
-  margin-inline-start: auto;
+  position: absolute;
+  top: -5px;
+  inset-inline-end: 0;
   width: 28px;
   height: 28px;
   padding: 0;

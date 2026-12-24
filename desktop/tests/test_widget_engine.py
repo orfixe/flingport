@@ -79,6 +79,36 @@ class Attacks:
         self.assertEqual((d["result"], d["problem"]), (2, None))
 
 
+def walk(engine):
+    r = subprocess.run([sys.executable, os.path.join(HERE, "widget_keys.py"), engine], capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", timeout=150)
+    lines = [s for s in r.stdout.splitlines() if s.startswith('{"steps"')]
+    if not lines:
+        raise AssertionError((r.stdout + r.stderr)[-3000:])
+    return json.loads(lines[-1])
+
+
+@unittest.skipUnless(has_webview2(), "no WebView2 runtime or loader")
+class KeyboardTest(unittest.TestCase):
+    """widget_keys.py: Tab, Enter, Esc and a text field in the real page on the real panel."""
+
+    def test_the_whole_way(self):
+        d = walk("webview2")
+        s = d["steps"]
+        self.assertNotIn("error", s)
+        typed = s.pop("typed")
+        self.assertEqual(len(typed), 11, typed)              # 8 keys and 4 letters, one taken by Backspace
+        self.assertLessEqual(set("цфыв 1"), set(typed))      # the keys' own letters are the layout's
+        self.assertEqual(s, {
+            "loaded": True, "into form": True, "first": "a", "ring": "solid", "enter": "a", "field": "t", "typing": True,
+            "page has the keyboard": True, "hook off": True, "window": True, "sent while typing": [], "after field": "r",
+            "typing after": False, "hook on": True, "slider": "6", "last": "b", "out": True, "mark gone": True,
+            "back in": [True, "b"], "field again": ["t", True], "esc leaves the field": [False, True, True],
+            "esc leaves the card": [True, True, ""], "into own": True, "own open": True, "own closed": [False, True, True],
+            "keys": 4})
+        self.assertEqual(d["sent"], [])
+
+
 @unittest.skipUnless(has_webview2(), "no WebView2 runtime or loader")
 class WebView2Test(Attacks, unittest.TestCase):
     engine = "webview2"

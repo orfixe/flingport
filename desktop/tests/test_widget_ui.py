@@ -266,7 +266,7 @@ class CardsTest(unittest.TestCase):
         with open(os.path.join(W.assets(), "modules", "own.json"), encoding="utf-8") as f:
             own = {m["module"]: (m["title"]["ru"], m["title"]["en"]) for m in json.load(f)["modules"]}
         for k, v in U.NAMES.items():
-            if k.startswith("MMM-FlingPort"):
+            if k.startswith("MMM-FlingPort") and k != U.BC.NAME:                 # drawn by the app: not a module
                 self.assertEqual(own[k], v, k)
         for mini in ("MMM-FlingPortNow", "MMM-FlingPortBreak", "MMM-FlingPortVolume"):
             self.assertIn(mini, own)
@@ -274,7 +274,7 @@ class CardsTest(unittest.TestCase):
             self.assertEqual(U.NAMES[mini], own[mini], mini)
             self.assertIn(mini, installed)
         self.assertIn(("Мини-приложения", "Mini apps"), U.PHRASES)
-        self.assertIn(("Мини-приложений пока нет.", "No mini apps yet."), U.PHRASES)
+        self.assertIn(("Мини-приложений пока нет", "No mini apps yet"), U.PHRASES)
         self.assertNotIn(("Виджеты", "Widgets"), U.PHRASES)
         self.assertNotIn(("Виджетов пока нет.", "No widgets yet."), U.PHRASES)
         self.assertIsNone(self.lib.get("weather"))                                # not bundled since 0.13.6
@@ -283,7 +283,7 @@ class CardsTest(unittest.TestCase):
         self.assertEqual(set(climate["permissions"]), {"climate", "climate.set"})
         self.assertEqual(self.lib.get("MMM-WiFiPassword")["hosts"], [])
         self.assertFalse(page.more.isVisibleTo(page))
-        self.assertEqual(page.mine.names(), [os.path.basename(p) for p in bundled])
+        self.assertEqual(sorted(page.mine.names()), sorted(n for n, _ in U.CG.units(self.lib.records)))      # a tile for a card
 
     def test_komplekte_lists_everything_not_installed(self):
         """Empty library: «В комплекте» shows every bundled module, in the catalogs' order, each with a line about it."""
@@ -297,18 +297,19 @@ class CardsTest(unittest.TestCase):
                  "MMM-FlingPortVolume": "Громкость"}[mini],
                 {"MMM-FlingPortNow": "Now on TV", "MMM-FlingPortBreak": "Break",
                  "MMM-FlingPortVolume": "Volume"}[mini]))
-        self.assertEqual(len(page.more.tiles), len(offered))
         self.assertTrue(page.more.isVisibleTo(page))
         self.assertEqual(self.lib.records, [])  # listed ≠ installed
         self.assertEqual(offered, ["MMM-FlingPort" + n for n in (
-            "Now", "Volume", "VolStep", "Mute", "Play", "Keys", "Tools", "Agent", "Favorites", "Source", "Channels", "Home", "Back",
+            "Now", "Volume", "VolStep", "Mute", "Play", "Keys", "Tools", "Agent", "Dim", "Favorites", "Source", "Channels", "Home", "Back",
             "Info", "Sleep", "Break", "About", "Climate")] + ["MMM-WiFiPassword"])       # the most used first
         with open(os.path.join(W.assets(), "modules", "own.json"), encoding="utf-8") as f:
             for m in json.load(f)["modules"]:
                 self.assertIn(m["module"], offered)
         self.assertNotIn("weather", offered)
+        # one tile for one card (fling_cardgroups), none for a single key the remote has
+        self.assertEqual([t.title for t in page.more.tiles],
+                         [U.unit_title(n) for n in ("now", "MMM-FlingPortVolume", "quick", "tv", "night", "MMM-FlingPortClimate", "MMM-WiFiPassword")])
         shown = [t for tile in page.more.tiles for t in (tile.title, tile.about)]
-        self.assertEqual(shown, [t for n in offered for t in (U.title_of(n), U.desc_of(n))])
         self.assertTrue(all(shown))
 
     def test_names_and_lines_in_every_language(self):
@@ -429,14 +430,23 @@ class CardsTest(unittest.TestCase):
         self.assertIsNone(c.view)
         self.lib.update(U.WIFI, config=U.wifi_config(c.record["config"], "Guests", "sunflower42", False))
         c = self.cards.cards[U.WIFI]
+        self.assertIsNone(c.view)                            # the password isn't on the screen by itself
+        self.assertNotIn("sunflower42", c.say_text.text())
+        c.say_btn.click()
         self.assertTrue(c.view.started)
         self.assertIsNone(c.problem)
         self.assertFalse(c.say.isVisibleTo(c))
+        self.cards.hide()                                    # covered again with the panel
+        self.assertIsNone(c.view)
+        self.cards.show()
+        self.assertIsNone(c.view)
+        self.assertEqual(A.tr(c.say_btn.text()), A.tr("Показать QR-код"))
 
     def test_wifi_card_of_somebody_who_set_it_up_is_left_alone(self):
         mine = {"network": "Guests", "password": "sunflower42", "header": "Wi-Fi", "showAuthType": False}
         self.wifi(mine)
         self.cards.show()
+        self.cards.cards[U.WIFI].say_btn.click()
         self.assertTrue(self.cards.cards[U.WIFI].view.started)
         self.assertEqual(self.lib.get(U.WIFI)["config"], mine)
 

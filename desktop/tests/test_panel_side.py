@@ -35,6 +35,14 @@ class Side(M.PanelTest):
         self.panel.state.conf.pop("compact", None)
         self.panel.sync()
 
+    def _tv(self):
+        """A Chromecast that answers: there is somewhere to send things to."""
+        s, was = self.panel.state, (self.panel.state.device, dict(self.panel.state.online))
+        s.device = {"name": "Chromecast", "ip": "192.0.2.10", "model": "Chromecast"}
+        s.online[s.device["ip"]] = True
+        self.addCleanup(lambda: (setattr(s, "device", was[0]), setattr(s, "online", was[1])))
+        self.panel.sync()
+
     def home(self, w):
         return "side" if self.panel.side.isAncestorOf(w) else "body" if self.panel.body.isAncestorOf(w) else None
 
@@ -84,11 +92,19 @@ class Side(M.PanelTest):
 
     def test_the_extension_is_offered_until_told_not_to(self):
         p, c = self.panel, self.panel.state.conf
-        self.addCleanup(lambda: (c.pop("ext_no", None), p.sync()))
+        self.addCleanup(lambda: (c.pop("ext_no", None), c.pop("sent_once", None), p.sync()))
+        self._tv()
         self._open()
+        self.assertFalse(p.i_ext.isVisible())                                    # nothing was sent yet: no offer
+        with mock.patch.object(p.state, "cast_in_flight", True):
+            p.sync()
+        p.sync()
         if p.state.tab or c.get("ext_seen") or c.get("hide_tabs"):
             self.fail("this profile isn't a new one")
-        self.assertTrue(p.i_ext.isVisible() and p.i_tabbox.isVisible() and p.i_ext_no.isVisible())
+        self.assertTrue(p.i_ext.isVisible() and p.i_ext_no.isVisible())
+        self.assertFalse(p.i_tabbox.isVisible())                                 # no page: nothing to name
+        self.assertGreater(p.i_ext.y(), max(p.i_open.y(), p.i_vol.y()))          # an offer stands last
+        self.assertLess(p.i_ext.height(), 45)                                    # and takes one line
         p.i_ext_no.click()
         p.sync()
         self.assertTrue(c["ext_no"])
@@ -135,7 +151,7 @@ class Side(M.PanelTest):
         self._open()
         self.assertIsNone(p._visible_field())
         f = F.field("x")
-        p.side.cast_l.addWidget(f)
+        p.side.widgets_l.addWidget(f)
         f.show()
         self.assertIs(p._visible_field(), f)
         self.assertTrue(p._owns(f) and not p._owns(QWidget()))
@@ -152,12 +168,12 @@ class Side(M.PanelTest):
     def test_where_it_stands(self):
         av, panel = QRect(0, 0, 1707, 1019), QRect(1417, 500, 282, 511)
         r = SIDE.beside(panel, av, 350, top=False, left=False)
-        # shorter cards: as tall as the panel, both edges level with it
-        self.assertEqual((r.right() + 1 + SIDE.GAP, r.top(), r.bottom()), (panel.left(), panel.top(), panel.bottom()))
+        # shorter cards: a shorter window, level with the panel by the taskbar
+        self.assertEqual((r.right() + 1 + SIDE.GAP, r.height(), r.bottom()), (panel.left(), 350, panel.bottom()))
         r = SIDE.beside(panel, av, 700, top=False, left=False)         # more cards: taller, upwards
         self.assertEqual((r.bottom(), r.height()), (panel.bottom(), 700))
         r = SIDE.beside(QRect(8, 8, 282, 511), av, 350, top=True, left=True)
-        self.assertEqual((r.left(), r.top(), r.height()), (290 + SIDE.GAP, 8, 511))
+        self.assertEqual((r.left(), r.top(), r.height()), (290 + SIDE.GAP, 8, 350))
         self.assertTrue(av.contains(SIDE.beside(panel, av, 5000, top=False, left=False)))
 
     def test_it_is_as_wide_as_the_panel(self):

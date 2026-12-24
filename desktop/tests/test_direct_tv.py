@@ -329,7 +329,7 @@ class Tab(HubCase):
 
 class TrayRow(HubCase):
     """Power, pause and mute on top of the tray menu. A Chromecast answered them with "enter the code
-    from the TV's screen", which it never shows; a Miracast display with nothing at all."""
+    from the TV's screen", which it never shows (it has a mute of its own); a Miracast display with nothing at all."""
 
     def keys(self, tv, casting=False):
         s = self.state(TV_A)
@@ -350,7 +350,7 @@ class TrayRow(HubCase):
         cast = {"ip": "192.0.2.50", "name": "Speaker", "model": "Chromecast"}
         every = ["Питание", "Пауза", "Без звука"]
         for tv, casting, want in ((TV_A, False, every), (LG, False, every), (SAMSUNG, False, every), (None, False, []),
-                                  (cast, False, []), (cast, True, ["Пауза"]), (MIRACAST, False, [])):
+                                  (cast, False, ["Без звука"]), (cast, True, ["Пауза", "Без звука"]), (MIRACAST, False, [])):
             self.assertEqual(self.keys(tv, casting), want, tv)
 
 

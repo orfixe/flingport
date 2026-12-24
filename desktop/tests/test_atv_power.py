@@ -16,9 +16,9 @@ import fling_remote as R  # noqa: E402
 
 
 def atv(is_on):
-    keys = []
+    keys, told = [], []
     remote = types.SimpleNamespace(is_on=is_on, send_key_command=keys.append)
-    return types.SimpleNamespace(_send=lambda host, fn: fn(remote)), keys
+    return types.SimpleNamespace(_send=lambda host, fn: fn(remote), _tell=lambda *a: told.append(a), told=told), keys
 
 
 class Power(unittest.TestCase):
@@ -27,6 +27,7 @@ class Power(unittest.TestCase):
             a, keys = atv(is_on)
             A.ATV.set_power(a, "192.0.2.20", want)
             self.assertEqual(keys, sent, (is_on, want))
+            self.assertEqual(a.told, [("off_sent", "192.0.2.20")] if sent and not want else [])    # for the sleep timer's words
 
     def test_a_tv_that_says_nothing_gets_the_one_way_key(self):
         a, keys = atv(None)

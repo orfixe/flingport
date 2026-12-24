@@ -25,6 +25,7 @@ class Once(unittest.TestCase):
         self.assertFalse(W.needed({"device": TV}))
         self.assertFalse(W.needed({"first_run_done": True}))
         self.assertFalse(W.needed({"welcome_done": "0.13.2"}))      # saw the old welcome
+        self.assertFalse(W.needed({"devices": [], "pick_tv": True}))    # from before the welcome, its list emptied
 
     def test_skip_at_the_welcome_is_remembered(self):
         c = W.after_welcome({}, {"lang": "en", "skipped": True}, "0.13.3")
@@ -86,6 +87,23 @@ class Guide(M.PanelTest):
         with mock.patch.object(F.State, "tv_paired", property(lambda self: True)):
             s.changed.emit()
             self.assertEqual(c.step, "remote")
+        c.skip_all()
+
+    def test_the_tv_taken_off_the_list_while_pairing(self):
+        s = self.panel.state
+        s.devices = [dict(TV)]
+        s.select_device(dict(TV))
+        c = self.coach()
+        self.assertEqual(c.step, "pair")
+        s.forget_device(s.device)
+        s.changed.emit()
+        self.assertEqual((c.step, c.primary.text()), ("tv", "Найти ТВ"))
+        with mock.patch.object(F, "motion", lambda: False):
+            s.devices = [dict(TV)]
+            s.select_device(dict(TV))
+            s.changed.emit()
+            QTest.qWait(20)                                         # nothing moves: nothing is waited for
+        self.assertEqual(c.step, "pair")
         c.skip_all()
 
     def test_the_tour_rings_and_dims_each_part(self):
@@ -208,26 +226,34 @@ class Pill(M.PanelTest):
         p, tva = self.panel, self.panel.state.tva
         self._open()
         p.state.conf.pop("box_volume", None)
+        mine = p.state.conf.setdefault("tv_prefs", {}).setdefault(F.R.tv_id(p.state), {})
+        mine.pop("other_outputs", None)
         box, tv = {"level": 9, "max": 15}, {"level": 18, "max": 100, "muted": False}
         with mock.patch.multiple(tva, active=lambda: True, volume=lambda: dict(tv), box_volume=lambda: dict(box),
                                  tv=lambda: {"name": "[TV] Samsung Q80", "kind": "samsung", "ip": "192.0.2.30"}, set_box=mock.DEFAULT) as m, \
                 mock.patch.object(F, "tv_volume_known", lambda s: dict(tv)):
             p.sync()
-            see = lambda: tuple(w.isVisibleTo(p.b_vol) for w in (p.r_vol, p.r_vol_box, p.vol_fold, p.vol_even))
-            self.assertEqual(see(), (True, True, True, True))
+            see = lambda: tuple(w.isVisibleTo(p.b_vol) for w in (p.r_vol, p.r_vol_box, p.vol_fold))
+            self.assertEqual(see(), (True, False, True))            # a new profile: the TV's, the other one folded
+            self.assertTrue(p.vol_fold.words.endswith(": 60%"), p.vol_fold.words)
+            p.vol_fold.click()
+            self.assertEqual(see(), (True, True, True))
+            m["set_box"].assert_not_called()                        # unfolding is no volume
             self.assertEqual((p.vol_tv.text(), p.r_vol.slider.value(), p.r_vol_box.slider.value()), ("Samsung Q80", 18, 9))
             p.r_vol_box.slider.setValue(8)                          # moves the box, not the TV
             m["set_box"].assert_called_once_with(8)
             p.vol_fold.click()
-            self.assertEqual(see(), (True, False, True, True))
+            self.assertEqual(see(), (True, False, True))
             self.assertTrue(p.vol_fold.words.endswith(": 60%"), p.vol_fold.words)
-            self.assertIs(p.state.conf["box_volume"], False)        # kept
-            box["level"] = 15
-            p.vol_fold.click()
-            self.assertEqual(see(), (True, True, True, False))      # at its top: nothing to even out
+            self.assertIs(mine["other_outputs"], False)             # kept, for this box
+            del mine["other_outputs"]
+            p.state.conf["box_volume"] = True                       # opened by hand in an earlier version
+            p.sync()
+            self.assertEqual(see(), (True, True, True))
+            m["set_box"].assert_called_once_with(8)                 # nothing but the finger moved it
         with mock.patch.object(tva, "box_volume", lambda: None), mock.patch.object(F, "tv_volume_known", lambda s: dict(tv)):
             p.sync()                                                # no box, or it hands its keys to the TV
-            self.assertEqual(see(), (True, False, False, False))
+            self.assertEqual(see(), (True, False, False))
             self.assertFalse(p.vol_tv.isVisibleTo(p.b_vol))
 
     def test_the_top_row_fits_every_panel_width(self):

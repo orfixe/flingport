@@ -179,7 +179,8 @@ class PortalKeys:
     on_result(missing): after binding — the names of keys the desktop did not give, or None if
     the person (or the desktop) refused all of them."""
 
-    def __init__(self, combos, on_action, on_result, describe=lambda a: a, bus_factory=None, after=None):
+    def __init__(self, combos, on_action, on_result, describe=lambda a: a, bus_factory=None, after=None,
+                 target=lambda: None):
         self.items = shortcuts(combos, describe)
         self.on_action, self.on_result = on_action, on_result
         self._bus_factory = bus_factory
@@ -187,7 +188,8 @@ class PortalKeys:
         self.session = None
         self._subs = []
         self._by_id = {i: (action, repeat) for i, _t, _d, action, repeat in self.items}
-        self._held = {}                  # id → [timer, repeats left]
+        self._held = {}                  # id → [timer, repeats left, whose TV]
+        self._target = target            # the chosen TV: a key held while it changes goes to nobody
         self._closed = False
         self._after = after              # the previous session's stop(): bind once it has let go
         self._stopped = threading.Event()
@@ -284,7 +286,7 @@ class PortalKeys:
             self._release(sid)
             self._fire(action)
             if repeat:
-                self._held[sid] = [None, REPEAT_MAX]
+                self._held[sid] = [None, REPEAT_MAX, self._target()]
                 self._held[sid][0] = self.bus.timer(REPEAT_FIRST_MS, lambda: self._again(sid, action))
         else:
             self._release(sid)
@@ -294,7 +296,7 @@ class PortalKeys:
         if not h or self._closed:
             return
         h[1] -= 1
-        if h[1] < 0:                     # no Deactivated came: never a key stuck down
+        if h[1] < 0 or self._target() != h[2]:      # no Deactivated came: never a key stuck down
             self._held.pop(sid, None)
             return
         self._fire(action)

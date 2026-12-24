@@ -31,7 +31,7 @@ APK = "tv-agent.apk"
 URI = "content://app.fling.tv.state/health"
 SERVICE = PKG + "/.AgentService"
 MAX_LINE = 1 << 20                  # far above what an agent says: an endless line must not fill the memory
-VERSION_CODE = 9                    # android/tvagent/AndroidManifest.xml versionCode
+VERSION_CODE = 10                   # android/tvagent/AndroidManifest.xml versionCode
 
 # Packages whose video plane blanks LIVE / screencap (Widevine / secure buffers). SmartTube omitted.
 _SECURE_PKGS = frozenset({
@@ -395,7 +395,7 @@ class CursorFeed:
 LINK_SOCKET = "fling-agent"
 PROTO = 1
 LINK_SINCE = 6                      # versionCode that has the link; older agents: ADB shell ways
-EVENTS = ("fg", "media", "volume", "screen", "apps")
+EVENTS = ("fg", "media", "volume", "screen", "apps")      # and "dim" where the agent has "ev.dim"
 
 
 class AgentError(Exception):
@@ -417,6 +417,7 @@ class AgentLink:
         self.adb_exe, self.serial, self.on_event = adb_exe, serial, on_event
         self.port, self._own_port = port, not port
         self.sock = None
+        self.away = False                  # adb itself has no such TV now: nothing learned about the agent
         self.hello: dict = {}
         self.subs: tuple = ()
         self._id = 0
@@ -438,6 +439,7 @@ class AgentLink:
             if not self.port:
                 r = self._adb("forward", "tcp:0", f"localabstract:{LINK_SOCKET}")
                 self.port = int((r.stdout or "0").strip() or 0)
+                self.away = not self.port
                 if not self.port:
                     return False
             s = socket.create_connection(("127.0.0.1", self.port), timeout=timeout)
@@ -556,6 +558,16 @@ class AgentLink:
         args = {} if level is None else {"level": int(level)}
         return int(self.call("dim", **args).get("dim", 0))
 
+    def dim_hours(self, **change) -> dict:
+        """Dimming by the hour, the agent's own (feature "dim_hours", agent 10): {"on", "level", "from", "to", "dim",
+        "clock"}, as it is in force after `change` (any of the first four). Times are minutes of the TV's day.
+        AgentError "bad_args" or "overlay": nothing was changed."""
+        r = self.call("dim_hours", **change)
+        got = {k: r.get(k) for k in ("level", "from", "to", "dim", "clock")}
+        if any(type(v) is not int for v in got.values()):
+            raise AgentError("failed")
+        return {"on": r.get("on") is True, **got}
+
     def subscribe(self, events=EVENTS):
         self.call("sub", events=list(events))
         self.subs = tuple(events)
@@ -581,11 +593,13 @@ class AgentLink:
 
 _links: dict = {}
 _link_miss: dict = {}
+AWAY_RETRY = 5.0                    # s: no ADB to the TV just now; it may be back at any moment
 
 
 def link_for(adb_exe: str, serial: str, retry: float = 60.0) -> AgentLink | None:
     """The open link to this TV's agent, opened on first use; None (for `retry` s) when the agent
-    is older, not running or ADB is off. Worker threads only."""
+    is older or not running. ADB off is no miss of the agent's: asked again after AWAY_RETRY, and at once
+    when FlingPort has connected (fling_app._adb_do). Worker threads only."""
     lk = _links.get(serial)
     if lk is not None and lk.alive:
         return lk
@@ -597,7 +611,7 @@ def link_for(adb_exe: str, serial: str, retry: float = 60.0) -> AgentLink | None
         _link_miss.pop(serial, None)
         return lk
     _links.pop(serial, None)
-    _link_miss[serial] = time.monotonic()
+    _link_miss[serial] = time.monotonic() - (max(0.0, retry - AWAY_RETRY) if lk.away else 0.0)
     return None
 
 
@@ -616,7 +630,7 @@ def answering(serial: str, lk: AgentLink, timeout: float = 1.0) -> bool:
 
 
 def forget_link(serial: str):
-    """After a (re)install: try the link again at once."""
+    """After a (re)install, or a new ADB connection: try the link again at once."""
     _link_miss.pop(serial, None)
     lk = _links.pop(serial, None)
     if lk is not None:

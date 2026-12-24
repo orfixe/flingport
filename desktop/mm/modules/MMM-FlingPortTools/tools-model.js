@@ -12,7 +12,8 @@ const ORDER = ["screenshot", "input", "settings", "optimize", "reboot"];      //
 function read (data) {
 	const d = data && typeof data === "object" ? data : {};
 	const got = Array.isArray(d.actions) ? d.actions : [];
-	return { actions: [...ORDER, "connect"].filter((a) => got.includes(a)), online: d.online === true };
+	return { actions: [...ORDER, "connect"].filter((a) => got.includes(a)), online: d.online === true,
+		name: typeof d.name === "string" ? d.name.trim().slice(0, 60) : "", tv: typeof d.tvId === "string" ? d.tvId : "" };
 }
 
 /** The tiles, and how many parts of a row of six each takes: two or four stand two by two, five as three and two. */

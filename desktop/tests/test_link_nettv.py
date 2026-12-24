@@ -3,16 +3,18 @@
 slept, the TV refused, a VPN stands in the way. No TV and no network: remotes are stand-ins.
 Run: python -m unittest discover -s desktop/tests"""
 import ipaddress
+import json
 import os
 import sys
 import threading
+import time
 import types
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(__file__))
-from test_tv_switch import APP, Base, TV_A  # noqa: E402,F401
+from test_tv_switch import APP, Base, TV_A, spin  # noqa: E402,F401
 
 import fling_app as A  # noqa: E402
 import fling_nettv as NT  # noqa: E402
@@ -105,6 +107,90 @@ class LgOff(HubCase):
         h.power_off()
         self.assertEqual(r.connects, 0)
         self.assertTrue(s.last_error)
+
+
+class SleepSays(HubCase):
+    """The card says "sent" (and "off", once the TV is silent) only of an "off" that went out: Remote.sleep_done."""
+    def fire(self, s):
+        rx = A.R.controller(s)
+        rx.set_sleep(1, quiet=True)
+        rx.sleep_at = time.monotonic() - 1
+        rx._sleep_tick()
+        return rx
+
+    def test_an_off_that_waits_for_the_link_is_not_sent_yet(self):
+        s, h, r = self.hub(LG, "off")
+        rx = self.fire(s)
+        self.assertEqual((r.connects, r.sent, rx.sleep_done), (1, [], None))
+        r.to("error")                                            # it never came: nothing was turned off
+        self.assertIsNone(rx.sleep_done)
+
+    def test_it_is_said_when_it_went(self):
+        s, h, r = self.hub(LG, "off")
+        rx = self.fire(s)
+        r.to("ready")
+        self.assertEqual((r.sent, rx.sleep_done), ([("key", 223)], None))    # the TV is asked whether it is on
+        h.off_went()
+        self.assertEqual(rx.sleep_done, LG["ip"])
+
+    def test_not_let_in_is_not_sent(self):
+        s, h, r = self.hub(LG, "off", key=False)
+        rx = self.fire(s)
+        self.assertIsNone(rx.sleep_done)
+        self.assertTrue(s.last_error)
+
+    def test_a_samsung_is_asked_first(self):
+        d = {"kind": "samsung", "ip": "192.0.2.41", "name": "TV"}
+        for info, done in ((None, None), ({"power": "standby"}, None), ({"power": "on"}, d["ip"])):
+            s, h, r = self.hub(d)
+            h.bridge = mock.Mock(run=lambda work, cb: cb(work()))
+            with mock.patch.object(SV, "device_info", lambda ip, t=2.5: info), \
+                    mock.patch.dict(SV.SAYS_POWER, {d["ip"]: True}):
+                self.assertEqual(self.fire(s).sleep_done, done, info)
+
+    def test_an_off_nobody_waits_for_says_nothing(self):
+        s, h, r = self.hub(LG)
+        rx = A.R.controller(s)
+        h.off_went()                                             # "Turn off" in the menu
+        self.assertIsNone(rx.sleep_done)
+        self.fire(s)
+        rx.set_sleep(30, quiet=True)                             # a new timer meanwhile
+        h.off_went()
+        self.assertIsNone(rx.sleep_done)
+        rx.set_sleep(None, quiet=True)
+
+    def test_each_make_tells_what_went_out(self):
+        """The real remotes: a request the TV took is "went", one it didn't answer or an off that wasn't needed isn't."""
+        def http(method, url, *a, **k):
+            if self.silent:
+                raise OSError("no answer")
+            return b'{"powerstate": "%s"}' % self.power
+        rs = NT.make_remotes({}, lambda: None)
+        with mock.patch.object(NT, "http", http), mock.patch.object(NT, "viera_on", lambda ip: self.power == b"On"), \
+                mock.patch.object(NT, "viera_going_off", lambda ip: False):
+            for kind in ("roku", "philips", "viera", "vizio", "bravia", "vidaa"):
+                r, went = rs[kind], []
+                r.off_sent.connect(lambda: went.append(1))
+                for self.silent, self.power, n in ((False, b"On", 1), (True, b"On", 1), (False, b"Standby", 1 if kind in ("philips", "viera") else 2)):
+                    r.close()
+                    r.tv = {"ip": "192.0.2.42", "kind": kind, "api": 6}
+                    r._mqtt = mock.Mock(publish=lambda *a: http("", ""))     # VIDAA
+                    r.key(26)                                    # the power key is no "off"
+                    r.key(223)
+                    spin(lambda: r._q.empty(), 2)
+                    spin(lambda: False, 0.15)
+                    self.assertEqual(len(went), n, (kind, self.silent, self.power))
+                r.close()
+
+    def test_an_lg_that_says_it_is_on(self):
+        r = NT.make_remotes({}, lambda: None)["webos"]
+        went, asked = [], []
+        r.off_sent.connect(lambda: went.append(1))
+        for took, state, n in ((True, "Active", 1), (False, "Active", 1), (True, "Active Standby", 1)):
+            with mock.patch.object(r, "_request", lambda uri, payload=None, id_=None: asked.append(uri) or took):
+                r._on_message(json.dumps({"type": "response", "id": "power", "payload": {"returnValue": True, "state": state}}))
+            self.assertEqual(len(went), n, (took, state))
+        self.assertEqual(asked, [NT.URI_OFF] * 2)
 
 
 class NoOff(HubCase):

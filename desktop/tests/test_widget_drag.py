@@ -147,6 +147,7 @@ class DragTest(M.Base):
         p.state.conf.pop("compact", None)
         p.state.conf.pop("panelWidgetPlaces", None)
         c = self.cards = p.widgets
+        c.library.update(F.BC.NAME, enabled=False)                       # only the two below
         c.places = WP.Places()
         c.engine = FakeEngine(c.library)
         self.addCleanup(lambda: [c.library.remove(r["module"]) for r in list(c.library.records)])

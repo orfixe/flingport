@@ -25,7 +25,7 @@ PHRASES = [
 
 # (action, icon, title): State.adb_action / adb_tool; "info" is SetupWindow's own
 MAIN = (("screenshot", "camera", "Снимок экрана"), ("apk", "install", "Установить APK…"),
-        ("apps", "apps", "Приложения"), ("settings", "gear", "Настройки"),
+        ("apps", "apps", "Приложения"), ("settings", "gear", "Настройки ТВ"),
         ("home", "home", "Домой"), ("force_stop", "app_x", "Закрыть приложение"),
         ("wake", "sun", "Разбудить"), ("sleep", "moon", "Усыпить"))
 RARE = (("tvtweaks", "bolt", "Оптимизация…"), ("console", "terminal", "ADB-консоль…"),

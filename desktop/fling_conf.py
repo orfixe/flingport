@@ -29,7 +29,7 @@ RESTORED, NOT_SAVED = (ru for ru, _en in PHRASES)
 _DICT, _LIST, _STR, _NUM = dict, list, str, (int, float)
 # what the program takes for granted. Not here: what is only asked "is it on", and what checks itself
 KINDS = {
-    **dict.fromkeys(("adb_ports", "gateway", "kodi_auth", "live_enc", "macs", "positions", "samsung", "tv_prefs",
+    **dict.fromkeys(("adb_ports", "adb_wifi", "gateway", "kodi_auth", "live_enc", "macs", "positions", "samsung", "tv_agent", "tv_owner", "tv_prefs",
                      "tv_tweaks", "vizio_tokens", "yt_lounge"), _DICT),
     **dict.fromkeys(("adb_history", "adb_wifi_checked", "bridge_extension_ids", "devices", "ext_allowed", "ext_denied", "history", "live_plain",
                      "manual", "pair_not_needed", "scenes", "widgets_min"), _LIST),
