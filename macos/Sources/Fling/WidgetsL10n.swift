@@ -20,9 +20,9 @@ enum WidgetsRU {
         "Set up…": "Настроить…",
         "Choose another…": "Выбрать другой…",
         "Undo changes": "Отменить правки",
-        "Widget settings…": "Настройки мини-приложений…",
-        "Widget menu": "Меню мини-приложения",
-        "The widget wants to connect to the internet": "Мини-приложение хочет подключиться к интернету",
+        "Mini app settings…": "Настройки мини-приложений…",
+        "Mini app menu": "Меню мини-приложения",
+        "The mini app wants to connect to the internet": "Мини-приложение хочет подключиться к интернету",
         "Wants to connect to %@: Allow": "Хочет подключиться к %@: разрешить",
         "Included with FlingPort": "В комплекте с FlingPort",
         "Choose a module's zip file or folder": "Выберите zip-файл или папку модуля",
@@ -48,7 +48,7 @@ enum WidgetsRU {
         "Add a zip…": "Добавить zip…",
         "Add a folder…": "Добавить папку…",
         "Find modules…": "Найти модули…",
-        "How to make your own widget": "Как сделать своё мини-приложение",
+        "How to make your own mini app": "Как сделать своё мини-приложение",
         "The module's folder": "Папка модуля",
         "Module in a zip": "Модуль в zip",
         "Set up climate…": "Настроить климат…",
@@ -86,12 +86,12 @@ enum WidgetsRU {
         "The module asks for something this FlingPort doesn't know:": "Модуль просит то, чего этот FlingPort не знает:",
         "The module couldn't be saved:": "Не удалось сохранить модуль:",
         "The settings must be JSON in curly braces: {\"name\": \"value\"}.": "Настройки должны быть JSON в фигурных скобках: {\"имя\": \"значение\"}.",
-        "This macOS can't keep widgets apart from the home network, so they stay off.":
+        "This macOS can't keep mini apps apart from the home network, so they stay off.":
             "Эта macOS не может отделить мини-приложения от домашней сети, поэтому они выключены.",
-        "This FlingPort was installed without its widget files. Install it again from the app's zip file.":
+        "This FlingPort was installed without its mini app files. Install it again from the app's zip file.":
             "FlingPort установлен без файлов для мини-приложений. Установите его заново из zip-файла приложения.",
-        "The widget stopped working.": "Мини-приложение перестало работать.",
-        "The widget doesn't respond.": "Мини-приложение не отвечает.",
-        "The widget couldn't be opened.": "Не удалось открыть мини-приложение.",
+        "The mini app stopped working.": "Мини-приложение перестало работать.",
+        "The mini app doesn't respond.": "Мини-приложение не отвечает.",
+        "The mini app couldn't be opened.": "Не удалось открыть мини-приложение.",
     ]
 }

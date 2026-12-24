@@ -50,9 +50,14 @@ public struct PanelNow: Equatable, Sendable {
 
     /// The app this address opens has a tile here (a site's front page; a film's own page is no repeat).
     func has(link: String) -> Bool {
-        guard remote("apps"), let u = URLComponents(string: link), ["", "/"].contains(u.path), u.query == nil, let host = u.host?.lowercased() else { return false }
-        let app = ["youtube.com": "com.google.android.youtube.tv", "netflix.com": "com.netflix.ninja"].first { host == $0.key || host.hasSuffix("." + $0.key) }
-        return app.map { apps.contains($0.value) } ?? false
+        guard remote("apps") else { return false }
+        return Self.app(of: link).map(apps.contains) ?? false
+    }
+
+    /// The app an address opens, by its package: a site's front page only. A film's own page or another site names none.
+    public static func app(of link: String) -> String? {
+        guard let u = URLComponents(string: link), ["", "/"].contains(u.path), u.query == nil, let host = u.host?.lowercased() else { return nil }
+        return ["youtube.com": "com.google.android.youtube.tv", "netflix.com": "com.netflix.ninja"].first { host == $0.key || host.hasSuffix("." + $0.key) }?.value
     }
 
     /// All that these steps of a quick key do is on the panel already. Several steps in one press are no repeat.

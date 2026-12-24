@@ -121,6 +121,7 @@ final class FlingPanel: NSObject, NSWindowDelegate {
         if let o = appSwitch { NotificationCenter.default.removeObserver(o); appSwitch = nil }
         anchor = view
         Self.current = self
+        WidgetGlue.beforeShow()                       // the cards as they are now, before anybody sees them
         place()
         window.alphaValue = animates ? 0 : 1
         side.alphaValue = window.alphaValue

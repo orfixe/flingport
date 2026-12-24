@@ -41,7 +41,7 @@ enum ClimateWindow {
 }
 
 enum ClimateText {
-    static let intro = "The room temperature and the thermostat, shown by the Climate widget."
+    static let intro = "The room temperature and the thermostat, shown by the Climate mini app."
     static let http = "This address isn't encrypted (http): people on your network could see the token."
     static let tokenHelp = "Made in Home Assistant: your profile → Security → Long-lived access tokens."
     static let tokenOnce = "Press “Create token” there and copy it at once: it is shown only one time."
@@ -53,10 +53,10 @@ enum ClimateText {
     static let sensorHelp = "With one thermostat, the sensor's values show on it; otherwise on their own."
     static let nothing = "Connected, but Home Assistant has no thermostats and no temperature or humidity sensors."
     static let pickOne = "Turn on a thermostat or choose a sensor."
-    static let saved = "Saved. The temperature will show in the widget."
+    static let saved = "Saved. The temperature will show in the mini app."
     static let forgotten = "The climate settings and the token are deleted from this Mac. You can revoke the token in your Home Assistant profile."
     static let notForgotten = "The Keychain didn't let FlingPort delete the token. Press Forget again, and allow it if the Keychain asks."
-    static let readHelp = "It must end with the temperature as text, such as 21.5 °C. The widget's README explains JSON with the humidity and the target."
+    static let readHelp = "It must end with the temperature as text, such as 21.5 °C. The mini app's README explains JSON with the humidity and the target."
     static let setHelp = "Gets the new target as its input, for example 22.5."
     static let shortcutsFail = "The list of shortcuts can't be read. Open the Shortcuts app once and try again."
 

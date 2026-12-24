@@ -41,7 +41,7 @@ enum CardMenu {
         out.append(.action(tr(folded ? "Unfold" : "Fold"), folded ? "chevron.down" : "chevron.up") { column.toggle(id) })
         out.append(.divider)
         if !pages.isEmpty { out.append(.action(tr("Refresh"), "arrow.clockwise") { pages.forEach { center.runner($0).reload() } }) }
-        out.append(.action(tr("Widget settings…"), "slider.horizontal.3") { PortServices.shared.openSettings(page: .widgets) })
+        out.append(.action(tr("Mini app settings…"), "slider.horizontal.3") { PortServices.shared.openSettings(page: .widgets) })
         out.append(.divider)
         out.append(.action(tr("Hide this card"), "minus.circle") {
             if let card { hide(card) } else { column.browserOff = true }
@@ -206,7 +206,7 @@ struct CardFrame<Content: View>: View {
                 .frame(width: 32, height: 24).contentShape(Rectangle())
         }
         .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-        .help(tr(alert ? "The widget wants to connect to the internet" : "Widget menu"))
-        .accessibilityLabel(tr(alert ? "The widget wants to connect to the internet" : "Widget menu"))
+        .help(tr(alert ? "The mini app wants to connect to the internet" : "Mini app menu"))
+        .accessibilityLabel(tr(alert ? "The mini app wants to connect to the internet" : "Mini app menu"))
     }
 }

@@ -146,7 +146,7 @@ public final class WidgetWebView: WKWebView {
 @MainActor
 enum WidgetWeb {
     static let messageName = "flingport"
-    static let noSandbox = WidgetError("This macOS can't keep widgets apart from the home network, so they stay off.")
+    static let noSandbox = WidgetError("This macOS can't keep mini apps apart from the home network, so they stay off.")
 
     /// Runs before the page's own scripts. `__flingportCall` is all the page gets; the checks are native.
     static let script = """
@@ -331,6 +331,8 @@ struct WidgetRestarts {
 /// crashes or hangs. The page runs in a process of WebKit's, so neither stops the panel.
 @MainActor
 public final class WidgetRunner: ObservableObject {
+    /// The room a page keeps free at its top for the card's controls (WidgetWeb.controlsRoom), for the app's layout.
+    public static let controlsRoom = WidgetWeb.controlsRoom
     public enum Phase: Equatable {
         case off, loading, running
         /// Text for the person; the card offers "Reload".
@@ -338,10 +340,10 @@ public final class WidgetRunner: ObservableObject {
     }
 
     public enum Stop {
-        public static let crashed = "The widget stopped working."
-        public static let hung = "The widget doesn't respond."
-        public static let broken = "The widget couldn't be opened."
-        public static let noRuntime = "This FlingPort was installed without its widget files. Install it again from the app's zip file."
+        public static let crashed = "The mini app stopped working."
+        public static let hung = "The mini app doesn't respond."
+        public static let broken = "The mini app couldn't be opened."
+        public static let noRuntime = "This FlingPort was installed without its mini app files. Install it again from the app's zip file."
     }
 
     @Published public private(set) var phase: Phase = .off

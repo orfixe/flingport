@@ -31,6 +31,20 @@ struct QuickCardTests {
         return tv
     }
 
+    /// 1.1.1: "Favourites" comes with a YouTube tile of its own, and "Quick keys" with a YouTube key: one card showed YouTube twice.
+    @Test func aKeyThatAFavouritesTileRepeatsStepsAside() {
+        let tv = box()
+        let keys = card("Keys", #"{"keys":[{"name":"MOVIE","icon":"film","steps":[{"launch":"https://www.youtube.com/"}]},{"name":"PAUSE","icon":"play","steps":[{"key":"PLAY_PAUSE"}]},{"name":"Evening","steps":[{"launch":"https://www.youtube.com/"},{"volume":25}]}]}"#, tv)
+        let tiles = card("Favorites", #"{"items":[{"name":"YouTube","url":"https://www.youtube.com/"},{"name":"A film","url":"https://www.youtube.com/watch?v=aqz-KE-bpKQ"}]}"#, tv).links
+        #expect(keys.shown.map(\.name) == ["MOVIE", "PAUSE", "Evening"], "alone, the card keeps its key")
+        #expect(keys.shown(beside: tiles).map(\.name) == ["PAUSE", "Evening"], "the tile opens the same app: one YouTube; a key of several steps stays")
+        let film = card("Favorites", #"{"items":[{"name":"A film","url":"https://www.youtube.com/watch?v=aqz-KE-bpKQ"},{"name":"A site","url":"https://example.org/"}]}"#, tv).links
+        #expect(keys.shown(beside: film).map(\.name) == ["MOVIE", "PAUSE", "Evening"], "a film or a site is not the app")
+        let late = (0..<12).map { #"{"name":"S\#($0)","url":"https://example.org/\#($0)"}"# } + [#"{"name":"YouTube","url":"https://www.youtube.com/"}"#]
+        let far = card("Favorites", "{\"items\":[\(late.joined(separator: ","))]}", tv).links
+        #expect(keys.shown(beside: far).map(\.name) == ["MOVIE", "PAUSE", "Evening"], "only the tiles that are drawn count: the first twelve")
+    }
+
     @Test func stepsGoInOrderAndWhatCantWorkIsPassedOver() async throws {
         let tv = box()
         let q = card("Keys", #"{"keys":[{"name":"Кино","icon":"film","steps":[{"launch":"https://www.youtube.com/"},{"wait":1},{"key":"POWER"},{"volume":25}]},{"name":"X","steps":[{"key":"POWER"}]}]}"#, tv)

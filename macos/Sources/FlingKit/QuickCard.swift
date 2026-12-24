@@ -132,6 +132,18 @@ public final class QuickCard: ObservableObject {
 
     /// Without the keys that can do nothing on this TV, or only repeat the panel.
     public var shown: [Key] { keys.filter { k in k.steps.isEmpty || k.steps.contains(where: works) } }
+
+    /// 1.1.1, as on the PC: "Favourites" stands in the same card, and a tile of it that opens an app makes the key that only
+    /// opens the same app a double ("YouTube" twice). The key steps aside, the tile stays. A tile for a film or a site names
+    /// no app: its key stays. A key of several steps stays too.
+    public func shown(beside tiles: [Link]) -> [Key] {
+        let apps = Set(tiles.prefix(12).compactMap { PanelNow.app(of: $0.url) })
+        guard !apps.isEmpty else { return shown }
+        return shown.filter { k in
+            guard k.steps.count == 1, let link = k.steps[0]["launch"] as? String, let app = PanelNow.app(of: link) else { return true }
+            return !apps.contains(app)
+        }
+    }
     private func works(_ step: [String: Any]) -> Bool { tv.can.map { $0.works([step]) } ?? true }
 
     // MARK: - presses

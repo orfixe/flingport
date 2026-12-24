@@ -151,6 +151,8 @@ private struct WideButton: View {
 private struct ToolKey: View {
     let symbol: String, title: String, busy: Bool
     var on = false
+    /// Set apart in red, as on the PC: "Restart".
+    var danger = false
     let run: () -> Void
     @State private var hovering = false
     @Environment(\.isEnabled) private var enabled
@@ -167,7 +169,9 @@ private struct ToolKey: View {
             }
             .padding(.horizontal, 4).padding(.vertical, 8)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)      // as high as its row, the pictures on one line
+            .foregroundStyle(danger ? AnyShapeStyle(KeyFace.red) : AnyShapeStyle(.foreground))
             .modifier(PillFace(hovering: hovering, active: on, radius: 9))
+            .overlay { if danger { RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(KeyFace.red.opacity(0.55), lineWidth: 1) } }
             .opacity(enabled || busy ? 1 : 0.5)
         }
         .buttonStyle(KeyPressStyle()).onHover { hovering = $0 }.help(title).accessibilityLabel(title)
@@ -449,7 +453,7 @@ struct TVCard: View {
         let all = tools, per = all.count == 4 ? 2 : 3
         return VStack(spacing: 6) {
             ForEach(Array(stride(from: 0, to: all.count, by: per)), id: \.self) { i in
-                HStack(spacing: 6) { ForEach(all[i..<min(i + per, all.count)]) { ToolKey(symbol: $0.symbol, title: $0.title, busy: hub.pressed.contains($0.id), run: press($0.id)) }
+                HStack(spacing: 6) { ForEach(all[i..<min(i + per, all.count)]) { ToolKey(symbol: $0.symbol, title: $0.title, busy: hub.pressed.contains($0.id), danger: $0.id == "reboot", run: press($0.id)) }
                     if i == all.count - 1 { ForEach(0..<per - 1, id: \.self) { _ in Color.clear.frame(maxWidth: .infinity, maxHeight: 1) } }
                 }
                     .fixedSize(horizontal: false, vertical: true)
@@ -566,7 +570,10 @@ struct QuickCardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             ForEach(Array(members.enumerated()), id: \.element.widget.id) { i, q in
-                if BundledWidget.catalogName(q.widget.module) == CardGroup.quick.modules[0] { QuickKeys(card: q) }
+                if BundledWidget.catalogName(q.widget.module) == CardGroup.quick.modules[0] {
+                    // the tiles of "Favourites" in this card: a key that only repeats one of them isn't drawn
+                    QuickKeys(card: q, tiles: members.filter { $0 !== q }.flatMap(\.links))
+                }
                 else { QuickLinks(card: q, title: i > 0 ? WidgetColumn.ownTitle(q.widget.module) : nil) }
             }
         }
@@ -577,6 +584,7 @@ struct QuickCardView: View {
 
 private struct QuickKeys: View {
     @ObservedObject var card: QuickCard
+    var tiles: [QuickCard.Link] = []
 
     private static let symbols = ["film": "film", "moon": "moon", "play": "playpause", "home": "house"]
     /// A name in capitals is a word of the mini app's, any other is the person's.
@@ -588,7 +596,7 @@ private struct QuickKeys: View {
     }
 
     var body: some View {
-        let all = card.shown, per = 3               // always a third of the card: one key is no bigger than one of eight
+        let all = card.shown(beside: tiles), per = 3               // always a third of the card: one key is no bigger than one of eight
         VStack(alignment: .leading, spacing: 6) {
             ForEach(Array(stride(from: 0, to: all.count, by: per)), id: \.self) { i in
                 HStack(spacing: 6) {

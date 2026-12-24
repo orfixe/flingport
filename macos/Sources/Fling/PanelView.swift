@@ -36,12 +36,13 @@ struct PanelView: View {
                 .frame(width: PanelGeometry.sideWidth(keys: layoutStore.layout.keys))   // as the remote
                 .id(firstRun.language)   // the welcome changed the language in place: these words too
         } else {
-            main
+            let apps = self.apps          // once a pass: it builds the TV's whole profile
+            main(apps)
                 // port: as wide as the keys (Settings → Panel layout → Key size), PanelGeometry
                 .frame(width: mini ? MiniPanel.width : width)
                 .onChange(of: widgetColumn, initial: true) { _, on in SideWindowWant.shared.wanted = on }
                 // one thing playing is one card: the mini app steps aside for FlingPort's own
-                .onChange(of: nowIsIdle, initial: true) { _, on in WidgetGlue.ownNow = on }
+                .onChange(of: nowIsIdle(apps), initial: true) { _, on in WidgetGlue.ownNow = on }
                 // Probing spawns osascript per browser — never on the main actor.
                 .task { await recheckPermissions() }
         }
@@ -55,7 +56,7 @@ struct PanelView: View {
 
     private var apps: AppsFacts { AppsColumn.facts(state, page: remotePage) }
 
-    private var nowIsIdle: Bool {
+    private func nowIsIdle(_ apps: AppsFacts) -> Bool {
         let now = AppsColumn.now(state, apps), casting = state.panel == .casting
         var away = state.selectedDevice == nil
         if case .away = AppsState.window(apps) { away = true }
@@ -64,7 +65,7 @@ struct PanelView: View {
     }
 
     /// The second window says that the TV doesn't answer, with the same buttons.
-    private var offlineIsBeside: Bool {
+    private func offlineIsBeside(_ apps: AppsFacts) -> Bool {
         guard widgetColumn, state.lastError == nil, case .away = AppsState.window(apps) else { return false }
         return true
     }
@@ -92,7 +93,7 @@ struct PanelView: View {
         return portSettings.showTabs
     }
 
-    private var main: some View {
+    private func main(_ apps: AppsFacts) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             if missingGrants.isEmpty {
                 if case .setupNeeded = state.panel {
@@ -116,7 +117,7 @@ struct PanelView: View {
                     if !sideExists { ADBPlayingInPanel(adb: ADBGlue.shared, shown: state.panelIsOpen) }   // else in the second window, shown or not
                     if state.isSamsungSelected { SamsungRows(state: state) }   // port: Smart View
                     if state.isNetTVSelected { NetTVRows(state: state) }       // port: LG / Roku / Philips / Panasonic
-                    if !offlineIsBeside { TVStatusLine(state: state) }    // port: the error with its fix in place (TVStatusUI.swift)
+                    if !offlineIsBeside(apps) { TVStatusLine(state: state) }    // port: the error with its fix in place (TVStatusUI.swift)
                     Separator()
                     DeviceFooter(state: state, width: width)    // always the last row
                 }

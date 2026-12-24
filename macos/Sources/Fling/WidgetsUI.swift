@@ -99,8 +99,18 @@ enum WidgetGlue {
     }
 
     /// The panel's own "Now on TV" card says when it is there: the mini app of that name isn't shown beside it.
-    static var ownNow = false { didSet { if ownNow != oldValue { refit() } } }
+    static var ownNow = false { didSet { if ownNow != oldValue { changed() } } }
     private static var refit: () -> Void = {}
+    private static var gate = FitGate()
+    /// Somebody can see the cards or what follows from them: the open panel, or a window of the app (the remote kept on
+    /// the desktop, Settings → Mini apps).
+    private static var cardsSeen: Bool {
+        PortServices.shared.isPanelShown() || NSApp.windows.contains { $0.isVisible && $0.styleMask.contains(.titled) }
+    }
+    /// Something the fit depends on changed: worked out now only while the cards are seen (FitGate).
+    private static func changed() { if gate.changed(seen: cardsSeen) { refit() } }
+    /// The panel is about to open (FlingPanel.show), before it is on screen.
+    static func beforeShow() { if gate.opening() { refit() } }
     private(set) static var extras: RemoteExtrasController?
     private(set) static weak var state: AppState?
 
@@ -167,11 +177,13 @@ enum WidgetGlue {
         }
         fit()                                                        // before the first page is made
         refit = fit
+        // a window of the app comes forward with the panel closed (Settings, the remote on the desktop)
+        observe(NotificationCenter.default, NSWindow.didBecomeKeyNotification) { beforeShow() }
         Publishers.MergeMany(state.objectWillChange.map { _ in }.eraseToAnyPublisher(), adb.objectWillChange.map { _ in }.eraseToAnyPublisher(),
                              extras.objectWillChange.map { _ in }.eraseToAnyPublisher(), center.$widgets.map { _ in }.eraseToAnyPublisher(),
                              PanelLayoutStore.shared.objectWillChange.map { _ in }.eraseToAnyPublisher())
             .debounce(for: .milliseconds(200), scheduler: RunLoop.main)
-            .sink { _ in fit(); center.stateChanged() }.store(in: &sinks)
+            .sink { _ in changed(); center.stateChanged() }.store(in: &sinks)
         // Settings → Animations and the system's Reduce motion (Motion watches both)
         Motion.shared.objectWillChange.receive(on: RunLoop.main)
             .sink { _ in WidgetCenter.shared.stateChanged() }.store(in: &sinks)
@@ -403,8 +415,10 @@ struct WidgetCard: View {
         let members = center.members(widget), group = CardGroup.of(widget.module)
         let pages = members.filter { !center.native.contains(BundledWidget.catalogName($0.module)) }
         let drawn = members.count > pages.count
+        // Climate's page has no first line of its own: its name stands on the card, as on the others (and as on the PC)
+        let ownPage = !drawn && pages.count == 1 && BundledWidget.catalogName(widget.module) == "MMM-FlingPortClimate"
         CardFrame(id: widget.id, title: WidgetColumn.title(drawn ? group?.native.first ?? members.first?.module ?? widget.module : widget.module), collapsed: collapsed,
-                  named: drawn, alert: members.contains { !CardMenu.asks($0).isEmpty }, items: { CardMenu.items(widget) }) {
+                  named: drawn || ownPage, alert: members.contains { !CardMenu.asks($0).isEmpty }, items: { CardMenu.items(widget) }) {
             VStack(alignment: .leading, spacing: 0) {
                 if drawn {
                     if group == .night, let extras = WidgetGlue.extras { NightCard(extras: extras) } else if group == .tv { TVCard() }
@@ -416,6 +430,7 @@ struct WidgetCard: View {
                         Text(WidgetColumn.title(w.module)).font(.system(size: 11)).foregroundStyle(.secondary).padding(.horizontal, 11).padding(.top, 8)
                     }
                     WidgetPage(widget: w, runner: center.runner(w))
+                        .padding(.top, ownPage ? -CGFloat(WidgetRunner.controlsRoom) : 0)      // the room it keeps for the controls: they are in the title's line
                 }
             }
         }
@@ -512,7 +527,7 @@ struct WidgetSettings: View {
                 if let e = readError { problem(e) }
                 HStack(spacing: 4) {
                     Image(systemName: "book").foregroundStyle(Color.accentColor)
-                    Button(tr("How to make your own widget")) { NSWorkspace.shared.open(Self.guideURL) }
+                    Button(tr("How to make your own mini app")) { NSWorkspace.shared.open(Self.guideURL) }
                         .buttonStyle(LookLinkStyle())
                     Spacer()
                 }
@@ -896,7 +911,7 @@ struct PanelWidgetSlot: View {
             .strokeBorder(Color.accentColor.opacity(targeted ? 0.9 : 0.45), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
             .background(RoundedRectangle(cornerRadius: 8).fill(Color.accentColor.opacity(targeted ? 0.16 : 0.05)))
             .frame(height: targeted ? 40 : 24)
-            .overlay(Text(tr("Drop the widget here")).font(.system(size: 10.5)).foregroundStyle(Color.accentColor))
+            .overlay(Text(tr("Drop the mini app here")).font(.system(size: 10.5)).foregroundStyle(Color.accentColor))
             .dropDestination(for: String.self) { items, _ in
                 guard let id = items.lazy.compactMap(PanelWidgetPlaces.dragged).first else { return false }
                 store.place(id, in: slot)
