@@ -12,7 +12,7 @@ function load({ status = {}, tab = {}, conf = {}, post = null, fetchFn = null } 
   let onMessage = null;
   const fetches = [];
   const posts = [], menu = [], badges = [];
-  let onMenu = null;
+  let onMenu = null, onKeys = null;
   const store = { port: 47613, shareTabs: true, pauseAfterCast: true, keepRecent: true, recent: [],
                   askYoutube: true, ytOfferDismissed: false, ...conf };
   const api = {
@@ -37,7 +37,7 @@ function load({ status = {}, tab = {}, conf = {}, post = null, fetchFn = null } 
     },
     windows: { onFocusChanged: { addListener() {} }, getLastFocused: async () => ({ focused: true }), WINDOW_ID_NONE: -1 },
     action: { setBadgeBackgroundColor: async () => {}, setBadgeText: async (b) => { badges.push(b.text); }, setTitle: async () => {} },
-    commands: { onCommand: { addListener() {} } },
+    commands: { onCommand: { addListener(fn) { onKeys = fn; } } },
     contextMenus: { removeAll: async () => {}, create(it) { menu.push(it.id); }, onClicked: { addListener(fn) { onMenu = fn; } } },
     alarms: { create() {}, onAlarm: { addListener() {} } },
     i18n: { getMessage: (k) => k },
@@ -63,7 +63,7 @@ function load({ status = {}, tab = {}, conf = {}, post = null, fetchFn = null } 
   vm.createContext(ctx);
   const code = fs.readFileSync(path.join(__dirname, "..", "src", "background.js"), "utf8");
   vm.runInContext(code + "\n;globalThis.__t = { bridgeUrl, fromThisExtension, isFling, fling, videoChoices, probeVideos };", ctx);
-  return { api, ctx, fetches, posts, badges, store, menu, click: (info, t) => onMenu(info, t), send(msg, sender) {
+  return { api, ctx, fetches, posts, badges, store, menu, click: (info, t) => onMenu(info, t), press: (cmd, t) => onKeys(cmd, t), send(msg, sender) {
     return new Promise((resolve) => {
       const async = onMessage(msg, sender, resolve);
       if (async !== true) resolve({ refused: true, async });
@@ -199,6 +199,106 @@ test("a refusal is told in the browser's language", async () => {
   const env = load({ post: { http: 409, ok: false, code: "queue_full", error: "the queue is full" } });
   const r = await env.send({ type: "action", body: { action: "queue_move" } }, own);
   assert.equal(r.error, "errQueueFull");
+});
+
+// ------------------------------------------------------------ which TV
+
+const page = { id: "extid", url: "https://www.youtube.com/watch?v=x", tab: { id: 1, url: "https://www.youtube.com/watch?v=x", title: "V" } };
+
+test("every way to send names the TV the person saw", async () => {
+  const queued = { status: NEW, post: { ok: true, started: false } };
+  let env = load(queued);
+  await env.send({ type: "castTab", body: { queue: true, tv: "192.0.2.99" } }, own);         // the popup still showed that one
+  assert.equal(env.posts.at(-1).tv, "192.0.2.99");
+  await env.send({ type: "castUrl", body: { url: "https://example.com/a", queue: true, tv: "192.0.2.99" } }, own);
+  assert.equal(env.posts.at(-1).tv, "192.0.2.99");
+  await env.click({ menuItemId: "fling-queue-page" }, { id: 1, url: "https://vimeo.com/1" });   // nothing was shown: the chosen one
+  assert.equal(env.posts.at(-1).tv, "192.0.2.20");
+  env = load({ post: { http: 409, ok: false, code: "other_tv", error: "x" } });
+  const r = await env.send({ type: "ytCast", body: { ip: "192.0.2.20" } }, page);
+  assert.deepEqual([r.ok, r.error, env.posts.length, env.posts[0].tv], [false, "errOtherTv", 1, "192.0.2.20"]);   // once, not tried again
+});
+
+test("the TV chosen when the shortcut was pressed, not when the page has answered", async () => {
+  let ip = "192.0.2.20";
+  const env = load({ fetchFn: async (u, init) => ({ ok: true, status: 200, json: async () => (u.includes("ping") ? { app: "fling" }
+    : init.body ? { ok: false } : { ok: true, device: { ip }, devices: [], ...NEW }) }) });
+  env.api.scripting.executeScript = async () => { await new Promise((r) => setTimeout(r, 50)); ip = "192.0.2.21"; return []; };
+  await env.click({ menuItemId: "fling-page" }, { id: 1, url: "https://vimeo.com/1" });
+  assert.equal(env.posts.at(-1).tv, "192.0.2.20");
+});
+
+test("no shortcut works while the person types in the page", async (t) => {
+  const awake = setInterval(() => {}, 100);                                    // load() lets its own timers go
+  t.after(() => clearInterval(awake));
+  const tab = { id: 1, url: "https://vimeo.com/1", title: "Clip" };
+  const all = ["cast-tab", "cast-tab-now", "play-pause", "seek-back", "seek-forward", "volume-up", "volume-down"];
+  for (const cmd of all) {
+    for (const [answer, typing] of [[async () => [{ result: false }, { result: true }], true], [async () => [{ result: false }], false],
+                                    [async () => { throw new Error("a page of the browser's own"); }, false]]) {
+      const env = load({ status: { ...NEW, volume: 20, features: ["for_tv", "volume_step"] }, post: { ok: true } });
+      env.api.scripting.executeScript = async (o) => (o.func.name === "typingInPage" ? answer() : []);
+      await env.press(cmd, tab);
+      assert.equal(env.posts.filter((p) => p.action).length, typing ? 0 : 1, `${cmd} ${typing}`);
+      if (typing) assert.equal(env.badges[0], "!");
+    }
+  }
+});
+
+test("a shortcut's cast is for the TV of that moment, not of when the page has answered", async (t) => {
+  const awake = setInterval(() => {}, 100);                                    // load() lets its own timers go
+  t.after(() => clearInterval(awake));
+  let ip = "192.0.2.20";
+  const env = load({ fetchFn: async (u, init) => ({ ok: true, status: 200, json: async () => (u.includes("ping") ? { app: "fling" }
+    : init.body ? { ok: false } : { ok: true, device: { ip }, devices: [], ...NEW }) }) });
+  env.api.scripting.executeScript = async () => { await new Promise((r) => setTimeout(r, 50)); ip = "192.0.2.21"; return []; };
+  await env.press("cast-tab", { id: 1, url: "https://vimeo.com/1" });
+  assert.equal(env.posts.at(-1).tv, "192.0.2.20");
+});
+
+test("text sent to the TV goes as it is, once, and stays nowhere", async (t) => {
+  const awake = setInterval(() => {}, 100);                                    // load() lets its own timers go
+  t.after(() => clearInterval(awake));
+  const said = [];
+  const env = load({ status: { ...NEW, remote: { ready: true } }, post: { ok: true } });
+  env.ctx.console = { log: (...a) => said.push(a), error: (...a) => said.push(a), warn: (...a) => said.push(a) };
+  await env.click({ menuItemId: "fling-text", selectionText: "  Ёжик 42 & «Привет, TV!» 🦔 " }, { id: 1, url: "https://vimeo.com/1" });
+  const sent = env.posts.filter((p) => p.action === "text");
+  assert.deepEqual(sent.map((p) => [p.text, p.tv]), [["Ёжик 42 & «Привет, TV!» 🦔", "192.0.2.20"]]);
+  assert.equal(JSON.stringify([env.store, said]).includes("Ёжик"), false);
+  await env.click({ menuItemId: "fling-text", selectionText: "a" + "🦔".repeat(600) }, { id: 1, url: "https://vimeo.com/1" });
+  assert.equal(env.posts.at(-1).text, "a" + "🦔".repeat(499));
+});
+
+test("text the TV doesn't confirm is not called typed", async () => {
+  for (const [answer, badge] of [[{ typed: "check", message: "Look at the TV's screen." }, "?"], [{ typed: "sent" }, "✓"], [{}, "✓"],
+                                 [{ ok: false, error: "This app takes no such letters" }, "!"]]) {
+    const env = load({ status: { ...NEW, remote: { ready: true } }, post: { ok: true, ...answer } });
+    await env.click({ menuItemId: "fling-text", selectionText: "abc" }, { id: 1, url: "https://vimeo.com/1" });
+    assert.equal(env.badges.filter(Boolean).at(-1), badge);
+  }
+});
+
+test("the clipboard is never read", () => {
+  for (const f of ["background.js", "popup.js", "options.js"]) {
+    assert.equal(/clipboard|execCommand/.test(fs.readFileSync(path.join(__dirname, "..", "src", f), "utf8")), false, f);
+  }
+});
+
+test("a cast is not called sent when the TV was changed or FlingPort started anew", async () => {
+  for (const [after, badge] of [[{ device: { ip: "192.0.2.21" }, casting: false }, ""], [{ device: { ip: "192.0.2.20" }, casting: false, panel: "idle" }, "!"],
+                                [{ device: { ip: "192.0.2.20" }, casting: false, panel: "casting" }, "▶"]]) {
+    let asked = 0;
+    const env = load({ fetchFn: async (u, init) => {
+      if (init.body) return { ok: true, status: 200, json: async () => ({ ok: true, casting: true }) };
+      if (u.includes("status") && ++asked === 1) throw new TypeError("refused");                    // it is being started
+      return { ok: true, status: 200, json: async () => (u.includes("ping") ? { app: "fling" } : { ok: true, devices: [], ...after }) };
+    } });
+    const awake = setInterval(() => {}, 100);
+    await env.send({ type: "castUrl", body: { url: "https://example.com/a", tv: "192.0.2.20" } }, own);
+    clearInterval(awake);
+    assert.equal(env.badges.at(-1), badge);
+  }
 });
 
 test("busy is not the same as not running", async () => {

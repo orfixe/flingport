@@ -365,5 +365,11 @@
   },
   "ytAsk": {
     "message": "TVga uzatilsinmi?"
+  },
+  "typingInPage": {
+    "message": "Siz sahifada matn yozyapsiz, shuning uchun tezkor tugma ishlamadi. Maydondan tashqarini bosib, qayta urinib koʻring."
+  },
+  "errOtherTv": {
+    "message": "FlingPortda endi boshqa TV tanlangan. Yuqorida nomini tekshirib, yana bosing."
   }
 }

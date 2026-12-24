@@ -59,8 +59,12 @@ function portValue() {
   return /^\d+$/.test(raw) && n >= 1024 && n <= 65535 ? n : null;
 }
 
+let saved = null;          // the port being saved: Enter, leaving the field and the button all mean the same press
 async function savePort() {
   const n = portValue();
+  if (n != null && n === saved) return;
+  saved = n;
+  setTimeout(() => { saved = null; }, 300);
   $("port").classList.toggle("invalid", n == null);
   $("portErr").hidden = n != null;
   $("portErr").textContent = n == null ? t("optPortBad") : "";
@@ -92,6 +96,8 @@ async function showKeys() {
   }
 }
 
+// Safari has no page to change them on, and chrome:// opened an error there
+$("editKeys").hidden = /Safari\//.test(navigator.userAgent) && !/Chrome\//.test(navigator.userAgent);
 $("editKeys").addEventListener("click", async () => {
   const ua = navigator.userAgent;
   try {
@@ -147,13 +153,18 @@ $("editKeys").addEventListener("click", async () => {
   });
   $("clearRecent").addEventListener("click", async (e) => {
     if (!sure(e.target)) return;
-    await api.runtime.sendMessage({ type: "clearRecent" }).catch(() => null);
+    const r = await api.runtime.sendMessage({ type: "clearRecent" }).catch(() => null);
+    if (!r || !r.ok) { check(); return; }                 // not cleared: don't say it is
     e.target.disabled = true;
     e.target.textContent = t("cleared");
   });
   $("port").value = s.port;
   $("port").addEventListener("change", savePort);
-  $("port").addEventListener("keydown", (e) => { if (e.key === "Enter") savePort(); });
+  $("port").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.repeat) savePort(); });
+  api.runtime.onMessage.addListener((m, _from, reply) => {         // background.js: a shortcut, while a number is typed?
+    if (!m || m.type !== "typing?") return;
+    reply(document.hasFocus() && document.activeElement === $("port"));
+  });
   $("check").addEventListener("click", savePort);
   try { $("extId").textContent = new URL(api.runtime.getURL("")).host; } catch (e) { /* ignore */ }
   showKeys();

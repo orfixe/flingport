@@ -365,5 +365,11 @@
   },
   "ytAsk": {
     "message": "TV'ye yayınlansın mı?"
+  },
+  "typingInPage": {
+    "message": "Sayfada yazı yazdığınız için kısayol çalışmadı. Alanın dışına tıklayıp yeniden basın."
+  },
+  "errOtherTv": {
+    "message": "FlingPort'ta artık başka bir TV seçili. Üstteki adına bakıp yeniden basın."
   }
 }

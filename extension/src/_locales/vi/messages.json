@@ -365,5 +365,11 @@
   },
   "ytAsk": {
     "message": "Chiếu lên TV?"
+  },
+  "typingInPage": {
+    "message": "Bạn đang gõ trên trang nên phím tắt không có tác dụng. Nhấp ra ngoài ô nhập rồi nhấn lại."
+  },
+  "errOtherTv": {
+    "message": "FlingPort hiện đang chọn một TV khác. Xem tên ở phía trên rồi nhấn lại."
   }
 }

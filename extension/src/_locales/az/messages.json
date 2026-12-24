@@ -365,5 +365,11 @@
   },
   "ytAsk": {
     "message": "TV-yə yayımlansın?"
+  },
+  "typingInPage": {
+    "message": "Səhifədə mətn yazdığınız üçün qısayol işləmədi. Sahədən kənara klikləyin və yenidən basın."
+  },
+  "errOtherTv": {
+    "message": "FlingPort-da artıq başqa TV seçilib. Yuxarıda adına baxın və yenidən basın."
   }
 }

@@ -144,7 +144,7 @@ async function fling(path, body, timeoutMs = 3000, again = false) {
 
 // What FlingPort refused, in this browser's language (its own text for these is for programmers)
 const REASONS = { queue_full: "errQueueFull", gone: "errGone", playing: "errGone", no_queue: "errNoQueue",
-                  no_device: "pickTv", not_web: "notWebPage", not_allowed: "errNotAllowed" };
+                  other_tv: "errOtherTv", no_device: "pickTv", not_web: "notWebPage", not_allowed: "errNotAllowed" };
 function reason(data) {
   if (data && data.answered === true && data.error) return data.error;   // not allowed, and nothing asks any more: where to change it
   const key = data && Object.hasOwn(REASONS, data.code) ? REASONS[data.code] : "";
@@ -468,10 +468,14 @@ function ytCard(t) {
   const hold = () => clearTimeout(timer);                 // the person is choosing: stay
   c.addEventListener("mouseenter", hold);
   c.addEventListener("focusin", hold);
+  let from = null;                                        // where the keyboard was on the page
+  host.addEventListener("focusin", (e) => { from = from || e.relatedTarget; });
   c.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") close();
+    if (e.key === "Escape") { close(); if (from && from.focus) from.focus(); }
+    if (e.repeat && e.key === "Enter") e.preventDefault();
     e.stopPropagation();                                  // YouTube's own keys (K, F, digits) stay out of the card
   });
+  for (const t of ["keypress", "keyup"]) c.addEventListener(t, (e) => e.stopPropagation());
   later.addEventListener("click", close);
   never.addEventListener("click", () => { api.runtime.sendMessage({ type: "ytNever" }); close(); });
   go.addEventListener("click", () => {
@@ -496,7 +500,7 @@ async function castFromOffer(tab, ip) {
       }
     }
   }
-  return castTab(tab, "now");
+  return castTab(tab, "now", null, false, ip);
 }
 api.windows.onFocusChanged.addListener((w) => {
   if (w !== api.windows.WINDOW_ID_NONE) reportActiveTab(true);
@@ -792,31 +796,47 @@ async function remember(url, title, incognito, st) {
 
 let castBusy = false;
 
+// The TV a press is for: a page's player is looked at for up to two seconds before the cast goes out, and
+// another TV may be chosen meanwhile. FlingPort then refuses (fling_actions.for_tv) instead of casting there.
+async function chosenTv() {
+  const st = await fling("/v1/status");
+  return st && st.ok && st.device ? st.device.ip : "";
+}
+
 // Sends the cast and waits until the app has finished it: the app answers as soon as it
 // accepts the request, so without waiting a failure would look like success.
-async function sendCast(body, action = "cast") {
+async function sendCast(body, action = "cast", tv = "") {
   if (castBusy) return { ok: false, error: api.i18n.getMessage("casting") };
   castBusy = true;
   try {
     await flash("…", "#8e8e93");
-    const r = await fling("/v1/action", { action, ...body }, 5000);
+    const r = await fling("/v1/action", { action, ...body, ...(tv ? { tv } : {}) }, 5000);
     let last = r;
     if (action === "queue_add" && r && r.ok && !r.started) {          // it waits its turn: nothing to wait for here
       await flash("+", "#30d158");
       return r;
     }
     if (r && r.ok && !r.error) {
-      let lost = 0;
+      let lost = 0, gone = false;
       for (let i = 0; i < 120; i++) {                      // the app gives a slow TV up to two minutes
         await new Promise((res) => setTimeout(res, 1000));
         const st = await fling("/v1/status");
         if (!st || st.offline || st.busy) {
+          gone = gone || !st || !!st.offline;
           if (++lost < 5) continue;
           last = st || { ok: false, offline: true };       // the app is gone: that isn't "sent"
           break;
         }
         lost = 0;
         last = st;
+        if (tv && !(st.device && st.device.ip === tv)) {          // the TV was changed: how that cast went isn't known any more
+          await flash("", "#8e8e93");
+          return st;
+        }
+        if (gone && !st.casting && st.panel !== "casting") {      // FlingPort was started anew in the middle: the cast is gone
+          last = { ok: false, offline: true };
+          break;
+        }
         if (st.error || !st.casting) break;
       }
     }
@@ -833,14 +853,15 @@ async function sendCast(body, action = "cast") {
 //       "now"   — exactly where the page's player is.
 // clicked: the player under a right-click; its own file goes to the TV when it is one.
 // queue: behind what plays, instead of in its place.
-async function castTab(tab, mode = "auto", clicked = null, queue = false) {
+// tv: the one the person saw when they pressed; none given: the one chosen now.
+async function castTab(tab, mode = "auto", clicked = null, queue = false, tv = "") {
   if (!tab || !isWeb(tab.url)) {
     const why = api.i18n.getMessage("notWebPage");
     await flash("!", "#ff9f0a", why);
     return { ok: false, error: why };
   }
   if (queue && !(await queueReady())) return { ok: false, error: api.i18n.getMessage("needNewApp") };
-  const media = await probeTab(tab.id, clicked);
+  const [media, to] = await Promise.all([probeTab(tab.id, clicked), tv || chosenTv()]);
   const target = clicked && clicked.file ? { url: clicked.src, embedded: false } : castTarget(tab, media);
   const start = startPoint(mode, media, target.embedded ? target.url : tab.url);
   const yt = await youtubeChoices(tab);
@@ -852,7 +873,7 @@ async function castTab(tab, mode = "auto", clicked = null, queue = false) {
     media_src: media && media.src ? media.src : "",
     audio_track: yt.audio_track || null, captions: yt.captions || null,
     private: await leaveNoTrace(tab.incognito),
-  }, queue ? "queue_add" : "cast");
+  }, queue ? "queue_add" : "cast", to);
   if (r && r.ok && !r.error && !(queue && r.started === false)) {
     remember(target.url, target.embedded ? "" : tab.title, tab.incognito, r);
     const { pauseAfterCast } = await settings();
@@ -876,7 +897,7 @@ async function queueReady() {
   return true;                                             // anything else is said by the answer itself
 }
 
-async function castUrl(url, title, incognito, { queue = false, start = null } = {}) {
+async function castUrl(url, title, incognito, { queue = false, start = null, tv = "" } = {}) {
   if (!isWeb(url)) {
     const why = api.i18n.getMessage("notWebPage");
     await flash("!", "#ff9f0a", why);
@@ -885,7 +906,7 @@ async function castUrl(url, title, incognito, { queue = false, start = null } = 
   if (queue && !(await queueReady())) return { ok: false, error: api.i18n.getMessage("needNewApp") };
   url = cleanUrl(url);
   const r = await sendCast({ url, title: String(title || ""), start: Number.isFinite(start) ? start : urlStart(url),
-                             private: await leaveNoTrace(incognito) }, queue ? "queue_add" : "cast");
+                             private: await leaveNoTrace(incognito) }, queue ? "queue_add" : "cast", tv);
   if (r && r.ok && !r.error && !(queue && r.started === false)) remember(url, title, incognito, r);
   return r;
 }
@@ -898,36 +919,71 @@ async function quick(body) {
   return r;
 }
 
+const toShown = (st) => (st.device ? { tv: st.device.ip } : {});       // for the TV this status is of (chosenTv)
+
 async function volumeStep(dir) {
   const st = await fling("/v1/status");
   if (!st || !st.ok) return failBadge(st);
+  const to = toShown(st);
   // the TV's remote works: its own volume (works in every app); otherwise the Cast volume
   if (st.remote && (st.remote.ready ?? st.remote.paired) && st.remote.on !== false) {
-    return quick({ action: "key", key: dir > 0 ? "vol_up" : "vol_down" });
+    return quick({ action: "key", key: dir > 0 ? "vol_up" : "vol_down", ...to });
   }
   // FlingPort steps from the level the TV has now; one that can't is given a level, never a guessed one
-  if (Array.isArray(st.features) && st.features.includes("volume_step")) return quick({ action: "volume_step", delta: dir * 2 });
+  if (Array.isArray(st.features) && st.features.includes("volume_step")) return quick({ action: "volume_step", delta: dir * 2, ...to });
   if (typeof st.volume !== "number") return undefined;
   const level = Math.max(0, Math.min(100, st.volume + dir * VOL_STEP));
-  return quick({ action: "volume", level });
+  return quick({ action: "volume", level, ...to });
 }
 
 async function typeOnTv(text) {
-  text = String(text || "").trim().slice(0, 500);
+  text = [...String(text || "").trim()].slice(0, 500).join("");       // whole characters: half an emoji is none
   if (!text) return undefined;
   const st = await fling("/v1/status");
   if (!st || !st.ok) return failBadge(st);
   if (!st.remote || !(st.remote.ready ?? st.remote.paired)) return flash("!", "#ff9f0a", api.i18n.getMessage("pairHint"));
-  const r = await quick({ action: "text", text });
-  if (r && r.ok && !r.error) await flash("✓", "#30d158");
+  const r = await quick({ action: "text", text, ...toShown(st) });
+  // "check": given to the TV, which doesn't say whether it took it (an older FlingPort says nothing about it)
+  if (r && r.ok && !r.error) await (r.typed === "check" ? flash("?", "#ff9f0a", r.message) : flash("✓", "#30d158"));
   return r;
 }
 
 // keyboard shortcuts (only "cast-tab" has a default key; the rest are assigned in the browser)
+// Is the keyboard in a field that takes text? Runs in the page, in each of its frames.
+function typingInPage() {
+  if (!document.hasFocus()) return false;                 // another window has the keyboard
+  let el = document.activeElement;
+  while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
+  if (document.designMode === "on" || (el && el.isContentEditable)) return true;
+  if (!el || el.disabled || el.readOnly) return false;
+  if (el.localName === "textarea") return true;
+  return el.localName === "input"
+    && !["button", "checkbox", "color", "file", "image", "radio", "range", "reset", "submit"].includes(el.type);
+}
+
+// "No" when it can't be known: a page the browser keeps for itself, a frame that doesn't answer.
+async function typingIn(tab) {
+  if (!tab) return false;
+  if (String(tab.url || "").startsWith(api.runtime.getURL(""))) {      // our settings: the port's number
+    return !!(await withTimeout(api.runtime.sendMessage({ type: "typing?" }), 300).catch(() => false));
+  }
+  if (!isWeb(tab.url)) return false;
+  for (const target of [{ tabId: tab.id, allFrames: true }, { tabId: tab.id }]) {
+    try {
+      const all = await withTimeout(api.scripting.executeScript({ target, func: typingInPage }), 300);
+      return (all || []).some((r) => r && r.result === true);
+    } catch (e) { /* a frame refused or is slow: the top one alone */ }
+  }
+  return false;
+}
+
 api.commands.onCommand.addListener(async (cmd, tabArg) => {
+  const tab = tabArg || await focusedTab();
+  const tv = cmd.startsWith("cast-tab") ? chosenTv() : "";             // of this moment, whatever the page takes
+  if (await typingIn(tab)) return flash("!", "#ff9f0a", api.i18n.getMessage("typingInPage"));
   switch (cmd) {
-    case "cast-tab": return castTab(tabArg || await focusedTab());
-    case "cast-tab-now": return castTab(tabArg || await focusedTab(), "now");
+    case "cast-tab": return castTab(tab, "auto", null, false, await tv);
+    case "cast-tab-now": return castTab(tab, "now", null, false, await tv);
     case "play-pause": return quick({ action: "play_pause" });
     case "seek-back": return quick({ action: "seek", seconds: -30 });
     case "seek-forward": return quick({ action: "seek", seconds: 30 });
@@ -1004,12 +1060,12 @@ api.runtime.onMessage.addListener((msg, sender, reply) => {
       // The popup's files are read from disk at every opening, this one only when the extension
       // starts: after FlingPort has updated them the popup can be newer than what answers it.
       case "hello": return { ok: true, api: BROWSER_API };
-      case "castTab": return castTab(await focusedTab(), body.mode || "auto", null, body.queue === true);
+      case "castTab": return castTab(await focusedTab(), body.mode || "auto", null, body.queue === true, String(body.tv || ""));
       case "castUrl": {
         const tab = await focusedTab();
-        return castUrl(body.url, body.title, !!(tab && tab.incognito), { queue: body.queue === true, start: body.start });
+        return castUrl(body.url, body.title, !!(tab && tab.incognito), { queue: body.queue === true, start: body.start, tv: String(body.tv || "") });
       }
-      case "recast": return sendCast({ id: String(body.id || "") }, "recast");
+      case "recast": return sendCast({ id: String(body.id || "") }, "recast", String(body.tv || ""));
       case "probe": {
         const tab = await focusedTab();
         if (!tab || !isWeb(tab.url)) return { tab: null };

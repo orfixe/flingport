@@ -365,5 +365,11 @@
   },
   "ytAsk": {
     "message": "An den TV senden?"
+  },
+  "typingInPage": {
+    "message": "Sie tippen gerade auf der Seite, deshalb hat das Tastenkürzel nichts bewirkt. Klicken Sie neben das Feld und drücken Sie es noch einmal."
+  },
+  "errOtherTv": {
+    "message": "In FlingPort ist jetzt ein anderer TV gewählt. Prüfen Sie oben den Namen und drücken Sie noch einmal."
   }
 }

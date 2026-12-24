@@ -365,5 +365,11 @@
   },
   "ytAsk": {
     "message": "Diffuser sur la TV ?"
+  },
+  "typingInPage": {
+    "message": "Vous êtes en train d'écrire sur la page, le raccourci n'a donc rien fait. Cliquez en dehors du champ et réessayez."
+  },
+  "errOtherTv": {
+    "message": "Une autre TV est maintenant choisie dans FlingPort. Vérifiez son nom en haut et appuyez à nouveau."
   }
 }

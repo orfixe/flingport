@@ -354,6 +354,12 @@
   "errNoQueue": {
     "message": "This TV can't play a queue."
   },
+  "typingInPage": {
+    "message": "You are typing on the page, so the shortcut did nothing. Click outside the field and press it again."
+  },
+  "errOtherTv": {
+    "message": "Another TV is chosen in FlingPort now. Check its name at the top and press again."
+  },
   "errNotAllowed": {
     "message": "FlingPort asks on the computer's screen whether to let this extension in. Press “Allow” there."
   },

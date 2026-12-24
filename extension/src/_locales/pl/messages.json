@@ -365,5 +365,11 @@
   },
   "ytAsk": {
     "message": "Wysłać na TV?"
+  },
+  "typingInPage": {
+    "message": "Piszesz na stronie, więc skrót nie zadziałał. Kliknij poza polem i naciśnij go jeszcze raz."
+  },
+  "errOtherTv": {
+    "message": "W FlingPort jest teraz wybrany inny TV. Sprawdź nazwę u góry i naciśnij jeszcze raz."
   }
 }

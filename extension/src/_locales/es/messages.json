@@ -365,5 +365,11 @@
   },
   "ytAsk": {
     "message": "¿Transmitir a la TV?"
+  },
+  "typingInPage": {
+    "message": "Estás escribiendo en la página, por eso el atajo no hizo nada. Haz clic fuera del campo y púlsalo otra vez."
+  },
+  "errOtherTv": {
+    "message": "Ahora hay otro TV elegido en FlingPort. Comprueba el nombre arriba y pulsa otra vez."
   }
 }

@@ -365,5 +365,11 @@
   },
   "ytAsk": {
     "message": "Sända till TV:n?"
+  },
+  "typingInPage": {
+    "message": "Du skriver på sidan, så genvägen gjorde ingenting. Klicka utanför fältet och tryck igen."
+  },
+  "errOtherTv": {
+    "message": "En annan TV är vald i FlingPort nu. Kontrollera namnet högst upp och tryck igen."
   }
 }

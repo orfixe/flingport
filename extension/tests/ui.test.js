@@ -43,7 +43,7 @@ test("every text the code asks for is in every language, and none is left over",
   const langs = fs.readdirSync(path.join(SRC, "_locales"));
   const all = Object.fromEntries(langs.map((l) => [l, JSON.parse(read("_locales", l, "messages.json"))]));
   const asked = new Set(["why_no_network", "why_other_network", "why_vpn", "why_vpn_or_off", "why_off"]);
-  for (const re of [/data-i18n(?:-\w+)?="(\w+)"/g, /\bt\("(\w+)"/g, /getMessage\("(\w+)"/g, /\bm(?:sg)?\("(\w+)"\)/g, /__MSG_(\w+)__/g])
+  for (const re of [/data-i18n(?:-\w+)?="(\w+)"/g, /\bt\("(\w+)"/g, /getMessage\("(\w+)"/g, /\bm(?:sg)?\("(\w+)"\)/g, /__MSG_(\w+)__/g, /: "(err[A-Z]\w+|pickTv|notWebPage)"/g])
     for (const m of src.matchAll(re)) asked.add(m[1]);
   for (const l of langs) {
     for (const k of asked) assert.ok(all[l][k] && all[l][k].message.trim(), `${l}: ${k}`);
@@ -84,6 +84,17 @@ test("a button is called the same in the app and in the extension", () => {
     assert.ok(m.noTvHint.message.includes(m.rescan.message), l);
     assert.ok(m.optNotifyHint.message.includes(app["Notify when the video changes"]), l);
   }
+});
+
+test("one volume control and no second list of the TV's apps", () => {
+  const html = read("popup.html"), js = read("popup.js");
+  assert.equal((html.match(/type="range"/g) || []).length, 1);
+  assert.match(html, /type="range" id="volume" min="0" max="100"/);     // per cent, as "volume" in /v1/status and in the action
+  assert.equal(/tv_apps|action: "launch"/.test(js), false);             // they are in FlingPort's panel
+});
+
+test("no press waits for an animation to end", () => {
+  assert.equal(/transitionend|animationend|requestAnimationFrame/.test(read("popup.js") + read("options.js") + read("background.js")), false);
 });
 
 test("Arabic runs from right to left, time does not", () => {

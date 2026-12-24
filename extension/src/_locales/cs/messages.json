@@ -365,5 +365,11 @@
   },
   "ytAsk": {
     "message": "Přenést do TV?"
+  },
+  "typingInPage": {
+    "message": "Píšete na stránce, proto zkratka nic neudělala. Klikněte mimo pole a stiskněte ji znovu."
+  },
+  "errOtherTv": {
+    "message": "Ve FlingPortu je teď vybraná jiná TV. Zkontrolujte název nahoře a stiskněte znovu."
   }
 }

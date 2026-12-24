@@ -365,5 +365,11 @@
   },
   "ytAsk": {
     "message": "Közvetíti a TV-re?"
+  },
+  "typingInPage": {
+    "message": "Éppen gépelsz az oldalon, ezért a gyorsbillentyű nem csinált semmit. Kattints a mezőn kívülre, és nyomd meg újra."
+  },
+  "errOtherTv": {
+    "message": "A FlingPortban most másik TV van kiválasztva. Ellenőrizd fent a nevét, és nyomd meg újra."
   }
 }

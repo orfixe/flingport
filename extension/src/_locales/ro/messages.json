@@ -365,5 +365,11 @@
   },
   "ytAsk": {
     "message": "Trimiteți pe TV?"
+  },
+  "typingInPage": {
+    "message": "Tastezi în pagină, așa că scurtătura nu a făcut nimic. Fă clic în afara câmpului și apas-o din nou."
+  },
+  "errOtherTv": {
+    "message": "Acum este ales alt TV în FlingPort. Verifică numele de sus și apasă din nou."
   }
 }

@@ -365,5 +365,11 @@
   },
   "ytAsk": {
     "message": "Naar de tv casten?"
+  },
+  "typingInPage": {
+    "message": "Je typt op de pagina, dus de sneltoets deed niets. Klik buiten het veld en druk er nog eens op."
+  },
+  "errOtherTv": {
+    "message": "In FlingPort is nu een andere tv gekozen. Controleer de naam bovenaan en druk nog eens."
   }
 }

@@ -365,5 +365,11 @@
   },
   "ytAsk": {
     "message": "Cast ke TV?"
+  },
+  "typingInPage": {
+    "message": "Anda sedang mengetik di halaman, jadi pintasan tidak berfungsi. Klik di luar kolom lalu tekan lagi."
+  },
+  "errOtherTv": {
+    "message": "Sekarang TV lain yang dipilih di FlingPort. Periksa namanya di atas lalu tekan lagi."
   }
 }
