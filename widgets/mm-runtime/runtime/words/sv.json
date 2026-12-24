@@ -181,6 +181,7 @@
  "Already clean.": "Redan rent.",
  "Fling Agent": "Fling Agent",
  "First connect to the TV over ADB: FlingPort shows how.": "Anslut först till TV:n via ADB: FlingPort visar hur.",
+ "ADB to this TV isn't connected right now: FlingPort connects again by itself, or press “Connect ADB”.": "ADB till den här TV:n är inte anslutet just nu: FlingPort ansluter igen av sig självt, eller tryck på ”Anslut ADB”.",
  "The remote works without it. Under 110 KB, no internet access, can be removed.": "Fjärrkontrollen fungerar utan den. Under 110 KB, ingen internetåtkomst, kan tas bort.",
  "A dark layer over the picture. The TV's backlight stays as it is. Other inputs and some menus are not dimmed.": "Ett mörkt lager över bilden. TV:ns bakgrundsbelysning förblir som den är. Andra ingångar och vissa menyer tonas inte ned.",
  "Dimmed by {value}% now": "Nedtonad med {value} % nu",

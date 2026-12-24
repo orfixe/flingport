@@ -181,6 +181,7 @@
  "Already clean.": "Είναι ήδη καθαρή.",
  "Fling Agent": "Fling Agent",
  "First connect to the TV over ADB: FlingPort shows how.": "Συνδεθείτε πρώτα στην τηλεόραση μέσω ADB: το FlingPort δείχνει πώς.",
+ "ADB to this TV isn't connected right now: FlingPort connects again by itself, or press “Connect ADB”.": "Το ADB με αυτή την TV δεν είναι συνδεδεμένο τώρα: το FlingPort συνδέεται ξανά μόνο του, ή πατήστε «Σύνδεση ADB».",
  "The remote works without it. Under 110 KB, no internet access, can be removed.": "Το τηλεχειριστήριο λειτουργεί και χωρίς αυτό. Κάτω από 110 KB, χωρίς πρόσβαση στο διαδίκτυο, μπορεί να απεγκατασταθεί.",
  "A dark layer over the picture. The TV's backlight stays as it is. Other inputs and some menus are not dimmed.": "Ένα σκούρο στρώμα πάνω από την εικόνα. Ο οπίσθιος φωτισμός της TV δεν αλλάζει. Άλλες είσοδοι και ορισμένα μενού δεν σκοτεινιάζουν.",
  "Dimmed by {value}% now": "Τώρα πιο σκοτεινά κατά {value}%",

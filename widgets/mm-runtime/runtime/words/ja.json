@@ -181,6 +181,7 @@
  "Already clean.": "すでにきれいです。",
  "Fling Agent": "Fling Agent",
  "First connect to the TV over ADB: FlingPort shows how.": "先に ADB でテレビに接続してください。方法は FlingPort が案内します。",
+ "ADB to this TV isn't connected right now: FlingPort connects again by itself, or press “Connect ADB”.": "このテレビとの ADB は今つながっていません。FlingPort が自動で再接続します。または「ADB を接続」を押してください。",
  "The remote works without it. Under 110 KB, no internet access, can be removed.": "なくてもリモコンは使えます。110 KB未満、インターネット接続なし、いつでも削除できます。",
  "A dark layer over the picture. The TV's backlight stays as it is. Other inputs and some menus are not dimmed.": "画面に暗い層を重ねます。テレビのバックライトは変わりません。ほかの入力や一部のメニューは暗くなりません。",
  "Dimmed by {value}% now": "現在{value}%暗くしています",

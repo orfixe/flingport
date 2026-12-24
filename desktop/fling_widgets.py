@@ -1480,6 +1480,7 @@ def agent_data(d) -> dict:
     return {"state": d.get("state") if d.get("state") in AGENT_STATES else "noadb", "code": code if type(code) is int else None,
             "problems": [{"code": str(p["code"]), "detail": no_address(p["detail"]) or ""} for p in d.get("problems") or ()],
             "dim": dim if dim in DIMS else None, "dims": d.get("dims") is True, "busy": d["busy"] if d.get("busy") in ("install", "clean") else "", "online": d.get("online") is not False,
+            "again": d.get("again") is True,
             "facts": {k: v for k, v in (d.get("facts") or {}).items() if k in FACTS and type(v) in (int, bool)},
             **({"hours": hours} if hours else {})}
 

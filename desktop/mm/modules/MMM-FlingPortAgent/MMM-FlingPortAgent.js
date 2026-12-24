@@ -167,7 +167,7 @@ Module.register("MMM-FlingPortAgent", {
 			{ className: "fpag-problem", textContent: this.translate(p.code.toUpperCase()) + (p.detail ? " · " + M.detail(p.detail, this.config.units) : "") })));
 		const adb = a.state === "noadb";
 		d.why.hidden = !adb && (a.state !== "missing" || !a.online);
-		d.why.textContent = this.translate(adb ? "WHY_ADB" : "WHY");
+		d.why.textContent = this.translate(adb ? (a.again ? "WHY_ADB_AGAIN" : "WHY_ADB") : "WHY");   // set up before, away for now
 		d.key.hidden = !action;
 		d.key.disabled = off;
 		if (action) d.key.textContent = this.translate(action === "install" && a.state === "old" ? "UPDATE" : action.toUpperCase());

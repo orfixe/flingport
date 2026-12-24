@@ -181,6 +181,7 @@
  "Already clean.": "Már tiszta.",
  "Fling Agent": "Fling Agent",
  "First connect to the TV over ADB: FlingPort shows how.": "Először csatlakozzon a TV-hez ADB-n: a FlingPort megmutatja, hogyan.",
+ "ADB to this TV isn't connected right now: FlingPort connects again by itself, or press “Connect ADB”.": "Az ADB most nincs csatlakoztatva ehhez a TV-hez: a FlingPort magától újra csatlakozik, vagy nyomja meg: „ADB csatlakoztatása”.",
  "The remote works without it. Under 110 KB, no internet access, can be removed.": "A távirányító enélkül is működik. 110 KB-nál kisebb, nem éri el az internetet, és eltávolítható.",
  "A dark layer over the picture. The TV's backlight stays as it is. Other inputs and some menus are not dimmed.": "Sötét réteg a kép fölött. A TV háttérvilágítása nem változik. Más bemenetek és egyes menük nem sötétülnek el.",
  "Dimmed by {value}% now": "Most {value}%-kal sötétebb",

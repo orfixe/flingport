@@ -180,7 +180,8 @@ function sleepfp(st,box){return s=>({on(ev,f){box["on"+ev]=f},state:async()=>st,
   ok(d.note.textContent.startsWith("Освобождено: 312"),"agent: says how much was freed"); tell(at("ok",{facts})); ok(d.note.textContent.startsWith("Освобождено"),"agent: news of the TV leaves that there");
   key("ok"); ok(d.tiles.hidden,"agent: no numbers, no tiles"); key("missing"); ok(d.clean.hidden&&!d.again.hidden,"agent: nothing to clear without the agent");
   ok(["noadb","missing","old","silent"].every(s=>{key(s,{facts});return !d.key.hidden&&d.clean.hidden}),"agent: one big key at a time");
-  key("noadb"); const adb=d.why.textContent; ok(!d.why.hidden&&adb.includes("ADB"),"agent: says what the ADB key is for"); key("missing"); ok(!d.why.hidden&&d.why.textContent!==adb,"agent: and what the helper is"); key("ok"); ok(d.why.hidden,"agent: no lecture once it runs"); }
+  key("noadb"); const adb=d.why.textContent; ok(!d.why.hidden&&adb.includes("ADB"),"agent: says what the ADB key is for"); key("missing"); ok(!d.why.hidden&&d.why.textContent!==adb,"agent: and what the helper is"); key("ok"); ok(d.why.hidden,"agent: no lecture once it runs");
+  key("noadb",{again:true}); ok(!d.why.hidden&&d.why.textContent!==adb&&d.why.textContent.includes("Подключить ADB")&&d.key.textContent==="Подключить ADB","agent: ADB that was set up and is away for now is not called new"); }
 { // "Dimming": the level the TV told, one missing step at a time, a late answer of another TV is dropped
   let tell, ag, why="", hold=null; const sent=[];
   const at=(state,more={})=>({state,dim:null,dims:state==="ok",busy:"",online:true,tvId:"a",...more});

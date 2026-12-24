@@ -181,6 +181,7 @@
  "Already clean.": "უკვე სუფთაა.",
  "Fling Agent": "Fling Agent",
  "First connect to the TV over ADB: FlingPort shows how.": "ჯერ დაუკავშირდით ტელევიზორს ADB-ით: FlingPort გაჩვენებთ, როგორ.",
+ "ADB to this TV isn't connected right now: FlingPort connects again by itself, or press “Connect ADB”.": "ADB ამ TV-სთან ახლა დაკავშირებული არ არის: FlingPort თვითონ დაუკავშირდება ხელახლა, ან დააჭირეთ „ADB-ის დაკავშირება“.",
  "The remote works without it. Under 110 KB, no internet access, can be removed.": "პულტი მის გარეშეც მუშაობს. 110 კბ-ზე ნაკლებია, ინტერნეტს არ იყენებს, შეგიძლიათ წაშალოთ.",
  "A dark layer over the picture. The TV's backlight stays as it is. Other inputs and some menus are not dimmed.": "მუქი ფენა გამოსახულებაზე. ტელევიზორის განათება არ იცვლება. სხვა შესასვლელები და ზოგი მენიუ არ ბნელდება.",
  "Dimmed by {value}% now": "ახლა ჩაბნელებულია {value}%-ით",

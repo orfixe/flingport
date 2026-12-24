@@ -27,7 +27,8 @@ function read (data) {
 		tv: typeof d.tvId === "string" ? d.tvId : "",
 		busy: d.busy === "install" || d.busy === "clean" ? d.busy : "",
 		facts,
-		online: d.online !== false
+		online: d.online !== false,
+		again: d.again === true
 	};
 }
 

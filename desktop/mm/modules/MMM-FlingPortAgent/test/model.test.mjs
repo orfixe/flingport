@@ -5,9 +5,10 @@ const M = createRequire(import.meta.url)("../agent-model.js");
 
 test("read: only what the card knows, whatever came", () => {
 	assert.deepEqual(M.read({ state: "ok", problems: [{ code: "hot", detail: "91 °C" }, { code: "wifi_sleeps" }, null], dim: 40, tvId: "ab", busy: "install", online: true, facts: { ramFree: 5, temp: "61", wired: true } }),
-		{ state: "ok", problems: [{ code: "hot", detail: "91 °C" }], tv: "ab", busy: "install", online: true, facts: { ramFree: 5, wired: true } });
+		{ state: "ok", problems: [{ code: "hot", detail: "91 °C" }], tv: "ab", busy: "install", online: true, again: false, facts: { ramFree: 5, wired: true } });
 	for (const junk of [null, 5, "x", {}, { state: "rm", problems: "hot", dim: "20", busy: true }, { dim: 95 }])
-		assert.deepEqual(M.read(junk), { state: "checking", problems: [], tv: "", busy: "", online: true, facts: {} });
+		assert.deepEqual(M.read(junk), { state: "checking", problems: [], tv: "", busy: "", online: true, again: false, facts: {} });
+	assert.deepEqual([true, "yes", 1].map((again) => M.read({ state: "noadb", again }).again), [true, false, false]);   // ADB set up before, away for now
 });
 
 test("one key, by the state", () => {

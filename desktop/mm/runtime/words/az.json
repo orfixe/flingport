@@ -181,6 +181,7 @@
  "Already clean.": "Artıq təmizdir.",
  "Fling Agent": "Fling Agent",
  "First connect to the TV over ADB: FlingPort shows how.": "Əvvəlcə TV-yə ADB ilə qoşulun: FlingPort necə edəcəyinizi göstərəcək.",
+ "ADB to this TV isn't connected right now: FlingPort connects again by itself, or press “Connect ADB”.": "Bu TV ilə ADB hazırda qoşulmayıb: FlingPort özü yenidən qoşulacaq, ya da «ADB-ni qoş» düyməsini basın.",
  "The remote works without it. Under 110 KB, no internet access, can be removed.": "Pult onsuz da işləyir. 110 KB-dan azdır, internetə çıxmır, silmək olar.",
  "A dark layer over the picture. The TV's backlight stays as it is. Other inputs and some menus are not dimmed.": "Təsvirin üzərində tünd qat. TV-nin arxa işığı dəyişmir. Digər girişlər və bəzi menyular qaralmır.",
  "Dimmed by {value}% now": "İndi {value}% qaraldılıb",

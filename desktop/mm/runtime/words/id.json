@@ -181,6 +181,7 @@
  "Already clean.": "Sudah bersih.",
  "Fling Agent": "Fling Agent",
  "First connect to the TV over ADB: FlingPort shows how.": "Hubungkan dulu ke TV lewat ADB: FlingPort menunjukkan caranya.",
+ "ADB to this TV isn't connected right now: FlingPort connects again by itself, or press “Connect ADB”.": "ADB ke TV ini sedang tidak terhubung: FlingPort akan terhubung lagi sendiri, atau tekan “Hubungkan ADB”.",
  "The remote works without it. Under 110 KB, no internet access, can be removed.": "Remote tetap berfungsi tanpanya. Kurang dari 110 KB, tanpa akses internet, bisa dihapus.",
  "A dark layer over the picture. The TV's backlight stays as it is. Other inputs and some menus are not dimmed.": "Lapisan gelap di atas gambar. Lampu latar TV tidak berubah. Input lain dan beberapa menu tidak diredupkan.",
  "Dimmed by {value}% now": "Sekarang diredupkan {value}%",

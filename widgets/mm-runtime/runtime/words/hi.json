@@ -181,6 +181,7 @@
  "Already clean.": "पहले से साफ़ है।",
  "Fling Agent": "Fling Agent",
  "First connect to the TV over ADB: FlingPort shows how.": "पहले ADB से टीवी से जुड़ें: FlingPort तरीका दिखाएगा।",
+ "ADB to this TV isn't connected right now: FlingPort connects again by itself, or press “Connect ADB”.": "इस टीवी से ADB अभी जुड़ा नहीं है: FlingPort अपने आप फिर जुड़ जाएगा, या “ADB कनेक्ट करें” दबाएँ।",
  "The remote works without it. Under 110 KB, no internet access, can be removed.": "रिमोट इसके बिना भी चलता है। 110 KB से कम, इंटरनेट का इस्तेमाल नहीं, हटाया जा सकता है।",
  "A dark layer over the picture. The TV's backlight stays as it is. Other inputs and some menus are not dimmed.": "तस्वीर के ऊपर एक गहरी परत। टीवी की बैकलाइट वैसी ही रहती है। दूसरे इनपुट और कुछ मेनू मंद नहीं होते।",
  "Dimmed by {value}% now": "अभी {value}% मंद",

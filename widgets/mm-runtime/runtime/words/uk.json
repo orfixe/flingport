@@ -181,6 +181,7 @@
  "Already clean.": "Уже чисто.",
  "Fling Agent": "Fling Agent",
  "First connect to the TV over ADB: FlingPort shows how.": "Спочатку під'єднайтеся до ТВ через ADB: FlingPort покаже, як.",
+ "ADB to this TV isn't connected right now: FlingPort connects again by itself, or press “Connect ADB”.": "ADB з цим ТВ зараз не підключено: FlingPort підключиться сам, або натисніть «Підключити ADB».",
  "The remote works without it. Under 110 KB, no internet access, can be removed.": "Пульт працює і без нього. Менше 110 КБ, без доступу до інтернету, можна видалити.",
  "A dark layer over the picture. The TV's backlight stays as it is. Other inputs and some menus are not dimmed.": "Темний шар поверх картинки. Підсвітка ТВ не змінюється. Інші входи й деякі меню не затемнюються.",
  "Dimmed by {value}% now": "Зараз затемнено на {value}%",

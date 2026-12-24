@@ -181,6 +181,7 @@
  "Already clean.": "Đã sạch sẵn.",
  "Fling Agent": "Fling Agent",
  "First connect to the TV over ADB: FlingPort shows how.": "Trước tiên hãy kết nối với TV qua ADB: FlingPort sẽ chỉ cách làm.",
+ "ADB to this TV isn't connected right now: FlingPort connects again by itself, or press “Connect ADB”.": "ADB với TV này hiện chưa kết nối: FlingPort sẽ tự kết nối lại, hoặc nhấn “Kết nối ADB”.",
  "The remote works without it. Under 110 KB, no internet access, can be removed.": "Không có nó điều khiển vẫn chạy. Dưới 110 KB, không dùng internet, có thể gỡ.",
  "A dark layer over the picture. The TV's backlight stays as it is. Other inputs and some menus are not dimmed.": "Một lớp tối phủ lên hình ảnh. Đèn nền của TV giữ nguyên. Các ngõ vào khác và một số menu không bị làm tối.",
  "Dimmed by {value}% now": "Đang làm tối đi {value}%",

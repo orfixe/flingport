@@ -113,6 +113,9 @@ def info(s) -> dict | None:
             "hours": known.get("hours") if here and adb and known["alive"] else None,
             "dims": bool(known and known["alive"]) and known["code"] >= DIMS_FROM and (adb or may_connect(ip)),
             "busy": _BUSY.get(ip, ""), "facts": facts(res.get("kv") or {}),
+            # ADB is away for now, not new to this TV: it let this computer in before and FlingPort connects again
+            # by itself. The cards say that (WHY_ADB_AGAIN), and not how to set ADB up for the first time.
+            "again": not adb and may_connect(ip),
             "online": adb or not here and state != "missing"}
 
 

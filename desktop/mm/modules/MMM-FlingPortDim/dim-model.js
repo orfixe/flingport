@@ -35,6 +35,7 @@ function read (data) {
 		busy: d.busy === "install" || d.busy === "clean" ? d.busy : "",
 		tv: typeof d.tvId === "string" ? d.tvId : "",
 		online: d.online !== false,
+		again: d.again === true,
 		hours: hours(d.hours)
 	};
 }
@@ -48,8 +49,14 @@ const ready = (a) => a.dims;
 /** The one key under the levels: what is missing before the picture can be dimmed; "" when nothing is. */
 const action = (a) => ready(a) ? "" : a.online || a.state === "checking" ? ACTION[a.state] || "" : "connect";
 
-/** The line that explains: what dimming is, or what it waits for. */
-const why = (a) => ready(a) ? "WHAT" : a.online ? WHY[a.state] || "NEEDS" : "WHY_ADB";
+/**
+ * The line that explains: what dimming is, or what it waits for. `again`: ADB was set up for this TV before and
+ * is only away for now, so the line is not the one about setting it up.
+ */
+const why = (a) => {
+	const key = ready(a) ? "WHAT" : a.online ? WHY[a.state] || "NEEDS" : "WHY_ADB";
+	return key === "WHY_ADB" && a.again ? "WHY_ADB_AGAIN" : key;
+};
 
 const api = { LEVELS, STEPS, read, time, nudge, ready, action, why };
 if (typeof module === "object" && module.exports) module.exports = api;

@@ -181,6 +181,7 @@
  "Already clean.": "Už je čisto.",
  "Fling Agent": "Fling Agent",
  "First connect to the TV over ADB: FlingPort shows how.": "Nejprve se připojte k TV přes ADB: FlingPort ukáže jak.",
+ "ADB to this TV isn't connected right now: FlingPort connects again by itself, or press “Connect ADB”.": "ADB k této TV teď není připojené: FlingPort se připojí znovu sám, nebo stiskněte „Připojit ADB“.",
  "The remote works without it. Under 110 KB, no internet access, can be removed.": "Ovladač funguje i bez něj. Méně než 110 KB, bez přístupu k internetu, lze ho odebrat.",
  "A dark layer over the picture. The TV's backlight stays as it is. Other inputs and some menus are not dimmed.": "Tmavá vrstva přes obraz. Podsvícení TV se nemění. Jiné vstupy a některé nabídky se neztmavují.",
  "Dimmed by {value}% now": "Teď ztmaveno o {value}%",

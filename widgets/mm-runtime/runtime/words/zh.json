@@ -181,6 +181,7 @@
  "Already clean.": "已经很干净。",
  "Fling Agent": "Fling Agent",
  "First connect to the TV over ADB: FlingPort shows how.": "请先通过 ADB 连接电视：FlingPort 会告诉您怎么做。",
+ "ADB to this TV isn't connected right now: FlingPort connects again by itself, or press “Connect ADB”.": "与这台电视的 ADB 目前未连接：FlingPort 会自动重新连接，或按“连接 ADB”。",
  "The remote works without it. Under 110 KB, no internet access, can be removed.": "没有它遥控器也能用。不到 110 KB，不联网，可随时移除。",
  "A dark layer over the picture. The TV's backlight stays as it is. Other inputs and some menus are not dimmed.": "在画面上叠加一层暗色。电视背光不变。其他输入源和部分菜单不会变暗。",
  "Dimmed by {value}% now": "当前已调暗 {value}%",

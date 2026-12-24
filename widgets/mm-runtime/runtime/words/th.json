@@ -181,6 +181,7 @@
  "Already clean.": "สะอาดอยู่แล้ว",
  "Fling Agent": "Fling Agent",
  "First connect to the TV over ADB: FlingPort shows how.": "เชื่อมต่อทีวีผ่าน ADB ก่อน FlingPort จะแสดงวิธีให้",
+ "ADB to this TV isn't connected right now: FlingPort connects again by itself, or press “Connect ADB”.": "ADB กับทีวีเครื่องนี้ยังไม่ได้เชื่อมต่อในตอนนี้: FlingPort จะเชื่อมต่อใหม่เอง หรือกด “เชื่อมต่อ ADB”",
  "The remote works without it. Under 110 KB, no internet access, can be removed.": "รีโมตใช้ได้แม้ไม่มีแอปนี้ ขนาดไม่ถึง 110 KB ไม่ใช้อินเทอร์เน็ต และลบออกได้",
  "A dark layer over the picture. The TV's backlight stays as it is. Other inputs and some menus are not dimmed.": "ชั้นสีเข้มที่ทับบนภาพ ไฟแบ็กไลต์ของทีวียังเท่าเดิม อินพุตอื่นและบางเมนูจะไม่หรี่ลง",
  "Dimmed by {value}% now": "ตอนนี้หรี่ลง {value}%",

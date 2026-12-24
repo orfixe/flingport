@@ -181,6 +181,7 @@
  "Already clean.": "Schon aufgeräumt.",
  "Fling Agent": "Fling Agent",
  "First connect to the TV over ADB: FlingPort shows how.": "Zuerst per ADB mit dem TV verbinden: FlingPort zeigt, wie es geht.",
+ "ADB to this TV isn't connected right now: FlingPort connects again by itself, or press “Connect ADB”.": "ADB zu diesem TV ist gerade nicht verbunden: FlingPort verbindet sich von selbst wieder, oder drücken Sie „ADB verbinden“.",
  "The remote works without it. Under 110 KB, no internet access, can be removed.": "Die Fernbedienung funktioniert auch ohne. Unter 110 KB, kein Internetzugriff, lässt sich entfernen.",
  "A dark layer over the picture. The TV's backlight stays as it is. Other inputs and some menus are not dimmed.": "Eine dunkle Schicht über dem Bild. Die Hintergrundbeleuchtung des TVs bleibt, wie sie ist. Andere Eingänge und manche Menüs werden nicht abgedunkelt.",
  "Dimmed by {value}% now": "Jetzt um {value} % abgedunkelt",

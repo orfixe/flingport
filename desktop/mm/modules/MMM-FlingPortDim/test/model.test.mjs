@@ -4,9 +4,9 @@ import { createRequire } from "node:module";
 const M = createRequire(import.meta.url)("../dim-model.js");
 
 test("read: only what the card knows, whatever came", () => {
-	assert.deepEqual(M.read({ state: "ok", dim: 40, dims: true, busy: "install", tvId: "ab", online: true, facts: {} }), { state: "ok", dim: 40, dims: true, busy: "install", tv: "ab", online: true, hours: null });
+	assert.deepEqual(M.read({ state: "ok", dim: 40, dims: true, busy: "install", tvId: "ab", online: true, facts: {} }), { state: "ok", dim: 40, dims: true, busy: "install", tv: "ab", online: true, again: false, hours: null });
 	for (const junk of [null, 5, "x", {}, { state: "rm", dim: "20", dims: 1, busy: true }, { dim: 95 }])
-		assert.deepEqual(M.read(junk), { state: "checking", dim: null, dims: false, busy: "", tv: "", online: true, hours: null });
+		assert.deepEqual(M.read(junk), { state: "checking", dim: null, dims: false, busy: "", tv: "", online: true, again: false, hours: null });
 });
 
 test("the hours the TV keeps, or none", () => {
@@ -29,5 +29,9 @@ test("the levels, or the one step that is missing", () => {
 	assert.deepEqual(at("noadb", { dims: true }), [true, "", "WHAT"]);
 	assert.deepEqual(at("ok", { dims: true, online: false }), [true, "", "WHAT"]);
 	assert.deepEqual(at("ok", { online: false }), [false, "connect", "WHY_ADB"]);
+	assert.deepEqual(at("noadb", { again: true }), [false, "connect", "WHY_ADB_AGAIN"]);      // set up before, away for now
+	assert.deepEqual(at("silent", { online: false, again: true }), [false, "connect", "WHY_ADB_AGAIN"]);
+	assert.deepEqual(at("noadb", { again: "yes" }), [false, "connect", "WHY_ADB"]);
+	assert.deepEqual(at("missing", { again: true }), [false, "install", "NEEDS"]);
 	assert.deepEqual(at("checking"), [false, "", "CHECKING"]);
 });

@@ -181,6 +181,7 @@
  "Already clean.": "Al opgeruimd.",
  "Fling Agent": "Fling Agent",
  "First connect to the TV over ADB: FlingPort shows how.": "Maak eerst via ADB verbinding met de tv: FlingPort laat zien hoe.",
+ "ADB to this TV isn't connected right now: FlingPort connects again by itself, or press “Connect ADB”.": "ADB met deze tv is nu niet verbonden: FlingPort maakt vanzelf weer verbinding, of druk op “ADB verbinden”.",
  "The remote works without it. Under 110 KB, no internet access, can be removed.": "De afstandsbediening werkt ook zonder. Minder dan 110 KB, geen internettoegang, kan worden verwijderd.",
  "A dark layer over the picture. The TV's backlight stays as it is. Other inputs and some menus are not dimmed.": "Een donkere laag over het beeld. De achtergrondverlichting van de tv blijft zoals die is. Andere ingangen en sommige menu's worden niet gedimd.",
  "Dimmed by {value}% now": "Nu {value}% gedimd",

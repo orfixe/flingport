@@ -137,6 +137,24 @@ class Agent(unittest.TestCase):
         with self.assertRaises(W.ApiError):
             self.run_("install")
 
+    def test_adb_that_was_set_up_and_is_away_now_is_not_called_new(self):
+        """ "First connect to the TV over ADB" is for a TV that never let this computer in."""
+        self.adb = False
+        self.assertFalse(self.info()["again"])                            # never set up
+        self.s.conf["adb_ports"] = {IP: 5555}                             # it worked before: FlingPort connects by itself
+        d = self.info()
+        self.assertEqual((d["state"], d["again"], W.agent_data(d)["again"]), ("noadb", True, True))
+        WA.F._ADB_OFF.add(IP)                                             # switched off by hand: nothing connects by itself
+        self.assertFalse(self.info()["again"])
+        WA.F._ADB_OFF.clear()
+        self.said = "unauthorized"                                        # the TV asks "Allow?": that is the other line
+        WA.F._ADB_HOST[IP] = ("unauthorized", 0)
+        self.assertEqual((self.info()["state"], self.info()["again"]), ("asking", False))
+        WA.F._ADB_HOST.clear()
+        self.said, self.adb = None, True
+        self.assertFalse(self.info()["again"])                            # connected: nothing to say
+        self.assertFalse(W.agent_data({"again": "yes"})["again"])
+
     def test_a_tv_asleep_keeps_what_was_known(self):
         self.tv.code, self.tv.alive = AG.VERSION_CODE, True
         self.info()
@@ -363,7 +381,7 @@ class Bridge(unittest.TestCase):
         self.assertEqual(self.ask(dims, "agent.run", {"action": "clean"})[1], "denied")
         api = W.Api(rec, store, Link(), lambda: 0.0, own=True)
         d = self.ask(api, "agent.get")[0]
-        self.assertEqual(set(d), {"state", "code", "problems", "dim", "dims", "busy", "online", "facts"})
+        self.assertEqual(set(d), {"state", "code", "problems", "dim", "dims", "busy", "online", "again", "facts"})
         self.assertEqual(d["facts"], {"ramFree": 5, "wired": True})
         self.assertNotIn(IP, json.dumps(d))
         for bad in ({"action": "shell"}, {"action": ["install"]}, {}, {"action": "install", "cmd": "id"}):

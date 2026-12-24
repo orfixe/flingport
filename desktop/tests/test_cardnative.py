@@ -355,6 +355,17 @@ class Tv(Cards):
         a.key.click()
         self.assertEqual(self.ran, ["install"])
 
+    def test_adb_away_for_now_is_said_in_other_words_than_adb_never_set_up(self):
+        self.agent = {**OK, "state": "noadb", "facts": {}, "dims": False}
+        self.cards.push()
+        a = self.part(AGENT)
+        self.assertEqual((a.why.text(), a.key.name), (a.t("WHY_ADB"), a.t("CONNECT")))
+        self.agent = {**self.agent, "again": True}
+        self.cards.push()
+        self.assertEqual((a.why.text(), a.key.name), (a.t("WHY_ADB_AGAIN"), a.t("CONNECT")))
+        self.assertIn(a.t("CONNECT"), a.why.text())                # the line names the key that is under it
+        self.assertNotEqual(a.t("WHY_ADB_AGAIN"), a.t("WHY_ADB"))
+
     def test_spare_height_stays_at_the_bottom(self):
         """The window higher than the card: the keys and the lines keep their size and their places."""
         for state in ("missing", "ok"):

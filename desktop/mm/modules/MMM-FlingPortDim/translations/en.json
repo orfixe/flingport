@@ -5,6 +5,7 @@
   "DIM": "Dim the TV picture",
   "OFF": "Off",
   "WHY_ADB": "First connect to the TV over ADB: FlingPort shows how.",
+  "WHY_ADB_AGAIN": "ADB to this TV isn't connected right now: FlingPort connects again by itself, or press “Connect ADB”.",
   "CONNECT": "Connect ADB",
   "INSTALL": "Install",
   "UPDATE": "Update Fling Agent",

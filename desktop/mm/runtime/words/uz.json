@@ -181,6 +181,7 @@
  "Already clean.": "Allaqachon toza.",
  "Fling Agent": "Fling Agent",
  "First connect to the TV over ADB: FlingPort shows how.": "Avval TV'ga ADB orqali ulaning: FlingPort qanday qilishni ko'rsatadi.",
+ "ADB to this TV isn't connected right now: FlingPort connects again by itself, or press “Connect ADB”.": "Bu TV bilan ADB hozir ulanmagan: FlingPort o‘zi qayta ulanadi, yoki “ADBni ulash” tugmasini bosing.",
  "The remote works without it. Under 110 KB, no internet access, can be removed.": "Pult usiz ham ishlaydi. Hajmi 110 KB dan kam, internetga chiqmaydi, oʻchirib tashlash mumkin.",
  "A dark layer over the picture. The TV's backlight stays as it is. Other inputs and some menus are not dimmed.": "Tasvir ustidagi qora qatlam. TV yoritkichi oʻzgarmaydi. Boshqa kirishlar va ayrim menyular xiralashmaydi.",
  "Dimmed by {value}% now": "Hozir {value}% ga xiralashtirilgan",

@@ -1003,7 +1003,7 @@ class Agent(Part):
             f.setVisible(i < len(nums))
         self.box.setVisible(bool(nums))
         offered = st == "missing" and on
-        say(self.why, self.t("WHY_ADB") if st == "noadb" else self.t("WHY") if offered else "")
+        say(self.why, self.t("WHY_ADB_AGAIN" if a["again"] else "WHY_ADB") if st == "noadb" else self.t("WHY") if offered else "")
         say(self.about, self.t("REST") if offered else "")
         what = self.action(a)
         self.key.setVisible(bool(what))

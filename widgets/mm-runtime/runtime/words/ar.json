@@ -181,6 +181,7 @@
  "Already clean.": "نظيف بالفعل.",
  "Fling Agent": "Fling Agent",
  "First connect to the TV over ADB: FlingPort shows how.": "اتصل أولًا بالتلفاز عبر ADB: سيوضح لك FlingPort الطريقة.",
+ "ADB to this TV isn't connected right now: FlingPort connects again by itself, or press “Connect ADB”.": "ADB مع هذا التلفاز غير متصل الآن: سيتصل FlingPort من جديد تلقائيًا، أو اضغط «اتصال ADB».",
  "The remote works without it. Under 110 KB, no internet access, can be removed.": "يعمل جهاز التحكم بدونه أيضًا. أقل من 110 كيلوبايت، بلا وصول إلى الإنترنت، ويمكن إزالته.",
  "A dark layer over the picture. The TV's backlight stays as it is. Other inputs and some menus are not dimmed.": "طبقة داكنة فوق الصورة. لا تتغير إضاءة التلفاز الخلفية. لا تُعتَّم المصادر الأخرى وبعض القوائم.",
  "Dimmed by {value}% now": "معتّم الآن بنسبة {value}%",
