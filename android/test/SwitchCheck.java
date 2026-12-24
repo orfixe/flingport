@@ -694,6 +694,30 @@ public final class SwitchCheck {
         check("back at the first TV the new level waits", w.start(A, 10));
         check("the old worker takes it, or its own", w.want(A, run) == -1 && w.finish(A, run, 70) && w.giveUp(A, run, 70) == -1);
         check("the old worker ends the new one", w.busy(A) && w.want(A, w.run(A)) == 10);
+
+        // the screen's own look at the TV reads the level too, and takes its time to come back with it
+        w = new LevelWalk();
+        int look = w.seen();                                         // it reads 20 …
+        check("a level read while no slider moves is thrown away", w.fresh(A, look));
+        w.start(A, 80);                                              // … the slider goes to 80 …
+        run = w.run(A);
+        check("a level read before the drag is shown while the worker walks", !w.fresh(A, look));
+        int onTheWay = w.seen();                                     // another look reads 50, half way
+        check("the worker got there", w.finish(A, run, 80));
+        check("a level read before the drag puts the slider back", !w.fresh(A, look));
+        check("a level read on the way there is shown as the end", !w.fresh(A, onTheWay));
+        look = w.seen();
+        check("a level read after the worker left is thrown away", w.fresh(A, look));
+        w.start(A, 30);
+        run = w.run(A);
+        check("the worker gave up", w.giveUp(A, run, 30) == -1);
+        check("a level read before a walk that was given up is shown", !w.fresh(A, look) && w.fresh(A, w.seen()));
+        look = w.seen();
+        w.start(B, 40);
+        check("a level of the TV whose worker walks is shown", !w.fresh(B, look) && !w.fresh(B, w.seen()));
+        look = w.seen();
+        w.forget();
+        check("a level read before another TV was chosen is shown", !w.fresh(A, look) && w.fresh(A, w.seen()));
         race();
     }
 

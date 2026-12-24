@@ -983,8 +983,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         adbNext = now + (agent.up(h) ? 10000 : adbSame < 3 ? 3000 : adbSame < 8 ? 6000 : 10000);
         final boolean wifiLook = wifiAdb == null;
         final int n = tvNo;
+        final int walked = volWalk.seen();                           // the level this look brings is an old one if the slider moves meanwhile
         bg(() -> {
-            if (!wifiLook && pollAgent(h, n)) return;
+            if (!wifiLook && pollAgent(h, n, walked)) return;
             Cast.Status r = null;
             String top = null, sig = null;
             int lv = -1, mx = -1;
@@ -1030,7 +1031,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             main.post(() -> {
                 if (n != tvNo) return;                                // another TV is chosen: not its answer
                 adbBusy = false;
-                if (levels >= 0) { tvVol = level; tvVolMax = levels; }
+                if (levels >= 0 && volWalk.fresh(h, walked)) { tvVol = level; tvVolMax = levels; }   // an old one put the slider back for seconds
                 // ADB off, or waiting for "Allow debugging": do NOT keep re-prompting the TV
                 if (no && "unauthorized".equals(Adb.lastState))
                     adbNext = SystemClock.elapsedRealtime() + 300000;   // 5 min
@@ -1064,7 +1065,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     /** The same from Fling Agent on the TV, once the shell has answered: its link stays open, says when
      *  something changes, and starts nothing on the TV. False: no agent, or it may not see enough. */
-    private boolean pollAgent(String h, int n) {
+    private boolean pollAgent(String h, int n, int walked) {
         if (!"ok".equals(Adb.lastState)) return false;
         AgentProto.Now a = agent.now(adb, h);
         if (a == null) return false;
@@ -1077,7 +1078,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         main.post(() -> {
             if (n != tvNo) return;                                    // another TV is chosen: not its answer
             adbBusy = false;
-            if (a.max >= 0) { tvVol = a.level; tvVolMax = a.max; }
+            if (a.max >= 0 && volWalk.fresh(h, walked)) { tvVol = a.level; tvVolMax = a.max; }
             adbSt = r;
             if (!a.top.equals(tvApp)) CastService.tvApp = tvApp = a.top;
             ownApp(h, a.top);
