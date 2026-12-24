@@ -262,15 +262,16 @@ class Running(QWidget):
         then: twice a second it would find the same face every other time, with the panel open and nobody near."""
         s = max(0, int(seconds + 0.999))
         words = f"{s // 3600}:{s // 60 % 60:02}:{s % 60:02}" if s >= 3600 else f"{s // 60}:{s % 60:02}"
-        same = len(words) == len(self.face.text())
         say(self.face, words)
         # A label asks for a new layout with every text, and each layout above it asks the next: five turns of the
-        # event loop for one second, up to the window. With a size of its own the face is only painted again. Among
-        # faces of as many digits it only grows: not every font has digits of one width.
-        room = self.face.sizeHint()
-        if same:
-            room.setWidth(max(room.width(), self.face.width()))
-        if room != self.face.size():
+        # event loop for one second, up to the window. With a size of its own the face is only painted again. Its
+        # room is that of the widest digit in every place: not every font has digits of one width, and a size taken
+        # from the digits shown now was another one each second (1.1.1: seen on a machine without such a font).
+        fm = QFontMetricsF(self.face.font())
+        wide = max(fm.horizontalAdvance(d) for d in "0123456789")
+        room = self.face.sizeHint()                     # the height; the width is counted, or it would differ by a pixel
+        room.setWidth(int(-(-sum(wide if c.isdigit() else fm.horizontalAdvance(c) for c in words) // 1)) + 2 * self.face.margin() + 2)
+        if (self.face.minimumSize(), self.face.maximumSize()) != (room, room):       # its own, not the one a layout gave it
             self.face.setFixedSize(room)
         return int((seconds + 0.999) % 1 * 1000) + PAST_MS
 

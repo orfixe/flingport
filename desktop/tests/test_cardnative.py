@@ -13,6 +13,7 @@ import test_mini as MINI  # noqa: E402
 import test_miniapp_dim as DIMS  # noqa: E402
 import test_motion as M  # noqa: E402
 from PyQt6.QtCore import QEvent, QObject  # noqa: E402
+from PyQt6.QtGui import QFont, QFontDatabase, QFontMetricsF  # noqa: E402
 from PyQt6.QtTest import QTest  # noqa: E402
 
 from PyQt6.QtWidgets import QVBoxLayout, QWidget  # noqa: E402
@@ -222,11 +223,18 @@ class Night(Cards):
         ear = Ear()
         c.installEventFilter(ear)
         self.addCleanup(c.removeEventFilter, ear)
-        for late in (0.0, 0.12):                                 # a timer of the system comes on time, or after it
+        # digits of one width, and a font whose digits differ (GitHub's machine had no others: a layout each second)
+        uneven = next((QFont(f) for f in QFontDatabase.families()
+                       if len({QFontMetricsF(QFont(f)).horizontalAdvance(d) for d in "0123456789"}) > 1), None)
+        for late, font in ((0.0, None), (0.12, None), (0.0, uneven)):       # a timer of the system comes on time, or after it
+            if font is not None:
+                font.setPixelSize(22)
+                c.run.face.setFont(font)
             start = time.monotonic() + 0.37                      # the card is opened in the middle of a second
             now, faces = [start], []
             with mock.patch.object(time, "monotonic", lambda: now[0]):
                 c.draw()                                         # what a change of the state does
+                self.assertEqual(c.run.face.minimumSize(), c.run.face.maximumSize(), (late, font))     # its own: a text asks no layout
                 APP.sendPostedEvents(None, QEvent.Type.LayoutRequest.value)
                 del asked[:]
                 while True:
