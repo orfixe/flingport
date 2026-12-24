@@ -1261,6 +1261,7 @@ class SettingsWindow(QWidget):
                            "QWidget#qt_scrollarea_viewport{background:transparent}"
                            "QWidget#page{background:transparent}")
         area.setWidget(w)
+        F.ACCESS.Reach(w)                              # its 28 px buttons take the clicks beside them, as the panel's do
         return area
 
     @staticmethod

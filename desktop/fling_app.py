@@ -11814,6 +11814,7 @@ class Panel(QWidget):
         dl = QVBoxLayout(self.foot_dock); dl.setContentsMargins(0, 0, 0, 0); dl.setSpacing(0)
         self.foot_dock.hide()
         self.foot_dock.installEventFilter(self)            # its row grows by its words (fit_words): as the body
+        ACCESS.Reach(self.foot_dock)                       # and its small keys take the clicks beside them, as in the body
         col = QVBoxLayout(); col.setContentsMargins(0, 0, 0, 0); col.setSpacing(0)
         col.addWidget(self.scroll, 0, Qt.AlignmentFlag.AlignTop)
         col.addWidget(self.foot_dock, 0, Qt.AlignmentFlag.AlignLeft)

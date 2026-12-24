@@ -466,6 +466,9 @@ class Column(QScrollArea):
         self.v.setContentsMargins(0, EDGE, 0, EDGE)
         self.v.setSpacing(GAP)
         self.setWidget(self.inner)
+        # the casting card and the cards stand here, out of the panel's body and of its second window:
+        # their small keys take the clicks beside them here too
+        F.ACCESS.Reach(self.inner)
         self.setWidgetResizable(True)
         self.setFrameShape(QFrame.Shape.NoFrame)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
