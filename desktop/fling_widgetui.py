@@ -1537,7 +1537,8 @@ class Cards(QWidget):
         for n in self.library.drawn:
             if n in self.cards:
                 self.cards[n].start()
-        if self.places.keep_only(on) and isinstance(getattr(self.state, "conf", None), dict):
+        # a card that is hidden keeps its place in the panel: "Add" brings it back there, not under the others
+        if self.places.keep_only(r["module"] for r in self.library.records) and isinstance(getattr(self.state, "conf", None), dict):
             self._store()
         self.place()
         if self.open:

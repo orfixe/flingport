@@ -82,7 +82,7 @@ class Places:
         self.entries = [e for e in self.entries if e["id"] != wid]
 
     def keep_only(self, ids) -> bool:
-        """Widgets removed or turned off leave the panel too. True if any did."""
+        """Widgets that were removed leave the panel too. True if any did."""
         ids = set(ids)
         n = len(self.entries)
         self.entries = [e for e in self.entries if e["id"] in ids]

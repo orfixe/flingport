@@ -904,6 +904,38 @@ class Deck(M.PanelTest):
         CM.add(self.panel.widgets, "tv")
         self.assertEqual([lib.get(n)["enabled"] for n in (TOOLS, AGENT)], [True, True])
 
+    def stand(self):
+        """(the cards of the second window from the top, {a place in the panel: its cards}), as they are seen."""
+        w = self.panel.widgets
+        seen = lambda lay: [n for i in range(lay.count()) for n, u in w.units.items() if lay.itemAt(i).widget() is u and not u.isHidden()]
+        return seen(w.lay), {slot: seen(h.lay) for slot, h in self.panel.slot_hosts.items() if seen(h.lay)}
+
+    def test_a_hidden_card_comes_back_to_its_place(self):
+        self.tv(ATV, paired=True, adb=True)
+        p, w, lib = self.panel, self.panel.widgets, self.panel.widgets.library
+        self.addCleanup(lambda: [w.to_side(n) for n in (BROWSER, KEYS, SLEEP)])
+        self.lay("modes")                                                                # the quick keys have work then
+        again = ((KEYS, "quick"), (BROWSER, BROWSER), (SLEEP, "night"))
+        self.assertEqual(self.stand(), ([BROWSER, KEYS, SLEEP, TOOLS], {}))
+        for name, unit in again:                                                         # in the second window
+            CM.hide(w, name)
+            self.assertNotIn(name, self.stand()[0])
+            CM.add(w, unit)
+            self.assertEqual(self.stand(), ([BROWSER, KEYS, SLEEP, TOOLS], {}), name)
+        w.to_panel(SLEEP, "top"); w.to_panel(BROWSER, "top"); w.to_panel(KEYS, "top", before=BROWSER)
+        w.to_panel(TOOLS, "bottom")
+        there = ([], {"top": [SLEEP, KEYS, BROWSER], "bottom": [TOOLS]})
+        self.assertEqual(self.stand(), there)
+        for name, unit in again:                                                         # in the panel, where the person put it
+            CM.hide(w, name)
+            self.assertEqual(self.stand(), ([], {"top": [n for n in there[1]["top"] if n != name], "bottom": [TOOLS]}), name)
+            CM.add(w, unit)
+            self.assertEqual(self.stand(), there, name)
+        CM.hide(w, KEYS)
+        self.assertEqual(U.WP.Places.load(self.s.conf).slot_of(KEYS), "top")             # in the settings: after a restart too
+        lib.remove(KEYS)                                                                 # deleted with its data: no place is kept
+        self.assertIsNone(U.WP.Places.load(self.s.conf).slot_of(KEYS))
+
     def test_the_timer_is_told_once(self):
         self.tv(ATV, paired=True)
         self._open()
