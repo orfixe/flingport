@@ -14,6 +14,14 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ### Fixed
 - Windows, Linux: the compact view is small again. In 1.1.0 the mini apps and the “Browser” card of the second window stood under it, so it could be as tall as the screen. They are in the full view and in Studio.
+- Windows, Linux, macOS: “Quick keys” no longer show a key for an app that “Favourites” in the same card already show as a tile (YouTube stood there twice).
+- Windows, Linux: a card you had moved into the panel and then hid comes back to its place there; it used to come back in the second window.
+- Windows, Linux: with a sleep timer or a break running, the open panel wakes the computer less: once a second, and only the digits are drawn again.
+- Windows, Linux: the “…” button of every card is named for screen readers and has its hint.
+- Windows: the page of a mini app is named FlingPort, not Widget, wherever the system shows that name.
+- macOS: with the panel closed FlingPort does about a tenth less work than 1.1.0 while something is cast: which cards to hide is worked out only while somebody can see them.
+- macOS: “Restart” in the TV card is set apart in red again, and the “Climate” card has its title like the others.
+- macOS: the English texts say “mini app” in the fourteen places that still said “widget”.
 
 ## [1.1.0] - 2026-12-24
 
