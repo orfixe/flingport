@@ -104,7 +104,7 @@ KEY = {"INPUT": "source", "SETTINGS": "settings"}
 
 # ---------------------------------------------------------------- one key once
 
-KEYS = "MMM-FlingPortKeys"
+KEYS, FAVORITES = "MMM-FlingPortKeys", "MMM-FlingPortFavorites"
 # what "Quick keys" without a list of its own shows (the module's own defaults)
 FIRST_KEYS = ({"name": "MOVIE", "steps": [{"launch": "https://www.youtube.com/"}]},
               {"name": "PAUSE", "steps": [{"key": "PLAY_PAUSE"}]}, {"name": "HOME", "steps": [{"key": "HOME"}]})
@@ -117,6 +117,15 @@ def beside(p) -> set:
     if s.device and not (s.remote_ready or F.SV.is_sv(s.device)):
         return set(G.SOUND) if "cast" not in p.layout_now["hidden"] else set()
     return G.on_remote(p)
+
+
+def tiles(records: list) -> set:
+    """The apps that the person's "Favourites" open, named as `beside` names the panel's tiles. They stand in one card
+    with the quick keys (fling_cardgroups): a key that opens the same app would be seen right above its tile."""
+    r = next((r for r in records if r["module"] == FAVORITES and G.shown(r)), None)
+    items = r["config"].get("items") if r else None
+    links = [i.get("url") for i in items if isinstance(i, dict)][:12] if isinstance(items, list) else []      # the card shows twelve
+    return {m for u in links if isinstance(u, str) and u.lower().startswith("https://") and (m := G.means({"launch": u}))}
 
 
 def keys_of(record: dict) -> list:

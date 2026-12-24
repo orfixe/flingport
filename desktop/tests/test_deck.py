@@ -24,6 +24,7 @@ import fling_deck as DK  # noqa: E402
 import fling_minicards as MC  # noqa: E402
 import fling_studio as ST  # noqa: E402
 import fling_tvapps as TA  # noqa: E402
+import fling_widgetplain as WPL  # noqa: E402
 import fling_widgets as W  # noqa: E402
 import fling_widgetui as U  # noqa: E402
 
@@ -38,6 +39,7 @@ MIRA = {"name": "Projector", "ip": "wfd:1", "kind": "miracast"}
 PLAY = {"state": "PLAYING", "title": "Film", "elapsed": 9.0, "duration": 90.0, "app": "Default Media Receiver"}
 BROWSER, YOUTUBE = BC.NAME, "https://www.youtube.com/"
 NOW, KEYS, SLEEP, TOOLS, AGENT = "MMM-FlingPortNow", "MMM-FlingPortKeys", "MMM-FlingPortSleep", "MMM-FlingPortTools", "MMM-FlingPortAgent"
+FAVORITES = "MMM-FlingPortFavorites"
 
 
 def setUpModule():
@@ -696,6 +698,30 @@ class Deck(M.PanelTest):
         yt = U.TV.app_of(YOUTUBE)["pkg"]
         self.assertEqual(G.twice(keys, {"app:" + yt}), [0])
         self.assertEqual(G.twice(keys, {"app:org.videolan.vlc"}), [])
+
+    def test_a_favourite_in_the_same_card_and_the_same_app_in_quick_keys(self):
+        """The person's own "Favourites" stand in the card of the quick keys: YouTube is a tile there, not a key too."""
+        self.tv(ATV, paired=True)
+        w, lib = self.panel.widgets, self.panel.widgets.library
+        key = lambda name, url: {"name": name, "icon": "film", "steps": [{"launch": url}]}
+        lib.update(KEYS, config={"keys": [key("YouTube", YOUTUBE), key("A video", YOUTUBE + "watch?v=dQw4w9WgXcQ"),
+                                          key("A site", "https://example.com/a")]})
+        self.assertEqual(w.twice(lib.get(KEYS)), [])                                     # no tile of it anywhere yet
+        self.put(FAVORITES)                                                              # they come with YouTube and a video
+        self.assertEqual(lib.get(FAVORITES)["config"]["items"][0]["url"], YOUTUBE)
+        self.assertEqual({n for n in self.cards() if G.of(n) == "quick"}, {KEYS, FAVORITES})
+        self.assertEqual(w.twice(lib.get(KEYS)), [0])                                    # the video and the site are no tiles
+        self.assertEqual(U.AppLink(self.s, w.cards[KEYS]).state().get("twice"), [0])     # what its page is told
+        self.assertEqual([n for n, _ in WPL.buttons(w.cards[KEYS])], ["A video", "A site"])   # and the keys without a page
+        lib.update(FAVORITES, config={"items": [{"name": "A site", "url": "https://example.com/a"}, {"name": "YT", "url": "https://youtube.com"}]})
+        self.assertEqual(w.twice(lib.get(KEYS)), [0])                                    # a link to a page is not an app
+        lib.update(KEYS, config={"keys": [key("YouTube", YOUTUBE)]})
+        self.panel.sync()
+        self.assertEqual({n for n in self.cards() if G.of(n) == "quick"}, {FAVORITES})   # nothing left of the keys: the tiles
+        lib.update(FAVORITES, enabled=False)                                             # the tile is gone: the key is back
+        self.panel.sync()
+        self.assertEqual(w.twice(lib.get(KEYS)), [])
+        self.assertIn(KEYS, self.cards())
 
     def test_the_first_keys_are_the_modules(self):
         with open(os.path.join(W.assets(), "modules", KEYS, KEYS + ".js"), encoding="utf-8") as f:

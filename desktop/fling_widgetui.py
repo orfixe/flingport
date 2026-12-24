@@ -1592,9 +1592,13 @@ class Cards(QWidget):
         p = self.panel
         return DK.beside(p) if isinstance(getattr(p, "layout_now", None), dict) and hasattr(p, "grid_box") else set()
 
+    def _there(self) -> set:
+        """What a quick key would only repeat: the remote, and the tiles of the favourites in its own card."""
+        return self.on_remote() | DK.tiles(self.library.records)
+
     def twice(self, record: dict) -> list[int]:
-        """Places of the quick keys that the remote has."""
-        return DK.twice(record, self.on_remote())
+        """Places of the quick keys that the remote has, or the favourites under them."""
+        return DK.twice(record, self._there())
 
     def trimmed(self, record: dict) -> dict:
         """The record without them: what is left decides whether the card is there."""
@@ -1605,7 +1609,7 @@ class Cards(QWidget):
     def repeats(self, name: str) -> bool:
         """Would the card only repeat what the panel has?"""
         r = self.library.get(name) or {"module": name, "config": {}}
-        return DK.repeats(self.state, r, self.on_remote())
+        return DK.repeats(self.state, r, self._there())
 
     def covers(self, name: str) -> bool:
         """The window around the cards says or does it already."""
