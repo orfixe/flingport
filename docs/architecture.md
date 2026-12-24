@@ -77,7 +77,7 @@ Larger features live in their own modules; `fling_app.py` only calls into them t
 | `fling_portalkeys.py` | Linux: system-wide keys through the XDG portal |
 | `fling_mpris.py` | Linux: what plays on the TV in the desktop's media controls (MPRIS); on the bus only while something plays |
 | **Windows and looks** | |
-| `fling_layout.py`, `fling_mini.py`, `fling_side.py`, `fling_deck.py`, `fling_browsercard.py`, `fling_cardmenu.py`, `fling_tvapps.py`, `fling_notice.py`, `fling_offers.py`, `fling_wifiadb.py`, `fling_pin.py`, `fling_volkeys.py` | The panel's layout, the compact view, the second window, what it offers around the mini apps, the Browser card, the cards' one menu, the list of the TV's apps, messages at the top, the order of the panel's quiet offers, the question before Wireless debugging is switched on, the pinned remote, the volume keys |
+| `fling_layout.py`, `fling_mini.py`, `fling_side.py`, `fling_deck.py`, `fling_browsercard.py`, `fling_cardmenu.py`, `fling_tvapps.py`, `fling_notice.py`, `fling_offers.py`, `fling_wifiadb.py`, `fling_keepask.py`, `fling_pin.py`, `fling_volkeys.py` | The panel's layout, the compact view, the second window, what it offers around the mini apps, the Browser card, the cards' one menu, the list of the TV's apps, messages at the top, the order of the panel's quiet offers, the question before Wireless debugging is switched on, the question before a TV's network sleep is turned off, the pinned remote, the volume keys |
 | `fling_studio.py` | The app view (Mini, Standard, Studio) and the Studio window, which borrows the panel's own widgets |
 | `fling_reflow.py` | Settings pages that fit their width: rows and grids stack when the words are long |
 | `fling_nowcard.py` | The "another video plays" notice |

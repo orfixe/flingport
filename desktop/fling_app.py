@@ -126,6 +126,7 @@ import fling_access as ACCESS       # Tab through the panel, names for a screen 
 import fling_agentui as AUI         # Fling Agent in words: what it is, install, update, remove
 import fling_offers as OFF         # the panel's quiet offers: one at a time, and in what order
 import fling_wifiadb as WFA         # "Wireless debugging" on the TV: asked about before it is switched on
+import fling_keepask as KQ         # "Keep this TV reachable while it sleeps?": asked before its network sleep is turned off
 import fling_studio as ST           # Mini / Standard / Studio, and the Studio window
 import fling_tvapps as TAPPS         # the TV's own apps: open and pin
 import fling_actions as ACT         # what another program may bind to its keys (bridge, `fling do`)
@@ -2175,6 +2176,7 @@ def _adb_say(ip: str, state: str):
 
 def _adb_remember(ip: str, state: str):
     WFA.forget(ip)                             # no link: the TV that answers here next may be another one
+    KQ.forget(ip)
     if state == "offline":
         # A dropped link (TV asleep, Wi-Fi hiccup, another program on the same adb server)
         # usually comes back: look again soon, then less and less often — 5, 10, 20 … 120 s.
@@ -2701,6 +2703,7 @@ class State(QObject):
         self.lounge.start()
         self.media = M.Media(self)       # queue / slideshow / resume / recent (fling_media.py)
         self.tailnet = TS.KeepAlive(self)
+        KQ.start(self.conf)                  # whom FlingPort kept reachable before it began to ask
         _ADB_UP.append(self._on_adb_up)      # the box stays reachable while it sleeps (fling_keepawake)
         self.tv_health: dict = {}            # ip → Fling Agent's last report (fling_tvagent.health)
         self._agent_told: dict = {}          # ip → problem codes already told this run
@@ -2965,7 +2968,8 @@ class State(QObject):
 
     def _on_adb_up(self, ip: str):
         """A TV's ADB just came up (a worker thread): learn its MAC and the TV-behind's, and
-        switch off what turns its network off in standby, unless that is switched off."""
+        switch off what turns its network off in standby, if the person said so for this TV (fling_keepask)
+        and that is not switched off."""
         try:
             fire = adb_firetv(ip)
             if fire:
@@ -2979,7 +2983,7 @@ class State(QObject):
             tv = self.tva.tv() if self.ip == ip else None
             if tv and tv.get("ip"):
                 KA.learn(self.conf, tv["ip"])
-            if self.conf.get("tv_keep_net", True):
+            if KQ.came_up(self, ip):
                 done = KA.keep(lambda a, t: adb_cmd(ip, a, timeout=t), ip)
                 print(f"keepawake: {ip} {done or 'nothing to change'}", flush=True)
             if self.conf.get("tv_cec_profile", True):
@@ -3037,7 +3041,7 @@ class State(QObject):
             self.tv_health[ip] = res
             told = self._agent_told.setdefault(ip, set())
             for code, detail in res["problems"]:
-                if code in AG.FIXABLE and self.conf.get("tv_keep_net", True):
+                if code in AG.FIXABLE and KQ.allowed(self.conf, ip):
                     KA.keep(lambda a, t: adb_cmd(ip, a, timeout=t), ip)     # fix it now over ADB too
                     continue
                 if code not in told:
@@ -5723,7 +5727,7 @@ TRAY_PHRASES = [
     ("Как пользоваться…", "How to use…"),
 ]
 EN_PHRASES += GW.PHRASES + TRAY_PHRASES + KA.PHRASES + AG.PHRASES
-EN_PHRASES += KUI.PHRASES + FW.PHRASES + WFA.PHRASES + AUI.PHRASES
+EN_PHRASES += KUI.PHRASES + FW.PHRASES + WFA.PHRASES + KQ.PHRASES + AUI.PHRASES
 EN_PHRASES += SV.PHRASES + YD.EN_PHRASES + CF.PHRASES + fling_linkcheck.PHRASES
 _known_phrases = {ru for ru, _ in EN_PHRASES}
 EN_PHRASES += [p for p in fling_welcome.PHRASES if p[0] not in _known_phrases]
@@ -5938,7 +5942,7 @@ toggle_login = P.toggle_login
 # (themes with a live preview, About) in fling_settings.
 import fling_nowcard as NC
 import fling_themes
-NC.F = ACCESS.F = WFA.F = OFF.F = AUI.F = sys.modules[__name__]
+NC.F = ACCESS.F = WFA.F = KQ.F = OFF.F = AUI.F = sys.modules[__name__]
 import fling_explorer as EXPLORER    # Windows: the line in Explorer's menu
 import fling_smtc as SMTC            # Windows: the TV in the system's media controls
 EXPLORER.bind(sys.modules[__name__])
@@ -11839,6 +11843,8 @@ class Panel(QWidget):
         v.addWidget(self.suggest_box)
         self.wifi_ask = WFA.PanelLine(self)              # "Turn on Wireless debugging on the TV?", once for each TV
         v.addWidget(self.wifi_ask.box)
+        self.keep_ask = KQ.PanelLine(self)               # "Keep this TV reachable while it sleeps?", once for each TV
+        v.addWidget(self.keep_ask.box)
         self.offers = OFF.Turn(self)                     # that question, Fling Agent, the extension: one at a time
         self.b_status = QWidget()                    # pairing, connecting, "not answering": its rows are built below
         v.addWidget(self.b_status)
@@ -13800,6 +13806,7 @@ class Panel(QWidget):
             self.suggest_box.setVisible(bool(alt and s.device))
             QTimer.singleShot(0, self.place)
         self.wifi_ask.sync()
+        self.keep_ask.sync()
         ts_text = s.tailnet.footer_text()
         self.ts_note.setText(ts_text)
         self.ts_note.setToolTip(s.tailnet.footer_tip())
@@ -14383,6 +14390,7 @@ class Panel(QWidget):
 
     def hideEvent(self, e):
         self.wifi_ask.closed()
+        self.keep_ask.closed()
         self.notice.closing()                            # not read yet: the system says it
         WD.cancel_active()
         self._watch.stop()

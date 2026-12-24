@@ -10,8 +10,8 @@ from __future__ import annotations
 F = None                        # the fling_app module, set by it
 
 # The one place that says who goes first: the first-run guide, "Turn on Wireless debugging on the TV?",
-# Fling Agent, the browser extension.
-ORDER = ("tour", "wireless", "agent", "extension")
+# "Keep this TV reachable while it sleeps?", Fling Agent, the browser extension.
+ORDER = ("tour", "wireless", "keep", "agent", "extension")
 
 
 class Turn:
@@ -20,13 +20,15 @@ class Turn:
         self.now = None                                      # whose turn it is until the panel opens again
 
     def opening(self, wireless=True) -> None:
-        """Before the panel's rows are laid out. `wireless`: that question can stand in this window."""
+        """Before the panel's rows are laid out. `wireless`: the questions about the TV can stand in this window."""
         self.now = None
-        ask = self.panel.wifi_ask
-        ask.opening() if wireless else ask.closed()
+        asks = {"wireless": self.panel.wifi_ask, "keep": self.panel.keep_ask}
+        for ask in asks.values():
+            ask.opening() if wireless else ask.closed()
         self.sync()
-        if self.now != "wireless":
-            ask.closed()
+        for name, ask in asks.items():
+            if self.now != name:
+                ask.closed()
 
     def sync(self) -> None:
         if self._tour():                                     # its card stands beside the panel until it ends
@@ -53,6 +55,9 @@ class Turn:
 
     def _wireless(self) -> bool:
         return self.panel.wifi_ask.due()
+
+    def _keep(self) -> bool:
+        return self.panel.keep_ask.due()
 
     def _agent(self) -> bool:
         s = self.state

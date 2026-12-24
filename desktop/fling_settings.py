@@ -2072,10 +2072,8 @@ class SettingsWindow(QWidget):
     def _set_keep_net(self, on):
         self.state.conf["tv_keep_net"] = bool(on)
         F.save_conf(self.state.conf)
-        ip = self.state.ip
-        if on and ip and self.state.adb_ok():         # apply now, not at the next connection
-            import fling_keepawake as KA
-            self.state.bg(lambda: KA.keep(lambda a, t: F.adb_cmd(ip, a, timeout=t), ip))
+        if on:                                        # for the chosen TV it is the answer (fling_keepask):
+            F.KQ.switched_on(self.state)              # applied now, not at the next connection
 
     def _kb_on(self) -> bool:
         """The keyboard drives the TV (the panel's "Capture" mode is not "off"). The mode is
