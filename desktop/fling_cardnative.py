@@ -28,7 +28,7 @@ RADIUS = 10
 SLEEP, DIM, BREAK = ("MMM-FlingPort" + n for n in ("Sleep", "Dim", "Break"))
 AGENT, TOOLS = "MMM-FlingPortAgent", "MMM-FlingPortTools"
 LONGEST = {SLEEP: 240, BREAK: 180}                   # minutes, as on the pages
-TICK_MS = 500
+PAST_MS = 15                                         # a countdown's clock looks this long after its second has turned
 
 
 def text(px=12.0, alpha=0.75, weight=QFont.Weight.Normal, wrap=True, color=None):
@@ -250,15 +250,29 @@ class Running(QWidget):
         self.title, self.face = text(), text(22, 1.0, QFont.Weight.DemiBold, wrap=False)
         self.face.setFont(F.tabular(self.face.font()))
         say(self.title, title)
-        v.addWidget(self.title); v.addWidget(self.face)
+        v.addWidget(self.title)
+        v.addWidget(self.face, 0, self.face.alignment() & Qt.AlignmentFlag.AlignHorizontal_Mask)      # of a size of its own
         lay = QHBoxLayout(self); lay.setContentsMargins(0, 0, 0, 0); lay.setSpacing(GAP)
         lay.addWidget(side, 1)
         for k in keys:
             lay.addWidget(k, 1)
 
-    def left(self, seconds: float) -> None:
+    def left(self, seconds: float) -> int:
+        """Shown in whole seconds. The answer: in how many ms the face turns to the next one. The clock sleeps until
+        then: twice a second it would find the same face every other time, with the panel open and nobody near."""
         s = max(0, int(seconds + 0.999))
-        say(self.face, f"{s // 3600}:{s // 60 % 60:02}:{s % 60:02}" if s >= 3600 else f"{s // 60}:{s % 60:02}")
+        words = f"{s // 3600}:{s // 60 % 60:02}:{s % 60:02}" if s >= 3600 else f"{s // 60}:{s % 60:02}"
+        same = len(words) == len(self.face.text())
+        say(self.face, words)
+        # A label asks for a new layout with every text, and each layout above it asks the next: five turns of the
+        # event loop for one second, up to the window. With a size of its own the face is only painted again. Among
+        # faces of as many digits it only grows: not every font has digits of one width.
+        room = self.face.sizeHint()
+        if same:
+            room.setWidth(max(room.width(), self.face.width()))
+        if room != self.face.size():
+            self.face.setFixedSize(room)
+        return int((seconds + 0.999) % 1 * 1000) + PAST_MS
 
 
 class Part(QWidget):
@@ -273,7 +287,7 @@ class Part(QWidget):
         self.name = record["module"]
         self.words = MC.own_words(self.name, F.LANG)
         self.fit, self.note, self.asked = True, "", None
-        self.clock = QTimer(self, interval=TICK_MS)
+        self.clock = QTimer(self, interval=1000)             # of a countdown: its wait is the one Running.left answers
         self.clock.timeout.connect(self.tick)
         self.api = self._api()
         self.lay = QVBoxLayout(self); self.lay.setContentsMargins(0, 0, 0, 0); self.lay.setSpacing(GAP)
@@ -588,7 +602,7 @@ class Sleep(Part):
         if until is None:
             self.draw()
         else:
-            self.run.left(until / 1000 - time.time())
+            self.clock.start(self.run.left(until / 1000 - time.time()))
 
     def render(self):
         s = self.cards.state
@@ -598,7 +612,7 @@ class Sleep(Part):
         say(self.label, "" if going else self.t("LABEL"))
         self.stop_.setEnabled(self.asked is None)
         if going:
-            self.run.left(now["until"] / 1000 - time.time())
+            self.clock.setInterval(self.run.left(now["until"] / 1000 - time.time()))
         else:
             self.pick.draw(online and self.asked is None, self.asked)
             if now["fired"]:
@@ -852,7 +866,7 @@ class Break(Part):
         if b["phase"] == "running" and left <= 0:
             self.keep("done")
         elif b["phase"] == "running":
-            self.run.left(left / 1000)
+            self.clock.start(self.run.left(left / 1000))
 
     def render(self):
         b = self.saved()
@@ -864,7 +878,7 @@ class Break(Part):
         self.run.setVisible(going); self.pick.setVisible(not going); self.label.setVisible(not going)
         self.hold.set(self.t("CONTINUE" if b["phase"] == "paused" else "PAUSE"))
         if going:
-            self.run.left(left / 1000)
+            self.clock.setInterval(self.run.left(left / 1000))
         else:
             self.pick.draw(True)
             self.note = self.note or (self.t("DONE") if b["phase"] == "done" else "")

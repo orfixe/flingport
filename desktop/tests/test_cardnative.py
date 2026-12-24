@@ -12,6 +12,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 import test_mini as MINI  # noqa: E402
 import test_miniapp_dim as DIMS  # noqa: E402
 import test_motion as M  # noqa: E402
+from PyQt6.QtCore import QEvent, QObject  # noqa: E402
 from PyQt6.QtTest import QTest  # noqa: E402
 
 from PyQt6.QtWidgets import QVBoxLayout, QWidget  # noqa: E402
@@ -205,6 +206,41 @@ class Night(Cards):
         self.assertTrue(self.part(SLEEP).clock.isActive())
         self.cards.hide()
         self.assertFalse(self.part(SLEEP).clock.isActive())
+
+    def test_the_clock_wakes_once_for_each_second_it_shows(self):
+        """A minute of the countdown on a clock of the test's own, moved by the waits the card's timer asks for: nothing is
+        waited for here, and a busy machine counts the same."""
+        c = self.part(SLEEP)
+        c.set(30)
+        asked = []
+
+        class Ear(QObject):
+            def eventFilter(self, o, e):
+                if e.type() == QEvent.Type.LayoutRequest:
+                    asked.append(o)
+                return False
+        ear = Ear()
+        c.installEventFilter(ear)
+        self.addCleanup(c.removeEventFilter, ear)
+        for late in (0.0, 0.12):                                 # a timer of the system comes on time, or after it
+            start = time.monotonic() + 0.37                      # the card is opened in the middle of a second
+            now, faces = [start], []
+            with mock.patch.object(time, "monotonic", lambda: now[0]):
+                c.draw()                                         # what a change of the state does
+                APP.sendPostedEvents(None, QEvent.Type.LayoutRequest.value)
+                del asked[:]
+                while True:
+                    self.assertGreater(c.clock.interval(), 0)
+                    now[0] += c.clock.interval() / 1000 + late
+                    if now[0] - start >= 60:
+                        break
+                    c.tick()
+                    faces.append(c.run.face.text())
+                    APP.sendPostedEvents(None, QEvent.Type.LayoutRequest.value)
+            self.assertEqual(len(faces) - len(set(faces)), 0, late)      # never woken to show the second that is there
+            self.assertEqual(len(faces), 60, late)                       # and every second of the minute was shown
+            # a new second is painted, the card around it is not laid out again (a digit wider than all before may ask)
+            self.assertLess(len(asked), 10, late)
 
 
 class Rest(Cards):
