@@ -1288,7 +1288,7 @@ def card_frame(card, name: str) -> QVBoxLayout:
     head.addWidget(card.title, 1)
     card.grip = WD.make_grip(card)
     head.addWidget(card.grip)
-    card.more = F.IconBtn("more", "", card._menu)
+    card.more = F.IconBtn("more", "Ещё", card._menu)     # named for every card, not only for a page's (1.1.0: two had none)
     head.addWidget(card.more)
     v.addLayout(head)
     return v
