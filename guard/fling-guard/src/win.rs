@@ -20,6 +20,7 @@ use std::ffi::c_void;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -377,7 +378,7 @@ pub fn watch(pid: u32) -> i32 {
     }
 
     // 3. the full comparison, in the background at low priority
-    {
+    let checking = {
         let rules = rules.clone();
         let dir = dir.clone();
         let main_raw = main as usize;
@@ -410,19 +411,21 @@ pub fn watch(pid: u32) -> i32 {
                 }
                 Err(e) => log(&format!("check: {e}")),
             }
-        });
-    }
+        })
+    };
 
     // 4. events
     let ncpu = unsafe { GetActiveProcessorCount(0xffff) }.max(1) as f64;
     let mut procs: HashMap<u32, Proc> = HashMap::new();
     let mut warned: HashSet<String> = HashSet::new();
     let mut last_tick = Instant::now();
+    let mut over = false;                   // Flingport has ended: only what is in the queue is left
     loop {
         let mut msg = 0u32;
         let mut key = 0usize;
         let mut ov: *mut OVERLAPPED = null_mut();
-        let got = unsafe { GetQueuedCompletionStatus(port, &mut msg, &mut key, &mut ov, TICK_MS) };
+        let wait = if over { 0 } else { TICK_MS };
+        let got = unsafe { GetQueuedCompletionStatus(port, &mut msg, &mut key, &mut ov, wait) };
         if got != 0 && key == job as usize {
             let id = ov as usize as u32;
             match msg {
@@ -436,13 +439,15 @@ pub fn watch(pid: u32) -> i32 {
                         unsafe { CloseHandle(p.h) };
                     }
                     if id == pid {
-                        break;
+                        over = true;
                     }
                 }
                 _ => {}
             }
         }
-        if unsafe { WaitForSingleObject(main, 0) } == WAIT_OBJECT_0 {
+        // Its last programs too: one that takes long to judge kept those behind it waiting in the queue,
+        // and they went on running unjudged once Flingport was gone.
+        if got == 0 && unsafe { WaitForSingleObject(main, 0) } == WAIT_OBJECT_0 {
             break;
         }
         if last_tick.elapsed() >= Duration::from_millis(TICK_MS as u64) {
@@ -452,8 +457,16 @@ pub fn watch(pid: u32) -> i32 {
         }
     }
     log("watch: Flingport exited");
+    // It was closed for a changed file: this process stays until the message about it is read. Its end
+    // took the message with it before anybody saw it.
+    if CLOSED_IT.load(Ordering::SeqCst) {
+        let _ = checking.join();
+    }
     0
 }
+
+/// The guard itself closed FlingPort (tampered) and is telling why.
+static CLOSED_IT: AtomicBool = AtomicBool::new(false);
 
 /// Returns true when a verified update setup started: the guard hands over and stops watching.
 fn on_new(id: u32, main_pid: u32, rules: &Arc<Mutex<Rules>>, procs: &mut HashMap<u32, Proc>,
@@ -465,6 +478,11 @@ fn on_new(id: u32, main_pid: u32, rules: &Arc<Mutex<Rules>>, procs: &mut HashMap
         return false; // already gone
     }
     let path = image_path(h).unwrap_or_default();
+    let mut code = 0u32;
+    if path.is_empty() && unsafe { GetExitCodeProcess(h, &mut code) } != 0 && code != STILL_ACTIVE as u32 {
+        unsafe { CloseHandle(h) };
+        return false; // over before it could be named: nothing to stop, and no message without a name
+    }
     if id != main_pid {
         let mut r = rules.lock().unwrap();
         let allowed = r.allowed(&path);
@@ -559,6 +577,7 @@ fn cpu_tick(main_pid: u32, secs: f64, ncpu: f64, rules: &Arc<Mutex<Rules>>,
 
 /// The install does not match its signed list: stop Flingport and everything it started.
 fn tampered(main: HANDLE, job: Option<HANDLE>, lines: &[String]) -> i32 {
+    CLOSED_IT.store(true, Ordering::SeqCst);
     unsafe {
         match job {
             Some(j) => { TerminateJobObject(j, 0xF0); }
